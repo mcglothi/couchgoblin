@@ -201,6 +201,8 @@ class DesktopWindow(private val window: JFrame) {
                 WaylandSession.active -> if (WaylandSession.useDecorationPalette(window, if (dark) BREEZE_DARK else BREEZE_LIGHT)) {
                     waylandChrome[window] = dark
                 }
+                // Fork: macOS (a UI preview only) has no X11 peer.
+                System.getProperty("os.name").startsWith("Mac") -> Unit
                 else -> Peers.withX11(window) { display, xWindow ->
                     X11.setText(display, xWindow, KDE_COLOR_SCHEME, "STRING", if (dark) BREEZE_DARK else BREEZE_LIGHT)
                     X11.setText(display, xWindow, GTK_THEME_VARIANT, "UTF8_STRING", if (dark) "dark" else "light")
