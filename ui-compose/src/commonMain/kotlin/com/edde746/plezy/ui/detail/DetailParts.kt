@@ -1,5 +1,6 @@
 package com.edde746.plezy.ui.detail
 
+import com.edde746.plezy.ui.theme.asDescription
 import com.edde746.plezy.ui.components.ArtworkPlaceholder
 import com.edde746.plezy.presentation.browse.PlaceholderKind
 import androidx.compose.foundation.background
@@ -420,7 +421,7 @@ internal fun Overview(text: String, focus: FocusMemory, up: FocusRequester?, mod
     Column(modifier.fillMaxWidth().layoutProbe("detail.overview", reportsFocus = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text,
-            style = MaterialTheme.typography.bodyMedium.contentDirection(),
+            style = MaterialTheme.typography.bodyMedium.asDescription().contentDirection(),
             color = PlezyColors.TextMuted,
             maxLines = if (expanded) Int.MAX_VALUE else lines,
             overflow = TextOverflow.Ellipsis,

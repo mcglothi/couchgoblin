@@ -1,5 +1,6 @@
 package com.edde746.plezy.presentation.settings
 
+import com.edde746.plezy.data.settings.DeviceSetting
 import com.edde746.plezy.data.settings.DeviceSettingsRepository
 import com.edde746.plezy.model.EpisodePosterMode
 import com.edde746.plezy.presentation.theme.AppTheme
@@ -8,6 +9,7 @@ import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.settings.ContinueWatchingAction
 import com.edde746.plezy.settings.EpisodeAction
 import com.edde746.plezy.settings.GridSpacing
+import com.edde746.plezy.settings.SidebarPosition
 import com.edde746.plezy.settings.ViewMode
 import com.edde746.plezy.settings.VisualEffects
 import com.edde746.plezy.strings.T
@@ -41,8 +43,21 @@ internal class AppearancePage(
                 AppSettings.alwaysKeepSidebarOpen, AppSettings.groupLibrariesByServer, AppSettings.showNavBarLabels,
                 AppSettings.showUnwatchedCount, AppSettings.liveTvDefaultFavorites,
                 AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries,
+                AppSettings.advancedSettings, AppSettings.sidebarPosition, AppSettings.textScaleSidebar,
+                AppSettings.textScaleDescriptions, AppSettings.textScaleCards,
             ),
         )
+    }
+
+    /** Fork: a text size slider for [setting], in tens of percent across [AppSettings.TEXT_SCALE_RANGE]. */
+    private fun textScale(rows: Rows, id: String, setting: DeviceSetting<Int>, title: String, icon: SettingIcon): SettingSliderRow {
+        val range = AppSettings.TEXT_SCALE_RANGE
+        val current = value(setting)
+        return rows.slider(
+            id, title, current.toDouble(), range.first.toDouble(), range.last.toDouble(),
+            steps = (range.last - range.first) / 10 - 1, valueLabel = "$current%",
+            startLabel = T.settings.textScaleSmaller, endLabel = T.settings.textScaleLarger, icon = icon,
+        ) { write(setting, (kotlin.math.round(it / 10.0) * 10).toInt()) }
     }
 
     override fun build(rows: Rows): List<SettingsGroup> {
@@ -51,6 +66,9 @@ internal class AppearancePage(
         // Android, Windows and Linux draw poster cards, which space grids by their width and focus with a ring: no
         // glow, and grid spacing only for the TV rails. The stored values stay.
         val posterCards = facts.android || facts.windows || facts.linux
+        // Fork: the fork's rows act in the Compose UI only (Android, Windows, Linux, and the JVM app on a Mac), not
+        // in the iPhone, iPad and Apple TV app.
+        val compose = !facts.ios
         val custom = value(AppSettings.customThemePalette)?.let(Palette::of)
         val theme = AppTheme.resolve(value(AppSettings.themeMode), custom, unlocked, tv).mode
         val display = listOfNotNull(
@@ -120,8 +138,8 @@ internal class AppearancePage(
             rows.toggle(USE_GLOBAL_HUBS, AppSettings.useGlobalHubs, T.settings.useGlobalHubs, T.settings.useGlobalHubsDescription, SettingIcon.HOME),
             rows.toggle(SHOW_SERVER_NAME, AppSettings.showServerNameOnHubs, T.settings.showServerNameOnHubs, T.settings.showServerNameOnHubsDescription, SettingIcon.DNS),
             // Fork: Home's backdrop and focused-item panel, drawn on TV (and wide windows) by the Compose UI only.
-            if (!facts.handheld && (facts.android || facts.windows || facts.linux)) rows.toggle(HOME_BACKDROP, AppSettings.homeBackdrop, T.settings.homeBackdrop, T.settings.homeBackdropDescription, SettingIcon.IMAGE) else null,
-            if (!facts.handheld && (facts.android || facts.windows || facts.linux)) rows.toggle(HOME_FOCUS_INFO, AppSettings.homeFocusInfo, T.settings.homeFocusInfo, T.settings.homeFocusInfoDescription, SettingIcon.INFO) else null,
+            if (!facts.handheld && compose) rows.toggle(HOME_BACKDROP, AppSettings.homeBackdrop, T.settings.homeBackdrop, T.settings.homeBackdropDescription, SettingIcon.IMAGE) else null,
+            if (!facts.handheld && compose) rows.toggle(HOME_FOCUS_INFO, AppSettings.homeFocusInfo, T.settings.homeFocusInfo, T.settings.homeFocusInfoDescription, SettingIcon.INFO) else null,
         )
         val sideNavigation = !facts.handheld
         val navigation = listOfNotNull(
@@ -133,6 +151,29 @@ internal class AppearancePage(
             if (facts.navBarLabelsSupported) rows.toggle(SHOW_NAV_BAR_LABELS, AppSettings.showNavBarLabels, T.settings.showNavBarLabels, T.settings.showNavBarLabelsDescription, SettingIcon.LABEL) else null,
             rows.toggle(SHOW_UNWATCHED_COUNT, AppSettings.showUnwatchedCount, T.settings.showUnwatchedCount, T.settings.showUnwatchedCountDescription, SettingIcon.NUMBERS),
         )
+        // Fork: the power-user rows, shown once Advanced Settings is on (the stored values apply either way).
+        val advanced = value(AppSettings.advancedSettings)
+        val textAndLayout = if (!advanced || !compose) {
+            emptyList()
+        } else {
+            listOfNotNull(
+                if (facts.tv && facts.android) {
+                    rows.choice(
+                        SIDEBAR_POSITION, AppSettings.sidebarPosition, T.settings.sidebarPosition,
+                        choices(SidebarPosition.entries, { if (it == SidebarPosition.TOP) T.settings.sidebarPositionTop else T.settings.sidebarPositionCenter }),
+                        SettingIcon.NAVIGATION,
+                    )
+                } else {
+                    null
+                },
+                if (sideNavigation) textScale(rows, TEXT_SCALE_SIDEBAR, AppSettings.textScaleSidebar, T.settings.textScaleSidebar, SettingIcon.NAVIGATION) else null,
+                textScale(rows, TEXT_SCALE_DESCRIPTIONS, AppSettings.textScaleDescriptions, T.settings.textScaleDescriptions, SettingIcon.ARTICLE),
+                textScale(rows, TEXT_SCALE_CARDS, AppSettings.textScaleCards, T.settings.textScaleCards, SettingIcon.FONT),
+            )
+        }
+        val advancedRows = listOfNotNull(
+            if (compose) rows.toggle(ADVANCED_SETTINGS, AppSettings.advancedSettings, T.settings.advancedSettings, T.settings.advancedSettingsDescription, SettingIcon.TUNE) else null,
+        )
         val liveTv = listOf(
             rows.toggle(LIVE_TV_DEFAULT_FAVORITES, AppSettings.liveTvDefaultFavorites, T.settings.liveTvDefaultFavorites, T.settings.liveTvDefaultFavoritesDescription, SettingIcon.LIVE_TV),
         )
@@ -142,6 +183,8 @@ internal class AppearancePage(
             SettingsGroup("home", T.settings.homeScreen, home),
             SettingsGroup("navigation", T.settings.navigation, navigation),
             SettingsGroup("live_tv", T.settings.liveTv, liveTv),
+            SettingsGroup("text_layout", T.settings.textAndLayout, textAndLayout),
+            SettingsGroup("advanced", T.settings.advanced, advancedRows),
         )
     }
 
@@ -168,6 +211,11 @@ internal class AppearancePage(
         const val SHOW_EXPLORE_TAB = "show_explore_tab"
         const val ALWAYS_KEEP_SIDEBAR_OPEN = "always_keep_sidebar_open"
         const val GROUP_LIBRARIES_BY_SERVER = "group_libraries_by_server"
+        const val ADVANCED_SETTINGS = "advanced_settings"
+        const val SIDEBAR_POSITION = "sidebar_position"
+        const val TEXT_SCALE_SIDEBAR = "text_scale_sidebar"
+        const val TEXT_SCALE_DESCRIPTIONS = "text_scale_descriptions"
+        const val TEXT_SCALE_CARDS = "text_scale_cards"
         const val SHOW_NAV_BAR_LABELS = "show_nav_bar_labels"
         const val SHOW_UNWATCHED_COUNT = "show_unwatched_count"
         const val LIVE_TV_DEFAULT_FAVORITES = "live_tv_default_favorites"

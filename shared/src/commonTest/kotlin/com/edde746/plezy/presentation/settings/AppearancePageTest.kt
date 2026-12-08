@@ -27,6 +27,8 @@ class AppearancePageTest {
                 "home" to T.settings.homeScreen,
                 "navigation" to T.settings.navigation,
                 "live_tv" to T.settings.liveTv,
+                // Fork: the Advanced Settings switch.
+                "advanced" to T.settings.advanced,
             ),
             page.state.groups.map { it.id to it.header },
         )
@@ -91,5 +93,25 @@ class AppearancePageTest {
         runCurrent()
         assertFalse(appleTv.has(AppSettings.focusGlow.key))
         assertTrue(appleTv.has(Appearance.GRID_SPACING))
+    }
+
+    /** Fork: Advanced Settings shows the text sizes and sidebar layout; off, and in the Apple apps, they stay hidden. */
+    @Test
+    fun advancedSettingsRevealTheTextAndLayoutRows() = runTest {
+        val fixture = settingsFixture(SettingsPlatform(os = "Android", isTv = true, formFactor = FormFactor.TV))
+        val tv = fixture.page(SettingsPageId.APPEARANCE)
+        runCurrent()
+        val powerRows = listOf(Appearance.SIDEBAR_POSITION, Appearance.TEXT_SCALE_SIDEBAR, Appearance.TEXT_SCALE_DESCRIPTIONS, Appearance.TEXT_SCALE_CARDS)
+        assertTrue(tv.has(Appearance.ADVANCED_SETTINGS))
+        for (id in powerRows) assertFalse(tv.has(id), id)
+
+        fixture.data.deviceSettings.set(AppSettings.advancedSettings, true)
+        runCurrent()
+        for (id in powerRows) assertTrue(tv.has(id), id)
+        assertEquals("100%", tv.rowOf<SettingSliderRow>(Appearance.TEXT_SCALE_DESCRIPTIONS).valueLabel)
+
+        val appleTv = settingsFixture(SettingsPlatform(os = "tvOS", isTv = true, formFactor = FormFactor.TV, appleTv = true)).page(SettingsPageId.APPEARANCE)
+        runCurrent()
+        assertFalse(appleTv.has(Appearance.ADVANCED_SETTINGS))
     }
 }

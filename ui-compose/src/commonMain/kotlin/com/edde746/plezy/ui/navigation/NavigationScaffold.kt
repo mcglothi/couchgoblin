@@ -1,5 +1,8 @@
 package com.edde746.plezy.ui.navigation
 
+import androidx.compose.foundation.layout.heightIn
+import com.edde746.plezy.ui.theme.LocalAppearance
+import com.edde746.plezy.ui.theme.ScaledText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -818,9 +821,13 @@ private fun TvSideNavigation(
             // Fork: with the libraries listed the column can outgrow the screen, so it scrolls (focus brings rows into
             // view) and starts at the top instead of centring.
             val listed = libraries.isNotEmpty()
+            val appearance = LocalAppearance.current
+            // Fork: the destinations at the top instead of the middle where the user picked it.
+            val atTop = listed || appearance.sidebarAtTop
+            ScaledText(appearance.textScales.sidebar) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().then(if (listed) Modifier.verticalScroll(rememberScrollState()) else Modifier),
-                verticalArrangement = if (listed) Arrangement.spacedBy(4.dp) else Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                verticalArrangement = if (atTop) Arrangement.spacedBy(if (listed) 4.dp else 8.dp) else Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             ) {
                 val entered = selected ?: destinations.first()
                 for ((index, destination) in destinations.withIndex()) {
@@ -848,6 +855,7 @@ private fun TvSideNavigation(
                         }
                     }
                 }
+            }
             }
             footer?.invoke(open, false)
         }
@@ -905,7 +913,7 @@ private fun TvItem(
     PlezySurface(
         onClick = onClick,
         // Collapsed, the column shows no label: the destination's name is its description.
-        modifier = modifier.fillMaxWidth().height(48.dp).layoutProbe(probe).then(if (open) Modifier else Modifier.semantics { contentDescription = label }),
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).layoutProbe(probe).then(if (open) Modifier else Modifier.semantics { contentDescription = label }),
         shape = CircleShape,
         color = if (selected) PlezyColors.SurfaceHigh else Color.Transparent,
         contentColor = if (selected) PlezyColors.Text else PlezyColors.TextMuted,

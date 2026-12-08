@@ -1,5 +1,6 @@
 package com.edde746.plezy.ui.detail
 
+import com.edde746.plezy.ui.theme.asDescription
 import com.edde746.plezy.ui.components.ArtworkPlaceholder
 import com.edde746.plezy.presentation.browse.PlaceholderKind
 import androidx.compose.animation.animateColorAsState
@@ -163,7 +164,7 @@ internal fun EpisodeListRow(
                 BasicText(
                     it,
                     Modifier.padding(top = 2.dp),
-                    style = MaterialTheme.typography.bodySmall.contentDirection(),
+                    style = MaterialTheme.typography.bodySmall.asDescription().contentDirection(),
                     overflow = TextOverflow.Ellipsis,
                     maxLines = if (largeText) Int.MAX_VALUE else 2,
                     color = muted,

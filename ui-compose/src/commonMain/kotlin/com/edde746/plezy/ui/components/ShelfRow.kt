@@ -1,5 +1,7 @@
 package com.edde746.plezy.ui.components
 
+import com.edde746.plezy.ui.theme.scaledBy
+import com.edde746.plezy.ui.theme.LocalAppearance
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -341,7 +343,9 @@ fun ShelfHeadingAction(text: String, onClick: () -> Unit, modifier: Modifier = M
 @Composable
 fun sectionTitleStyle(): TextStyle {
     val size = LocalPlezyDimens.current.sectionTitleSize
+    // Fork: at the user's card and row title text size.
     return MaterialTheme.typography.titleLarge.copy(fontSize = size, lineHeight = size * 1.3f, fontWeight = FontWeight.SemiBold)
+        .scaledBy(LocalAppearance.current.textScales.cards)
 }
 
 /** The room under a shelf's cards for a focused card's growth (TV); nothing elsewhere. */

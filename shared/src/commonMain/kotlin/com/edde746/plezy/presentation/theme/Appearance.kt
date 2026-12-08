@@ -6,6 +6,7 @@ import com.edde746.plezy.model.FormFactor
 import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.settings.CustomThemePalette
 import com.edde746.plezy.settings.GridSpacing
+import com.edde746.plezy.settings.SidebarPosition
 import com.edde746.plezy.settings.StartupSection
 import com.edde746.plezy.settings.ThemeMode
 import com.edde746.plezy.settings.ViewMode
@@ -42,6 +43,10 @@ data class AppearanceSettings(
     val homeBackdrop: Boolean = true,
     val homeFocusInfo: Boolean = false,
     val sidebarLibraries: Boolean = false,
+    val sidebarPosition: SidebarPosition = SidebarPosition.CENTER,
+    val textScaleSidebar: Int = 100,
+    val textScaleDescriptions: Int = 100,
+    val textScaleCards: Int = 100,
 ) {
     companion object {
         private val SETTINGS = listOf(
@@ -50,6 +55,7 @@ data class AppearanceSettings(
             AppSettings.libraryDensity, AppSettings.viewMode, AppSettings.episodePosterMode, AppSettings.tvFullCardLayout,
             AppSettings.focusGlow, AppSettings.showHeroSection, AppSettings.visualEffects, AppSettings.automotiveUiScale,
             AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries,
+            AppSettings.sidebarPosition, AppSettings.textScaleSidebar, AppSettings.textScaleDescriptions, AppSettings.textScaleCards,
         )
 
         /** The stored settings now and after every change. */
@@ -79,6 +85,10 @@ data class AppearanceSettings(
             homeBackdrop = values[16] as Boolean,
             homeFocusInfo = values[17] as Boolean,
             sidebarLibraries = values[18] as Boolean,
+            sidebarPosition = values[19] as SidebarPosition,
+            textScaleSidebar = values[20] as Int,
+            textScaleDescriptions = values[21] as Int,
+            textScaleCards = values[22] as Int,
         )
     }
 }
@@ -112,6 +122,10 @@ data class Appearance(
     val homeBackdrop: Boolean = true,
     val homeFocusInfo: Boolean = false,
     val sidebarLibraries: Boolean = false,
+    /** Fork: the TV sidebar's destinations start at the top instead of the middle. */
+    val sidebarAtTop: Boolean = false,
+    /** Fork: the text sizes of the sidebar, descriptions and cards, as factors of the theme's (1 upstream). */
+    val textScales: TextScales = TextScales(),
 ) {
     val tv: Boolean get() = formFactor == FormFactor.TV
 
@@ -140,8 +154,17 @@ data class Appearance(
                 homeBackdrop = settings.homeBackdrop,
                 homeFocusInfo = settings.homeFocusInfo,
                 sidebarLibraries = settings.sidebarLibraries,
+                sidebarAtTop = settings.sidebarPosition == SidebarPosition.TOP,
+                textScales = TextScales(
+                    sidebar = settings.textScaleSidebar / 100f,
+                    descriptions = settings.textScaleDescriptions / 100f,
+                    cards = settings.textScaleCards / 100f,
+                ),
                 uiScale = if (automotive) AppSettings.automotiveUiScale(settings.automotiveUiScale, isAutomotive = true) else 1.0,
             )
         }
     }
 }
+
+/** Fork: the text sizes of parts of the interface, as factors of the theme's ([Appearance.textScales]). */
+data class TextScales(val sidebar: Float = 1f, val descriptions: Float = 1f, val cards: Float = 1f)

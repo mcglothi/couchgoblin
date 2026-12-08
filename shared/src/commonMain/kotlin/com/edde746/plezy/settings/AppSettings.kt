@@ -65,6 +65,9 @@ object AppSettings {
     val PLAYBACK_SPEED_RANGE: ClosedFloatingPointRange<Double> = 0.25..8.0
     val VIDEO_ZOOM_RANGE: ClosedFloatingPointRange<Double> = 0.5..2.0
     val LIBRARY_DENSITY_RANGE: IntRange = 1..5
+
+    /** Fork: the text sizes' range, in percent ([textScaleSidebar] and the others). */
+    val TEXT_SCALE_RANGE: IntRange = 70..200
     val AUTOMOTIVE_UI_SCALE_RANGE: ClosedFloatingPointRange<Double> = 1.0..2.0
     val SUBTITLE_BACKGROUND_RANGE = SettingRange(0, 100)
     const val AUTOMOTIVE_UI_SCALE_DEFAULT: Double = 1.35
@@ -148,6 +151,21 @@ object AppSettings {
 
     /** Fork: the TV sidebar lists the libraries under Libraries, as 2.x's did (off upstream: Home's chips and the picker). */
     val sidebarLibraries = bool("sidebar_libraries", false, R_E)
+
+    /** Fork: shows the power-user rows (text sizes, sidebar layout) in Settings → Appearance (off upstream). */
+    val advancedSettings = bool("advanced_settings", false, R_E)
+
+    /** Fork: where the TV sidebar's destinations sit (upstream: centred). */
+    val sidebarPosition = setting("sidebar_position", SidebarPosition.CENTER, SidebarPosition.serializer(), R_E)
+
+    /** Fork: text size of the sidebar, in percent of the theme's (100 upstream). */
+    val textScaleSidebar = int("text_scale_sidebar", 100, R_E, TEXT_SCALE_RANGE)
+
+    /** Fork: text size of descriptions (overviews, summaries, Home's focused-item panel), in percent (100 upstream). */
+    val textScaleDescriptions = int("text_scale_descriptions", 100, R_E, TEXT_SCALE_RANGE)
+
+    /** Fork: text size of cards' titles and Home's row headings, in percent (100 upstream). */
+    val textScaleCards = int("text_scale_cards", 100, R_E, TEXT_SCALE_RANGE)
     val tvFullCardLayout = bool("tv_full_card_layout", false, E)
     val focusGlow = bool("focus_glow", true, E)
 
@@ -521,7 +539,8 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
             visualEffects, autoCheckUpdatesOnStartup, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, sidebarLibraries, tvFullCardLayout, focusGlow, useGlobalHubs,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, sidebarLibraries, advancedSettings, sidebarPosition, textScaleSidebar,
+            textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,
             showSeasonPostersOnTabs, hideSpoilers, showNavBarLabels, tvCornerSpotlightBackdrop, liveTvDefaultFavorites,
@@ -587,6 +606,7 @@ object AppSettings {
         "default_playback_speed" -> PLAYBACK_SPEED_RANGE
         "default_box_fit_mode" -> 0.0..2.0
         "default_video_zoom" -> VIDEO_ZOOM_RANGE
+        "text_scale_sidebar", "text_scale_descriptions", "text_scale_cards" -> TEXT_SCALE_RANGE.first.toDouble()..TEXT_SCALE_RANGE.last.toDouble()
         "library_density" -> LIBRARY_DENSITY_RANGE.first.toDouble()..LIBRARY_DENSITY_RANGE.last.toDouble()
         "automotive_ui_scale" -> AUTOMOTIVE_UI_SCALE_RANGE
         "remembered_brightness_level" -> -1.0..1.0

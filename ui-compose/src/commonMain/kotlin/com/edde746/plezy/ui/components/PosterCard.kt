@@ -1,5 +1,7 @@
 package com.edde746.plezy.ui.components
 
+import com.edde746.plezy.ui.theme.scaledBy
+import com.edde746.plezy.ui.theme.LocalAppearance
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -180,8 +182,10 @@ fun PosterCard(
         val lines = if (largeFontScale()) 2 else 1
         // A TV card without its caption keeps the room, shown while focused.
         val shown = caption || focus.value
-        val titleStyle = MaterialTheme.typography.titleSmall.contentDirection().hyphenated()
-        val captionStyle = MaterialTheme.typography.bodySmall.hyphenated()
+        // Fork: the user's card text size.
+        val cardScale = LocalAppearance.current.textScales.cards
+        val titleStyle = MaterialTheme.typography.titleSmall.scaledBy(cardScale).contentDirection().hyphenated()
+        val captionStyle = MaterialTheme.typography.bodySmall.scaledBy(cardScale).hyphenated()
         val captionText = item.caption.orEmpty()
         val links = item.titleLink != null || item.captionLink?.let { captionText.startsWith(it.prefix) } == true
         if (links && LocalOpenRoute.current != null && !isFocusVisible()) {

@@ -1,5 +1,7 @@
 package com.edde746.plezy.ui.home
 
+import com.edde746.plezy.ui.theme.LocalAppearance
+import com.edde746.plezy.ui.theme.asDescription
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -58,10 +60,12 @@ internal fun FocusInfo(card: () -> MediaCardUi?, modifier: Modifier = Modifier) 
         }
     }
     val dimens = LocalPlezyDimens.current
+    // A larger description text size grows the panel by its three lines' extra height (bodyLarge's 24 sp line each).
+    val descriptions = LocalAppearance.current.textScales.descriptions
     Box(
         modifier
             .fillMaxWidth()
-            .height(FocusInfoHeight)
+            .height(FocusInfoHeight + (72 * (descriptions - 1f)).coerceAtLeast(0f).dp)
             .padding(start = dimens.screenPadding, end = dimens.screenPadding, top = 20.dp, bottom = 4.dp)
             .testTag("home.focusInfo"),
         contentAlignment = Alignment.BottomStart,
@@ -120,7 +124,7 @@ private fun FocusInfoContent(item: MediaCardUi) {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = PlezyColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         item.summary?.let {
-            Text(it, style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(it, style = MaterialTheme.typography.bodyLarge.asDescription(), maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
     }
 }

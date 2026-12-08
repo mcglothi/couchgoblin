@@ -48,6 +48,13 @@ enum class GridSpacing {
     @SerialName("spacious") SPACIOUS,
 }
 
+/** Fork: where the TV sidebar's destinations sit ([AppSettings.sidebarPosition]); upstream centres them. */
+@Serializable
+enum class SidebarPosition {
+    @SerialName("center") CENTER,
+    @SerialName("top") TOP,
+}
+
 /** How libraries and lists show their items ([AppSettings.viewMode]). */
 @Serializable
 enum class ViewMode {

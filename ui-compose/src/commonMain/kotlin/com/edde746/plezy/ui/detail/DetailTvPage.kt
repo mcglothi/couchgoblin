@@ -1,5 +1,6 @@
 package com.edde746.plezy.ui.detail
 
+import com.edde746.plezy.ui.theme.asDescription
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -368,7 +369,7 @@ private fun TvEpisodeDetails(episode: EpisodeRowUi, modifier: Modifier) {
             episode.download?.let { EpisodeDownloadMark(it) }
             Text(episode.metadata.joinToString("  •  "), style = MaterialTheme.typography.bodyMedium, color = PlezyColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(episode.summary.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = PlezyColors.TextMuted, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(episode.summary.orEmpty(), style = MaterialTheme.typography.bodyMedium.asDescription(), color = PlezyColors.TextMuted, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 
