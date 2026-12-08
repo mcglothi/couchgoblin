@@ -207,6 +207,8 @@ val packagedResources = tasks.register<Sync>("packagedResources") {
         }
     }
     doLast {
+        // Fork: macOS's strip can't read the Linux library; a Mac only runs the desktop app to preview the UI.
+        if (System.getProperty("os.name").startsWith("Mac")) return@doLast
         destination.get().asFile.walk().filter { it.name == "libmpv.so.2" }.forEach { library ->
             val status = ProcessBuilder("strip", "--strip-debug", library.absolutePath).inheritIO().start().waitFor()
             if (status != 0) throw GradleException("strip --strip-debug $library exited $status")
