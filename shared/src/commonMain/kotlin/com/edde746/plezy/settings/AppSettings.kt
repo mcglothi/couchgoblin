@@ -139,6 +139,15 @@ object AppSettings {
     )
 
     val showHeroSection = bool("show_hero_section", true, R_E)
+
+    /** Fork: Home's blurred backdrop of the focused card on TV and wide windows (upstream always draws it). */
+    val homeBackdrop = bool("home_backdrop", true, R_E)
+
+    /** Fork: a panel above Home's rows with the focused item's title, details and description (off upstream). */
+    val homeFocusInfo = bool("home_focus_info", false, R_E)
+
+    /** Fork: the TV sidebar lists the libraries under Libraries, as 2.x's did (off upstream: Home's chips and the picker). */
+    val sidebarLibraries = bool("sidebar_libraries", false, R_E)
     val tvFullCardLayout = bool("tv_full_card_layout", false, E)
     val focusGlow = bool("focus_glow", true, E)
 
@@ -512,7 +521,7 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
             visualEffects, autoCheckUpdatesOnStartup, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, tvFullCardLayout, focusGlow, useGlobalHubs,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, sidebarLibraries, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,
             showSeasonPostersOnTabs, hideSpoilers, showNavBarLabels, tvCornerSpotlightBackdrop, liveTvDefaultFavorites,

@@ -39,6 +39,9 @@ data class AppearanceSettings(
     val visualEffects: VisualEffects = VisualEffects.AUTO,
     /** Null: never chosen, the car's default ([AppSettings.automotiveUiScale]). */
     val automotiveUiScale: Double? = null,
+    val homeBackdrop: Boolean = true,
+    val homeFocusInfo: Boolean = false,
+    val sidebarLibraries: Boolean = false,
 ) {
     companion object {
         private val SETTINGS = listOf(
@@ -46,6 +49,7 @@ data class AppearanceSettings(
             AppSettings.alwaysKeepSidebarOpen, AppSettings.showExploreTab, AppSettings.startupSection, AppSettings.gridSpacing,
             AppSettings.libraryDensity, AppSettings.viewMode, AppSettings.episodePosterMode, AppSettings.tvFullCardLayout,
             AppSettings.focusGlow, AppSettings.showHeroSection, AppSettings.visualEffects, AppSettings.automotiveUiScale,
+            AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries,
         )
 
         /** The stored settings now and after every change. */
@@ -72,6 +76,9 @@ data class AppearanceSettings(
             showHeroSection = values[13] as Boolean,
             visualEffects = values[14] as VisualEffects,
             automotiveUiScale = values[15] as Double?,
+            homeBackdrop = values[16] as Boolean,
+            homeFocusInfo = values[17] as Boolean,
+            sidebarLibraries = values[18] as Boolean,
         )
     }
 }
@@ -102,6 +109,9 @@ data class Appearance(
      * the user picked one, 1.0 to 2.0) on a head unit, 1 everywhere else whatever is stored.
      */
     val uiScale: Double,
+    val homeBackdrop: Boolean = true,
+    val homeFocusInfo: Boolean = false,
+    val sidebarLibraries: Boolean = false,
 ) {
     val tv: Boolean get() = formFactor == FormFactor.TV
 
@@ -127,6 +137,9 @@ data class Appearance(
                 alwaysKeepSidebarOpen = settings.alwaysKeepSidebarOpen,
                 visualEffects = settings.visualEffects,
                 automotive = automotive,
+                homeBackdrop = settings.homeBackdrop,
+                homeFocusInfo = settings.homeFocusInfo,
+                sidebarLibraries = settings.sidebarLibraries,
                 uiScale = if (automotive) AppSettings.automotiveUiScale(settings.automotiveUiScale, isAutomotive = true) else 1.0,
             )
         }

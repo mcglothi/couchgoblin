@@ -208,6 +208,7 @@ fun NavigationScaffold(
     atRoot: Boolean = true,
     footer: (@Composable (expanded: Boolean, selected: Boolean) -> Unit)? = null,
     barProfile: BarProfile? = null,
+    sideLibraries: List<SideLibrary> = emptyList(),
     content: @Composable () -> Unit,
 ) {
     // The content keeps one call site whatever the layout, so neither hiding the chrome (entering the player) nor a
@@ -301,7 +302,7 @@ fun NavigationScaffold(
             CompositionLocalProvider(LocalOverlayOpeners provides false) {
                 when (kind) {
                     NavigationKind.RAIL -> Rail(destinations, selected, onSelect, railExtra, footer, nav, barLabels)
-                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, railExtra, footer, nav)
+                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, railExtra, footer, nav, sideLibraries)
                     NavigationKind.BAR -> Unit
                 }
             }
@@ -342,6 +343,9 @@ private class SideFocus {
  * An item the rail and the TV column show second, after the first destination (music's Now Playing): its [label],
  * harness name [probe], its [icon] drawn in the tint it is given, and what a pick does.
  */
+/** Fork: a library row in the TV sidebar, under Libraries ([com.edde746.plezy.settings.AppSettings.sidebarLibraries]). */
+class SideLibrary(val key: String, val label: String, val subtitle: String?, val icon: ImageVector, val onClick: () -> Unit)
+
 class RailExtra(val label: String, val probe: String, val icon: @Composable (tint: Color) -> Unit, val onClick: () -> Unit, val subtitle: String? = null)
 
 /** How far the top of a phone's top-level screen lies under the status bar. */
@@ -782,6 +786,7 @@ private fun TvSideNavigation(
     extra: RailExtra?,
     footer: (@Composable (expanded: Boolean, selected: Boolean) -> Unit)?,
     nav: SideFocus,
+    libraries: List<SideLibrary> = emptyList(),
 ) {
     var open by remember { mutableStateOf(false) }
     // Read while measuring: the widening re-lays the column out on each frame without composing it again.
@@ -810,9 +815,12 @@ private fun TvSideNavigation(
                 .backToScreen(nav),
         ) {
             Spacer(Modifier.height(if (footer != null) FooterHeight else 0.dp))
+            // Fork: with the libraries listed the column can outgrow the screen, so it scrolls (focus brings rows into
+            // view) and starts at the top instead of centring.
+            val listed = libraries.isNotEmpty()
             Column(
-                Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                Modifier.weight(1f).fillMaxWidth().then(if (listed) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                verticalArrangement = if (listed) Arrangement.spacedBy(4.dp) else Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             ) {
                 val entered = selected ?: destinations.first()
                 for ((index, destination) in destinations.withIndex()) {
@@ -825,6 +833,20 @@ private fun TvSideNavigation(
                         open,
                         nav.itemModifier(destination, entered),
                     ) { onSelect(destination) }
+                    if (destination == TopLevelDestination.LIBRARIES) {
+                        for (library in libraries) {
+                            TvItem(
+                                library.label,
+                                "nav.library.${library.key}",
+                                { tint -> Icon(library.icon, contentDescription = null, Modifier.size(20.dp), tint = tint) },
+                                selected = false,
+                                open,
+                                Modifier.padding(start = if (open) 12.dp else 0.dp),
+                                library.subtitle,
+                                library.onClick,
+                            )
+                        }
+                    }
                 }
             }
             footer?.invoke(open, false)

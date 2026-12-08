@@ -132,6 +132,8 @@ import com.edde746.plezy.ui.navigation.LocalStatusBarOverlap
 import com.edde746.plezy.ui.icons.PlezyIcons
 import com.edde746.plezy.ui.navigation.BarProfile
 import com.edde746.plezy.ui.navigation.NavigationScaffold
+import com.edde746.plezy.ui.navigation.SideLibrary
+import com.edde746.plezy.ui.libraries.libraryIcon
 import com.edde746.plezy.ui.navigation.statusBarOverlap
 import androidx.compose.foundation.layout.Column
 import com.edde746.plezy.ui.onboarding.OnboardingRoute
@@ -361,6 +363,12 @@ private fun ChromeContent(app: AppSession) {
     // Search keeps Search highlighted.
     val highlighted = shell.selected
     val profile = app.userMenu.state.collectAsState().value.active
+    // Fork: the libraries under Libraries in the TV sidebar, while the setting is on.
+    val libraryRows by app.sidebarLibraries.collectAsState()
+    val sideLibraries = remember(libraryRows, appearance.sidebarLibraries, tv) {
+        if (!tv || !appearance.sidebarLibraries) emptyList()
+        else libraryRows.map { SideLibrary(it.globalKey, it.title, it.serverName, libraryIcon(it.kind)) { app.pickLibrary(it.globalKey) } }
+    }
     Box(Modifier.fillMaxSize().trackMenuAnchor(menuAnchor).then(backKeys).desktopShortcuts(app)) {
         // The navigation container hands Back on only at a stack's root.
         SystemBackHandler(enabled = backStack.size == 1) {
@@ -384,6 +392,7 @@ private fun ChromeContent(app: AppSession) {
             },
             atRoot = backStack.size == 1,
             footer = { expanded, selected -> ProfileButton(app, shell.offline, expanded, selected) },
+            sideLibraries = sideLibraries,
             barProfile = BarProfile(
                 name = profile?.name ?: T.profiles.sectionTitle,
                 avatar = { size ->

@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
@@ -225,7 +226,9 @@ internal fun HomeContent(
                 false
             },
     ) {
-        if (showsBackdrop) Backdrop { backdropCard(currentShelves, focusedCard) }
+        if (showsBackdrop && appearance.homeBackdrop) Backdrop { backdropCard(currentShelves, focusedCard) }
+        // Fork: the focused item's details in a panel above the rows ([FocusInfo]).
+        val focusInfo = showsBackdrop && appearance.homeFocusInfo
         val navigation = rememberShelfNavigation(list)
         val platformScroll = LocalBringIntoViewSpec.current
         // On TV a shelf counts as in view only above the overscan-safe band along the bottom edge.
@@ -264,7 +267,9 @@ internal fun HomeContent(
         // scrolls it. The rows inside keep the platform's own scrolling. All shelves share one CardText measurer.
         val cardText = rememberCardText()
         CompositionLocalProvider(LocalBringIntoViewSpec provides stayInView, LocalCardText provides cardText) {
-            TouchPullToRefresh(refreshing, actions.refresh, Modifier.fillMaxSize()) {
+          Column(Modifier.fillMaxSize()) {
+            if (focusInfo) FocusInfo({ backdropCard(currentShelves, focusedCard) })
+            TouchPullToRefresh(refreshing, actions.refresh, Modifier.fillMaxWidth().weight(1f)) {
                 LazyColumn(
                     state = list,
                     modifier = Modifier.fillMaxSize().then(navigation.modifier).layoutProbe("home.list", reportsFocus = false),
@@ -297,6 +302,7 @@ internal fun HomeContent(
                     }
                 }
             }
+          }
         }
         // The screens' scroll edge behind the status bar, on a phone, where Home reaches up under it.
         if (statusBarOverlap > 0.dp) ScrollEdgeScrim({ list.canScrollBackward }, statusBarOverlap)

@@ -40,6 +40,7 @@ internal class AppearancePage(
                 AppSettings.episodeAction, AppSettings.useGlobalHubs, AppSettings.showServerNameOnHubs, AppSettings.showExploreTab,
                 AppSettings.alwaysKeepSidebarOpen, AppSettings.groupLibrariesByServer, AppSettings.showNavBarLabels,
                 AppSettings.showUnwatchedCount, AppSettings.liveTvDefaultFavorites,
+                AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries,
             ),
         )
     }
@@ -118,11 +119,16 @@ internal class AppearancePage(
             ),
             rows.toggle(USE_GLOBAL_HUBS, AppSettings.useGlobalHubs, T.settings.useGlobalHubs, T.settings.useGlobalHubsDescription, SettingIcon.HOME),
             rows.toggle(SHOW_SERVER_NAME, AppSettings.showServerNameOnHubs, T.settings.showServerNameOnHubs, T.settings.showServerNameOnHubsDescription, SettingIcon.DNS),
+            // Fork: Home's backdrop and focused-item panel, drawn on TV (and wide windows) by the Compose UI only.
+            if (!facts.handheld && (facts.android || facts.windows || facts.linux)) rows.toggle(HOME_BACKDROP, AppSettings.homeBackdrop, T.settings.homeBackdrop, T.settings.homeBackdropDescription, SettingIcon.IMAGE) else null,
+            if (!facts.handheld && (facts.android || facts.windows || facts.linux)) rows.toggle(HOME_FOCUS_INFO, AppSettings.homeFocusInfo, T.settings.homeFocusInfo, T.settings.homeFocusInfoDescription, SettingIcon.INFO) else null,
         )
         val sideNavigation = !facts.handheld
         val navigation = listOfNotNull(
             if (hasCatalog) rows.toggle(SHOW_EXPLORE_TAB, AppSettings.showExploreTab, T.settings.showExploreTab, T.settings.showExploreTabDescription, SettingIcon.EXPLORE) else null,
             if (facts.keepSidebarOpenSupported) rows.toggle(ALWAYS_KEEP_SIDEBAR_OPEN, AppSettings.alwaysKeepSidebarOpen, T.settings.alwaysKeepSidebarOpen, T.settings.alwaysKeepSidebarOpenDescription, SettingIcon.NAVIGATION) else null,
+            // Fork: the libraries listed in the TV sidebar (Compose's TV column only).
+            if (facts.tv && facts.android) rows.toggle(SIDEBAR_LIBRARIES, AppSettings.sidebarLibraries, T.settings.sidebarLibraries, T.settings.sidebarLibrariesDescription, SettingIcon.VIDEO_LIBRARY) else null,
             if (sideNavigation) rows.toggle(GROUP_LIBRARIES_BY_SERVER, AppSettings.groupLibrariesByServer, T.settings.groupLibrariesByServer, T.settings.groupLibrariesByServerDescription, SettingIcon.LAYERS) else null,
             if (facts.navBarLabelsSupported) rows.toggle(SHOW_NAV_BAR_LABELS, AppSettings.showNavBarLabels, T.settings.showNavBarLabels, T.settings.showNavBarLabelsDescription, SettingIcon.LABEL) else null,
             rows.toggle(SHOW_UNWATCHED_COUNT, AppSettings.showUnwatchedCount, T.settings.showUnwatchedCount, T.settings.showUnwatchedCountDescription, SettingIcon.NUMBERS),
@@ -156,6 +162,9 @@ internal class AppearancePage(
         const val EPISODE_ACTION = "episode_action"
         const val USE_GLOBAL_HUBS = "use_global_hubs"
         const val SHOW_SERVER_NAME = "show_server_name_on_hubs"
+        const val HOME_BACKDROP = "home_backdrop"
+        const val HOME_FOCUS_INFO = "home_focus_info"
+        const val SIDEBAR_LIBRARIES = "sidebar_libraries"
         const val SHOW_EXPLORE_TAB = "show_explore_tab"
         const val ALWAYS_KEEP_SIDEBAR_OPEN = "always_keep_sidebar_open"
         const val GROUP_LIBRARIES_BY_SERVER = "group_libraries_by_server"

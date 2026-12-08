@@ -115,6 +115,7 @@ import com.edde746.plezy.presentation.browse.toCardUi
 import com.edde746.plezy.presentation.home.DiscoverStore
 import com.edde746.plezy.presentation.home.HomeStore
 import com.edde746.plezy.presentation.home.HubDetailStore
+import com.edde746.plezy.presentation.home.LibraryShortcutUi
 import com.edde746.plezy.presentation.home.libraryShortcuts
 import com.edde746.plezy.presentation.home.shortcutsSettled
 import com.edde746.plezy.presentation.libraries.LibrariesScreenStore
@@ -686,6 +687,13 @@ class AppSession(
      * The user picked the library [globalKey] (a sidebar's library row, Home's library shortcut): it is selected and
      * Libraries shows, its stack as it was left only while that stands for this library ([ShellStore.selectLibrary]).
      */
+    /** Fork: the visible libraries, in their order, for the TV sidebar's rows ([AppSettings.sidebarLibraries]). */
+    val sidebarLibraries: StateFlow<List<LibraryShortcutUi>> by lazy {
+        combine(servers.libraries.state, servers.hiddenLibraries.state) { libraries, hidden ->
+            libraryShortcuts(libraries.libraries, hidden.hiddenLibraryKeys)
+        }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    }
+
     fun pickLibrary(globalKey: String) {
         val store = libraries()
         val stacks = navigator.stacks.value
