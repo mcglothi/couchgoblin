@@ -58,6 +58,8 @@ class PlayLinkSources(
     val findCatalogCopies: suspend (PlayTarget.Catalog) -> LibraryLookupResult,
     val downloadedItem: suspend (ServerId, String) -> MediaItem?,
     val resolvePlexHash: (suspend (PlayTarget.Catalog) -> String?)? = null,
+    /** Fork: the titles a search for the words finds on the profile's online servers, best first; null: none searched. */
+    val searchTitles: (suspend (String) -> List<MediaItem>)? = null,
 )
 
 /**
@@ -73,6 +75,27 @@ class PlayLinkResolver(private val sources: PlayLinkSources, private val serverW
     suspend fun resolve(link: DeepLink.Play): PlayLinkResolution = when (val target = link.target) {
         is PlayTarget.Item -> resolveItem(target, link.mode)
         is PlayTarget.Catalog -> resolveCatalog(target, link.mode)
+        is PlayTarget.Query -> resolveQuery(target, link.mode)
+    }
+
+    /**
+     * Fork: the best search match for [target]'s words: of the first few results, an exact title match, a movie or show
+     * before an episode; then it plays as an item link to it would (a show's On Deck episode, else its first).
+     */
+    private suspend fun resolveQuery(target: PlayTarget.Query, mode: PlayMode): PlayLinkResolution {
+        val search = sources.searchTitles ?: return PlayLinkResolution.Failure(PlayLinkFailure.NOT_FOUND)
+        if (!waitFor(sources.hasOnlineServers)) return PlayLinkResolution.Failure(PlayLinkFailure.SERVER_UNAVAILABLE)
+        val hits = try {
+            search(target.text)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, e) { "Searching for a voice request failed" }
+            return PlayLinkResolution.Failure(PlayLinkFailure.SERVER_UNAVAILABLE)
+        }
+        val item = bestQueryMatch(target.text, hits) ?: return PlayLinkResolution.Failure(PlayLinkFailure.NOT_FOUND)
+        val client = ServerId.tryParse(item.serverId)?.let(sources.clientFor) ?: return PlayLinkResolution.Failure(PlayLinkFailure.SERVER_UNAVAILABLE)
+        return forItem(client, item, mode)
     }
 
     private suspend fun resolveItem(target: PlayTarget.Item, mode: PlayMode): PlayLinkResolution {
@@ -237,3 +260,22 @@ private fun MediaItem.onServer(serverId: ServerId): MediaItem = if (this.serverI
 /** The entry whose item was watched last; the first on a tie, so with nothing watched the first (best) copy. */
 private fun <T> List<T>.watchedLast(item: (T) -> MediaItem): T =
     reduce { a, b -> if ((item(b).lastViewedAt ?: 0) > (item(a).lastViewedAt ?: 0)) b else a }
+
+/** Fork: [text] for comparing titles: lower case, letters and digits alone, a leading "the" dropped. */
+private fun titleKey(text: String): String =
+    text.lowercase().filter { it.isLetterOrDigit() || it == ' ' }.trim().removePrefix("the ").replace(" ", "")
+
+/**
+ * Fork: what a request for [query] plays among the search's [hits] (best first): the first movie or show whose title
+ * matches the words, else the first episode that does, else the first movie or show, else the first episode.
+ */
+internal fun bestQueryMatch(query: String, hits: List<MediaItem>): MediaItem? {
+    val playable = hits.filter { it.kind == MediaKind.MOVIE || it.kind == MediaKind.SHOW || it.kind == MediaKind.EPISODE }
+    val wanted = titleKey(query)
+    fun titled(item: MediaItem) = titleKey(item.title.orEmpty()) == wanted || titleKey(item.displayTitle) == wanted
+    fun whole(item: MediaItem) = item.kind != MediaKind.EPISODE
+    return playable.firstOrNull { whole(it) && titled(it) }
+        ?: playable.firstOrNull { titled(it) }
+        ?: playable.firstOrNull(::whole)
+        ?: playable.firstOrNull()
+}

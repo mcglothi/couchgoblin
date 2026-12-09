@@ -130,6 +130,8 @@ sealed interface DeepLink {
         }
 
         private fun parseTarget(param: (String) -> String?): PlayTarget? {
+            // Fork: a title in words (a voice request's): the best match on the profile's servers.
+            param("query")?.let { return PlayTarget.Query(it) }
             param("content_id")?.let { contentId ->
                 val (serverId, itemId) = ShelfContentId.parse(contentId) ?: return null
                 return PlayTarget.Item(serverId, itemId)
@@ -195,6 +197,14 @@ enum class PlayMode {
 /** What a [DeepLink.Play] names. */
 sealed interface PlayTarget {
     fun params(): List<Pair<String, String>>
+
+    /**
+     * Fork: a title in words ("the office", a voice request's), `plezy://play?query=<words>`: the best match across the
+     * profile's online servers, movies and shows before episodes.
+     */
+    data class Query(val text: String) : PlayTarget {
+        override fun params(): List<Pair<String, String>> = listOf("query" to text)
+    }
 
     /** One item on one server, of any backend. */
     data class Item(val serverId: ServerId, val itemId: String) : PlayTarget {

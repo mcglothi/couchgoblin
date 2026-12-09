@@ -112,6 +112,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="plezy" />
             </intent-filter>
+            <!-- Fork: "play <title> on Plezy" from the Assistant and the remote's voice search, played as
+                 plezy://play?query=<title>. -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
         <!-- The default icon's launcher entry. Its component name must never change: it has been the launcher's since the
              first release, so home-screen shortcuts, TV favourites and recent tasks point at it, and a device keeps each

@@ -1,5 +1,9 @@
 package com.edde746.plezy
 
+import com.edde746.plezy.links.PlayTarget
+import com.edde746.plezy.links.DeepLink
+import android.provider.MediaStore
+import android.app.SearchManager
 import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Intent
@@ -195,6 +199,14 @@ class PlezyActivity : ComponentActivity() {
      * ([com.edde746.plezy.app.RootSession.openUrl]), or to a dev session's app ([com.edde746.plezy.app.AppSession.links]).
      */
     private fun openLink(intent: Intent?) {
+        // Fork: a voice request ("play <title> on Plezy") plays its words' best match.
+        if (intent?.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
+            val words = intent.getStringExtra(SearchManager.QUERY)?.trim()?.takeIf { it.isNotEmpty() } ?: return
+            val url = DeepLink.Play(PlayTarget.Query(words)).toUrl()
+            val product = product
+            if (product != null) product.root.openUrl(url) else launch?.devApp?.links?.open(url)
+            return
+        }
         if (intent?.action != Intent.ACTION_VIEW) return
         val url = intent.dataString ?: return
         if (!url.startsWith("plezy:", ignoreCase = true)) return

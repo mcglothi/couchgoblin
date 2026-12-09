@@ -1,5 +1,6 @@
 package com.edde746.plezy.links
 
+import com.edde746.plezy.model.SearchHit
 import com.edde746.plezy.app.AppServers
 import com.edde746.plezy.catalog.CatalogSource
 import com.edde746.plezy.model.ServerId
@@ -114,6 +115,9 @@ class AppLinks internal constructor(private val scope: CoroutineScope) {
                                 },
                                 downloadedItem = { serverId: ServerId, itemId: String -> downloads.metadata(buildGlobalKey(serverId, itemId)) },
                                 resolvePlexHash = if (plex == null) null else { target -> plex.resolveItemIds(target.kind, target.ids)?.plex },
+                                searchTitles = { words ->
+                                    servers.aggregation.searchAcrossServers(words, limit = 20).hits.filterIsInstance<SearchHit.Media>().map { it.item }
+                                },
                             ),
                             serverWait = if (isOffline()) Duration.ZERO else PlayLinkResolver.SERVER_WAIT,
                         )
