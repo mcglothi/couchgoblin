@@ -110,10 +110,11 @@ private fun FocusInfoContent(item: MediaCardUi, onRead: () -> Unit) {
             RemoteImage(
                 logo,
                 contentDescription = item.title,
-                modifier = Modifier.widthIn(max = 480.dp).height(96.dp),
+                // A width of its own: a logo has none until it loads, and Fit would keep it at nothing.
+                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().height(96.dp),
                 contentScale = ContentScale.Fit,
                 alignment = Alignment.BottomStart,
-                error = { title() },
+                error = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomStart) { title() } },
                 logo = LogoRecolour.TITLE,
             )
         }
