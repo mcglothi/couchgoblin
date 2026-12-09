@@ -71,6 +71,9 @@ object AppSettings {
 
     /** Fork: the focused-item panel's share of Home's height, in percent ([homeFocusInfoSize]). */
     val FOCUS_INFO_SIZE_RANGE: IntRange = 25..65
+
+    /** Fork: the panel's logo or title size, in percent ([homeFocusInfoTitleSize]). */
+    val FOCUS_INFO_TITLE_SIZE_RANGE: IntRange = 50..200
     val AUTOMOTIVE_UI_SCALE_RANGE: ClosedFloatingPointRange<Double> = 1.0..2.0
     val SUBTITLE_BACKGROUND_RANGE = SettingRange(0, 100)
     const val AUTOMOTIVE_UI_SCALE_DEFAULT: Double = 1.35
@@ -157,6 +160,9 @@ object AppSettings {
 
     /** Fork: the focused item's background picture, sharp, behind the panel (2.x's hero) instead of the blurred backdrop. */
     val homeFocusInfoArtwork = bool("home_focus_info_artwork", true, R_E)
+
+    /** Fork: the size of the panel's logo or title, in percent. */
+    val homeFocusInfoTitleSize = int("home_focus_info_title_size", 100, R_E, FOCUS_INFO_TITLE_SIZE_RANGE)
 
     /** Fork: Home's row of shortcut chips (libraries, Watch Together, Refresh) under Continue Watching (upstream: shown). */
     val homeShortcuts = bool("home_shortcuts", true, R_E)
@@ -554,7 +560,7 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
             visualEffects, autoCheckUpdatesOnStartup, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeShortcuts, fullScreenDescriptions, sidebarLibraries, advancedSettings, sidebarPosition, textScaleSidebar,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, fullScreenDescriptions, sidebarLibraries, advancedSettings, sidebarPosition, textScaleSidebar,
             textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,
@@ -621,6 +627,7 @@ object AppSettings {
         "default_playback_speed" -> PLAYBACK_SPEED_RANGE
         "default_box_fit_mode" -> 0.0..2.0
         "default_video_zoom" -> VIDEO_ZOOM_RANGE
+        "home_focus_info_title_size" -> FOCUS_INFO_TITLE_SIZE_RANGE.first.toDouble()..FOCUS_INFO_TITLE_SIZE_RANGE.last.toDouble()
         "home_focus_info_size" -> FOCUS_INFO_SIZE_RANGE.first.toDouble()..FOCUS_INFO_SIZE_RANGE.last.toDouble()
         "text_scale_sidebar", "text_scale_descriptions", "text_scale_cards" -> TEXT_SCALE_RANGE.first.toDouble()..TEXT_SCALE_RANGE.last.toDouble()
         "library_density" -> LIBRARY_DENSITY_RANGE.first.toDouble()..LIBRARY_DENSITY_RANGE.last.toDouble()

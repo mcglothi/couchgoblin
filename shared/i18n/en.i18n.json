@@ -240,6 +240,7 @@
     "homeFocusInfoSize": "Details Panel Size",
     "homeFocusInfoSizeSmaller": "More rows",
     "homeFocusInfoSizeLarger": "More details",
+    "homeFocusInfoTitleSize": "Details Panel Title Size",
     "homeFocusInfoArtwork": "Details Panel Artwork",
     "homeFocusInfoArtworkDescription": "Show the focused item's background picture behind the details panel.",
     "fullScreenDescriptions": "Read Descriptions Full Screen",

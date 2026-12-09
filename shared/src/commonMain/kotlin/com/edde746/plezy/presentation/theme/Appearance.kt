@@ -51,6 +51,7 @@ data class AppearanceSettings(
     val homeFocusInfoArtwork: Boolean = true,
     val homeShortcuts: Boolean = true,
     val fullScreenDescriptions: Boolean = false,
+    val homeFocusInfoTitleSize: Int = 100,
 ) {
     companion object {
         private val SETTINGS = listOf(
@@ -61,7 +62,7 @@ data class AppearanceSettings(
             AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries,
             AppSettings.sidebarPosition, AppSettings.textScaleSidebar, AppSettings.textScaleDescriptions, AppSettings.textScaleCards,
             AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts,
-            AppSettings.fullScreenDescriptions,
+            AppSettings.fullScreenDescriptions, AppSettings.homeFocusInfoTitleSize,
         )
 
         /** The stored settings now and after every change. */
@@ -99,6 +100,7 @@ data class AppearanceSettings(
             homeFocusInfoArtwork = values[24] as Boolean,
             homeShortcuts = values[25] as Boolean,
             fullScreenDescriptions = values[26] as Boolean,
+            homeFocusInfoTitleSize = values[27] as Int,
         )
     }
 }
@@ -144,6 +146,8 @@ data class Appearance(
     val homeShortcuts: Boolean = true,
     /** Fork: More opens a detail page's description full screen. */
     val fullScreenDescriptions: Boolean = false,
+    /** Fork: the panel's logo or title size, as a factor (0.5 to 2). */
+    val homeFocusInfoTitleSize: Float = 1f,
 ) {
     val tv: Boolean get() = formFactor == FormFactor.TV
 
@@ -176,6 +180,7 @@ data class Appearance(
                 homeFocusInfoArtwork = settings.homeFocusInfoArtwork,
                 homeShortcuts = settings.homeShortcuts,
                 fullScreenDescriptions = settings.fullScreenDescriptions,
+                homeFocusInfoTitleSize = settings.homeFocusInfoTitleSize / 100f,
                 sidebarAtTop = settings.sidebarPosition == SidebarPosition.TOP,
                 textScales = TextScales(
                     sidebar = settings.textScaleSidebar / 100f,

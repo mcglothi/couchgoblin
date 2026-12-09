@@ -44,6 +44,7 @@ internal class AppearancePage(
                 AppSettings.showUnwatchedCount, AppSettings.liveTvDefaultFavorites,
                 AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries,
                 AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions,
+                AppSettings.homeFocusInfoTitleSize,
                 AppSettings.advancedSettings, AppSettings.sidebarPosition, AppSettings.textScaleSidebar,
                 AppSettings.textScaleDescriptions, AppSettings.textScaleCards,
             ),
@@ -157,6 +158,17 @@ internal class AppearancePage(
                 null
             },
             if (!facts.handheld && compose && value(AppSettings.homeFocusInfo)) {
+                val size = value(AppSettings.homeFocusInfoTitleSize)
+                val range = AppSettings.FOCUS_INFO_TITLE_SIZE_RANGE
+                rows.slider(
+                    HOME_FOCUS_INFO_TITLE_SIZE, T.settings.homeFocusInfoTitleSize, size.toDouble(), range.first.toDouble(), range.last.toDouble(),
+                    steps = (range.last - range.first) / 10 - 1, valueLabel = "$size%",
+                    startLabel = T.settings.textScaleSmaller, endLabel = T.settings.textScaleLarger, icon = SettingIcon.FONT,
+                ) { write(AppSettings.homeFocusInfoTitleSize, (kotlin.math.round(it / 10.0) * 10).toInt()) }
+            } else {
+                null
+            },
+            if (!facts.handheld && compose && value(AppSettings.homeFocusInfo)) {
                 rows.toggle(HOME_FOCUS_INFO_ARTWORK, AppSettings.homeFocusInfoArtwork, T.settings.homeFocusInfoArtwork, T.settings.homeFocusInfoArtworkDescription, SettingIcon.IMAGE)
             } else {
                 null
@@ -236,6 +248,7 @@ internal class AppearancePage(
         const val HOME_SHORTCUTS = "home_shortcuts"
         const val FULL_SCREEN_DESCRIPTIONS = "full_screen_descriptions"
         const val HOME_FOCUS_INFO_SIZE = "home_focus_info_size"
+        const val HOME_FOCUS_INFO_TITLE_SIZE = "home_focus_info_title_size"
         const val HOME_FOCUS_INFO_ARTWORK = "home_focus_info_artwork"
         const val SIDEBAR_POSITION = "sidebar_position"
         const val TEXT_SCALE_SIDEBAR = "text_scale_sidebar"

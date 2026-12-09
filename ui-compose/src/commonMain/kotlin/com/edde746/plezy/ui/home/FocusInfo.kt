@@ -1,5 +1,6 @@
 package com.edde746.plezy.ui.home
 
+import com.edde746.plezy.ui.theme.scaledBy
 import com.edde746.plezy.ui.probe.layoutProbe
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.offset
@@ -74,7 +75,9 @@ internal fun FocusInfo(card: () -> MediaCardUi?, modifier: Modifier = Modifier) 
             .fillMaxWidth()
             .padding(start = dimens.screenPadding, end = dimens.screenPadding, top = 20.dp, bottom = 4.dp)
             .testTag("home.focusInfo"),
-        contentAlignment = Alignment.BottomStart,
+        // Fork: anchored at the top, so the title stays put from item to item; a short description leaves the room
+        // under it to the artwork.
+        contentAlignment = Alignment.TopStart,
     ) {
         AnimatedContent(
             targetState = shown,
@@ -92,13 +95,14 @@ internal fun FocusInfo(card: () -> MediaCardUi?, modifier: Modifier = Modifier) 
 private fun FocusInfoContent(item: MediaCardUi, onRead: () -> Unit) {
     Column(
         Modifier.widthIn(max = 760.dp).fillMaxHeight(),
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        val titleSize = LocalAppearance.current.homeFocusInfoTitleSize
         val title = @Composable {
             Text(
                 item.title,
                 // Fork: the show's (or film's) name large, as its logo would stand.
-                style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold).scaledBy(titleSize),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -111,7 +115,7 @@ private fun FocusInfoContent(item: MediaCardUi, onRead: () -> Unit) {
                 logo,
                 contentDescription = item.title,
                 // A width of its own: a logo has none until it loads, and Fit would keep it at nothing.
-                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().height(96.dp),
+                modifier = Modifier.widthIn(max = 480.dp * titleSize).fillMaxWidth().height(96.dp * titleSize),
                 contentScale = ContentScale.Fit,
                 alignment = Alignment.BottomStart,
                 error = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomStart) { title() } },
