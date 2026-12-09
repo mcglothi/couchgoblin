@@ -1,5 +1,6 @@
 package com.edde746.plezy.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -113,6 +114,7 @@ fun TimedToast(text: String, probe: String, onShown: () -> Unit, modifier: Modif
     Surface(
         modifier.layoutProbe(probe).then(dismiss),
         shape = MaterialTheme.shapes.extraLarge,
+        border = BorderStroke(1.dp, PlezyColors.Hairline),
         color = if (isError) PlezyColors.Error else PlezyColors.SurfaceHighest,
         contentColor = if (isError) MaterialTheme.colorScheme.onError else PlezyColors.Text,
     ) {

@@ -1,6 +1,7 @@
 {
   "app": {
     "title": "CouchGoblin",
+    "mark": "CG",
     "name": "CouchGoblin",
     "checkForUpdates": "Check for Updates…",
     "launchFailed": "CouchGoblin couldn't start.",
@@ -2831,6 +2832,7 @@
     "setup": "Set up ${name} →",
     "inactive": "Inactive: ${reason}",
     "needSetup": "${count} need setup",
+    "adjustSlider": "Select to adjust. Left and right move between panels.",
     "seerrBlock": "connect Seerr",
     "exploreBlock": "turn on the Explore tab",
     "normalizationBlock": "turn off audio normalization",

@@ -22,6 +22,7 @@ internal class TaskSettingsPage(
     liveTv: Flow<Boolean>,
     trackers: Flow<Set<String>>,
     private val target: String? = null,
+    private val facts: StateFlow<SettingsFacts>? = null,
 ) : SettingsPageStore {
     private val scope = parent.childScope()
     private val outgoing = Channel<SettingsEvent>(Channel.BUFFERED)
@@ -30,16 +31,20 @@ internal class TaskSettingsPage(
     override val state = mutable.asStateFlow()
     private val filter = MutableStateFlow("" to false)
     override fun search(query: String, changed: Boolean) { filter.value = query to changed }
-    private val prerequisites = combine(seerr, liveTv, trackers) { a, b, c -> Triple(a, b, c) }
+    private val prerequisites = combine(seerr.distinctUntilChanged(), liveTv.distinctUntilChanged(), trackers.distinctUntilChanged()) { a, b, c -> Triple(a, b, c) }
     private val observed = AppSettings.all
-    private val values = combine(observed.map { settings.observe(it) }) { observed.map { it.key }.zip(it.toList()).toMap() }
-    private var owners = emptyMap<String, SettingsPageStore>()
+    private val extraSettings = listOf(AppSettings.advancedSettings, AppSettings.enableTraktWatchedSync) + TrackerService.entries.map { AppSettings.scrobble(it) }
+    private val extras = combine(extraSettings.map { settings.observe(it) }) { extraSettings.map { it.key }.zip(it.toList()).toMap() }
+    private val values = combine(sources.filterIsInstance<RowPageStore>().map { it.storedValues } + extras) { maps ->
+        maps.fold(emptyMap<String, Any?>()) { values, next -> values + next }
+    }.distinctUntilChanged()
+    private val owners = MutableStateFlow(emptyMap<String, SettingsPageStore>())
     init {
         sources.forEach { source -> scope.launch { source.events.collect { outgoing.send(it) } } }
         scope.launch {
             combine(combine(sources.map { it.state }) { it.toList() }, values, prerequisites, filter) { states, stored, connected, filter ->
                 val advanced = stored[AppSettings.advancedSettings.key] == true
-                owners = sources.flatMap { source -> source.state.value.groups.flatMap { it.rows }.map { it.id to source } }.toMap()
+                owners.value = sources.zip(states).flatMap { (source, state) -> state.groups.flatMap { it.rows }.map { it.id to source } }.toMap()
                 val integrations: List<SettingRow> = listOf(
                     SettingLinkRow("seerr_account", "Seerr", T.settingsSections.seerrAccountDescription, SettingIcon.EXPLORE),
                     SettingToggleRow(AppSettings.enableTraktWatchedSync.key, T.trakt.watchedSync, T.trakt.watchedSyncDescription, stored[AppSettings.enableTraktWatchedSync.key] == true),
@@ -58,21 +63,21 @@ internal class TaskSettingsPage(
                         } else null
                     val blocked = prerequisite?.let { blocker ->
                         if (row.id == "display_switch_delay") {
-                            val match = listOf("match_content_frame_rate", "match_refresh_rate", "match_dynamic_range").firstOrNull { it in owners }
+                            val match = listOf("match_content_frame_rate", "match_refresh_rate", "match_dynamic_range").firstOrNull { it in owners.value }
                             match?.let { Triple(blocker.first, "video#$it", blocker.third) }
                         } else blocker
                     }
                     row.id to SettingInspector(settingArea(row.id, task), description = settingDescription(row.id),
                         profile = row.id in setOf("services", "add_connection", "profiles", "account_preferences", "logout", "manage_libraries", "seerr_account"),
                         modified = if (row.id == "theme") listOf(AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Accent).any { stored[it.key] != it.default }
-                            else setting != null && stored[key] != setting.default,
+                            else setting != null && settingModified(row.id, stored[key], setting.default, facts?.value),
                         advanced = advancedSetting(row.id), reason = blocked?.first,
                         dependency = blocked?.second, dependencyTitle = blocked?.third)
                 } }.toMap()
                 val searching = section == "search"
                 val entries = if (searching) grouped.values.flatten() else grouped[section].orEmpty()
                 val groups = if (section == null) listOf(SettingsGroup("sections", null, (listOf("search" to T.settingsSections.search) + taskSections()).map { (id, title) ->
-                    SettingLinkRow("section/$id", title, grouped[id].orEmpty().count { info[it.first.id]?.reason != null }.takeIf { it > 0 }?.let { T.settingsSections.needSetup(it.toString()) }, SettingIcon.TUNE)
+                    SettingLinkRow("section/$id", title, grouped[id].orEmpty().count { (row, _) -> (advanced || !advancedSetting(row.id)) && info[row.id]?.reason != null && (row !is SettingToggleRow || row.checked) }.takeIf { it > 0 }?.let { T.settingsSections.needSetup(it.toString()) }, SettingIcon.TUNE)
                 })) else entries.groupBy { it.second }.map { (id, entries) ->
                     SettingsGroup(id, states.flatMap { it.groups }.firstOrNull { it.id == id }?.header, entries.map { it.first }.filter { row ->
                         (advanced || !advancedSetting(row.id) || searching || row.id == target) &&
@@ -81,7 +86,8 @@ internal class TaskSettingsPage(
                     }, footer = states.flatMap { it.groups }.firstOrNull { it.id == id }?.footer)
                 }.filter { it.rows.isNotEmpty() }
                 SettingsPageUiState(if (searching) T.settingsSections.search else taskSections().firstOrNull { it.first == section }?.second ?: T.settings.title, groups,
-                    loading = states.any { it.loading }, inspector = info)
+                    loading = states.any { it.loading }, inspector = info,
+                    empty = if (section != null && groups.isEmpty() && !states.any { it.loading }) SettingsEmptyState(T.messages.noResultsFound, null, SettingIcon.TUNE) else null)
             }.collect { mutable.value = it }
         }
     }
@@ -98,13 +104,17 @@ internal class TaskSettingsPage(
         }
     }
 
-    private fun owner(id: String) = checkNotNull(owners[id]) { "No settings handler for $id" }
+    private fun owner(id: String) = checkNotNull(owners.value[id]) { "No settings handler for $id" }
     override fun activate(id: String) {
         if (id.startsWith("reset/")) {
             val row = id.removePrefix("reset/")
             write {
                 if (row == "theme") listOf(AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Accent).forEach { settings.reset(it) }
-                else observed.firstOrNull { it.key == settingKey(row) }?.let { settings.reset(it) }
+                else {
+                    val scoped = listOf(AppSettings.playbackSpeedScope, AppSettings.shaderPresetScope, AppSettings.boxFitScope, AppSettings.videoZoomScope, AppSettings.syncOffsetScope).firstOrNull { it.key == row }
+                    if (scoped != null) com.edde746.plezy.settings.ScopedPlayerPrefs.setScope(settings, scoped, scoped.default)
+                    else observed.firstOrNull { it.key == settingKey(row) }?.let { settings.reset(it) }
+                }
             }
         } else if (id == "seerr_account") outgoing.trySend(SettingsEvent.OpenExternal(ExternalTarget.SERVICES))
         else if (id.startsWith("section/")) outgoing.trySend(SettingsEvent.Open(SettingsPageId.GENERAL, id)) else owner(id).activate(id)
@@ -168,6 +178,9 @@ fun advancedSetting(id: String): Boolean = id in setOf(
 
 /** Fork: Row aliases retain their historic focus IDs while looking up the actual stored default. */
 fun settingKey(id: String): String = when (id) {
+    "language" -> "app_locale"
+    "cast_allow" -> "allow_casting"
+    "watch_together_relay" -> "watch_party_relay_url"
     "hardware_decoding" -> "enable_hardware_decoding"
     "debug_logging" -> "enable_debug_logging"
     "theme" -> "theme_mode"
@@ -210,9 +223,11 @@ internal fun settingsMatches(row: SettingRow, query: String): Boolean {
     val description = when (row) {
         is SettingToggleRow -> row.subtitle
         is SettingValueRow -> row.subtitle
+        is SettingLinkRow -> row.caption
+        is SettingChoiceRow -> row.caption
         else -> null
     }
-    val haystack = "${row.title} ${row.id.replace('_', ' ')} ${description.orEmpty()} $aliases".lowercase()
+    val haystack = "${row.title} ${row.id.replace('_', ' ')} ${description.orEmpty()} ${settingDescription(row.id).orEmpty()} $aliases".lowercase()
     return query.lowercase().split(' ').filter { it.isNotBlank() }.all { it in haystack }
 }
 
@@ -243,4 +258,16 @@ private fun settingDescription(id: String): String? = when (id) {
     "display_switch_delay" -> T.settingsSections.displayDelayDescription
     "downmix_center_boost" -> T.settingsSections.centerBoostDescription
     else -> null
+}
+
+/** Fork: Nullable settings compare their resolved device defaults, including explicitly saved TV defaults. */
+internal fun settingModified(id: String, stored: Any?, default: Any?, facts: SettingsFacts?): Boolean {
+    if (facts == null) return stored != default
+    return when (id) {
+        "audio_passthrough" -> AppSettings.audioPassthroughOn(stored as Boolean?, facts.tv) != AppSettings.audioPassthroughOn(null, facts.tv)
+        "video_player_navigation" -> AppSettings.videoPlayerNavigationOn(stored as Boolean?, facts.tv) != AppSettings.videoPlayerNavigationOn(null, facts.tv)
+        "auto_pip" -> AppSettings.autoPipOn(stored as Boolean?, facts.supportsPip, facts.macos) != AppSettings.autoPipOn(null, facts.supportsPip, facts.macos)
+        "grid_spacing" -> (stored ?: AppSettings.defaultGridSpacing(facts.tv)) != AppSettings.defaultGridSpacing(facts.tv)
+        else -> stored != default
+    }
 }

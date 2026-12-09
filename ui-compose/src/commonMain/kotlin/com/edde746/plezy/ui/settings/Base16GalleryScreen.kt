@@ -110,7 +110,8 @@ internal fun Base16GalleryScreen(app: AppSession, onBuiltIn: () -> Unit) {
             }
         }
     }
-    if (editing) ModalOverlay(draft.name, { editing = false }) {
+    val cancelEdit = { preview.texture = null; preview.glow = null; preview.accent = savedAccent.takeIf { selected == draft.id }?.removePrefix("base0")?.toIntOrNull(16)?.let { draft.palette[it] }; editing = false }
+    if (editing) ModalOverlay(draft.name, cancelEdit) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(draft.name, style = MaterialTheme.typography.titleMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -130,7 +131,7 @@ internal fun Base16GalleryScreen(app: AppSession, onBuiltIn: () -> Unit) {
                 PlezyChip(T.themeGallery.glow, selected = preview.glow ?: glow, onClick = { preview.glow = !(preview.glow ?: glow) })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlezyButton(T.themeGallery.back, { editing = false }, style = ButtonStyle.TEXT)
+                PlezyButton(T.themeGallery.back, cancelEdit, style = ButtonStyle.TEXT)
                 Spacer(Modifier.weight(1f))
                 PlezyButton(T.themeGallery.add, { scope.launch { settings.update(AppSettings.base16Installed) { (it + draft).distinctBy { s -> s.id } } } }, style = ButtonStyle.TEXT)
                 PlezyButton(T.themeGallery.use, {

@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.Dp
 import com.edde746.plezy.model.FormFactor
 import com.edde746.plezy.presentation.navigation.TopLevelDestination
 import com.edde746.plezy.ui.adaptive.AdaptiveLayout
+import com.edde746.plezy.ui.theme.PlezyColorSet
+import com.edde746.plezy.presentation.theme.Palette
 import com.edde746.plezy.ui.theme.PlezyColors
 import com.edde746.plezy.ui.theme.PlezyTheme
 import kotlin.math.roundToInt
@@ -33,16 +35,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * A screen's backdrop runs under the TV's clear collapsed rail to the window's edge; a row laid out from the screen's
+ * Fork: A screen's backdrop runs behind the TV's rounded panel rail to the window's edge; a row laid out from the screen's
  * place starts beside the rail.
  */
 @OptIn(ExperimentalTestApi::class)
 class NavigationBackdropTest {
-    /** A white backdrop: white under the TV column (72 dp) to the window's edge, and beside it. */
+    /** Fork: The panel covers a white backdrop under the TV column; white remains beside it. */
     @Test
     fun aBackdropRunsUnderTheCollapsedTvRail() = runComposeUiTest {
         val pixels = frame(FormFactor.TV) { NavigationBackdrop(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize().background(Color.White)) } }
-        assertEquals(1f, pixels.at(24, 560).red, 0.01f, "the backdrop doesn't reach under the rail: ${pixels.at(24, 560)}")
+        assertEquals(PlezyColorSet(Palette.OLED).surface.red, pixels.at(24, 560).red, 0.01f, "the rounded panel should cover the backdrop under the rail: ${pixels.at(24, 560)}")
         assertEquals(1f, pixels.at(990, 300).red, 0.01f, "the backdrop beside the rail is ${pixels.at(990, 300)}")
     }
 
@@ -50,7 +52,7 @@ class NavigationBackdropTest {
     @Test
     fun aTvRowStartsAtTheRailsEdge() = runComposeUiTest {
         val pixels = frame(FormFactor.TV) { Box(Modifier.fillMaxSize().clipToNavigation().background(Color.White)) }
-        assertEquals(0f, pixels.at(70, 560).red, 0.01f, "the row draws under the column: ${pixels.at(70, 560)}")
+        assertEquals(PlezyColorSet(Palette.OLED).surface.red, pixels.at(70, 560).red, 0.01f, "the panel should cover the row under the column: ${pixels.at(70, 560)}")
         assertEquals(1f, pixels.at(74, 560).red, 0.01f, "the row doesn't start at the column's edge: ${pixels.at(74, 560)}")
     }
 
@@ -62,7 +64,7 @@ class NavigationBackdropTest {
                 Box(Modifier.fillMaxSize().clipToNavigation().drawBehind { drawRect(Color.White, topLeft = Offset(-60.dp.toPx(), 0f), size = Size(size.width + 60.dp.toPx(), size.height)) })
             }
         }
-        assertEquals(0f, pixels.at(70, 560).red, 0.01f, "the row draws under the column: ${pixels.at(70, 560)}")
+        assertEquals(PlezyColorSet(Palette.OLED).surface.red, pixels.at(70, 560).red, 0.01f, "the panel should cover the row under the column: ${pixels.at(70, 560)}")
         assertEquals(1f, pixels.at(76, 560).red, 0.01f, "the row's growth past the column's edge is cut: ${pixels.at(76, 560)}")
     }
 

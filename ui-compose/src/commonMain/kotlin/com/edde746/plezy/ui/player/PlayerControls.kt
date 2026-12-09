@@ -1,6 +1,7 @@
 package com.edde746.plezy.ui.player
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -493,9 +495,12 @@ internal fun PlayerBottomBar(
         modifier
             .fillMaxWidth()
             .then(parts.bar(::report))
+            // Fork: One floating control island, with no blur or per-control shadows on Shield.
             .padding(start = metrics.edge - metrics.inset, end = metrics.edge - metrics.inset, top = metrics.vertical * 3)
             // Below the bar's top margin: the timeline row, the buttons and the bottom margin.
             .onSizeChanged { onControlsHeight(it.height) }
+            .background(PlezyColors.Surface, RoundedCornerShape(28.dp))
+            .border(1.dp, PlezyColors.Hairline, RoundedCornerShape(28.dp))
             .padding(bottom = metrics.vertical),
     ) {
         if (handheld && state.hasStripContent) {
@@ -1278,6 +1283,7 @@ private fun ScrubBar(
     onFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val seekAccent = LocalPlayerAccent.current
     val interaction = remember { MutableInteractionSource() }
     val seekableNow by rememberUpdatedState(seekable)
     val hovered by interaction.collectIsHoveredAsState()
@@ -1385,7 +1391,7 @@ private fun ScrubBar(
             val radius = CornerRadius(size.height / 2)
             drawRoundRect(PlezyColors.ProgressTrack, cornerRadius = radius)
             drawRoundRect(PlezyColors.ProgressTrack, size = Size(size.width * timeline.buffered.coerceIn(0f, 1f), size.height), cornerRadius = radius)
-            drawRoundRect(PlezyColors.OnVideo, size = Size(size.width * played(), size.height), cornerRadius = radius)
+            drawRoundRect(seekAccent, size = Size(size.width * played(), size.height), cornerRadius = radius)
             // Chapter starts as gaps in the bar.
             val gap = 2.dp.toPx()
             for (mark in chapters) {

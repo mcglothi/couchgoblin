@@ -15,6 +15,58 @@ import kotlin.test.assertTrue
 /** Fork: Task navigation, inactive saved preferences, discovery and reset share the original settings stores. */
 class TaskSettingsPageTest {
     @Test
+    fun resettingZoomScopeKeepsTheGlobalFallback(): Unit = runTest {
+        val fixture = settingsFixture()
+        val settings = fixture.data.deviceSettings
+        settings.set(AppSettings.advancedSettings, true)
+        val page = fixture.page(SettingsPageId.GENERAL, "section/playback")
+        runCurrent()
+        page.store.choose("video_zoom_scope", com.edde746.plezy.settings.PlayerSettingScope.TITLE.name)
+        runCurrent()
+        settings.set(AppSettings.defaultVideoZoom, 1.5)
+        page.store.activate("reset/video_zoom_scope")
+        runCurrent()
+        fixture.checkFailures()
+        assertEquals(AppSettings.videoZoomScope.default, settings.value(AppSettings.videoZoomScope))
+        assertEquals(1.5, settings.value(AppSettings.defaultVideoZoom))
+    }
+
+    @Test
+    fun aliasesResolveToStoredKeys() {
+        assertEquals("app_locale", settingKey("language"))
+        assertEquals(AppSettings.allowCasting.key, settingKey("cast_allow"))
+        assertEquals(AppSettings.watchPartyRelayUrl.key, settingKey("watch_together_relay"))
+    }
+
+    @Test
+    fun explicitTvDefaultsAreNotModified(): Unit = runTest {
+        val fixture = settingsFixture(SettingsPlatform(os = "Android", isTv = true, formFactor = FormFactor.TV))
+        fixture.data.deviceSettings.set(AppSettings.audioPassthrough, true)
+        fixture.data.deviceSettings.set(AppSettings.videoPlayerNavigationEnabled, true)
+        fixture.data.deviceSettings.set(AppSettings.gridSpacing, AppSettings.defaultGridSpacing(true))
+        val audio = fixture.page(SettingsPageId.GENERAL, "section/audio")
+        val appearance = fixture.page(SettingsPageId.GENERAL, "section/appearance")
+        runCurrent()
+        fixture.checkFailures()
+        assertFalse(audio.state.inspector.getValue("audio_passthrough").modified)
+        assertFalse(appearance.state.inspector.getValue("grid_spacing").modified)
+        assertFalse(settingModified("video_player_navigation", true, null, fixture.stores.facts))
+    }
+
+    @Test
+    fun appleHubKeepsLegacyAdvancedNavigation(): Unit = runTest {
+        for (os in listOf("ios", "macos", "tvos")) {
+            val fixture = settingsFixture(SettingsPlatform(os = os))
+            val hub = fixture.page(SettingsPageId.HUB)
+            runCurrent()
+            fixture.checkFailures()
+            assertTrue(hub.has("debug_logging"))
+            assertTrue(hub.has("appearance"))
+            assertFalse(hub.has("section/search"))
+        }
+    }
+
+    @Test
     fun taskHubIncludesAppearanceAndAllTenSections(): Unit = runTest {
         val fixture = settingsFixture()
         val page = fixture.page(SettingsPageId.HUB)

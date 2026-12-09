@@ -176,15 +176,15 @@ internal fun TitleArt(hero: DetailHeroUi, centred: Boolean, box: DpSize, titleMo
 internal fun MetaLine(hero: DetailHeroUi, centred: Boolean, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
     val parts = hero.metadata + listOfNotNull(hero.edition) + hero.qualityLabels + hero.genres.take(MAX_GENRES)
     if (parts.isEmpty()) return
-    Text(
-        parts.joinToString(META_SEPARATOR),
+    // Fork: Metadata remains readable as wrapping pills; stream quality gets the accent treatment.
+    androidx.compose.foundation.layout.FlowRow(
         modifier.layoutProbe("detail.infoLine"),
-        style = MaterialTheme.typography.bodyLarge,
-        color = PlezyColors.TextMuted,
-        textAlign = if (centred) TextAlign.Center else TextAlign.Start,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, if (centred) Alignment.CenterHorizontally else Alignment.Start),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         maxLines = maxLines,
-        overflow = TextOverflow.Ellipsis,
-    )
+    ) {
+        parts.forEach { part -> com.edde746.plezy.ui.components.Badge(part, emphasised = part in hero.qualityLabels) }
+    }
 }
 
 private const val META_SEPARATOR = " · "

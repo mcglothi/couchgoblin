@@ -119,7 +119,7 @@ internal fun SettingsList(modifier: Modifier = Modifier, state: LazyListState = 
     LazyColumn(
         modifier.contentColumn().fillMaxSize().layoutProbe("settings.list", reportsFocus = false),
         state = state,
-        contentPadding = PaddingValues(start = if (compact) 12.dp else dimens.screenPadding, end = if (compact) 12.dp else dimens.screenPadding, top = dimens.focusReach, bottom = dimens.sectionSpacing),
+        contentPadding = PaddingValues(start = dimens.screenPadding, end = if (compact) 12.dp else dimens.screenPadding, top = dimens.focusReach, bottom = dimens.sectionSpacing),
         verticalArrangement = Arrangement.spacedBy(GroupGap),
         content = content,
     )

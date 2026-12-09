@@ -10,6 +10,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -778,7 +780,7 @@ internal val NavigationLabelMin = 10.sp
  * The TV column (Android TV's navigation drawer pattern): 72 dp of icons, the destinations (and [extra] after the
  * first) centred in the height and [footer] (the avatar) at the bottom. Moving focus into it widens it over the screen
  * to show the labels; focus comes back to the destination it left from, else goes to the [selected] one
- * ([focusEntry]). Collapsed it has no background; open, it has the background and dims the screen beside it, which
+ * ([focusEntry]). Fork: Collapsed it retains its rounded panel; open, it dims the screen beside it, which
  * doesn't move. [nav] holds its focus: the entry on the [selected] destination, else the first.
  */
 @Composable
@@ -794,9 +796,8 @@ private fun TvSideNavigation(
     var open by remember { mutableStateOf(false) }
     // Read while measuring: the widening re-lays the column out on each frame without composing it again.
     val width = animateDpAsState(if (open) TvExpandedWidth else TvCollapsedWidth, tween(effectMillis(180)), label = "tvNav")
-    // Read while drawing: the fade redraws the column without composing it again.
-    val opacity = animateFloatAsState(if (open) 1f else 0f, tween(effectMillis(180)), label = "tvNavBackground")
-    val background = PlezyColors.Background
+    // Fork: The rounded panel stays visible while its labels expand.
+    val background = PlezyColors.Surface
     // In a texture of its own (the avatar's focus growth stays inside its padding): Android redraws the whole window on
     // each frame the screen beside it scrolls, and the column is then one cached draw.
     Row(Modifier.fillMaxHeight().zIndex(1f).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
@@ -808,7 +809,9 @@ private fun TvSideNavigation(
                     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                 }
                 .fillMaxHeight()
-                .drawBehind { drawRect(background, alpha = opacity.value) }
+                .padding(vertical = 8.dp)
+                .background(background, RoundedCornerShape(20.dp))
+                .border(1.dp, PlezyColors.Hairline, RoundedCornerShape(20.dp))
                 .padding(horizontal = 12.dp, vertical = TvSafeVertical)
                 .onFocusChanged {
                     open = it.hasFocus
@@ -817,7 +820,15 @@ private fun TvSideNavigation(
                 .focusEntry(nav.entry.takeIf { selected != null })
                 .backToScreen(nav),
         ) {
-            Spacer(Modifier.height(if (footer != null) FooterHeight else 0.dp))
+            // Fork: A compact brand mark keeps its place as the remote expands the rail.
+            Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(28.dp).background(PlezyColors.Primary, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                        Text(T.app.mark, color = PlezyColors.OnPrimary, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                if (open) Text(T.app.title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            }
             // Fork: with the libraries listed the column can outgrow the screen, so it scrolls (focus brings rows into
             // view) and starts at the top instead of centring.
             val listed = libraries.isNotEmpty()
@@ -841,6 +852,7 @@ private fun TvSideNavigation(
                         nav.itemModifier(destination, entered),
                     ) { onSelect(destination) }
                     if (destination == TopLevelDestination.LIBRARIES) {
+                        if (open && libraries.isNotEmpty()) Text(T.settings.sidebarLibraryPins, Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.labelSmall, color = PlezyColors.TextMuted)
                         for (library in libraries) {
                             TvItem(
                                 library.label,
@@ -857,7 +869,9 @@ private fun TvSideNavigation(
                 }
             }
             }
-            footer?.invoke(open, false)
+            Box(Modifier.fillMaxWidth().background(PlezyColors.SurfaceHigh, RoundedCornerShape(14.dp)).border(1.dp, PlezyColors.Hairline, RoundedCornerShape(14.dp))) {
+                footer?.invoke(open, false)
+            }
         }
         // The screen under the open column dims towards it, eased so the dim shows no edge.
         AnimatedVisibility(open, enter = fadeIn(tween(effectMillis(180))), exit = fadeOut(tween(effectMillis(180)))) {
@@ -914,7 +928,7 @@ private fun TvItem(
         onClick = onClick,
         // Collapsed, the column shows no label: the destination's name is its description.
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).layoutProbe(probe).then(if (open) Modifier else Modifier.semantics { contentDescription = label }),
-        shape = CircleShape,
+        shape = RoundedCornerShape(14.dp),
         color = if (selected) PlezyColors.SurfaceHigh else Color.Transparent,
         contentColor = if (selected) PlezyColors.Text else PlezyColors.TextMuted,
         role = Role.Tab,
@@ -924,7 +938,10 @@ private fun TvItem(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The icon keeps its place (the middle of the collapsed column) as the column widens.
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { icon(LocalContentColor.current) }
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                if (selected) Box(Modifier.align(Alignment.CenterStart).width(3.dp).height(24.dp).background(PlezyColors.Primary, RoundedCornerShape(2.dp)))
+                icon(LocalContentColor.current)
+            }
             if (open) {
                 Column(Modifier.padding(start = 8.dp, end = 16.dp)) {
                     Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Clip)

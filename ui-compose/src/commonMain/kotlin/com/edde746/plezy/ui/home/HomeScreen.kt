@@ -282,7 +282,7 @@ internal fun HomeContent(
                     state = list,
                     modifier = Modifier.fillMaxSize().then(navigation.modifier).layoutProbe("home.list", reportsFocus = false),
                     contentPadding = PaddingValues(top = (if (dimens.focusGrows) 24.dp else 12.dp) + statusBarOverlap, bottom = maxOf(dimens.sectionSpacing, if (dimens.focusGrows) TvSafeVertical else 0.dp)),
-                    verticalArrangement = Arrangement.spacedBy(dimens.shelfSpacing),
+                    verticalArrangement = Arrangement.spacedBy(dimens.shelfSpacing + 8.dp),
                 ) {
                     when {
                         continueWatching != null -> item(key = CONTINUE_WATCHING, contentType = SHELF) { shelf(continueWatching, 0) }

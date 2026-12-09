@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.Orientation
@@ -567,7 +568,8 @@ private fun OverlayCard(
                 .focusRequester(cardFocus)
                 .focusProperties { onExit = { if (!focus.closed) cancelFocusChange() } }
                 .focusGroup()
-                .background(PlezyColors.Surface, if (docked) RectangleShape else MaterialTheme.shapes.extraLarge)
+                .background(PlezyColors.Surface, MaterialTheme.shapes.extraLarge)
+                .border(1.dp, PlezyColors.Hairline, MaterialTheme.shapes.extraLarge)
                 .then(fit.modifier(padding)),
             verticalArrangement = fit.arrangement,
         ) {
@@ -1071,6 +1073,7 @@ private fun BottomSheetBody(
             )
             // On TV a card clear of the bottom edge, rounded all round.
             .background(PlezyColors.Surface, if (tv) CardShape else SheetShape)
+            .border(1.dp, PlezyColors.Hairline, if (tv) CardShape else SheetShape)
             .padding(start = padding, end = padding, bottom = below + if (tv) 24.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

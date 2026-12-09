@@ -175,7 +175,9 @@ internal fun SearchField(
                 shape = CircleShape,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = PlezyColors.Primary,
-                    unfocusedBorderColor = PlezyColors.TextFaint,
+                    unfocusedBorderColor = PlezyColors.Hairline,
+                    focusedContainerColor = PlezyColors.SurfaceHigh,
+                    unfocusedContainerColor = PlezyColors.Surface,
                     cursorColor = PlezyColors.Primary,
                 ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

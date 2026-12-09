@@ -22,6 +22,7 @@ import com.edde746.plezy.presentation.settings.SettingsPageId
 import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.settings.ThemeMode
 import com.edde746.plezy.strings.T
+import com.edde746.plezy.ui.navigation.NavigationScaffold
 import com.edde746.plezy.ui.TestDesktop
 import com.edde746.plezy.ui.TestMain
 import com.edde746.plezy.ui.app.*
@@ -41,6 +42,23 @@ class TaskSettingsTvTest {
     }
 
     @Test
+    fun sliderArrowsNavigateAndSelectOpensAdjustment(): Unit = television { app, _ ->
+        open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/appearance#library_density"))
+        waitUntil(timeoutMillis = 20_000) { onAllNodes(hasText(T.settings.libraryDensity) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        val row = onNode(hasText(T.settings.libraryDensity) and hasClickAction())
+        row.requestFocus()
+        val before = runBlocking(TestMain.dispatcher) { app.graph.data.deviceSettings.value(AppSettings.libraryDensity) }
+        onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        row.assertIsNotFocused()
+        assertEquals(before, runBlocking(TestMain.dispatcher) { app.graph.data.deviceSettings.value(AppSettings.libraryDensity) })
+        row.requestFocus()
+        select()
+        onNode(hasText(T.common.close) and hasClickAction()).assertExists()
+        onNode(hasText(T.common.close) and hasClickAction()).performClick()
+        row.assertIsFocused()
+    }
+
+    @Test
     fun dependencySetupReturnsToTheFocusedRow(): Unit = television { app, _ ->
         open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/requests#search_seerr"))
         waitUntil(timeoutMillis = 20_000) { onAllNodes(hasText(T.settings.searchSeerr, substring = true) and isFocusable()).fetchSemanticsNodes().isNotEmpty() }
@@ -49,7 +67,7 @@ class TaskSettingsTvTest {
         waitForIdle()
         onNode(hasText(T.settingsSections.setup("Seerr")) and hasClickAction()).assertExists()
         onNode(hasText(T.settingsSections.scopeDevice)).assertExists()
-        ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File("/private/tmp/m3-settings-tv.png"))
+        ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", Files.createTempFile("couchgoblin-settings-tv-", ".png").toFile())
         onNode(hasText(T.settingsSections.setup("Seerr")) and hasClickAction()).performClick()
         waitUntil { app.navigator.backStack.value.last() == Route.SeerrConnect }
         runBlocking(TestMain.dispatcher) { app.navigator.back() }
@@ -101,8 +119,10 @@ class TaskSettingsTvTest {
                     val stack by app.navigator.backStack.collectAsState()
                     val route = stack.last()
                     val holder = rememberSaveableStateHolder()
-                    holder.SaveableStateProvider(route.toString()) {
-                        if (route == Route.Settings || route is Route.SettingsPage) SettingsScreen(app, route) else Box(Modifier.size(960.dp, 540.dp))
+                    NavigationScaffold(TopLevelDestination.entries, TopLevelDestination.SETTINGS, {}, showNavigation = true) {
+                        holder.SaveableStateProvider(route.toString()) {
+                            if (route == Route.Settings || route is Route.SettingsPage) SettingsScreen(app, route) else Box(Modifier.size(960.dp, 540.dp))
+                        }
                     }
                 }
             }

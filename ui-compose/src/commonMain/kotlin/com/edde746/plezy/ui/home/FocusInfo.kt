@@ -134,7 +134,7 @@ private fun FocusInfoContent(item: MediaCardUi, onRead: () -> Unit) {
             )
         }
         item.metadata?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = PlezyColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            com.edde746.plezy.ui.components.Badge(it)
         }
         item.summary?.let {
             // As many lines as the panel has room for, cut short with an ellipsis; it takes focus (Up from the rows),

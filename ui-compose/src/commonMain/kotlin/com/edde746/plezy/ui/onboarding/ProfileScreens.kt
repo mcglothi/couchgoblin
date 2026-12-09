@@ -1,5 +1,6 @@
 package com.edde746.plezy.ui.onboarding
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
@@ -356,6 +357,8 @@ private fun Tile(
                 onLongClick = onLongClick,
                 onClick = onClick,
             )
+            .background(PlezyColors.Surface, RoundedCornerShape(20.dp))
+            .border(1.dp, PlezyColors.Hairline, RoundedCornerShape(20.dp))
             .padding(12.dp)
             .width(size + 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

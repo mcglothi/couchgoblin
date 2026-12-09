@@ -116,6 +116,7 @@ import com.edde746.plezy.ui.focus.focusHome
 import com.edde746.plezy.ui.focus.ownsArrows
 import com.edde746.plezy.ui.probe.layoutProbe
 import com.edde746.plezy.ui.probe.perfMark
+import com.edde746.plezy.ui.theme.PlezyColors
 import com.edde746.plezy.ui.theme.OnVideoTheme
 import com.edde746.plezy.ui.watch.MismatchPrompt
 import com.edde746.plezy.ui.watch.PlayBlockedCard
@@ -314,8 +315,10 @@ fun PlayerScreen(
         // In picture-in-picture: the video alone (the window's own actions play, pause and seek).
         if (!pictureInPicture) {
             // Everything over the video draws in its white (OnVideoTheme), the controls named or not.
+            val seekAccent = PlezyColors.Primary
             OnVideoTheme {
                 CompositionLocalProvider(
+                    LocalPlayerAccent provides seekAccent,
                     LocalPictureInPictureHost provides pictureInPictureHost,
                     LocalPictureInPictureFailed provides onPictureInPictureFailed,
                     LocalMovedBarButtons provides movedBarButtons,
@@ -1034,3 +1037,6 @@ private fun Modifier.stripSwipe(onCommand: (PlayerCommand) -> Unit): Modifier = 
         progress = ContentStripSwipe.drag(progress, amount.toDp().value)
     }
 }
+
+/** Fork: Only the seek fill inherits the app accent; all OSD text and focus keep the video palette. */
+internal val LocalPlayerAccent = androidx.compose.runtime.staticCompositionLocalOf { PlezyColors.OnVideo }

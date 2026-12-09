@@ -40,6 +40,8 @@ internal abstract class RowPageStore(
 
     /** The stored values by key; null until read. */
     private var values: Map<String, Any?>? = null
+    /** Fork: Task settings reuse these observations rather than subscribing to every application preference. */
+    internal val storedValues = MutableStateFlow<Map<String, Any?>>(emptyMap())
     private var handlers = Handlers()
 
     /** What a [SettingsEvent.Confirm] does once confirmed, by its id. */
@@ -64,6 +66,7 @@ internal abstract class RowPageStore(
         scope.launch {
             combine(read.map { settings.observe(it) }) { it.toList() }.collect { current ->
                 values = read.map { it.key }.zip(current).toMap()
+                storedValues.value = checkNotNull(values)
                 publish()
             }
         }

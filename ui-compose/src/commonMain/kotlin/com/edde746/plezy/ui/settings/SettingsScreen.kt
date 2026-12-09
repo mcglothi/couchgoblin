@@ -7,12 +7,15 @@ import com.edde746.plezy.ui.focus.rememberKeyboardOnSelect
 import com.edde746.plezy.ui.focus.remoteLeavesField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.rememberCoroutineScope
 import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.presentation.settings.SettingValueRow
 import com.edde746.plezy.presentation.settings.SettingInspector
 import com.edde746.plezy.ui.components.PlezyChip
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -95,6 +98,7 @@ import com.edde746.plezy.ui.components.GroupRow
 import com.edde746.plezy.ui.components.LoadingState
 import com.edde746.plezy.ui.components.ModalOverlay
 import com.edde746.plezy.ui.components.OverlayActions
+import com.edde746.plezy.ui.components.PlezySurface
 import com.edde746.plezy.ui.components.PlezyButton
 import com.edde746.plezy.ui.components.IconButtonStyle
 import com.edde746.plezy.ui.components.PlezyIconButton
@@ -281,8 +285,7 @@ private const val HubGeneral = "section/appearance"
 /** General beside the hub before a section is opened: its own store, released when the pane goes. */
 @Composable
 private fun DefaultPane(app: AppSession) {
-    val store = remember(app) { app.settings.page(SettingsPageId.GENERAL, "section/appearance") }
-    DisposableEffect(store) { onDispose { store.release() } }
+    val store = retainedStore(app, Route.Settings, "settings.default", { app.settings.page(SettingsPageId.GENERAL, "section/appearance") }, SettingsPageStore::release) ?: return
     RowsPageContent(app, Route.Settings, SettingsPageId.GENERAL, store, beside = false, restore = false)
 }
 
@@ -420,6 +423,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
     val searchPage = (route as? Route.SettingsPage)?.arg?.substringBefore("#") == "section/search"
     val query = remember { TextFieldState() }
     var changedOnly by remember { mutableStateOf(false) }
+    val changedFocus = remember { FocusRequester() }
     val keyboard = rememberKeyboardOnSelect()
     LaunchedEffect(store, query.text.toString(), changedOnly) { store.search(query.text.toString(), changedOnly) }
     val toasts = remember { SettingsToasts() }
@@ -428,7 +432,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
     val selection = if (beside) retainedStore(app, Route.Settings, "settings.selection", ::HubSelection) {} else null
     val stack = drawnStack(app, route)
     val selectedSection = (stack.getOrNull(1) as? Route.SettingsPage)?.arg?.substringBefore("#")?.takeIf { it.startsWith("section/") }
-    val showLevel = id == SettingsPageId.HUB || state.inspector.isNotEmpty() && !(tv && listBeside(LocalWindowSize.current.value.width, tv))
+    val showLevel = id == SettingsPageId.HUB || state.inspector.isNotEmpty()
     val place: (show: () -> Unit) -> Unit = if (beside) {
         { show ->
             // The section beside the list gives way to the next one.
@@ -471,15 +475,15 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
     }
     SettingsPageFrame(state.title, app, hub = id == SettingsPageId.HUB, toasts, scrolled = { list.canScrollBackward }) {
         if (showLevel || state.inspector.isNotEmpty() && id != SettingsPageId.HUB) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = LocalPlezyDimens.current.screenPadding, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (showLevel) PlezyChip(if (advanced) T.settingsSections.advanced else T.settingsSections.basic, selected = advanced,
                     onClick = { coroutine.launch { deviceSettings.set(AppSettings.advancedSettings, !advanced) } })
-                if (id != SettingsPageId.HUB) PlezyChip(T.settingsSections.changed, selected = changedOnly, onClick = { changedOnly = !changedOnly })
+                if (id != SettingsPageId.HUB) PlezyChip(T.settingsSections.changed, selected = changedOnly, onClick = { changedOnly = !changedOnly }, modifier = Modifier.focusRequester(changedFocus))
             }
         }
         if (searchPage) {
             OutlinedTextField(state = query, readOnly = keyboard.readOnly, lineLimits = TextFieldLineLimits.SingleLine,
-                label = { Text(T.settingsSections.search) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).then(keyboard.modifier).remoteLeavesField(query))
+                label = { Text(T.settingsSections.search) }, modifier = Modifier.fillMaxWidth().padding(start = LocalPlezyDimens.current.screenPadding, end = 16.dp).then(keyboard.modifier).remoteLeavesField(query))
         }
         Row(Modifier.weight(1f).fillMaxWidth()) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -523,7 +527,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
                                                         memory.focus(row.id)
                                                         openSettingDependency(info, app)
                                                     }, style = ButtonStyle.TEXT)
-                                                    if (info.modified) PlezyButton(T.settings.resetToDefault, { store.activate("reset/${row.id}") }, style = ButtonStyle.TEXT)
+                                                    if (info.modified) PlezyButton(T.settings.resetToDefault, { if (changedOnly) changedFocus.requestFocus() else memory.focus(row.id); store.activate("reset/${row.id}") }, style = ButtonStyle.TEXT)
                                                 }
                                             }
                                         }
@@ -536,11 +540,11 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
                 }
             }
             if (tv && id != SettingsPageId.HUB && focused != null && detail != null) {
-                FocusInspector(focused, detail, store, app, { memory.focus(focused.id) }, Modifier.width(230.dp).fillMaxHeight())
+                FocusInspector(focused, detail, store, app, { if (changedOnly) changedFocus.requestFocus() else memory.focus(focused.id) }, Modifier.width(230.dp).fillMaxHeight())
             }
         }
     }
-    if (restore) RestoreFocus(memory, ready = !state.loading && targetReady, fallback = target ?: firstFocusRow(shown.map { (_, rows) -> rows }))
+    if (restore || memory.lastFocused != null) RestoreFocus(memory, ready = !state.loading && targetReady, fallback = target ?: if (id == SettingsPageId.HUB && beside) HubGeneral else firstFocusRow(shown.map { (_, rows) -> rows }))
     SettingsDialogsContent(dialogs, app, store)
 }
 
@@ -774,7 +778,7 @@ internal fun SettingRowItem(
         is SettingNumberRow -> OverlayRow(row, shape, focus.layoutProbe(probe), subtitle = row.subtitle, onOpen = onOpen, value = row.trailingValue)
         is SettingSliderRow -> SliderItem(row, { store.setSlider(row.id, it) }, shape, focus, probe)
         is SettingLinkRow -> LinkItem(row, {
-            if (row.trailing == LinkTrailing.CHEVRON) onActivated()
+            if (row.trailing == LinkTrailing.CHEVRON || row.id.startsWith("section/")) onActivated()
             store.activate(row.id)
         }, shape, focus.layoutProbe(probe), selected, beside)
         is SettingChecklistRow -> OverlayRow(row, shape, focus.layoutProbe(probe), subtitle = row.subtitle, onOpen = onOpen, value = row.trailingValue)
@@ -877,6 +881,24 @@ private fun OptionItem(row: SettingOptionRow, onPick: () -> Unit, onRemove: () -
 private fun SliderItem(row: SettingSliderRow, onChange: (Double) -> Unit, shape: Shape, focus: Modifier, probe: String) {
     // The slider follows the finger at once; the store's value, once written, replaces it.
     var value by remember(row.value) { mutableFloatStateOf(row.value.toFloat()) }
+    val tv = LocalWindowLayout.current.formFactor == FormFactor.TV
+    var adjusting by remember { mutableStateOf(false) }
+    // Fork: TV arrows navigate the row and inspector; Select opens an adjustment panel.
+    if (tv) {
+        PlezySurface(onClick = { adjusting = true }, modifier = focus.layoutProbe(probe).fillMaxWidth(), shape = shape, color = PlezyColors.SurfaceHigh, grows = false) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                RowHeading(row.title, T.settingsSections.adjustSlider, row.icon?.vector, Modifier.weight(1f))
+                row.valueLabel?.let { Text(it, color = PlezyColors.MutedContent) }
+            }
+        }
+        if (adjusting) com.edde746.plezy.ui.components.ModalOverlay(row.title, { adjusting = false }) {
+            PlezySlider(value, { value = it; onChange(it.toDouble()) }, row.min.toFloat()..row.max.toFloat(),
+                steps = (row.steps - 1).coerceAtLeast(0), label = row.title)
+            row.valueLabel?.let { Text(it) }
+            PlezyButton(T.common.close, { adjusting = false }, style = ButtonStyle.TEXT)
+        }
+        return
+    }
     RowSurface(shape) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RowHeading(row.title, null, row.icon?.vector, Modifier.weight(1f))
@@ -920,7 +942,7 @@ private fun RowHeading(title: String, subtitle: String?, icon: androidx.compose.
 /** Fork: The inspector stays outside the scrolling list so a remote can reach setup and reset directly. */
 @Composable
 private fun FocusInspector(row: SettingRow, detail: SettingInspector, store: SettingsPageStore, app: AppSession, beforeSetup: () -> Unit, modifier: Modifier) {
-    Column(modifier.verticalScroll(rememberScrollState()).background(PlezyColors.Surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.verticalScroll(rememberScrollState()).then(if (!detail.modified && detail.reason == null) Modifier.focusable() else Modifier).background(PlezyColors.Surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(if (detail.profile) T.settingsSections.scopeProfile else T.settingsSections.scopeDevice, Modifier.background(PlezyColors.SurfaceHigh, MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 4.dp), color = PlezyColors.TextMuted, style = MaterialTheme.typography.labelMedium)
         if (detail.advanced) Text(T.settingsSections.advanced, color = PlezyColors.Primary, style = MaterialTheme.typography.labelMedium)
         Text(row.title, style = MaterialTheme.typography.titleLarge)
@@ -944,7 +966,7 @@ private fun FocusInspector(row: SettingRow, detail: SettingInspector, store: Set
         }
         if (detail.modified) {
             Text("● " + T.settingsSections.modified, color = PlezyColors.Primary, style = MaterialTheme.typography.labelMedium)
-            PlezyButton(T.settings.resetToDefault, { store.activate("reset/${row.id}") }, style = ButtonStyle.TEXT)
+            PlezyButton(T.settings.resetToDefault, { beforeSetup(); store.activate("reset/${row.id}") }, style = ButtonStyle.TEXT)
         }
     }
 }

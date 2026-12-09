@@ -199,7 +199,7 @@ class SettingsStores internal constructor(
 
     /** The store of the row page [id] ([SettingsPageId.rows]); [arg] its subject (an account's key). */
     fun page(id: SettingsPageId, arg: String? = null): SettingsPageStore = when (id) {
-        SettingsPageId.HUB -> taskPage(null)
+        SettingsPageId.HUB -> if (facts.ios || facts.macos) HubPage(graph, platform, session, factsFlow, updates, scope, session.servicesSummary) else taskPage(null)
         SettingsPageId.GENERAL -> if (arg?.startsWith("section/") == true) taskPage(arg.removePrefix("section/").substringBefore("#"), arg.substringAfter("#", "").ifEmpty { null }) else GeneralPage(graph.data.deviceSettings, session, factsFlow, scope)
         SettingsPageId.APPEARANCE -> AppearancePage(graph.data.deviceSettings, session, factsFlow, scope)
         SettingsPageId.VIDEO_PLAYBACK -> VideoPlaybackPage(graph.data.deviceSettings, factsFlow, scope)
@@ -216,7 +216,7 @@ class SettingsStores internal constructor(
         GeneralPage(graph.data.deviceSettings, session, factsFlow, scope),
         AppearancePage(graph.data.deviceSettings, session, factsFlow, scope),
         VideoPlaybackPage(graph.data.deviceSettings, factsFlow, scope),
-    ), graph.data.deviceSettings, section, scope, session.seerrConnected, session.liveTvConnected, session.connectedTrackers, target)
+    ), graph.data.deviceSettings, section, scope, session.seerrConnected, session.liveTvConnected, session.connectedTrackers, target, factsFlow)
 
     fun themePicker(): ThemePickerPage = ThemePickerPage(graph.data.deviceSettings, session.perks, factsFlow, scope)
 

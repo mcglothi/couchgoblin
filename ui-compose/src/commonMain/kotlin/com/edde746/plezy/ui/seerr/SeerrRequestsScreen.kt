@@ -2,6 +2,8 @@ package com.edde746.plezy.ui.seerr
 
 import com.edde746.plezy.ui.components.TimedToast
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
@@ -147,6 +149,9 @@ private fun RequestEntryRow(row: SeerrRequestRowUi, modifier: Modifier, onClick:
             row.caption?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             Text(
                 row.status,
+                modifier = Modifier.background(stageColor(row.stage).copy(alpha = .15f), MaterialTheme.shapes.small)
+                    .border(1.dp, stageColor(row.stage).copy(alpha = .4f), MaterialTheme.shapes.small)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                 color = stageColor(row.stage),
                 maxLines = 1,
@@ -165,5 +170,5 @@ private fun stageColor(stage: SeerrRequestStage): Color = when (stage) {
     SeerrRequestStage.AVAILABLE, SeerrRequestStage.PARTLY_AVAILABLE -> PlezyColors.Success
     SeerrRequestStage.DECLINED, SeerrRequestStage.FAILED -> MaterialTheme.colorScheme.error
     SeerrRequestStage.DOWNLOADING, SeerrRequestStage.SEARCHING -> MaterialTheme.colorScheme.primary
-    SeerrRequestStage.WAITING -> PlezyColors.MutedContent
+    SeerrRequestStage.WAITING -> PlezyColors.Warning
 }
