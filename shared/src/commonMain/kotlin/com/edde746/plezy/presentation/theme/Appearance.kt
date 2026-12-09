@@ -52,6 +52,7 @@ data class AppearanceSettings(
     val homeShortcuts: Boolean = true,
     val fullScreenDescriptions: Boolean = false,
     val homeFocusInfoTitleSize: Int = 100,
+    val homeCardSize: Int = 0,
 ) {
     companion object {
         private val SETTINGS = listOf(
@@ -63,6 +64,7 @@ data class AppearanceSettings(
             AppSettings.sidebarPosition, AppSettings.textScaleSidebar, AppSettings.textScaleDescriptions, AppSettings.textScaleCards,
             AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts,
             AppSettings.fullScreenDescriptions, AppSettings.homeFocusInfoTitleSize,
+            AppSettings.homeCardSize,
         )
 
         /** The stored settings now and after every change. */
@@ -101,6 +103,7 @@ data class AppearanceSettings(
             homeShortcuts = values[25] as Boolean,
             fullScreenDescriptions = values[26] as Boolean,
             homeFocusInfoTitleSize = values[27] as Int,
+            homeCardSize = values[28] as Int,
         )
     }
 }
@@ -148,6 +151,8 @@ data class Appearance(
     val fullScreenDescriptions: Boolean = false,
     /** Fork: the panel's logo or title size, as a factor (0.5 to 2). */
     val homeFocusInfoTitleSize: Float = 1f,
+    /** Fork: the library density Home's rows size their cards by; null: [libraryDensity] (upstream). */
+    val homeCardDensity: Int? = null,
 ) {
     val tv: Boolean get() = formFactor == FormFactor.TV
 
@@ -181,6 +186,7 @@ data class Appearance(
                 homeShortcuts = settings.homeShortcuts,
                 fullScreenDescriptions = settings.fullScreenDescriptions,
                 homeFocusInfoTitleSize = settings.homeFocusInfoTitleSize / 100f,
+                homeCardDensity = settings.homeCardSize.takeIf { it in 1..5 },
                 sidebarAtTop = settings.sidebarPosition == SidebarPosition.TOP,
                 textScales = TextScales(
                     sidebar = settings.textScaleSidebar / 100f,

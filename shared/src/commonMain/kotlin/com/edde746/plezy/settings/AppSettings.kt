@@ -167,6 +167,9 @@ object AppSettings {
     /** Fork: Home's row of shortcut chips (libraries, Watch Together, Refresh) under Continue Watching (upstream: shown). */
     val homeShortcuts = bool("home_shortcuts", true, R_E)
 
+    /** Fork: Home's rows at a card size of their own, 1 smallest to 5 largest; 0 follows [libraryDensity] (upstream). */
+    val homeCardSize = int("home_card_size", 0, R_E, 0..5)
+
     /** Fork: a detail page's More opens the description full screen instead of in place (upstream: in place). */
     val fullScreenDescriptions = bool("full_screen_descriptions", false, R_E)
 
@@ -560,7 +563,7 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
             visualEffects, autoCheckUpdatesOnStartup, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, fullScreenDescriptions, sidebarLibraries, advancedSettings, sidebarPosition, textScaleSidebar,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, sidebarLibraries, advancedSettings, sidebarPosition, textScaleSidebar,
             textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,
@@ -627,6 +630,7 @@ object AppSettings {
         "default_playback_speed" -> PLAYBACK_SPEED_RANGE
         "default_box_fit_mode" -> 0.0..2.0
         "default_video_zoom" -> VIDEO_ZOOM_RANGE
+        "home_card_size" -> 0.0..5.0
         "home_focus_info_title_size" -> FOCUS_INFO_TITLE_SIZE_RANGE.first.toDouble()..FOCUS_INFO_TITLE_SIZE_RANGE.last.toDouble()
         "home_focus_info_size" -> FOCUS_INFO_SIZE_RANGE.first.toDouble()..FOCUS_INFO_SIZE_RANGE.last.toDouble()
         "text_scale_sidebar", "text_scale_descriptions", "text_scale_cards" -> TEXT_SCALE_RANGE.first.toDouble()..TEXT_SCALE_RANGE.last.toDouble()

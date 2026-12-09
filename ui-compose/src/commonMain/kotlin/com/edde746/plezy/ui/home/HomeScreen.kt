@@ -258,7 +258,7 @@ internal fun HomeContent(
             CompositionLocalProvider(LocalBringIntoViewSpec provides platformScroll) {
                 HubRow(
                     hub,
-                    appearance,
+                    LocalAppearance.current,
                     navigation.item(index),
                     cardModifier = { cardModifier(hub, it) },
                     seeAllModifier = Modifier.rememberFocus(memory, "seeAll:${hub.id}"),
@@ -272,7 +272,9 @@ internal fun HomeContent(
         // Continue Watching half off the top for the chips under it); one partly out of view comes in as the platform
         // scrolls it. The rows inside keep the platform's own scrolling. All shelves share one CardText measurer.
         val cardText = rememberCardText()
-        CompositionLocalProvider(LocalBringIntoViewSpec provides stayInView, LocalCardText provides cardText) {
+        // Fork: Home's rows at their own card size where the user picked one.
+        val rowsAppearance = remember(appearance) { appearance.homeCardDensity?.let { appearance.copy(libraryDensity = it) } ?: appearance }
+        CompositionLocalProvider(LocalBringIntoViewSpec provides stayInView, LocalCardText provides cardText, LocalAppearance provides rowsAppearance) {
           Column(Modifier.fillMaxSize()) {
             if (focusInfo) FocusInfo({ backdropCard(currentShelves, focusedCard) }, Modifier.fillMaxHeight(appearance.homeFocusInfoSize))
             TouchPullToRefresh(refreshing, actions.refresh, Modifier.fillMaxWidth().weight(1f)) {

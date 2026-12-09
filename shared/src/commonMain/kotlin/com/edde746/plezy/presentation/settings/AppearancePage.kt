@@ -44,7 +44,7 @@ internal class AppearancePage(
                 AppSettings.showUnwatchedCount, AppSettings.liveTvDefaultFavorites,
                 AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries,
                 AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions,
-                AppSettings.homeFocusInfoTitleSize,
+                AppSettings.homeFocusInfoTitleSize, AppSettings.homeCardSize,
                 AppSettings.advancedSettings, AppSettings.sidebarPosition, AppSettings.textScaleSidebar,
                 AppSettings.textScaleDescriptions, AppSettings.textScaleCards,
             ),
@@ -144,6 +144,16 @@ internal class AppearancePage(
             // Fork: Home's backdrop and focused-item panel, drawn on TV (and wide windows) by the Compose UI only.
             if (!facts.handheld && compose) rows.toggle(HOME_BACKDROP, AppSettings.homeBackdrop, T.settings.homeBackdrop, T.settings.homeBackdropDescription, SettingIcon.IMAGE) else null,
             if (!facts.handheld && compose) rows.toggle(HOME_FOCUS_INFO, AppSettings.homeFocusInfo, T.settings.homeFocusInfo, T.settings.homeFocusInfoDescription, SettingIcon.INFO) else null,
+            if (compose) {
+                val sizes = listOf(T.settings.homeCardSizeLibrary, T.settings.homeCardSizeSmallest, T.settings.homeCardSizeSmall, T.settings.homeCardSizeMedium, T.settings.homeCardSizeLarge, T.settings.homeCardSizeLargest)
+                rows.choice(
+                    HOME_CARD_SIZE, T.settings.homeCardSize,
+                    sizes.mapIndexed { size, label -> Choice(size, "size$size", label) },
+                    value(AppSettings.homeCardSize), SettingIcon.GRID,
+                ) { write(AppSettings.homeCardSize, it) }
+            } else {
+                null
+            },
             if (compose) rows.toggle(HOME_SHORTCUTS, AppSettings.homeShortcuts, T.settings.homeShortcuts, T.settings.homeShortcutsDescription, SettingIcon.VIDEO_LIBRARY) else null,
             // Fork: the panel's size and artwork, while it shows.
             if (!facts.handheld && compose && value(AppSettings.homeFocusInfo)) {
@@ -246,6 +256,7 @@ internal class AppearancePage(
         const val GROUP_LIBRARIES_BY_SERVER = "group_libraries_by_server"
         const val ADVANCED_SETTINGS = "advanced_settings"
         const val HOME_SHORTCUTS = "home_shortcuts"
+        const val HOME_CARD_SIZE = "home_card_size"
         const val FULL_SCREEN_DESCRIPTIONS = "full_screen_descriptions"
         const val HOME_FOCUS_INFO_SIZE = "home_focus_info_size"
         const val HOME_FOCUS_INFO_TITLE_SIZE = "home_focus_info_title_size"

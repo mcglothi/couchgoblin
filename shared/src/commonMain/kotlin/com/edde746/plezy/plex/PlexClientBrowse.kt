@@ -439,7 +439,19 @@ internal suspend fun PlexClient.fetchGlobalHubsImpl(limit: Int, diagnostics: Hub
     deadline = MediaServerTimeouts.HOME_HUB_DEADLINE,
     diagnostics = diagnostics,
     filter = ::isVideoHubItem,
-)
+).let { withShowLogos(it) }
+
+/**
+ * Fork: [hubs] with their episodes' and seasons' missing show logos filled in ([backfillMissingLogos], one request for
+ * every row), so Home's details panel shows the show's logo for any row's episode, not only Continue Watching's.
+ */
+private suspend fun PlexClient.withShowLogos(hubs: List<MediaHub>): List<MediaHub> {
+    val items = hubs.flatMap { it.items }
+    if (items.none { it.clearLogoPath.isNullOrEmpty() && (it.kind == MediaKind.EPISODE || it.kind == MediaKind.SEASON) }) return hubs
+    val filled = backfillMissingLogos(items.toMutableList())
+    var next = 0
+    return hubs.map { hub -> hub.copy(items = hub.items.map { filled[next++] }) }
+}
 
 /** A section's hubs, stamped with the section; video and music rows. */
 internal suspend fun PlexClient.fetchLibraryHubsImpl(libraryId: String, limit: Int, diagnostics: HubFetchDiagnostics?): List<MediaHub> = fetchHubs(
