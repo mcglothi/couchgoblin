@@ -1,5 +1,6 @@
 package com.edde746.plezy.seerr
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -84,5 +85,67 @@ data class SeerrRequestPayload(
         rootFolder?.let { put("rootFolder", it) }
         languageProfileId?.let { put("languageProfileId", it) }
         tags?.let { ids -> putJsonArray("tags") { ids.forEach { add(it) } } }
+    }
+}
+
+/**
+ * Fork: one Radarr/Sonarr download of a requested title, as Seerr tracks it (`media.downloadStatus[]`, Overseerr's
+ * `DownloadingItem`). [timeLeft] is the arr's own text (`hh:mm:ss`, or `d.hh:mm:ss` past a day).
+ */
+data class SeerrDownload(
+    val title: String? = null,
+    val size: Long? = null,
+    val sizeLeft: Long? = null,
+    val status: String? = null,
+    val timeLeft: String? = null,
+    val estimatedCompletionTime: String? = null,
+) {
+    companion object {
+        fun fromJson(json: JsonObject): SeerrDownload = SeerrDownload(
+            title = json.str("title"),
+            size = json.long("size"),
+            sizeLeft = json.long("sizeLeft"),
+            status = json.str("status"),
+            timeLeft = json.str("timeLeft"),
+            estimatedCompletionTime = json.str("estimatedCompletionTime"),
+        )
+    }
+}
+
+/**
+ * Fork: a request in `GET /request`'s list: its approval [status], the title's TMDB id and kind, the title's
+ * availability ([mediaStatusCode], raw as [SeerrMediaInfo]'s), what is downloading for it, and who asked.
+ */
+data class SeerrRequestEntry(
+    val id: Int,
+    val status: SeerrRequestStatus,
+    val mediaType: String?,
+    val tmdbId: Int?,
+    val mediaStatusCode: Int? = null,
+    val downloads: List<SeerrDownload> = emptyList(),
+    val createdAt: String? = null,
+    val requestedBy: String? = null,
+    val seasons: List<Int> = emptyList(),
+    val is4k: Boolean = false,
+) {
+    companion object {
+        fun fromJson(json: JsonObject): SeerrRequestEntry? {
+            val id = json.int("id") ?: return null
+            val media = json.obj("media")
+            val is4k = json.bool("is4k") == true
+            return SeerrRequestEntry(
+                id = id,
+                status = SeerrRequestStatus.fromCode(json.int("status")),
+                mediaType = json.str("type") ?: media?.str("mediaType"),
+                tmdbId = media?.int("tmdbId"),
+                mediaStatusCode = media?.int(if (is4k) "status4k" else "status"),
+                downloads = (media?.get(if (is4k) "downloadStatus4k" else "downloadStatus") as? JsonArray)
+                    ?.mapNotNull { (it as? JsonObject)?.let(SeerrDownload::fromJson) }.orEmpty(),
+                createdAt = json.str("createdAt"),
+                requestedBy = json.obj("requestedBy")?.let { it.str("displayName") ?: it.str("username") ?: it.str("plexUsername") },
+                seasons = (json["seasons"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.int("seasonNumber") }.orEmpty(),
+                is4k = is4k,
+            )
+        }
     }
 }

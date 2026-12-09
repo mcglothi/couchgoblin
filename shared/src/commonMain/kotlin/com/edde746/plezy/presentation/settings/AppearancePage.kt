@@ -43,7 +43,7 @@ internal class AppearancePage(
                 AppSettings.alwaysKeepSidebarOpen, AppSettings.groupLibrariesByServer, AppSettings.showNavBarLabels,
                 AppSettings.showUnwatchedCount, AppSettings.liveTvDefaultFavorites,
                 AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries,
-                AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions, AppSettings.searchSeerr,
+                AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions, AppSettings.searchSeerr, AppSettings.seerrRequests,
                 AppSettings.homeFocusInfoTitleSize, AppSettings.homeCardSize,
                 AppSettings.advancedSettings, AppSettings.voicePlay, AppSettings.sidebarPosition, AppSettings.textScaleSidebar,
                 AppSettings.textScaleDescriptions, AppSettings.textScaleCards,
@@ -127,6 +127,7 @@ internal class AppearancePage(
             // Fork: More opens a detail page's description full screen (Compose UI only).
             if (compose) rows.toggle(FULL_SCREEN_DESCRIPTIONS, AppSettings.fullScreenDescriptions, T.settings.fullScreenDescriptions, T.settings.fullScreenDescriptionsDescription, SettingIcon.ARTICLE) else null,
             if (compose) rows.toggle(SEARCH_SEERR, AppSettings.searchSeerr, T.settings.searchSeerr, T.settings.searchSeerrDescription, SettingIcon.EXPLORE) else null,
+            if (compose) rows.toggle(SEERR_REQUESTS, AppSettings.seerrRequests, T.settings.seerrRequests, T.settings.seerrRequestsDescription, SettingIcon.DOWNLOAD) else null,
             if (tv) rows.toggle(TV_FULL_CARDS, AppSettings.tvFullCardLayout, T.settings.tvFullCardLayout, T.settings.tvFullCardLayoutDescription, SettingIcon.GRID) else null,
         )
         val home = listOfNotNull(
@@ -262,6 +263,7 @@ internal class AppearancePage(
         const val HOME_CARD_SIZE = "home_card_size"
         const val FULL_SCREEN_DESCRIPTIONS = "full_screen_descriptions"
         const val SEARCH_SEERR = "search_seerr"
+        const val SEERR_REQUESTS = "seerr_requests"
         const val HOME_FOCUS_INFO_SIZE = "home_focus_info_size"
         const val HOME_FOCUS_INFO_TITLE_SIZE = "home_focus_info_title_size"
         const val HOME_FOCUS_INFO_ARTWORK = "home_focus_info_artwork"

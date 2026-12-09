@@ -56,6 +56,7 @@ object Report {
         is Route.SeerrPerson -> "seerrPerson"
         Route.SeerrConnect -> "seerrConnect"
         Route.SeerrSettings -> "seerrSettings"
+        Route.SeerrRequests -> "seerrRequests"
         is Route.SeerrRequest -> "seerrRequest"
         is Route.MetadataEdit -> "metadataEdit"
         is Route.PlexMatch -> "plexMatch"

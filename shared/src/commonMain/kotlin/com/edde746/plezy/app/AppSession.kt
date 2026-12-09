@@ -1,5 +1,6 @@
 package com.edde746.plezy.app
 
+import com.edde746.plezy.presentation.seerr.SeerrRequestsStore
 import com.edde746.plezy.downloads.DownloadOfflineWatchItems
 import com.edde746.plezy.model.FormFactor
 import com.edde746.plezy.catalog.matching.CatalogLibraryMatcher
@@ -804,6 +805,26 @@ class AppSession(
             )
         },
         SeerrPersonStore::release,
+    )
+
+    /** Fork: whether Explore offers the Requests screen: Seerr is connected and the setting is on. */
+    val seerrRequestsShown: StateFlow<Boolean> by lazy {
+        combine(catalog.state, setting(AppSettings.seerrRequests)) { catalogState, on -> on && catalogState.seerr is SeerrCatalogSource }
+            .stateIn(scope, SharingStarted.Eagerly, false)
+    }
+
+    /** Fork: the Requests screen's store, kept while its route is on a stack. */
+    fun seerrRequests(route: Route.SeerrRequests): SeerrRequestsStore? = navigator.retain(
+        route,
+        SEERR_REQUESTS,
+        {
+            SeerrRequestsStore(
+                load = { checkNotNull(catalog.state.value.seerr as? SeerrCatalogSource) { "Seerr is not connected" }.requests() },
+                product = { (catalog.state.value.seerr as? SeerrCatalogSource)?.client?.session?.product ?: com.edde746.plezy.seerr.SeerrProduct.UNKNOWN },
+                parentScope = scope,
+            )
+        },
+        SeerrRequestsStore::close,
     )
 
     /** The Seerr connect screen's store, kept while its route is on a stack; null for a route on no stack. */
@@ -1886,6 +1907,7 @@ class AppSession(
         const val CATALOG_DETAIL = "catalogDetail"
         const val SEERR_REQUEST = "seerrRequest"
         const val SEERR_PERSON = "seerrPerson"
+        const val SEERR_REQUESTS = "seerrRequests"
         const val SEERR_CONNECT = "seerrConnect"
         const val SEERR_SETTINGS = "seerrSettings"
         const val LIVE_TV = "liveTv"

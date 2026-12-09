@@ -1,5 +1,7 @@
 package com.edde746.plezy.catalog.seerr
 
+import kotlinx.coroutines.awaitAll
+import com.edde746.plezy.seerr.SeerrRequestEntry
 import com.edde746.plezy.catalog.CatalogAirStatus
 import com.edde746.plezy.catalog.CatalogAvailability
 import com.edde746.plezy.catalog.CatalogCastMember
@@ -105,6 +107,43 @@ class SeerrCatalogSource(val client: SeerrClient) : CatalogSource {
             }
             val imageOrigin = origin.await()
             missing.take(limit).map { rowItem(it, imageOrigin) }
+        }
+    }
+
+    /**
+     * Fork: the newest requests with their titles as catalog items (null when the title's details failed), for the
+     * Requests screen. Seerr's list names no titles, so each one's details load alongside.
+     */
+    suspend fun requests(take: Int = 30): List<Pair<SeerrRequestEntry, CatalogItem?>> = coroutineScope {
+        val origin = async { imageOrigin() }
+        val entries = client.getRequests(take).items
+        val titles = entries.map { entry ->
+            async {
+                val tmdbId = entry.tmdbId ?: return@async null
+                val movie = entry.mediaType == "movie"
+                withoutFailure("request title", tmdbId) { if (movie) client.getMovie(tmdbId) else client.getTv(tmdbId) }
+            }
+        }
+        val imageOrigin = origin.await()
+        entries.zip(titles.awaitAll()).map { (entry, details) ->
+            entry to details?.let {
+                rowItem(
+                    SeerrMedia(
+                        id = entry.tmdbId!!,
+                        mediaType = if (entry.mediaType == "movie") "movie" else "tv",
+                        title = it.title,
+                        name = it.name,
+                        overview = it.overview,
+                        posterPath = it.posterPath,
+                        backdropPath = it.backdropPath,
+                        releaseDate = it.releaseDate,
+                        firstAirDate = it.firstAirDate,
+                        voteAverage = it.voteAverage,
+                        voteCount = it.voteCount,
+                    ),
+                    imageOrigin,
+                )
+            }
         }
     }
 

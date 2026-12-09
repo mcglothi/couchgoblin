@@ -95,6 +95,8 @@ class ExploreIntents(
     /** TV's Search: the active source's search screen. */
     val openSearch: (CatalogSourceId) -> Unit,
     val openViewAll: (ExploreRow) -> Unit,
+    /** Fork: the Requests screen; null when Explore doesn't offer it. */
+    val openRequests: (() -> Unit)? = null,
 )
 
 /** Explore over [app]'s store: loads what is missing or stale each time it is shown. */
@@ -103,7 +105,8 @@ fun ExploreScreen(app: AppSession, modifier: Modifier = Modifier) {
     val store = remember(app) { app.explore(Route.Explore) } ?: return
     val state by store.state.collectAsState()
     LaunchedEffect(store) { store.ensureFresh() }
-    val intents = remember(store) {
+    val requestsShown by app.seerrRequestsShown.collectAsState()
+    val intents = remember(store, requestsShown) {
         ExploreIntents(
             selectSource = store::selectSource,
             setSearchText = store::setSearchText,
@@ -112,6 +115,7 @@ fun ExploreScreen(app: AppSession, modifier: Modifier = Modifier) {
             retry = store::retry,
             openSearch = { app.navigator.navigate(Route.CatalogSearch(it)) },
             openViewAll = { app.navigator.navigate(Route.ExploreRow(it.hub.id, it.hub.title)) },
+            openRequests = if (requestsShown) ({ app.navigator.navigate(Route.SeerrRequests) }) else null,
         )
     }
     ExploreContent(state, intents, rememberCatalogCardActions(app), modifier)
@@ -288,6 +292,11 @@ private fun FilterRow(state: ExploreUiState, intents: ExploreIntents, memory: Fo
         if (tv && active != null) {
             item(key = "search") {
                 PlezyChip(T.common.search, false, { intents.openSearch(active.id) }, Modifier.rememberFocus(memory, "filter:search").layoutProbe("explore.openSearch"), leadingIcon = PlezyIcons.Search)
+            }
+        }
+        intents.openRequests?.let { openRequests ->
+            item(key = "requests") {
+                PlezyChip(T.seerr.requestsTitle, false, openRequests, Modifier.rememberFocus(memory, "filter:requests").layoutProbe("explore.requests"), leadingIcon = PlezyIcons.Download)
             }
         }
         if (tv) {

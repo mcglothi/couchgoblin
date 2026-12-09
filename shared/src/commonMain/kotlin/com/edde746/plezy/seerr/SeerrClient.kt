@@ -175,6 +175,16 @@ class SeerrClient(
         SeerrRequest.fromJson(requireObject(request(HttpMethod.Post, "/request", body = payload.toJson()), "/request"))
     }
 
+    /**
+     * Fork: the newest [take] requests (`GET /request`). Seerr returns everyone's to a user who may manage requests;
+     * [mine] keeps the signed-in user's.
+     */
+    suspend fun getRequests(take: Int = 30, mine: Boolean = false): SeerrPage<SeerrRequestEntry> = confined {
+        val query = linkedMapOf<String, Any?>("take" to take, "skip" to 0, "filter" to "all", "sort" to "added")
+        if (mine) query["requestedBy"] = session.userId
+        SeerrPage.fromJson(requireObject(request(HttpMethod.Get, "/request", query = query), "/request")) { SeerrRequestEntry.fromJson(it) }
+    }
+
     // ---- Radarr and Sonarr options (the request sheet's advanced choices) ----
 
     suspend fun getRadarrServices(): List<SeerrServiceInstance> = serviceList("/service/radarr")
