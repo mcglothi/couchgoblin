@@ -114,7 +114,7 @@ internal class SingleInstance private constructor(
     private fun linkIn(line: String): String? {
         if (!MessageDigest.isEqual(line.substringBefore(' ').toByteArray(), token.toByteArray())) throw IOException("it sent no token or a wrong one")
         val link = line.substringAfter(' ', missingDelimiterValue = "").ifEmpty { return null }
-        if (!listOf("goblin:", LINK_SCHEME).any { link.startsWith(it, ignoreCase = true) }) throw IOException("its link isn't a $LINK_SCHEME link")
+        if (!listOf("goblin:", LINK_SCHEME).any { link.startsWith(it, ignoreCase = true) }) throw IOException("its link is neither a goblin: nor a plezy: link")
         return link
     }
 

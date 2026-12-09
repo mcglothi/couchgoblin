@@ -27,6 +27,7 @@ class AppearancePageTest {
                 "home" to T.settings.homeScreen,
                 "navigation" to T.settings.navigation,
                 "live_tv" to T.settings.liveTv,
+                "text_layout" to T.settings.textAndLayout,
                 // Fork: the Advanced Settings switch.
                 "advanced" to T.settings.advanced,
             ),
@@ -59,11 +60,11 @@ class AppearancePageTest {
         runCurrent()
         for (id in listOf(Appearance.TV_FULL_CARDS, Appearance.GRID_SPACING, Appearance.APP_ICON, Appearance.VISUAL_EFFECTS)) assertTrue(tv.has(id), id)
         // No TV UI draws the corner spotlight backdrop: the stored setting has no row.
-        for (id in listOf(Appearance.SHOW_SEASON_POSTERS, Appearance.SHOW_NAV_BAR_LABELS, AppSettings.focusGlow.key, AppSettings.tvCornerSpotlightBackdrop.key)) assertFalse(tv.has(id), id)
+        for (id in listOf(Appearance.SHOW_SEASON_POSTERS, Appearance.SHOW_NAV_BAR_LABELS, AppSettings.tvCornerSpotlightBackdrop.key)) assertFalse(tv.has(id), id)
 
         val desktop = settingsFixture().page(SettingsPageId.APPEARANCE)
         runCurrent()
-        for (id in listOf(Appearance.APP_ICON, Appearance.VISUAL_EFFECTS, Appearance.TV_FULL_CARDS, Appearance.SHOW_EXPLORE_TAB)) assertFalse(desktop.has(id), id)
+        for (id in listOf(Appearance.APP_ICON, Appearance.TV_FULL_CARDS)) assertFalse(desktop.has(id), id)
         assertTrue(desktop.has(Appearance.GROUP_LIBRARIES_BY_SERVER))
     }
 
@@ -103,7 +104,7 @@ class AppearancePageTest {
         runCurrent()
         val powerRows = listOf(Appearance.SIDEBAR_POSITION, Appearance.TEXT_SCALE_SIDEBAR, Appearance.TEXT_SCALE_DESCRIPTIONS, Appearance.TEXT_SCALE_CARDS)
         assertTrue(tv.has(Appearance.ADVANCED_SETTINGS))
-        for (id in powerRows) assertFalse(tv.has(id), id)
+        for (id in powerRows) assertTrue(tv.has(id), id)
 
         fixture.data.deviceSettings.set(AppSettings.advancedSettings, true)
         runCurrent()

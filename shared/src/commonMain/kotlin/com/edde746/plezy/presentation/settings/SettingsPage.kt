@@ -56,6 +56,8 @@ data class SettingsPageUiState(
     val header: String? = null,
     /** An empty or error state in place of the groups: its title, body, icon and optional retry row id. */
     val empty: SettingsEmptyState? = null,
+    /** Fork: Inspector facts keyed by the stable row ID. */
+    val inspector: Map<String, SettingInspector> = emptyMap(),
 )
 
 /** An empty or error state; [retryLabel] adds a retry, which calls [SettingsPageStore.activate] with [RETRY_ID]. */
@@ -133,6 +135,9 @@ interface SettingsPageStore {
     val state: StateFlow<SettingsPageUiState>
     val events: Flow<SettingsEvent>
 
+    /** Fork: Filters task settings without changing their saved values. */
+    fun search(query: String, changed: Boolean) = Unit
+
     fun toggle(id: String, checked: Boolean)
 
     fun choose(id: String, optionId: String)
@@ -187,3 +192,15 @@ interface SettingsPageStore {
 
     fun release()
 }
+
+/** Fork: A resolvable blocker preserves its saved value and links to the prerequisite. */
+data class SettingInspector(
+    val area: String,
+    val description: String? = null,
+    val profile: Boolean = false,
+    val modified: Boolean = false,
+    val advanced: Boolean = false,
+    val reason: String? = null,
+    val dependency: String? = null,
+    val dependencyTitle: String? = null,
+)

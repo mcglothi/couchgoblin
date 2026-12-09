@@ -526,7 +526,7 @@ class AppServersTest {
         try {
             val app = appWithJellyfin(language = "en")
             runCurrent()
-            assertEquals("Connect Trakt, MyAnimeList, Seerr, and more", app.servicesSummary.value)
+            assertEquals("Connected services: links trackers and Seerr to sync watch history, scrobble playback and request titles.", app.servicesSummary.value)
 
             InterfaceLocale.setChosen("de")
             runCurrent()

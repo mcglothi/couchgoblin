@@ -139,7 +139,7 @@ internal class HoldableDispatcher(private val inner: CoroutineDispatcher) : Coro
  * The settings stores of a test: [graph] over an in-memory database whose work runs on [io], [platform], [session]. A
  * store's coroutine that fails is recorded in [failures] (and fails the test at its next [checkFailures]).
  */
-internal class SettingsFixture(val scope: TestScope, val platform: SettingsPlatform, val session: FakeSettingsSession, updates: (AppGraph) -> AppUpdates?) {
+internal class SettingsFixture(val scope: TestScope, val platform: SettingsPlatform, val session: FakeSettingsSession, private val updates: (AppGraph) -> AppUpdates?) {
     val io = HoldableDispatcher(StandardTestDispatcher(scope.testScheduler))
     val graph: AppGraph = scope.testGraph(data = LocalData(inMemoryDatabase(), { TestClock().now }, io))
     val data get() = graph.data
@@ -200,7 +200,13 @@ internal class SettingsFixture(val scope: TestScope, val platform: SettingsPlatf
 
     /** The row page [id]'s store, with every event it sends in [events]. */
     fun page(id: SettingsPageId, arg: String? = null): Page {
-        val store = stores.page(id, arg)
+        return observe(stores.page(id, arg))
+    }
+
+    /** Fork: Keep the source hub's action coverage independent of the task-section facade. */
+    fun legacyHub(): Page = observe(HubPage(graph, platform, session, stores.factsFlow, updates(graph), storesScope, session.servicesSummary))
+
+    private fun observe(store: SettingsPageStore): Page {
         val page = Page(store)
         scope.backgroundScope.launch(UnconfinedTestDispatcher(scope.testScheduler)) { store.events.toList(page.events) }
         scope.runCurrent()

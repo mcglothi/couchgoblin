@@ -78,7 +78,7 @@ class HubPageTest {
     fun desktopHubListsEveryGroupInOrderWithFocusKeys() = runTest {
         val session = FakeSettingsSession().apply { hasLibraries.value = true }
         val fixture = settingsFixture(session = session, updates = Releases(this)::build)
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
         assertEquals(
             listOf(
@@ -105,7 +105,7 @@ class HubPageTest {
     @Test
     fun appleTvHasNoDownloadsBackupOrUpdates() = runTest {
         val fixture = settingsFixture(SettingsPlatform(os = "tvOS", isTv = true, formFactor = FormFactor.TV, appleTv = true, hasFileDialogs = false))
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
         val groups = hub.state.groups.map { it.id }
         assertFalse("downloads" in groups)
@@ -118,7 +118,7 @@ class HubPageTest {
     @Test
     fun androidPhoneShowsBackgroundDownloadsAndNoKeyboardRows() = runTest {
         val fixture = settingsFixture(SettingsPlatform(os = "Android", formFactor = FormFactor.HANDHELD))
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
         assertTrue(hub.has(Hub.BACKGROUND_DOWNLOADS))
         assertFalse(hub.has(Hub.VIDEO_PLAYER_CONTROLS))
@@ -129,7 +129,7 @@ class HubPageTest {
     @Test
     fun aMacHasNoCellularDownloadRowAndNamesItsWindowSettings() = runTest {
         val fixture = settingsFixture(SettingsPlatform(os = "macOS"))
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
         assertFalse(hub.has(Hub.DOWNLOAD_ON_WIFI_ONLY))
         assertTrue(hub.has(Hub.AUTO_REMOVE_WATCHED))
@@ -139,7 +139,7 @@ class HubPageTest {
     @Test
     fun appearanceSubtitleFollowsThemeAndDensity() = runTest {
         val fixture = settingsFixture()
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
         fixture.data.deviceSettings.set(AppSettings.libraryDensity, 5)
         runCurrent()
@@ -153,7 +153,7 @@ class HubPageTest {
         val settings = fixture.data.deviceSettings
         settings.set(AppSettings.themeMode, ThemeMode.LIGHT)
         settings.set(AppSettings.libraryDensity, 2)
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
         assertEquals("${themeLabel(ThemeMode.LIGHT)} · ${T.settings.libraryDensity} 2/5", hub.rowOf<SettingLinkRow>(Hub.APPEARANCE).subtitle)
 
@@ -165,7 +165,7 @@ class HubPageTest {
     @Test
     fun connectionRowsNameTheActiveProfileAndTheAccountsWithPreferences() = runTest {
         val session = FakeSettingsSession()
-        val hub = settingsFixture(session = session).page(SettingsPageId.HUB)
+        val hub = settingsFixture(session = session).legacyHub()
         runCurrent()
         assertEquals(T.connections.addConnectionSubtitleNoProfile, hub.rowOf<SettingLinkRow>(Hub.ADD_CONNECTION).subtitle)
         assertEquals(T.profiles.summarySingle, hub.rowOf<SettingLinkRow>(Hub.PROFILES).subtitle)
@@ -196,7 +196,7 @@ class HubPageTest {
     @Test
     fun logOutHasItsOwnGroupAfterConnectionsOnceAProfileIsActive() = runTest {
         val session = FakeSettingsSession()
-        val hub = settingsFixture(session = session).page(SettingsPageId.HUB)
+        val hub = settingsFixture(session = session).legacyHub()
         runCurrent()
         assertFalse(hub.has(Hub.LOGOUT))
 
@@ -226,7 +226,7 @@ class HubPageTest {
             profileBinding.value = true
         }
         val fixture = settingsFixture(session = session)
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
         assertTrue(hub.state.loading)
 
@@ -266,13 +266,13 @@ class HubPageTest {
 
     @Test
     fun backupIsOfferedWhereFileDialogsWorkEvenInForceTvMode() = runTest {
-        val androidTv = settingsFixture(SettingsPlatform(os = "Android", isTv = true, formFactor = FormFactor.TV, hasFileDialogs = false)).page(SettingsPageId.HUB)
+        val androidTv = settingsFixture(SettingsPlatform(os = "Android", isTv = true, formFactor = FormFactor.TV, hasFileDialogs = false)).legacyHub()
         runCurrent()
         assertFalse("backup" in androidTv.state.groups.map { it.id })
 
         val fixture = settingsFixture()
         fixture.data.deviceSettings.set(AppSettings.forceTvMode, true)
-        val desktop = fixture.page(SettingsPageId.HUB)
+        val desktop = fixture.legacyHub()
         runCurrent()
         assertEquals(listOf(Hub.EXPORT_SETTINGS, Hub.IMPORT_SETTINGS), desktop.state.groups.single { it.id == "backup" }.rows.map { it.id })
         assertEquals(SettingIcon.UPLOAD, desktop.rowOf<SettingLinkRow>(Hub.EXPORT_SETTINGS).icon)
@@ -284,7 +284,7 @@ class HubPageTest {
     fun theDevicesFeaturesAreDetectedOnceWhenASettingsPageFirstOpens() = runTest {
         val fixture = settingsFixture()
         assertEquals(0, fixture.platform.featureReads, "building the settings stores probes nothing")
-        fixture.page(SettingsPageId.HUB)
+        fixture.legacyHub()
         fixture.page(SettingsPageId.VIDEO_PLAYBACK)
         fixture.data.deviceSettings.set(AppSettings.forceTvMode, true)
         runCurrent()
@@ -297,7 +297,7 @@ class HubPageTest {
     @Test
     fun relayRefusesInvalidStoresCanonicalBlankRemovesAndTheRowShowsTheRelayInUse() = runTest {
         val fixture = settingsFixture()
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
         hub.store.activate(Hub.WATCH_TOGETHER_RELAY)
         assertIs<SettingsEvent.EditText>(hub.events.last())
@@ -333,7 +333,7 @@ class HubPageTest {
     fun `a remembered sender is listed and removing it after the confirmation forgets it`() = runTest {
         val fixture = settingsFixture()
         fixture.session.castSenders.value = listOf(CastPeerInfo("phone-1", "Phone", "iOS", CastDeviceKind.HANDHELD))
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
         assertEquals("Phone", hub.rowOf<SettingLinkRow>(Hub.CAST_SENDER + "phone-1").title)
 
@@ -352,7 +352,7 @@ class HubPageTest {
         val fixture = settingsFixture()
         val settings = fixture.data.deviceSettings
         settings.set(AppSettings.seekTimeSmall, 30)
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
 
         hub.store.activate(Hub.RESET_SETTINGS)
@@ -374,7 +374,7 @@ class HubPageTest {
         settings.set(AppSettings.seekTimeSmall, 30)
         val seenAtLocationReset = mutableListOf<Int>()
         fixture.session.onLocationReset = { seenAtLocationReset += settings.value(AppSettings.seekTimeSmall) }
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
 
         hub.store.activate(Hub.RESET_SETTINGS)
@@ -394,7 +394,7 @@ class HubPageTest {
 
     @Test
     fun clearImageCacheConfirmsThenAsksTheUiAndSaysSo() = runTest {
-        val hub = settingsFixture().page(SettingsPageId.HUB)
+        val hub = settingsFixture().legacyHub()
         runCurrent()
         hub.store.activate(Hub.CLEAR_IMAGE_CACHE)
         hub.store.confirm(assertIs<SettingsEvent.Confirm>(hub.events.last()).id)
@@ -407,7 +407,7 @@ class HubPageTest {
     fun exportOffersTheDatedFileAndReportsTheSave() = runTest {
         val fixture = settingsFixture()
         fixture.data.deviceSettings.set(AppSettings.seekTimeSmall, 25)
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
 
         hub.store.activate(Hub.EXPORT_SETTINGS)
@@ -432,7 +432,7 @@ class HubPageTest {
         val fixture = settingsFixture(session = session)
         val settings = fixture.data.deviceSettings
         settings.set(AppSettings.seekTimeSmall, 25)
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
         hub.store.activate(Hub.EXPORT_SETTINGS)
         runCurrent()
@@ -467,20 +467,20 @@ class HubPageTest {
 
     @Test
     fun updatesGroupShowsOnlyWhereTheInstallUpdatesItself() = runTest {
-        assertFalse("updates" in settingsFixture().page(SettingsPageId.HUB).state.groups.map { it.id })
-        val none = settingsFixture(updates = Releases(this, Updater.NONE)::build).page(SettingsPageId.HUB)
+        assertFalse("updates" in settingsFixture().legacyHub().state.groups.map { it.id })
+        val none = settingsFixture(updates = Releases(this, Updater.NONE)::build).legacyHub()
         assertFalse("updates" in none.state.groups.map { it.id })
-        val github = settingsFixture(updates = Releases(this)::build).page(SettingsPageId.HUB)
+        val github = settingsFixture(updates = Releases(this)::build).legacyHub()
         assertEquals(listOf(Hub.CHECK_FOR_UPDATES, Hub.AUTO_CHECK_UPDATES), github.state.groups.single { it.id == "updates" }.rows.map { it.id })
         assertEquals(SettingIcon.CHECK_CIRCLE, github.rowOf<SettingLinkRow>(Hub.CHECK_FOR_UPDATES).icon)
-        val native = settingsFixture(updates = Releases(this, Updater.NATIVE)::build).page(SettingsPageId.HUB)
+        val native = settingsFixture(updates = Releases(this, Updater.NATIVE)::build).legacyHub()
         assertEquals(SettingIcon.SYSTEM_UPDATE, native.rowOf<SettingLinkRow>(Hub.CHECK_FOR_UPDATES).icon)
     }
 
     @Test
     fun updateCheckSpinsThenSaysLatestReportsFailureOrOffersTheRelease() = runTest {
         val releases = Releases(this)
-        val hub = settingsFixture(updates = releases::build).page(SettingsPageId.HUB)
+        val hub = settingsFixture(updates = releases::build).legacyHub()
         runCurrent()
 
         releases.gate = CompletableDeferred()
@@ -523,7 +523,7 @@ class HubPageTest {
     @Test
     fun nativeUpdaterChecksItself() = runTest {
         val releases = Releases(this, Updater.NATIVE)
-        val hub = settingsFixture(updates = releases::build).page(SettingsPageId.HUB)
+        val hub = settingsFixture(updates = releases::build).legacyHub()
         runCurrent()
         hub.store.activate(Hub.CHECK_FOR_UPDATES)
         runCurrent()
@@ -535,7 +535,7 @@ class HubPageTest {
     @Test
     fun autoCheckOnStartupToggleIsStored() = runTest {
         val fixture = settingsFixture(updates = Releases(this)::build)
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
         val initial = fixture.data.deviceSettings.value(AppSettings.autoCheckUpdatesOnStartup)
         assertEquals(initial, hub.rowOf<SettingToggleRow>(Hub.AUTO_CHECK_UPDATES).checked)
@@ -548,7 +548,7 @@ class HubPageTest {
     @Test
     fun debugLoggingToggleIsStored() = runTest {
         val fixture = settingsFixture()
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
         hub.store.toggle(Hub.DEBUG_LOGGING, true)
         runCurrent()
@@ -559,7 +559,7 @@ class HubPageTest {
     @Test
     fun crashReportingToggleIsStored() = runTest {
         val fixture = settingsFixture()
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
         hub.store.toggle(Hub.CRASH_REPORTING, false)
         runCurrent()
@@ -570,7 +570,7 @@ class HubPageTest {
     @Test
     fun autoHidePlaybackInfoTakesNoChangeWhileThePlaybackInfoIsOff() = runTest {
         val fixture = settingsFixture()
-        val hub = fixture.page(SettingsPageId.HUB)
+        val hub = fixture.legacyHub()
         runCurrent()
         assertFalse(hub.rowOf<SettingToggleRow>(Hub.AUTO_HIDE_PLAYBACK_INFO).enabled)
         hub.store.toggle(Hub.AUTO_HIDE_PLAYBACK_INFO, false)

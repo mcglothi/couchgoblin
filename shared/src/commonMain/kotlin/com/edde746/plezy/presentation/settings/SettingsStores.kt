@@ -113,6 +113,10 @@ internal fun manageLibrariesShown(libraries: LibrariesState, profileActive: Bool
 
 /** What the settings stores take from the running session (AppSession), beside the graph and the platform. */
 internal interface SettingsSession {
+    /** Fork: Live prerequisites for settings explanations. */
+    val seerrConnected: Flow<Boolean> get() = flowOf(false)
+    val connectedTrackers: Flow<Set<String>> get() = flowOf(emptySet())
+    val liveTvConnected: Flow<Boolean> get() = flowOf(false)
     val perks: StateFlow<ThemePerks>
 
     /** Manage Libraries shows ([manageLibrariesShown]). */
@@ -195,8 +199,8 @@ class SettingsStores internal constructor(
 
     /** The store of the row page [id] ([SettingsPageId.rows]); [arg] its subject (an account's key). */
     fun page(id: SettingsPageId, arg: String? = null): SettingsPageStore = when (id) {
-        SettingsPageId.HUB -> HubPage(graph, platform, session, factsFlow, updates, scope, session.servicesSummary)
-        SettingsPageId.GENERAL -> GeneralPage(graph.data.deviceSettings, session, factsFlow, scope)
+        SettingsPageId.HUB -> taskPage(null)
+        SettingsPageId.GENERAL -> if (arg?.startsWith("section/") == true) taskPage(arg.removePrefix("section/").substringBefore("#"), arg.substringAfter("#", "").ifEmpty { null }) else GeneralPage(graph.data.deviceSettings, session, factsFlow, scope)
         SettingsPageId.APPEARANCE -> AppearancePage(graph.data.deviceSettings, session, factsFlow, scope)
         SettingsPageId.VIDEO_PLAYBACK -> VideoPlaybackPage(graph.data.deviceSettings, factsFlow, scope)
         SettingsPageId.SUBTITLE_STYLING -> SubtitleStylingPage(graph.data.deviceSettings, factsFlow, platform.subtitleFonts != null, scope)
@@ -205,6 +209,14 @@ class SettingsStores internal constructor(
         SettingsPageId.ACCOUNT_PREFERENCES -> AccountPreferencesPage(graph.data.deviceSettings, session, arg, scope)
         else -> throw IllegalArgumentException("$id isn't a row page")
     }
+
+    /** Fork: Build the task view from the same device-aware sources used by legacy deep links. */
+    private fun taskPage(section: String?, target: String? = null) = TaskSettingsPage(listOf(
+        HubPage(graph, platform, session, factsFlow, updates, scope, session.servicesSummary),
+        GeneralPage(graph.data.deviceSettings, session, factsFlow, scope),
+        AppearancePage(graph.data.deviceSettings, session, factsFlow, scope),
+        VideoPlaybackPage(graph.data.deviceSettings, factsFlow, scope),
+    ), graph.data.deviceSettings, section, scope, session.seerrConnected, session.liveTvConnected, session.connectedTrackers, target)
 
     fun themePicker(): ThemePickerPage = ThemePickerPage(graph.data.deviceSettings, session.perks, factsFlow, scope)
 

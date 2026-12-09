@@ -1888,6 +1888,11 @@ class AppSession(
 
     /** What the settings pages read of this session: the libraries, the profiles and their accounts. */
     private inner class SessionSettings : SettingsSession {
+        override val connectedTrackers: Flow<Set<String>> get() = this@AppSession.profiles.active.flatMapLatest { profile ->
+            profile?.let { graph.trackers.accounts.observe(it.id).map { accounts -> accounts.map { it.service.id }.toSet() } } ?: flowOf(emptySet())
+        }
+        override val seerrConnected: Flow<Boolean> get() = seerr.client.map { it != null }
+        override val liveTvConnected: Flow<Boolean> get() = servers.store.state.map { it.liveTvServers.isNotEmpty() }
         override val perks: StateFlow<ThemePerks> = supporter.unlocked
             .map { ThemePerks(available = supporter.available, unlocked = it) }
             .stateIn(scope, SharingStarted.Eagerly, ThemePerks(available = supporter.available, unlocked = supporter.unlocked.value))

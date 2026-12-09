@@ -1,0 +1,117 @@
+package com.edde746.plezy.ui.settings
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import com.edde746.plezy.app.*
+import com.edde746.plezy.data.DatabaseFactory
+import com.edde746.plezy.model.FormFactor
+import com.edde746.plezy.presentation.navigation.Route
+import com.edde746.plezy.presentation.navigation.TopLevelDestination
+import com.edde746.plezy.presentation.settings.SettingsPageId
+import com.edde746.plezy.settings.AppSettings
+import com.edde746.plezy.settings.ThemeMode
+import com.edde746.plezy.strings.T
+import com.edde746.plezy.ui.TestDesktop
+import com.edde746.plezy.ui.TestMain
+import com.edde746.plezy.ui.app.*
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.nio.file.Files
+import javax.imageio.ImageIO
+import kotlin.test.*
+
+/** Fork: A 1080p TV viewport exercises setup return focus and applies a first-row theme with Select. */
+@OptIn(ExperimentalTestApi::class, InternalComposeUiApi::class)
+class TaskSettingsTvTest {
+    @BeforeTest
+    fun prepare() {
+        TestMain.install()
+        SystemInputs.report(listOf("en"), region = null, captions = false, audioDescriptions = false)
+    }
+
+    @Test
+    fun dependencySetupReturnsToTheFocusedRow(): Unit = television { app, _ ->
+        open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/requests#search_seerr"))
+        waitUntil(timeoutMillis = 20_000) { onAllNodes(hasText(T.settings.searchSeerr, substring = true) and isFocusable()).fetchSemanticsNodes().isNotEmpty() }
+        val row = onNode(hasText(T.settings.searchSeerr, substring = true) and isFocusable())
+        row.requestFocus()
+        waitForIdle()
+        onNode(hasText(T.settingsSections.setup("Seerr")) and hasClickAction()).assertExists()
+        onNode(hasText(T.settingsSections.scopeDevice)).assertExists()
+        ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File("/private/tmp/m3-settings-tv.png"))
+        onNode(hasText(T.settingsSections.setup("Seerr")) and hasClickAction()).performClick()
+        waitUntil { app.navigator.backStack.value.last() == Route.SeerrConnect }
+        runBlocking(TestMain.dispatcher) { app.navigator.back() }
+        waitForIdle()
+        row.assertIsFocused()
+    }
+
+    @Test
+    fun openingTheGalleryPreservesBuiltInThemeAndSelectAppliesAnEarlyCard(): Unit = television { app, preview ->
+        runBlocking(TestMain.dispatcher) { app.graph.data.deviceSettings.set(AppSettings.themeMode, ThemeMode.OLED) }
+        open(app, Route.SettingsPage(SettingsPageId.THEME))
+        waitForIdle()
+        assertNull(preview().scheme, "opening the gallery does not replace a built-in palette")
+        val card = onAllNodes(hasText("Docket") and isFocusable()).onFirst()
+        card.requestFocus()
+        select()
+        onNode(hasText(T.themeGallery.use) and isFocusable()).requestFocus()
+        select()
+        waitUntil { app.navigator.backStack.value.last() == Route.Settings }
+        assertEquals("docket", runBlocking(TestMain.dispatcher) { app.graph.data.deviceSettings.value(AppSettings.base16Scheme) })
+        assertEquals(ThemeMode.BASE16, runBlocking(TestMain.dispatcher) { app.graph.data.deviceSettings.value(AppSettings.themeMode) })
+    }
+
+    private fun ComposeUiTest.select() {
+        onRoot().performKeyPress(KeyEvent(Key.Enter, KeyEventType.KeyDown))
+        onRoot().performKeyPress(KeyEvent(Key.Enter, KeyEventType.KeyUp))
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.open(app: AppSession, route: Route) {
+        runBlocking(TestMain.dispatcher) { app.navigator.navigate(route) }
+        waitForIdle()
+        waitUntil(timeoutMillis = 20_000) { onAllNodes(hasText(T.settingsSections.basic)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun television(test: ComposeUiTest.(AppSession, () -> ThemePreviewState) -> Unit): Unit = runComposeUiTest {
+        AppBootstrap.local(DatabaseFactory.inMemory(), BuildFlavor.SIDELOADED, "test").use { boot ->
+            val base = TestDesktop(Files.createTempDirectory("settings-tv").toString())
+            val platform = object : PlezyPlatform by base {
+                override val formFactor = FormFactor.TV
+                override val device = DeviceIdentity("Android", "11", "TV", "test-tv", isTv = true)
+            }
+            val app = runBlocking(TestMain.dispatcher) { AppSession(boot.graph, platform, TopLevelDestination.SETTINGS) }
+            lateinit var preview: ThemePreviewState
+            setContent {
+                val appearance by app.appearance.collectAsState()
+                PlezyFrame(boot.graph, platform, appearance, Modifier.size(960.dp, 540.dp)) {
+                    preview = LocalThemePreview.current
+                    val stack by app.navigator.backStack.collectAsState()
+                    val route = stack.last()
+                    val holder = rememberSaveableStateHolder()
+                    holder.SaveableStateProvider(route.toString()) {
+                        if (route == Route.Settings || route is Route.SettingsPage) SettingsScreen(app, route) else Box(Modifier.size(960.dp, 540.dp))
+                    }
+                }
+            }
+            try {
+                waitUntil(timeoutMillis = 20_000) { onAllNodes(hasText(T.settingsSections.basic)).fetchSemanticsNodes().isNotEmpty() }
+                test(app) { preview }
+            } finally {
+                runBlocking(TestMain.dispatcher) { app.close() }
+            }
+        }
+    }
+}

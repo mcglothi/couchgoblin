@@ -1,5 +1,18 @@
 package com.edde746.plezy.ui.settings
 
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import com.edde746.plezy.ui.focus.rememberKeyboardOnSelect
+import com.edde746.plezy.ui.focus.remoteLeavesField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.rememberCoroutineScope
+import com.edde746.plezy.settings.AppSettings
+import com.edde746.plezy.presentation.settings.SettingValueRow
+import com.edde746.plezy.presentation.settings.SettingInspector
+import com.edde746.plezy.ui.components.PlezyChip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -70,6 +83,7 @@ import com.edde746.plezy.presentation.settings.SettingsPageId
 import com.edde746.plezy.presentation.settings.SettingsPageStore
 import com.edde746.plezy.presentation.settings.SettingsEmptyState
 import com.edde746.plezy.strings.T
+import com.edde746.plezy.ui.adaptive.LocalWindowSize
 import com.edde746.plezy.ui.adaptive.LocalWindowLayout
 import com.edde746.plezy.ui.app.LocalPlezyPlatform
 import com.edde746.plezy.ui.app.SaveResult
@@ -161,7 +175,7 @@ internal fun SettingsSplit(app: AppSession, route: Route, content: @Composable (
         val beside = listBeside(maxWidth, tv) && stack.firstOrNull() == Route.Settings
         if (beside) {
             // About a third of the width, so a row's subtitle takes two lines at most where there is room.
-            val listWidth = (maxWidth * 0.32f).coerceIn(340.dp, 400.dp)
+            val listWidth = if (tv) 210.dp else (maxWidth * 0.32f).coerceIn(340.dp, 400.dp)
             Row(Modifier.fillMaxSize()) {
                 // Focus comes to the list on the hub alone, to the section once one is open.
                 Box(Modifier.width(listWidth).fillMaxHeight()) { RowsPage(app, Route.Settings, SettingsPageId.HUB, null, beside = true, restore = route == Route.Settings) }
@@ -184,7 +198,7 @@ internal fun SettingsSplit(app: AppSession, route: Route, content: @Composable (
 private val SplitWidth = 840.dp
 
 /** Screens [width] wide keep the hub's list beside the Settings stack's pages ([SettingsSplit]); never on TV. */
-internal fun listBeside(width: Dp, tv: Boolean): Boolean = !tv && width >= SplitWidth
+internal fun listBeside(width: Dp, tv: Boolean): Boolean = width >= if (tv) 900.dp else SplitWidth
 
 /**
  * Beside the hub's list ([listBeside]), the screens [to] take the place of [from] at once, as a list's detail changes
@@ -262,12 +276,12 @@ private val RowPages = setOf(
 private const val PREPARE_MILLIS = 300L
 
 /** The hub's General row: the section shown beside the hub before any is opened. */
-private const val HubGeneral = "general"
+private const val HubGeneral = "section/appearance"
 
 /** General beside the hub before a section is opened: its own store, released when the pane goes. */
 @Composable
 private fun DefaultPane(app: AppSession) {
-    val store = remember(app) { app.settings.page(SettingsPageId.GENERAL, null) }
+    val store = remember(app) { app.settings.page(SettingsPageId.GENERAL, "section/appearance") }
     DisposableEffect(store) { onDispose { store.release() } }
     RowsPageContent(app, Route.Settings, SettingsPageId.GENERAL, store, beside = false, restore = false)
 }
@@ -394,11 +408,27 @@ private fun RowsPage(app: AppSession, route: Route, id: SettingsPageId, arg: Str
 @Composable
 private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, store: SettingsPageStore, beside: Boolean, restore: Boolean) {
     val state by store.state.collectAsState()
+    val tv = LocalWindowLayout.current.formFactor == FormFactor.TV
+    val deviceSettings = app.graph.data.deviceSettings
+    val advanced by remember(deviceSettings) { deviceSettings.observe(AppSettings.advancedSettings) }.collectAsState(false)
+    val coroutine = rememberCoroutineScope()
+    var focusedId by remember { mutableStateOf<String?>(null) }
+    val focused = state.groups.flatMap { it.rows }.firstOrNull { it.id == focusedId }
+        ?: state.groups.firstOrNull()?.rows?.firstOrNull()
+    val detail = state.inspector[focused?.id]
+
+    val searchPage = (route as? Route.SettingsPage)?.arg?.substringBefore("#") == "section/search"
+    val query = remember { TextFieldState() }
+    var changedOnly by remember { mutableStateOf(false) }
+    val keyboard = rememberKeyboardOnSelect()
+    LaunchedEffect(store, query.text.toString(), changedOnly) { store.search(query.text.toString(), changedOnly) }
     val toasts = remember { SettingsToasts() }
     val dialogs = remember { SettingsDialogs() }
     val memory = rememberFocusMemory()
     val selection = if (beside) retainedStore(app, Route.Settings, "settings.selection", ::HubSelection) {} else null
     val stack = drawnStack(app, route)
+    val selectedSection = (stack.getOrNull(1) as? Route.SettingsPage)?.arg?.substringBefore("#")?.takeIf { it.startsWith("section/") }
+    val showLevel = id == SettingsPageId.HUB || state.inspector.isNotEmpty() && !(tv && listBeside(LocalWindowSize.current.value.width, tv))
     val place: (show: () -> Unit) -> Unit = if (beside) {
         { show ->
             // The section beside the list gives way to the next one.
@@ -421,47 +451,96 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
             }
         }
     }
-    SettingsPageFrame(state.title, app, hub = id == SettingsPageId.HUB, toasts, scrolled = { list.canScrollBackward }) {
-        val empty = state.empty
-        when {
-            state.loading -> LoadingState()
-            empty != null -> EmptyState(empty.body ?: "", title = empty.title, icon = empty.icon.vector) {
-                empty.retryLabel?.let { PlezyButton(it, { store.activate(SettingsEmptyState.RETRY_ID) }, Modifier.layoutProbe("settings.retry"), style = ButtonStyle.PRIMARY) }
+    // Fork: Deep links may target a lazy row below the viewport; place it before restoring focus.
+    val target = (route as? Route.SettingsPage)?.arg?.substringAfter("#", "")?.takeIf { it.isNotEmpty() }
+    var targetReady by remember(route) { mutableStateOf(target == null) }
+    LaunchedEffect(state.loading, target, shown) {
+        if (!state.loading && !targetReady && target != null) {
+            var index = if (state.header != null) 1 else 0
+            for ((group, rows) in shown) {
+                if (rows.isEmpty()) continue
+                val position = rows.indexOfFirst { it.id == target }
+                if (position >= 0) {
+                    list.scrollToItem(index + 1 + position)
+                    break
+                }
+                index += 1 + rows.size + if (group.footer != null) 1 else 0
             }
-            else -> SettingsList(state = list) {
-                if (id == SettingsPageId.HUB) {
-                    item(key = "profile") {
-                        val card: (show: () -> Unit) -> Unit = { show ->
-                            place {
-                                selection?.id = null
-                                show()
+            targetReady = true
+        }
+    }
+    SettingsPageFrame(state.title, app, hub = id == SettingsPageId.HUB, toasts, scrolled = { list.canScrollBackward }) {
+        if (showLevel || state.inspector.isNotEmpty() && id != SettingsPageId.HUB) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (showLevel) PlezyChip(if (advanced) T.settingsSections.advanced else T.settingsSections.basic, selected = advanced,
+                    onClick = { coroutine.launch { deviceSettings.set(AppSettings.advancedSettings, !advanced) } })
+                if (id != SettingsPageId.HUB) PlezyChip(T.settingsSections.changed, selected = changedOnly, onClick = { changedOnly = !changedOnly })
+            }
+        }
+        if (searchPage) {
+            OutlinedTextField(state = query, readOnly = keyboard.readOnly, lineLimits = TextFieldLineLimits.SingleLine,
+                label = { Text(T.settingsSections.search) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).then(keyboard.modifier).remoteLeavesField(query))
+        }
+        Row(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                val empty = state.empty
+                when {
+                    state.loading -> LoadingState()
+                    empty != null -> EmptyState(empty.body ?: "", title = empty.title, icon = empty.icon.vector) {
+                        empty.retryLabel?.let { PlezyButton(it, { store.activate(SettingsEmptyState.RETRY_ID) }, Modifier.layoutProbe("settings.retry"), style = ButtonStyle.PRIMARY) }
+                    }
+                    else -> SettingsList(state = list, compact = beside || tv && detail != null) {
+                        if (id == SettingsPageId.HUB && !tv) {
+                            item(key = "profile") {
+                                val card: (show: () -> Unit) -> Unit = { show ->
+                                    place {
+                                        selection?.id = null
+                                        show()
+                                    }
+                                }
+                                ProfileCard(app, card, Modifier.padding(bottom = 4.dp))
                             }
                         }
-                        ProfileCard(app, card, Modifier.padding(bottom = 4.dp))
+                        state.header?.let { header -> item(key = "header") { if (id == SettingsPageId.ABOUT) AboutHeader(header) else SettingsNote(header) } }
+                        for ((group, rows) in shown) {
+                            settingsGroup(
+                                group.id,
+                                group.header,
+                                rows.map { row ->
+                                    SettingsItem(row.id) { shape ->
+                                        Column {
+                                            SettingRowItem(
+                                                inspectorRow(row, state.inspector[row.id]), store, shape, memory, onOpen = { dialogs.row = it },
+                                                onFocused = { focusedId = row.id },
+                                                selected = selection != null && row.id == (if (stack.size > 1) selectedSection ?: selection.id else HubGeneral),
+                                                beside = selection != null,
+                                                onActivated = { selection?.id = row.id },
+                                            ) { slot, slotShape, slotModifier -> SettingSlotContent(slot.slot, app, slotShape, toasts, slotModifier) }
+                                            val info = state.inspector[row.id]
+                                            if (!tv && info != null && (info.reason != null || info.modified)) {
+                                                Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    if (info.reason != null) PlezyButton(T.settingsSections.setup(info.dependencyTitle.orEmpty()), {
+                                                        memory.focus(row.id)
+                                                        openSettingDependency(info, app)
+                                                    }, style = ButtonStyle.TEXT)
+                                                    if (info.modified) PlezyButton(T.settings.resetToDefault, { store.activate("reset/${row.id}") }, style = ButtonStyle.TEXT)
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                group.footer,
+                            )
+                        }
                     }
                 }
-                state.header?.let { header -> item(key = "header") { if (id == SettingsPageId.ABOUT) AboutHeader(header) else SettingsNote(header) } }
-                for ((group, rows) in shown) {
-                    settingsGroup(
-                        group.id,
-                        group.header,
-                        rows.map { row ->
-                            SettingsItem(row.id) { shape ->
-                                SettingRowItem(
-                                    row, store, shape, memory, onOpen = { dialogs.row = it },
-                                    selected = selection != null && row.id == (if (stack.size > 1) selection.id else HubGeneral),
-                                    beside = selection != null,
-                                    onActivated = { selection?.id = row.id },
-                                ) { slot, slotShape, slotModifier -> SettingSlotContent(slot.slot, app, slotShape, toasts, slotModifier) }
-                            }
-                        },
-                        group.footer,
-                    )
-                }
+            }
+            if (tv && id != SettingsPageId.HUB && focused != null && detail != null) {
+                FocusInspector(focused, detail, store, app, { memory.focus(focused.id) }, Modifier.width(230.dp).fillMaxHeight())
             }
         }
     }
-    if (restore) RestoreFocus(memory, ready = !state.loading, fallback = firstFocusRow(shown.map { (_, rows) -> rows }))
+    if (restore) RestoreFocus(memory, ready = !state.loading && targetReady, fallback = target ?: firstFocusRow(shown.map { (_, rows) -> rows }))
     SettingsDialogsContent(dialogs, app, store)
 }
 
@@ -684,10 +763,11 @@ internal fun SettingRowItem(
     selected: Boolean = false,
     beside: Boolean = false,
     onActivated: () -> Unit = {},
+    onFocused: () -> Unit = {},
     slot: @Composable (SettingSlotRow, Shape, Modifier) -> Unit,
 ) {
     val probe = "settings.row.${row.id}"
-    val focus = Modifier.rememberFocus(memory, row.id)
+    val focus = Modifier.rememberFocus(memory, row.id).onFocusChanged { if (it.isFocused) onFocused() }
     when (row) {
         is SettingToggleRow -> SettingToggleItem(row, { store.toggle(row.id, it) }, shape, focus.layoutProbe(probe))
         is SettingChoiceRow -> SettingChoiceItem(row, { store.choose(row.id, it) }, probe, shape, focus)
@@ -834,5 +914,64 @@ private fun RowHeading(title: String, subtitle: String?, icon: androidx.compose.
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         icon?.let { Icon(it, contentDescription = null, Modifier.size(22.dp), tint = PlezyColors.MutedContent) }
         RowText(title, subtitle)
+    }
+}
+
+/** Fork: The inspector stays outside the scrolling list so a remote can reach setup and reset directly. */
+@Composable
+private fun FocusInspector(row: SettingRow, detail: SettingInspector, store: SettingsPageStore, app: AppSession, beforeSetup: () -> Unit, modifier: Modifier) {
+    Column(modifier.verticalScroll(rememberScrollState()).background(PlezyColors.Surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(if (detail.profile) T.settingsSections.scopeProfile else T.settingsSections.scopeDevice, Modifier.background(PlezyColors.SurfaceHigh, MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 4.dp), color = PlezyColors.TextMuted, style = MaterialTheme.typography.labelMedium)
+        if (detail.advanced) Text(T.settingsSections.advanced, color = PlezyColors.Primary, style = MaterialTheme.typography.labelMedium)
+        Text(row.title, style = MaterialTheme.typography.titleLarge)
+        val description = detail.description ?: when (row) {
+            is SettingToggleRow -> row.subtitle
+            is SettingChoiceRow -> row.caption
+            is SettingLinkRow -> row.caption
+            is SettingChecklistRow -> row.caption
+            is SettingTextRow -> row.caption
+            is SettingValueRow -> row.subtitle
+            else -> null
+        }
+        description?.let { Text(it, color = PlezyColors.TextMuted, style = MaterialTheme.typography.bodyMedium) }
+        Text(T.settingsSections.actsOn(detail.area), style = MaterialTheme.typography.labelLarge)
+        detail.reason?.let { reason ->
+            Text(T.settingsSections.inactive(reason), color = PlezyColors.Warning)
+            PlezyButton(T.settingsSections.setup(detail.dependencyTitle.orEmpty()), {
+                beforeSetup()
+                openSettingDependency(detail, app)
+            }, style = ButtonStyle.TEXT)
+        }
+        if (detail.modified) {
+            Text("● " + T.settingsSections.modified, color = PlezyColors.Primary, style = MaterialTheme.typography.labelMedium)
+            PlezyButton(T.settings.resetToDefault, { store.activate("reset/${row.id}") }, style = ButtonStyle.TEXT)
+        }
+    }
+}
+
+/** Fork: The stored toggle value remains legible beside the reason it currently has no effect. */
+private fun inspectorRow(row: SettingRow, detail: SettingInspector?): SettingRow {
+    val dot = if (detail?.modified == true) " ●" else ""
+    val inactive = detail?.reason?.let { T.settingsSections.inactive(it) }
+    return when (row) {
+        is SettingToggleRow -> row.copy(title = row.title + dot, subtitle = inactive ?: row.subtitle)
+        is SettingChoiceRow -> row.copy(title = row.title + dot, caption = inactive ?: row.caption)
+        is SettingNumberRow -> row.copy(title = row.title + dot)
+        is SettingSliderRow -> row.copy(title = row.title + dot)
+        is SettingChecklistRow -> row.copy(title = row.title + dot, caption = inactive ?: row.caption)
+        is SettingLinkRow -> row.copy(title = row.title + dot, icon = if (row.id.startsWith("section/")) null else row.icon, trailing = if (row.id.startsWith("section/")) LinkTrailing.NONE else row.trailing)
+        is SettingTextRow -> row.copy(title = row.title + dot)
+        else -> row
+    }
+}
+
+/** Fork: Every setup action pushes its prerequisite so Back returns to the row that explained it. */
+private fun openSettingDependency(detail: SettingInspector, app: AppSession) {
+    when (val target = detail.dependency) {
+        "seerr" -> app.navigator.navigate(Route.SeerrConnect)
+        "server" -> app.onboarding.addConnection()
+        "tracker" -> app.navigator.navigate(Route.Services)
+        null -> Unit
+        else -> app.navigator.navigate(Route.SettingsPage(SettingsPageId.GENERAL, "section/$target"))
     }
 }

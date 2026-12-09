@@ -1,0 +1,246 @@
+package com.edde746.plezy.presentation.settings
+
+import com.edde746.plezy.data.settings.DeviceSettingsRepository
+import com.edde746.plezy.servers.childScope
+import com.edde746.plezy.settings.AppSettings
+import com.edde746.plezy.trackers.TrackerService
+import com.edde746.plezy.strings.T
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+
+/** Fork: Task sections reuse the original stores and row IDs, preserving old routes and setting writes. */
+internal class TaskSettingsPage(
+    private val sources: List<SettingsPageStore>,
+    private val settings: DeviceSettingsRepository,
+    private val section: String?,
+    parent: CoroutineScope,
+    seerr: Flow<Boolean>,
+    liveTv: Flow<Boolean>,
+    trackers: Flow<Set<String>>,
+    private val target: String? = null,
+) : SettingsPageStore {
+    private val scope = parent.childScope()
+    private val outgoing = Channel<SettingsEvent>(Channel.BUFFERED)
+    override val events = outgoing.receiveAsFlow()
+    private val mutable = MutableStateFlow(SettingsPageUiState(T.settings.title, emptyList(), loading = true))
+    override val state = mutable.asStateFlow()
+    private val filter = MutableStateFlow("" to false)
+    override fun search(query: String, changed: Boolean) { filter.value = query to changed }
+    private val prerequisites = combine(seerr, liveTv, trackers) { a, b, c -> Triple(a, b, c) }
+    private val observed = AppSettings.all
+    private val values = combine(observed.map { settings.observe(it) }) { observed.map { it.key }.zip(it.toList()).toMap() }
+    private var owners = emptyMap<String, SettingsPageStore>()
+    init {
+        sources.forEach { source -> scope.launch { source.events.collect { outgoing.send(it) } } }
+        scope.launch {
+            combine(combine(sources.map { it.state }) { it.toList() }, values, prerequisites, filter) { states, stored, connected, filter ->
+                val advanced = stored[AppSettings.advancedSettings.key] == true
+                owners = sources.flatMap { source -> source.state.value.groups.flatMap { it.rows }.map { it.id to source } }.toMap()
+                val integrations: List<SettingRow> = listOf(
+                    SettingLinkRow("seerr_account", "Seerr", T.settingsSections.seerrAccountDescription, SettingIcon.EXPLORE),
+                    SettingToggleRow(AppSettings.enableTraktWatchedSync.key, T.trakt.watchedSync, T.trakt.watchedSyncDescription, stored[AppSettings.enableTraktWatchedSync.key] == true),
+                ) + TrackerService.entries.map { service ->
+                    SettingToggleRow(AppSettings.scrobble(service).key, "${com.edde746.plezy.presentation.trackers.TrackerServicesStore.name(service)} · ${T.services.scrobble}", T.services.scrobbleDescription, stored[AppSettings.scrobble(service).key] == true)
+                }
+                val grouped = (states.flatMap { it.groups }.flatMap { group -> group.rows.map { it to group.id } } + integrations.map { it to "integrations" })
+                    .filter { (row, _) -> row.id !in OLD_LINKS }
+                    .groupBy { (row, group) -> taskSection(row.id, group) }
+                val info = grouped.flatMap { (task, entries) -> entries.map { (row, _) ->
+                    val key = settingKey(row.id)
+                    val setting = observed.firstOrNull { it.key == key }
+                    val prerequisite = settingBlocker(row.id, stored, connected.first, connected.second, connected.third)
+                        ?: if (row.id == "sidebar_library_pins" && row is SettingChecklistRow && row.options.isEmpty()) {
+                            Triple(T.settingsSections.libraryBlock, "server", T.connections.addConnection)
+                        } else null
+                    val blocked = prerequisite?.let { blocker ->
+                        if (row.id == "display_switch_delay") {
+                            val match = listOf("match_content_frame_rate", "match_refresh_rate", "match_dynamic_range").firstOrNull { it in owners }
+                            match?.let { Triple(blocker.first, "video#$it", blocker.third) }
+                        } else blocker
+                    }
+                    row.id to SettingInspector(settingArea(row.id, task), description = settingDescription(row.id),
+                        profile = row.id in setOf("services", "add_connection", "profiles", "account_preferences", "logout", "manage_libraries", "seerr_account"),
+                        modified = if (row.id == "theme") listOf(AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Accent).any { stored[it.key] != it.default }
+                            else setting != null && stored[key] != setting.default,
+                        advanced = advancedSetting(row.id), reason = blocked?.first,
+                        dependency = blocked?.second, dependencyTitle = blocked?.third)
+                } }.toMap()
+                val searching = section == "search"
+                val entries = if (searching) grouped.values.flatten() else grouped[section].orEmpty()
+                val groups = if (section == null) listOf(SettingsGroup("sections", null, (listOf("search" to T.settingsSections.search) + taskSections()).map { (id, title) ->
+                    SettingLinkRow("section/$id", title, grouped[id].orEmpty().count { info[it.first.id]?.reason != null }.takeIf { it > 0 }?.let { T.settingsSections.needSetup(it.toString()) }, SettingIcon.TUNE)
+                })) else entries.groupBy { it.second }.map { (id, entries) ->
+                    SettingsGroup(id, states.flatMap { it.groups }.firstOrNull { it.id == id }?.header, entries.map { it.first }.filter { row ->
+                        (advanced || !advancedSetting(row.id) || searching || row.id == target) &&
+                            (!filter.second || info[row.id]?.modified == true) &&
+                            (!searching || settingsMatches(row, filter.first))
+                    }, footer = states.flatMap { it.groups }.firstOrNull { it.id == id }?.footer)
+                }.filter { it.rows.isNotEmpty() }
+                SettingsPageUiState(if (searching) T.settingsSections.search else taskSections().firstOrNull { it.first == section }?.second ?: T.settings.title, groups,
+                    loading = states.any { it.loading }, inspector = info)
+            }.collect { mutable.value = it }
+        }
+    }
+    /** Fork: A failed reset or integration write reports the same error as the source row stores. */
+    private fun write(action: suspend () -> Unit) {
+        scope.launch {
+            try {
+                action()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                outgoing.send(SettingsEvent.Message(T.settings.saveFailed, error = true))
+            }
+        }
+    }
+
+    private fun owner(id: String) = checkNotNull(owners[id]) { "No settings handler for $id" }
+    override fun activate(id: String) {
+        if (id.startsWith("reset/")) {
+            val row = id.removePrefix("reset/")
+            write {
+                if (row == "theme") listOf(AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Accent).forEach { settings.reset(it) }
+                else observed.firstOrNull { it.key == settingKey(row) }?.let { settings.reset(it) }
+            }
+        } else if (id == "seerr_account") outgoing.trySend(SettingsEvent.OpenExternal(ExternalTarget.SERVICES))
+        else if (id.startsWith("section/")) outgoing.trySend(SettingsEvent.Open(SettingsPageId.GENERAL, id)) else owner(id).activate(id)
+    }
+    override fun toggle(id: String, checked: Boolean) {
+        val setting = if (id == AppSettings.enableTraktWatchedSync.key) AppSettings.enableTraktWatchedSync else TrackerService.entries.firstOrNull { AppSettings.scrobble(it).key == id }?.let { AppSettings.scrobble(it) }
+        if (setting != null) write { settings.set(setting, checked) } else owner(id).toggle(id, checked)
+    }
+    override fun choose(id: String, optionId: String) = owner(id).choose(id, optionId)
+    override fun setNumber(id: String, text: String) = owner(id).setNumber(id, text)
+    override fun checkNumber(id: String, text: String) = owner(id).checkNumber(id, text)
+    override fun setSlider(id: String, value: Double) = owner(id).setSlider(id, value)
+    override fun setChecked(id: String, checkedIds: List<String>) = owner(id).setChecked(id, checkedIds)
+    override fun submitText(id: String, text: String) = owner(id).submitText(id, text)
+    override fun checkText(id: String, text: String) = owner(id).checkText(id, text)
+    override fun resetText(id: String) = owner(id).resetText(id)
+    override fun setColor(id: String, hex: String) = owner(id).setColor(id, hex)
+    override fun remove(id: String) = owner(id).remove(id)
+    override fun confirm(id: String) = owner(id).confirm(id)
+    override fun exported(saved: Boolean, error: String?) = sources.first().exported(saved, error)
+    override fun imported(bytes: ByteArray?) = sources.first().imported(bytes)
+    override fun resumed() { sources.forEach { it.resumed() } }
+    override fun release() { sources.forEach { it.release() }; scope.cancel(); outgoing.close() }
+    companion object {
+        private val OLD_LINKS = setOf("general", "appearance", "playback", "video_playback", "advanced_settings")
+    }
+}
+
+/** Fork: Stable task IDs; labels are translated independently of legacy settings routes. */
+fun taskSections(): List<Pair<String, String>> = listOf(
+    "appearance" to T.settings.appearance, "home" to T.settingsSections.home, "playback" to T.settingsSections.playback,
+    "video" to T.settingsSections.video, "audio" to T.settingsSections.audio,
+    "libraries" to T.settingsSections.libraries, "requests" to T.settingsSections.requests,
+    "remote" to T.settingsSections.remote, "profiles" to T.settingsSections.profiles,
+    "system" to T.settingsSections.system,
+)
+
+/** Fork: Classifies every legacy row; new unclassified rows remain available in System. */
+internal fun taskSection(id: String, group: String): String = when {
+    group == "integrations" -> "requests"
+    id in setOf("search_seerr", "seerr_requests", "home_ready_to_watch", "services", "show_explore_tab") -> "requests"
+    id in setOf("theme", "base16_accent", "background_texture", "corner_glow", "focus_glow", "app_icon", "visual_effects", "library_density", "grid_spacing", "home_card_size", "home_focus_info_title_size", "text_scale_sidebar", "text_scale_descriptions", "text_scale_cards") -> "appearance"
+    id.startsWith("remote_control") || id == "voice_play" || group in setOf("controls", "casting", "remoteControl") -> "remote"
+    id == "require_profile_selection_on_open" || group in setOf("connections", "logout", "downloads") -> "profiles"
+    group in setOf("audio", "subtitles") || id == "music_quality_preset" -> "audio"
+    group == "video" || id in setOf("enable_hardware_decoding", "hardware_decoding", "refused_video_codecs") -> "video"
+    id == "manage_libraries" || group in setOf("library", "live_tv") -> "libraries"
+    group in setOf("display", "home", "navigation", "text_layout", "language", "startup", "window") -> "home"
+    group in setOf("player", "quality", "seek", "auto_play", "behavior", "gestures", "remember") -> "playback"
+    else -> "system"
+}
+
+/** Fork: A single global level affects task sections; saved advanced values always continue to apply. */
+fun advancedSetting(id: String): Boolean = id in setOf(
+    "background_texture", "mpv_config", "hardware_decoding", "hdr_tone_mapping", "dv_conversion_mode", "deinterlace_mode",
+    "downmix_center_boost", "audio_downmix_normalize", "max_volume", "refused_video_codecs",
+    "force_skip_marker_fallback", "intro_pattern", "credits_pattern", "watch_together_relay",
+    "debug_logging", "show_playback_info", "auto_hide_playback_info", "force_tv_mode", "voice_play",
+    "sidebar_position", "text_scale_sidebar", "text_scale_descriptions", "text_scale_cards",
+) || id.endsWith("_scope")
+
+/** Fork: Row aliases retain their historic focus IDs while looking up the actual stored default. */
+fun settingKey(id: String): String = when (id) {
+    "hardware_decoding" -> "enable_hardware_decoding"
+    "debug_logging" -> "enable_debug_logging"
+    "theme" -> "theme_mode"
+    "video_player_navigation" -> "video_player_navigation_enabled"
+    else -> id
+}
+
+/** Fork: Resolvable prerequisites explain inactive values without rewriting them or hiding the row. */
+internal fun settingBlocker(id: String, values: Map<String, Any?>, seerr: Boolean, liveTv: Boolean, trackers: Set<String> = emptySet()): Triple<String, String, String>? {
+    fun need(reason: String, target: String, title: String) = Triple(reason, target, title)
+    return when {
+        id == AppSettings.enableTraktWatchedSync.key && "trakt" !in trackers -> need(T.settingsSections.traktBlock, "tracker", "Trakt")
+        id.startsWith("enable_") && id.endsWith("_scrobble") && id.removePrefix("enable_").removeSuffix("_scrobble") !in trackers -> need(T.settingsSections.trackerBlock, "tracker", T.settings.services)
+        id in setOf("search_seerr", "seerr_requests", "home_ready_to_watch") && !seerr -> need(T.settingsSections.seerrBlock, "seerr", "Seerr")
+        id == "seerr_requests" && values[AppSettings.showExploreTab.key] != true -> need(T.settingsSections.exploreBlock, "requests#show_explore_tab", T.settings.showExploreTab)
+        id == "audio_passthrough" && values[AppSettings.audioNormalization.key] == true -> need(T.settingsSections.normalizationBlock, "audio#audio_normalization", T.videoSettings.audioNormalization)
+        id == "audio_passthrough" && values[AppSettings.audioChannelLimit.key] != com.edde746.plezy.playback.AudioChannels.ORIGINAL -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
+        id == "downmix_center_boost" && values[AppSettings.audioChannelLimit.key] != com.edde746.plezy.playback.AudioChannels.STEREO -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
+        id == "audio_downmix_normalize" && values[AppSettings.audioChannelLimit.key] == com.edde746.plezy.playback.AudioChannels.ORIGINAL -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
+        id == "display_switch_delay" && listOf(AppSettings.matchContentFrameRate, AppSettings.matchContentResolution, AppSettings.matchRefreshRate, AppSettings.matchDynamicRange).none { values[it.key] == true } -> need(T.settingsSections.matchingBlock, "video#match_content_frame_rate", T.settings.videoAndDisplay)
+        id == "dv_conversion_mode" && values[AppSettings.disableDolbyVision.key] == true -> need(T.settingsSections.dvBlock, "video#disable_dolby_vision", T.settings.disableDolbyVision)
+        id.startsWith("home_focus_info_") && values[AppSettings.homeFocusInfo.key] != true -> need(T.settingsSections.panelBlock, "home#home_focus_info", T.settings.homeFocusInfo)
+        id == "sidebar_library_pins" && values[AppSettings.sidebarLibraries.key] != true -> need(T.settingsSections.sidebarBlock, "home#sidebar_libraries", T.settings.sidebarLibraries)
+        id == "live_tv_default_favorites" && !liveTv -> need(T.settingsSections.liveTvBlock, "server", T.connections.addConnection)
+        else -> null
+    }
+}
+
+/** Fork: Plain-language aliases make common TV symptoms searchable alongside translated labels. */
+internal fun settingsMatches(row: SettingRow, query: String): Boolean {
+    val aliases = when {
+        "match" in row.id || row.id == "display_switch_delay" -> "judder stutter refresh fps black screen delay"
+        "audio" in row.id || "downmix" in row.id -> "sound surround stereo receiver volume dialogue normalize"
+        "subtitle" in row.id -> "captions subtitles text"
+        "seerr" in row.id || row.id == "home_ready_to_watch" || row.id == "services" -> "request radarr sonarr overseerr jellyseerr downloads"
+        "theme" in row.id || "glow" in row.id || "texture" in row.id -> "appearance colour color theme pattern halo"
+        "sidebar" in row.id -> "navigation shortcuts pins libraries menu"
+        else -> ""
+    }
+    val description = when (row) {
+        is SettingToggleRow -> row.subtitle
+        is SettingValueRow -> row.subtitle
+        else -> null
+    }
+    val haystack = "${row.title} ${row.id.replace('_', ' ')} ${description.orEmpty()} $aliases".lowercase()
+    return query.lowercase().split(' ').filter { it.isNotBlank() }.all { it in haystack }
+}
+
+/** Fork: The inspector names the affected surface independently of the section containing the control. */
+private fun settingArea(id: String, section: String): String = when {
+    id in setOf("theme", "base16_accent", "background_texture", "corner_glow", "visual_effects") -> T.settingsSections.wholeApp
+    "sidebar" in id -> T.settings.navigation
+    id == "search_seerr" -> T.settingsSections.searchResults
+    id == "seerr_requests" -> T.settingsSections.exploreRequests
+    id.startsWith("home_") || id in setOf("continue_watching_action", "use_global_hubs", "show_server_name_on_hubs") -> T.settings.homeScreen
+    id in setOf("library_density", "grid_spacing", "view_mode", "text_scale_cards") -> T.settings.libraryAndCards
+    "audio" in id || "downmix" in id || id == "max_volume" -> T.settings.audio
+    "live_tv" in id -> T.settings.liveTv
+    else -> taskSections().first { it.first == section }.second
+}
+
+/** Fork: Rows without a caption still explain the location and consequence of their value. */
+private fun settingDescription(id: String): String? = when (id) {
+    "theme" -> T.settingsSections.themeDescription
+    "base16_accent" -> T.settingsSections.accentDescription
+    "background_texture" -> T.settingsSections.patternDescription
+    "home_card_size" -> T.settingsSections.homeCardDescription
+    "library_density" -> T.settingsSections.densityDescription
+    "grid_spacing" -> T.settingsSections.spacingDescription
+    "text_scale_sidebar", "text_scale_cards", "text_scale_descriptions" -> T.settingsSections.textDescription
+    "home_focus_info_size" -> T.settingsSections.panelSizeDescription
+    "home_focus_info_title_size" -> T.settingsSections.panelTitleDescription
+    "display_switch_delay" -> T.settingsSections.displayDelayDescription
+    "downmix_center_boost" -> T.settingsSections.centerBoostDescription
+    else -> null
+}

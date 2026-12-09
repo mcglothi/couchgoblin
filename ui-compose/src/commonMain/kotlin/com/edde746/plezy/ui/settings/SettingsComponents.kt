@@ -114,12 +114,12 @@ internal fun LazyListScope.settingsGroup(key: String, header: String?, rows: Lis
  * `settings.list`.
  */
 @Composable
-internal fun SettingsList(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
+internal fun SettingsList(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), compact: Boolean = false, content: LazyListScope.() -> Unit) {
     val dimens = LocalPlezyDimens.current
     LazyColumn(
         modifier.contentColumn().fillMaxSize().layoutProbe("settings.list", reportsFocus = false),
         state = state,
-        contentPadding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, top = dimens.focusReach, bottom = dimens.sectionSpacing),
+        contentPadding = PaddingValues(start = if (compact) 12.dp else dimens.screenPadding, end = if (compact) 12.dp else dimens.screenPadding, top = dimens.focusReach, bottom = dimens.sectionSpacing),
         verticalArrangement = Arrangement.spacedBy(GroupGap),
         content = content,
     )

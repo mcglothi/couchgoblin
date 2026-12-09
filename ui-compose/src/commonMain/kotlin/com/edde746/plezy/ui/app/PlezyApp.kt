@@ -207,8 +207,10 @@ internal fun PlezyFrame(
     val preview = remember(graph) { ThemePreviewState() }
     val previewTokens = preview.scheme?.let { com.edde746.plezy.presentation.theme.base16.Base16Tokens.of(it, preview.accent) }
     val tokens = previewTokens ?: appearance?.theme?.tokens
-    LaunchedEffect(previewTokens, appearance?.theme?.tokens) {
-        if (previewTokens != null && previewTokens == appearance?.theme?.tokens) preview.clear()
+    LaunchedEffect(preview.pendingSave, previewTokens, appearance) {
+        if (preview.pendingSave && previewTokens != null && previewTokens == appearance?.theme?.tokens &&
+            (preview.texture == null || preview.texture == appearance.backgroundTextureOverride) &&
+            (preview.glow == null || preview.glow == appearance.cornerGlow)) preview.clear()
     }
     val palette = previewTokens?.toPalette() ?: framePalette(appearance, formFactor, isSystemInDarkTheme())
     // The video under the player is dark whatever the theme.

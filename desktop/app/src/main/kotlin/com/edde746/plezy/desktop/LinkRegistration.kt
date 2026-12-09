@@ -83,7 +83,7 @@ internal object LinkRegistration {
         write(key, "URL Protocol", "")
         write("$key\\DefaultIcon", "", "\"$launcher\",0")
         write("$key\\shell\\open\\command", "", windowsCommand(launcher))
-        Log.i(TAG) { "Registered goblin:// links" }
+        Log.i(TAG) { "Registered $scheme:// links" }
     }
 
     private fun registerLinux(launcher: Path) {
@@ -99,7 +99,7 @@ internal object LinkRegistration {
             for (scheme in SCHEMES) {
                 val process = ProcessBuilder("xdg-mime", "default", file.fileName.toString(), "x-scheme-handler/$scheme")
                     .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
-                if (process.waitFor() != 0) Log.w(TAG) { "xdg-mime refused the goblin:// handler: ${process.exitValue()}" }
+                if (process.waitFor() != 0) Log.w(TAG) { "xdg-mime refused the $scheme:// handler: ${process.exitValue()}" }
             }
         } catch (e: IOException) {
             Log.w(TAG) { "No xdg-mime to make CouchGoblin open goblin:// links: ${e.message}" }

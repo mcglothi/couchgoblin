@@ -17,8 +17,8 @@
     "locked": "A Téma- és ikoncsomag része",
     "lockedHint": "Az alternatív ikonok a Téma- és ikoncsomag részei.",
     "changeFailed": "Nem sikerült módosítani az alkalmazásikont",
-    "launcherHint": "Az új ikon azután jelenik meg a kezdőképernyőn, hogy kiléptél a Plezyből.",
-    "tvLauncherHint": "Az új banner azután jelenik meg, hogy kiléptél a Plezyből. Az Android TV a TV újraindításáig még a régit is mutathatja.",
+    "launcherHint": "Az új ikon azután jelenik meg a kezdőképernyőn, hogy kiléptél a CouchGoblinből.",
+    "tvLauncherHint": "Az új banner azután jelenik meg, hogy kiléptél a CouchGoblinből. Az Android TV a TV újraindításáig még a régit is mutathatja.",
     "names": {
       "midnight": "Éjfél",
       "ember": "Parázs",
@@ -1075,7 +1075,7 @@
     "hubSubtitleSingle": "Hang-, felirat- és könyvtárbeállítások mentve a(z) ${account} fiókra",
     "hubSubtitleMultiple": "Hang-, felirat- és könyvtárbeállítások mentve ${count} fiókra",
     "pickAccount": "Minden fiók a saját beállításait tárolja. Válaszd ki a szerkesztendőt.",
-    "storedOnAccount": "Ezek a beállítások magán a fiókon tárolódnak, így minden bejelentkezett alkalmazás használja őket — beleértve a Plezyt a többi eszközödön.",
+    "storedOnAccount": "Ezek a beállítások magán a fiókon tárolódnak, így minden bejelentkezett alkalmazás használja őket — beleértve a CouchGoblint a többi eszközödön.",
     "noAccounts": "Nincs beállítható fiók",
     "noAccountsHint": "Jelentkezz be a Plexbe, vagy csatlakoztass egy Jellyfin- vagy Emby-szervert, és az azon a fiókon tárolt beállítások itt jelennek meg.",
     "unavailable": "Ez a fiók nem érhető el",
@@ -1365,7 +1365,7 @@
     "dataUnreadableTitle": "A CouchGoblin nem tudja beolvasni a mentett adatait",
     "dataUnreadableBody": "A CouchGoblin által ezen az eszközön mentett adatok sérültek, vagy a CouchGoblin másik verziójából származnak, ezért az alkalmazás nem tud velük elindulni.",
     "dataNewerTitle": "Ezekhez az adatokhoz újabb CouchGoblin szükséges",
-    "dataNewerBody": "Az eszközön lévő adatokat a CouchGoblin újabb verziója mentette. Frissítsd a Plezyt, hogy tovább használd őket, vagy töröld az alkalmazás adatait, hogy elölről kezdhess.",
+    "dataNewerBody": "Az eszközön lévő adatokat a CouchGoblin újabb verziója mentette. Frissítsd a CouchGoblint, hogy tovább használd őket, vagy töröld az alkalmazás adatait, hogy elölről kezdhess.",
     "resetData": "Alkalmazásadatok törlése",
     "resetConfirmTitle": "Törlöd az alkalmazás adatait?",
     "resetExplanation": "A törlés eltávolítja a bejelentkezett szervereidet és profiljaidat, a beállításaidat, valamint a letöltéseidet a fájljaikkal együtt. A saját magad által választott letöltési mappában lévő fájlok megmaradnak. Ezután újra be kell jelentkezned.",
@@ -1770,7 +1770,7 @@
     "codeCopied": "Szobakód másolva",
     "shareInvite": "Meghívó megosztása",
     "inviteCopied": "Meghívó másolva. Illeszd be egy üzenetbe.",
-    "inviteMessage": "Csatlakozz a Watch Together-szobámhoz a Plezyben: nyisd meg a Watch Together (Közös nézés) menüt, válaszd a Csatlakozás szobához lehetőséget, és írd be ezt a kódot: ${code}.",
+    "inviteMessage": "Csatlakozz a Watch Together-szobámhoz a CouchGoblinben: nyisd meg a Watch Together (Közös nézés) menüt, válaszd a Csatlakozás szobához lehetőséget, és írd be ezt a kódot: ${code}.",
     "openSessionControls": "Watch Together munkamenet-vezérlők megnyitása",
     "reconnecting": "Újracsatlakozás…",
     "reconnectingDescription": "Megszakadt a kapcsolat. Automatikusan visszacsatlakozol a szobához.",
@@ -2000,7 +2000,7 @@
       "sheetIntro": "Az Android megakadályozza, hogy a CouchGoblin megbízhatóan töltsön le a háttérben.",
       "sheetIntroDegraded": "Az eszközöd korlátozza, hogy a CouchGoblin mikor tölthet le a háttérben.",
       "reasonBackgroundRestricted": "A CouchGoblin háttérbeli használata korlátozva van. Állítsd az akkumulátor- vagy háttérhasználatát „Korlátlan” értékre.",
-      "reasonStandbyRestricted": "Az Android korlátozott készenléti állapotba helyezte a Plezyt. Állítsd az akkumulátorhasználatát „Korlátlan” értékre.",
+      "reasonStandbyRestricted": "Az Android korlátozott készenléti állapotba helyezte a CouchGoblint. Állítsd az akkumulátorhasználatát „Korlátlan” értékre.",
       "reasonDownloadChannelBlocked": "A letöltési értesítések ki vannak kapcsolva, ezért előfordulhat, hogy a folyamatjelzés és a vezérlők nem érhetők el.",
       "reasonNotificationsDisabled": "Az értesítések ki vannak kapcsolva. Android 13 vagy újabb rendszeren szükségesek a hosszú háttérbeli letöltésekhez.",
       "reasonDataSaver": "Az Adatforgalom-csökkentő be van kapcsolva, ezért mobiladat-kapcsolaton nem működnek a háttérbeli letöltések. Wi-Fi-n továbbra is működniük kell.",
@@ -2059,7 +2059,7 @@
       "title": "Átküldés ide",
       "thisDevice": "Ez az eszköz",
       "searching": "Eszközök keresése…",
-      "empty": "Nem található eszköz. Nyisd meg a Plezyt a másik eszközön, ugyanazon a hálózaton, és engedélyezd az átküldést.",
+      "empty": "Nem található eszköz. Nyisd meg a CouchGoblint a másik eszközön, ugyanazon a hálózaton, és engedélyezd az átküldést.",
       "playing": "Most játszik: ${title}",
       "connecting": "Csatlakozás…"
     },
@@ -2248,7 +2248,7 @@
     "scrobble": "Valós idejű scrobbling",
     "scrobbleDescription": "Lejátszási, szüneteltetési és leállítási események küldése a Traktnak lejátszás közben.",
     "watchedSync": "Megtekintési állapot szinkronizálása",
-    "watchedSyncDescription": "A Plezyben megtekintettként jelölt elemeket a Trakt is megjelöli"
+    "watchedSyncDescription": "A CouchGoblinben megtekintettként jelölt elemeket a Trakt is megjelöli"
   },
   "seerr": {
     "title": "Seerr",
@@ -2320,7 +2320,7 @@
     },
     "simklReconnect": {
       "title": "Simkl újracsatlakoztatása",
-      "subtitle": "A Simkl kivezeti a kapcsolat által használt bejelentkezési módot. Az újracsatlakozás megnyitja a simkl.com oldalt, ahol jóváhagyhatod a Plezyt — a CouchGoblin sosem látja a jelszavadat. A megtekintési előzményeid a Simklen maradnak."
+      "subtitle": "A Simkl kivezeti a kapcsolat által használt bejelentkezési módot. Az újracsatlakozás megnyitja a simkl.com oldalt, ahol jóváhagyhatod a CouchGoblint — a CouchGoblin sosem látja a jelszavadat. A megtekintési előzményeid a Simklen maradnak."
     },
     "deviceCode": {
       "title": "CouchGoblin aktiválása a következőn: ${service}",

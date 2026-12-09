@@ -37,7 +37,7 @@ internal class AppearancePage(
         follow(session.sidebarLibraryChoices) { libraryChoices = it }
         start(
             listOf(
-                AppSettings.themeMode, AppSettings.customThemePalette, AppSettings.visualEffects, AppSettings.viewMode,
+                AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Installed, AppSettings.base16Accent, AppSettings.backgroundTexture, AppSettings.cornerGlow, AppSettings.customThemePalette, AppSettings.visualEffects, AppSettings.viewMode,
                 AppSettings.libraryDensity, AppSettings.gridSpacing, AppSettings.episodePosterMode, AppSettings.showEpisodeNumberOnCards,
                 AppSettings.showSeasonPostersOnTabs, AppSettings.hideSpoilers, AppSettings.showWatchedIndicators, AppSettings.tvFullCardLayout,
                 AppSettings.focusGlow, AppSettings.continueWatchingAction,
@@ -76,9 +76,23 @@ internal class AppearancePage(
         val custom = value(AppSettings.customThemePalette)?.let(Palette::of)
         val theme = AppTheme.resolve(value(AppSettings.themeMode), custom, unlocked, tv).mode
         val display = listOfNotNull(
-            rows.page(THEME, T.settings.theme, null, SettingIcon.PALETTE, SettingsPageId.THEME, valueLabel = themeLabel(theme)),
+            rows.page(THEME, T.settings.theme, null, SettingIcon.PALETTE, SettingsPageId.THEME, valueLabel = if (theme == com.edde746.plezy.settings.ThemeMode.BASE16) {
+                val id = value(AppSettings.base16Scheme)
+                (value(AppSettings.base16Installed) + com.edde746.plezy.presentation.theme.base16.Base16Bundled.schemes).firstOrNull { it.id == id }?.name ?: id
+            } else themeLabel(theme)),
+            if (compose) rows.choice("base16_accent", AppSettings.base16Accent, T.themeGallery.accent,
+                listOf(Choice<String?>(null, "default", T.settingsSections.themeDefault)) + (8..15).map { slot ->
+                    val key = "base0${slot.toString(16).uppercase()}"
+                    Choice<String?>(key, key, key)
+                }, SettingIcon.PALETTE) else null,
+            if (compose) rows.choice("background_texture", AppSettings.backgroundTexture, T.settingsSections.pattern,
+                listOf(Choice<String?>(null, "default", T.settingsSections.themeDefault)) + listOf(
+                    "none" to T.themeGallery.none, "dots" to T.themeGallery.dots, "grid" to T.themeGallery.grid, "scanlines" to T.themeGallery.scanlines
+                ).map { (id, label) -> Choice<String?>(id, id, label) }, SettingIcon.GRID) else null,
+            if (compose) rows.toggle("corner_glow", AppSettings.cornerGlow, T.themeGallery.glow, T.settingsSections.cornerGlowDescription, SettingIcon.PALETTE) else null,
+            if (compose && !facts.handheld) rows.toggle("focus_glow", AppSettings.focusGlow, T.settingsSections.focusGlow, T.settingsSections.focusGlowDescription, SettingIcon.PALETTE) else null,
             if (facts.appIconsSupported) rows.slot(APP_ICON, SettingSlot.APP_ICON) else null,
-            if (facts.android) {
+            if (compose) {
                 rows.choice(
                     VISUAL_EFFECTS,
                     AppSettings.visualEffects,
@@ -161,7 +175,7 @@ internal class AppearancePage(
             },
             if (compose) rows.toggle(HOME_SHORTCUTS, AppSettings.homeShortcuts, T.settings.homeShortcuts, T.settings.homeShortcutsDescription, SettingIcon.VIDEO_LIBRARY) else null,
             // Fork: the panel's size and artwork, while it shows.
-            if (!facts.handheld && compose && value(AppSettings.homeFocusInfo)) {
+            if (!facts.handheld && compose) {
                 val size = value(AppSettings.homeFocusInfoSize)
                 val range = AppSettings.FOCUS_INFO_SIZE_RANGE
                 rows.slider(
@@ -172,7 +186,7 @@ internal class AppearancePage(
             } else {
                 null
             },
-            if (!facts.handheld && compose && value(AppSettings.homeFocusInfo)) {
+            if (!facts.handheld && compose) {
                 val size = value(AppSettings.homeFocusInfoTitleSize)
                 val range = AppSettings.FOCUS_INFO_TITLE_SIZE_RANGE
                 rows.slider(
@@ -183,7 +197,7 @@ internal class AppearancePage(
             } else {
                 null
             },
-            if (!facts.handheld && compose && value(AppSettings.homeFocusInfo)) {
+            if (!facts.handheld && compose) {
                 rows.toggle(HOME_FOCUS_INFO_ARTWORK, AppSettings.homeFocusInfoArtwork, T.settings.homeFocusInfoArtwork, T.settings.homeFocusInfoArtworkDescription, SettingIcon.IMAGE)
             } else {
                 null
@@ -191,18 +205,17 @@ internal class AppearancePage(
         )
         val sideNavigation = !facts.handheld
         val navigation = listOfNotNull(
-            if (hasCatalog) rows.toggle(SHOW_EXPLORE_TAB, AppSettings.showExploreTab, T.settings.showExploreTab, T.settings.showExploreTabDescription, SettingIcon.EXPLORE) else null,
+            if (compose || hasCatalog) rows.toggle(SHOW_EXPLORE_TAB, AppSettings.showExploreTab, T.settings.showExploreTab, T.settings.showExploreTabDescription, SettingIcon.EXPLORE) else null,
             if (facts.keepSidebarOpenSupported) rows.toggle(ALWAYS_KEEP_SIDEBAR_OPEN, AppSettings.alwaysKeepSidebarOpen, T.settings.alwaysKeepSidebarOpen, T.settings.alwaysKeepSidebarOpenDescription, SettingIcon.NAVIGATION) else null,
             // Fork: the libraries listed in the TV sidebar (Compose's TV column only).
             if (facts.tv && facts.android) rows.toggle(SIDEBAR_LIBRARIES, AppSettings.sidebarLibraries, T.settings.sidebarLibraries, T.settings.sidebarLibrariesDescription, SettingIcon.VIDEO_LIBRARY) else null,
-            if (facts.tv && facts.android && value(AppSettings.sidebarLibraries) && libraryChoices.isNotEmpty()) sidebarPinsRow(rows) else null,
+            if (facts.tv && facts.android) sidebarPinsRow(rows) else null,
             if (sideNavigation) rows.toggle(GROUP_LIBRARIES_BY_SERVER, AppSettings.groupLibrariesByServer, T.settings.groupLibrariesByServer, T.settings.groupLibrariesByServerDescription, SettingIcon.LAYERS) else null,
             if (facts.navBarLabelsSupported) rows.toggle(SHOW_NAV_BAR_LABELS, AppSettings.showNavBarLabels, T.settings.showNavBarLabels, T.settings.showNavBarLabelsDescription, SettingIcon.LABEL) else null,
             rows.toggle(SHOW_UNWATCHED_COUNT, AppSettings.showUnwatchedCount, T.settings.showUnwatchedCount, T.settings.showUnwatchedCountDescription, SettingIcon.NUMBERS),
         )
-        // Fork: the power-user rows, shown once Advanced Settings is on (the stored values apply either way).
-        val advanced = value(AppSettings.advancedSettings)
-        val textAndLayout = if (!advanced || !compose) {
+        // Fork: task sections filter advanced rows; legacy routes keep every supported row available.
+        val textAndLayout = if (!compose) {
             emptyList()
         } else {
             listOfNotNull(
@@ -222,7 +235,7 @@ internal class AppearancePage(
         }
         val advancedRows = listOfNotNull(
             if (compose) rows.toggle(ADVANCED_SETTINGS, AppSettings.advancedSettings, T.settings.advancedSettings, T.settings.advancedSettingsDescription, SettingIcon.TUNE) else null,
-            if (advanced && facts.android) rows.toggle(VOICE_PLAY, AppSettings.voicePlay, T.settings.voicePlay, T.settings.voicePlayDescription, SettingIcon.VOICE) else null,
+            if (facts.android) rows.toggle(VOICE_PLAY, AppSettings.voicePlay, T.settings.voicePlay, T.settings.voicePlayDescription, SettingIcon.VOICE) else null,
         )
         val liveTv = listOf(
             rows.toggle(LIVE_TV_DEFAULT_FAVORITES, AppSettings.liveTvDefaultFavorites, T.settings.liveTvDefaultFavorites, T.settings.liveTvDefaultFavoritesDescription, SettingIcon.LIVE_TV),

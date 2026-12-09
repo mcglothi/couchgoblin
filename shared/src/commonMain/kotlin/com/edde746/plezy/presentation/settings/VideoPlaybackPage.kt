@@ -84,14 +84,8 @@ internal class VideoPlaybackPage(
     }
 
     private fun videoRows(rows: Rows, facts: SettingsFacts): List<SettingRow> {
-        val matchRefresh = value(AppSettings.matchRefreshRate)
-        val matchDynamic = value(AppSettings.matchDynamicRange)
-        val showSwitchDelay = facts.appleTv ||
-            (facts.windows && (matchRefresh || matchDynamic)) ||
-            (facts.macos && matchRefresh) ||
-            (facts.android && (value(AppSettings.matchContentFrameRate) || value(AppSettings.matchContentResolution)))
         val showDisableDolbyVision = facts.android || facts.appleTv
-        val showDvConversion = facts.android && !value(AppSettings.disableDolbyVision)
+        val showDvConversion = facts.android
         val hdr = facts.features.hdr && (facts.ios || facts.desktopOs)
         return listOfNotNull(
             if (facts.android) {
@@ -110,7 +104,7 @@ internal class VideoPlaybackPage(
                 null
             },
             if (facts.windows) rows.toggle(MATCH_DYNAMIC_RANGE, AppSettings.matchDynamicRange, T.settings.matchDynamicRange, T.settings.matchDynamicRangeDescription, SettingIcon.TONALITY) else null,
-            if (showSwitchDelay) {
+            if (facts.android || facts.windows || facts.macos || facts.appleTv) {
                 rows.number(
                     DISPLAY_SWITCH_DELAY, AppSettings.displaySwitchDelay, T.settings.displaySwitchDelay, ::seconds,
                     T.settings.secondsLabel, T.settings.secondsShort, SettingIcon.SCHEDULE,
@@ -164,24 +158,17 @@ internal class VideoPlaybackPage(
         val channels = value(AppSettings.audioChannelLimit)
         return listOfNotNull(
             if (facts.supportsAudioPassthrough) passthroughRow(rows, facts) else null,
+            rows.toggle("audio_normalization", AppSettings.audioNormalization, T.videoSettings.audioNormalization, T.settings.audioNormalizationDescription, SettingIcon.GRAPHIC_EQ),
             rows.choice(
                 AUDIO_CHANNELS, T.settings.audioChannelLimit,
                 choices(AudioChannels.entries, ::channelsLabel) { channelsDescription(it, facts.supportsAudioPassthrough) }, channels,
                 SettingIcon.SPEAKER,
             ) { write(AppSettings.audioChannelLimit, it) },
-            if (channels == AudioChannels.STEREO) {
-                rows.number(
+            rows.number(
                     CENTER_BOOST, AppSettings.downmixCenterBoost, T.settings.downmixCenterBoost, { T.settings.downmixCenterBoostValue(it.toString()) },
                     T.settings.downmixCenterBoostLabel, T.settings.downmixCenterBoostShort, SettingIcon.VOICE,
-                )
-            } else {
-                null
-            },
-            if (channels != AudioChannels.ORIGINAL) {
-                rows.toggle(DOWNMIX_NORMALIZE, AppSettings.audioDownmixNormalize, T.settings.audioDownmixNormalize, T.settings.audioDownmixNormalizeDescription, SettingIcon.GRAPHIC_EQ)
-            } else {
-                null
-            },
+                ),
+            rows.toggle(DOWNMIX_NORMALIZE, AppSettings.audioDownmixNormalize, T.settings.audioDownmixNormalize, T.settings.audioDownmixNormalizeDescription, SettingIcon.GRAPHIC_EQ),
             rows.number(
                 MAX_VOLUME, AppSettings.maxVolume, T.settings.maxVolume, { T.settings.maxVolumePercent(it.toString()) },
                 T.settings.maxVolumeDescription, "%", SettingIcon.VOLUME,
@@ -189,7 +176,7 @@ internal class VideoPlaybackPage(
         )
     }
 
-    /** Passthrough: held off, dimmed and explained while loudness normalization is on. */
+    /** Fork: Show the saved passthrough value even while normalization overrides its effect. */
     private fun passthroughRow(rows: Rows, facts: SettingsFacts): SettingToggleRow {
         val normalizing = value(AppSettings.audioNormalization)
         val subtitle = when {
@@ -198,8 +185,8 @@ internal class VideoPlaybackPage(
             facts.features.passthroughTarget == PassthroughTarget.SYSTEM_DECODER -> T.settings.audioPassthroughDescriptionApple
             else -> T.settings.audioPassthroughDescription
         }
-        val on = !normalizing && AppSettings.audioPassthroughOn(value(AppSettings.audioPassthrough), facts.tv)
-        return rows.toggle(AUDIO_PASSTHROUGH, on, T.settings.audioPassthrough, subtitle, SettingIcon.SURROUND, enabled = !normalizing) {
+        val on = AppSettings.audioPassthroughOn(value(AppSettings.audioPassthrough), facts.tv)
+        return rows.toggle(AUDIO_PASSTHROUGH, on, T.settings.audioPassthrough, subtitle, SettingIcon.SURROUND, enabled = true) {
             write(AppSettings.audioPassthrough, it)
         }
     }

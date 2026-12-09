@@ -25,6 +25,7 @@ import com.edde746.plezy.ui.theme.PlezyColors
 import com.edde746.plezy.ui.theme.LocalPlezyDimens
 import com.edde746.plezy.ui.focus.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlin.time.Instant
 
 /** Fork: Remote-first offline gallery; focus previews at the root, Use persists, Back discards. */
@@ -47,7 +48,18 @@ internal fun Base16GalleryScreen(app: AppSession, onBuiltIn: () -> Unit) {
     val memory = rememberFocusMemory()
     val dimens = LocalPlezyDimens.current
     val savedAccent by remember(settings) { settings.observe(AppSettings.base16Accent) }.collectAsState(null)
-    DisposableEffect(preview) { onDispose { preview.clear() } }
+    var applied by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var focusedScheme by remember { mutableStateOf<Base16Scheme?>(null) }
+    // Fork: key repeat only updates card focus; the whole-app preview follows settled focus.
+    LaunchedEffect(focusedScheme, editing) {
+        if (editing) return@LaunchedEffect
+        val scheme = focusedScheme ?: return@LaunchedEffect
+        delay(220)
+        preview.scheme = scheme
+        preview.accent = savedAccent.takeIf { selected == scheme.id }?.removePrefix("base0")?.toIntOrNull(16)?.let { scheme.palette[it] }
+    }
+    DisposableEffect(preview) { onDispose { if (!applied) preview.clear() } }
     var variant by remember { mutableStateOf("all") }
     var refreshing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -80,8 +92,8 @@ internal fun Base16GalleryScreen(app: AppSession, onBuiltIn: () -> Unit) {
         LazyVerticalGrid(state = grid, columns = GridCells.Adaptive(220.dp), modifier = Modifier.weight(1f).padding(horizontal = dimens.screenPadding), contentPadding = PaddingValues(dimens.focusReach + 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(shown, key = { it.id }) { scheme ->
                 val tokens = remember(scheme) { Base16Tokens.of(scheme) }
-                    PlezySurface(onClick = { preview.scheme = scheme; preview.accent = null }, color = Color(scheme.palette[0]), contentColor = Color(tokens.text), modifier = Modifier.fillMaxWidth().rememberFocus(memory, scheme.id).layoutProbe("settings.base16.${scheme.id}").onFocusChanged {
-                        if (it.isFocused && preview.scheme?.id != scheme.id) { preview.scheme = scheme; preview.accent = null }
+                    PlezySurface(onClick = { focusedScheme = scheme; preview.scheme = scheme; preview.accent = savedAccent.takeIf { selected == scheme.id }?.removePrefix("base0")?.toIntOrNull(16)?.let { scheme.palette[it] }; editing = true }, color = Color(scheme.palette[0]), contentColor = Color(tokens.text), modifier = Modifier.fillMaxWidth().rememberFocus(memory, scheme.id).layoutProbe("settings.base16.${scheme.id}").onFocusChanged {
+                        if (it.isFocused && (focusedScheme != null || scheme.id != selected)) focusedScheme = scheme
                     }, shape = MaterialTheme.shapes.large) {
                         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Box(Modifier.background(Color(scheme.palette[0]), MaterialTheme.shapes.small).padding(6.dp)) { Text("Aa", style = MaterialTheme.typography.displaySmall, color = Color(tokens.accent)) }
@@ -91,13 +103,15 @@ internal fun Base16GalleryScreen(app: AppSession, onBuiltIn: () -> Unit) {
                             Text(scheme.name, style = MaterialTheme.typography.titleMedium)
                             Text(scheme.author, style = MaterialTheme.typography.bodySmall)
                             Text(if (scheme.isLight) T.themeGallery.light else T.themeGallery.dark, style = MaterialTheme.typography.bodySmall)
-                            if (selected == scheme.id && (mode == null || mode == ThemeMode.BASE16)) Text(T.themeGallery.inUse, color = PlezyColors.Primary)
-                            else if (installed.any { it.id == scheme.id }) Text(T.themeGallery.added, color = PlezyColors.Primary)
+                            if (selected == scheme.id && (mode == null || mode == ThemeMode.BASE16)) Text(T.themeGallery.inUse, color = Color(tokens.accent))
+                            else if (installed.any { it.id == scheme.id }) Text(T.themeGallery.added, color = Color(tokens.accent))
                         }
                     }
             }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = dimens.screenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    }
+    if (editing) ModalOverlay(draft.name, { editing = false }) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(draft.name, style = MaterialTheme.typography.titleMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(T.themeGallery.accent)
@@ -116,7 +130,7 @@ internal fun Base16GalleryScreen(app: AppSession, onBuiltIn: () -> Unit) {
                 PlezyChip(T.themeGallery.glow, selected = preview.glow ?: glow, onClick = { preview.glow = !(preview.glow ?: glow) })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlezyButton(T.themeGallery.back, leave, style = ButtonStyle.TEXT)
+                PlezyButton(T.themeGallery.back, { editing = false }, style = ButtonStyle.TEXT)
                 Spacer(Modifier.weight(1f))
                 PlezyButton(T.themeGallery.add, { scope.launch { settings.update(AppSettings.base16Installed) { (it + draft).distinctBy { s -> s.id } } } }, style = ButtonStyle.TEXT)
                 PlezyButton(T.themeGallery.use, {
@@ -129,6 +143,8 @@ internal fun Base16GalleryScreen(app: AppSession, onBuiltIn: () -> Unit) {
                         settings.set(AppSettings.base16Scheme, draft.id)
                         settings.set(AppSettings.themeMode, ThemeMode.BASE16)
                         // Keep the root preview until its observed settings have caught up.
+                        preview.pendingSave = true
+                        applied = true
                         app.navigator.back()
                     }
                 }, style = ButtonStyle.PRIMARY)
@@ -136,5 +152,5 @@ internal fun Base16GalleryScreen(app: AppSession, onBuiltIn: () -> Unit) {
         }
     }
     RestoreFocus(memory, ready = shown.isNotEmpty(), fallback = selected.takeIf { id -> shown.any { it.id == id } } ?: shown.firstOrNull()?.id)
-    LaunchedEffect(selected, mode) { if (selected == preview.scheme?.id && mode == ThemeMode.BASE16) preview.clear() }
+
 }

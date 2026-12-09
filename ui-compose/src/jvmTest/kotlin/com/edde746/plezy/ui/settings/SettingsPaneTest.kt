@@ -98,15 +98,15 @@ class SettingsPaneTest {
     @Test
     fun theListStaysScrolledWhereItWasAsASectionLowInItOpens() = settings(host = { Changing(it) }) { _, placed ->
         // The hub's list, the first list on screen.
-        onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(T.settings.videoPlayerControls))
-        val row = onAllNodes(hasText(T.settings.videoPlayerControls) and hasClickAction()).onFirst()
+        onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(T.settingsSections.system))
+        val row = onAllNodes(hasText(T.settingsSections.system) and hasClickAction()).onFirst()
         waitForIdle()
         val before = row.getBoundsInRoot()
         row.performClick()
-        waitUntil(timeoutMillis = 10_000) { "settings.keys.reset" in placed }
+        waitUntil(timeoutMillis = 10_000) { "settings.row.crash_reporting" in placed }
         // The screen that was open gone, the new one's list alone.
         mainClock.advanceTimeBy(1_000)
-        assertEquals(before, onAllNodes(hasText(T.settings.videoPlayerControls) and hasClickAction()).onFirst().getBoundsInRoot(), "the row picked")
+        assertEquals(before, onAllNodes(hasText(T.settingsSections.system) and hasClickAction()).onFirst().getBoundsInRoot(), "the row picked")
     }
 
     @Test
@@ -134,9 +134,10 @@ class SettingsPaneTest {
     /** Appearance, Video Playback, then General, each picked in the hub's list beside the one open ([switchTo]). */
     private fun ComposeUiTest.switchSections(placed: Set<String>) {
         // The hub alone shows General beside its list.
+        switchTo(T.settingsSections.home, from = AppearanceRow, to = GeneralRow, placed)
         switchTo(T.settings.appearance, from = GeneralRow, to = AppearanceRow, placed)
-        switchTo(T.settings.videoPlayback, from = AppearanceRow, to = PlaybackRow, placed)
-        switchTo(T.settings.general, from = PlaybackRow, to = GeneralRow, placed)
+        switchTo(T.settingsSections.playback, from = AppearanceRow, to = PlaybackRow, placed)
+        switchTo(T.settingsSections.home, from = PlaybackRow, to = GeneralRow, placed)
     }
 
     /**
@@ -177,7 +178,7 @@ class SettingsPaneTest {
             }
             try {
                 // The pane, and the hub's list with its rows (they wait for the accounts).
-                waitUntil(timeoutMillis = 20_000) { "settings.pane" in placed && "settings.row.general" in placed }
+                waitUntil(timeoutMillis = 20_000) { "settings.pane" in placed && "settings.row.section/appearance" in placed }
                 test(app, placed)
             } finally {
                 runBlocking(main) { app.close() }
@@ -220,6 +221,6 @@ class SettingsPaneTest {
         /** A row only General has; only Appearance; only Video Playback. */
         const val GeneralRow = "settings.row.language"
         const val AppearanceRow = "settings.row.theme"
-        const val PlaybackRow = "settings.row.mpv_config"
+        const val PlaybackRow = "settings.row.auto_play_next_episode"
     }
 }

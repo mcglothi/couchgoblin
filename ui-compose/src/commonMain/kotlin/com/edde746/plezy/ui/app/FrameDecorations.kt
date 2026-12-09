@@ -20,7 +20,8 @@ internal class ThemePreviewState {
     var accent by mutableStateOf<Long?>(null)
     var texture by mutableStateOf<String?>(null)
     var glow by mutableStateOf<Boolean?>(null)
-    fun clear() { scheme = null; accent = null; texture = null; glow = null }
+    var pendingSave by mutableStateOf(false)
+    fun clear() { pendingSave = false; scheme = null; accent = null; texture = null; glow = null }
 }
 internal val LocalThemePreview = staticCompositionLocalOf { ThemePreviewState() }
 
@@ -29,7 +30,7 @@ internal val LocalThemePreview = staticCompositionLocalOf { ThemePreviewState() 
 internal fun Modifier.frameDecorations(enabled: Boolean, texture: String, glow: Boolean, accent: Color, text: Color): Modifier {
     val density = LocalDensity.current
     val tileSize = with(density) { 24.dp.roundToPx() }.coerceAtLeast(1)
-    val decoration = remember(enabled, texture, glow, accent, text, tileSize) { Modifier.drawWithCache {
+    val brush = remember(enabled, texture, text, tileSize) {
     val tile = if (enabled && texture != "none") ImageBitmap(tileSize, tileSize).also { bitmap ->
         val canvas = Canvas(bitmap)
         canvas.scale(tileSize / 24f, tileSize / 24f)
@@ -40,7 +41,9 @@ internal fun Modifier.frameDecorations(enabled: Boolean, texture: String, glow: 
             "scanlines" -> for (y in 0..20 step 4) canvas.drawRect(0f, y.toFloat(), 24f, y + 1f, paint)
         }
     } else null
-    val brush = tile?.let { ShaderBrush(ImageShader(it, TileMode.Repeated, TileMode.Repeated)) }
+    tile?.let { ShaderBrush(ImageShader(it, TileMode.Repeated, TileMode.Repeated)) }
+    }
+    val decoration = remember(enabled, brush, glow, accent) { Modifier.drawWithCache {
     val radius = (size.minDimension * .8f).coerceAtLeast(1f)
     val start = if (enabled && glow && size.minDimension > 0) Brush.radialGradient(listOf(accent.copy(alpha = .09f), Color.Transparent), Offset.Zero, radius) else null
     val end = if (start != null) Brush.radialGradient(listOf(accent.copy(alpha = .07f), Color.Transparent), Offset(size.width, size.height), radius) else null

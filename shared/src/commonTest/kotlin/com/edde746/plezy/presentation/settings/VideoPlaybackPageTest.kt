@@ -121,24 +121,24 @@ class VideoPlaybackPageTest {
     }
 
     @Test
-    fun passthroughIsHeldOffWhileLoudnessNormalizationIsOn() = runTest {
+    fun passthroughPreservesItsValueAndStaysEditableWithNormalization() = runTest {
         val fixture = settingsFixture(appleTv)
         fixture.store { set(AppSettings.audioNormalization, true) }
         val page = fixture.page(SettingsPageId.VIDEO_PLAYBACK)
         runCurrent()
 
         val held = page.rowOf<SettingToggleRow>(Pb.AUDIO_PASSTHROUGH)
-        assertFalse(held.checked)
-        assertFalse(held.enabled)
+        assertTrue(held.checked)
+        assertTrue(held.enabled)
         assertEquals(T.settings.audioPassthroughOverriddenByNormalization, held.subtitle)
         page.store.toggle(Pb.AUDIO_PASSTHROUGH, false)
         runCurrent()
-        assertNull(fixture.data.deviceSettings.value(AppSettings.audioPassthrough), "a held-off switch stores nothing")
+        assertEquals(false, fixture.data.deviceSettings.value(AppSettings.audioPassthrough), "inactive saved values remain editable")
 
         fixture.store { set(AppSettings.audioNormalization, false) }
         runCurrent()
         val free = page.rowOf<SettingToggleRow>(Pb.AUDIO_PASSTHROUGH)
-        assertTrue(free.checked, "a TV passes through by default")
+        assertFalse(free.checked, "the saved value survives the blocker being removed")
         assertTrue(free.enabled)
         assertFalse(free.subtitle == T.settings.audioPassthroughOverriddenByNormalization)
         page.store.toggle(Pb.AUDIO_PASSTHROUGH, false)
@@ -147,16 +147,16 @@ class VideoPlaybackPageTest {
     }
 
     @Test
-    fun theChannelLimitShowsOnlyTheMixOptionsItUses() = runTest {
+    fun theChannelLimitKeepsMixOptionsVisibleForSetup() = runTest {
         val (fixture, page) = playback()
-        assertFalse(page.has(Pb.CENTER_BOOST))
-        assertFalse(page.has(Pb.DOWNMIX_NORMALIZE))
+        assertTrue(page.has(Pb.CENTER_BOOST))
+        assertTrue(page.has(Pb.DOWNMIX_NORMALIZE))
 
         page.store.choose(Pb.AUDIO_CHANNELS, Channels.SURROUND_51.name)
         runCurrent()
         assertEquals(Channels.SURROUND_51, fixture.data.deviceSettings.value(AppSettings.audioChannelLimit))
         // A 5.1 fold keeps the centre channel: only normalization applies.
-        assertFalse(page.has(Pb.CENTER_BOOST))
+        assertTrue(page.has(Pb.CENTER_BOOST))
         assertTrue(page.has(Pb.DOWNMIX_NORMALIZE))
 
         fixture.store { set(AppSettings.audioChannelLimit, Channels.STEREO) }
@@ -173,7 +173,7 @@ class VideoPlaybackPageTest {
 
         fixture.store { set(AppSettings.disableDolbyVision, true) }
         runCurrent()
-        assertFalse(page.has(Pb.DV_CONVERSION))
+        assertTrue(page.has(Pb.DV_CONVERSION))
     }
 
     @Test
@@ -238,7 +238,7 @@ class VideoPlaybackPageTest {
         val (fixture, page) = playback()
         assertTrue(page.has(Pb.MPV_CONFIG))
         assertTrue(page.has(Pb.MATCH_DYNAMIC_RANGE))
-        assertFalse(page.has(Pb.DISPLAY_SWITCH_DELAY))
+        assertTrue(page.has(Pb.DISPLAY_SWITCH_DELAY))
         fixture.store { set(AppSettings.matchRefreshRate, true) }
         runCurrent()
         assertTrue(page.has(Pb.DISPLAY_SWITCH_DELAY))
@@ -247,7 +247,7 @@ class VideoPlaybackPageTest {
     @Test
     fun androidShowsTheSwitchDelayWithFrameRateOrResolutionMatching() = runTest {
         val (fixture, page) = playback(androidPhone)
-        assertFalse(page.has(Pb.DISPLAY_SWITCH_DELAY))
+        assertTrue(page.has(Pb.DISPLAY_SWITCH_DELAY))
         fixture.store { set(AppSettings.matchContentResolution, true) }
         runCurrent()
         assertTrue(page.has(Pb.DISPLAY_SWITCH_DELAY))
@@ -259,7 +259,7 @@ class VideoPlaybackPageTest {
         assertTrue(page.has(Pb.DISPLAY_SWITCH_DELAY))
         fixture.store { set(AppSettings.matchContentFrameRate, false) }
         runCurrent()
-        assertFalse(page.has(Pb.DISPLAY_SWITCH_DELAY))
+        assertTrue(page.has(Pb.DISPLAY_SWITCH_DELAY))
     }
 
     @Test

@@ -60,7 +60,8 @@ class SettingsRowDialogsTest {
 
     @Test
     fun aRowsFieldDialogStaysOpenWhileTheShortenedWindowScrollsTheRowAway() = settings { app, placed ->
-        open(app, Route.SettingsPage(SettingsPageId.VIDEO_PLAYBACK))
+        runBlocking(main) { app.graph.data.deviceSettings.set(com.edde746.plezy.settings.AppSettings.advancedSettings, true) }
+        open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/audio"))
         waitUntil(timeoutMillis = 10_000) { "settings.list" in placed }
         onNode(hasScrollAction()).performScrollToNode(hasText("Maximum Volume"))
         onNode(hasText("Maximum Volume") and hasClickAction()).performClick()
@@ -68,6 +69,8 @@ class SettingsRowDialogsTest {
 
         // The keyboard up: the window above it shows the page's first rows only.
         height = 240.dp
+        waitForIdle()
+        runBlocking(main) { app.graph.data.deviceSettings.set(com.edde746.plezy.settings.AppSettings.advancedSettings, false) }
         waitForIdle()
         assertFalse("settings.row.max_volume" in placed, "the row left the shortened list")
         assertTrue("settings.number.field" in placed, "the dialog stays open")
@@ -78,10 +81,10 @@ class SettingsRowDialogsTest {
         width = 1280.dp
         height = 720.dp
         waitUntil(timeoutMillis = 20_000) { "settings.pane" in placed }
-        open(app, Route.SettingsPage(SettingsPageId.GENERAL))
+        open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/profiles"))
         waitUntil(timeoutMillis = 10_000) { "settings.title" in placed }
         // The hub's list, beside the section: the one holding the hub's rows.
-        onNode(hasScrollAction() and hasAnyDescendant(hasText("Appearance"))).performScrollToNode(hasText("Download location"))
+        onNode(hasScrollAction() and hasAnyDescendant(hasText("Download location"))).performScrollToNode(hasText("Download location"))
         onNode(hasText("Download location") and hasClickAction()).performClick()
         waitUntil(timeoutMillis = 10_000) { "settings.downloadLocation.dialog" in placed }
     }
@@ -98,8 +101,9 @@ class SettingsRowDialogsTest {
             val app = runBlocking(main) { AppSession(boot.graph, platform, TopLevelDestination.SETTINGS) }
             val placed: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
             val probe = LayoutProbe { name, bounds -> if (bounds == null) placed.remove(name) else placed.add(name) }
+            var mounted by mutableStateOf(true)
             setContent {
-                CompositionLocalProvider(LocalLayoutProbe provides probe) {
+                if (mounted) CompositionLocalProvider(LocalLayoutProbe provides probe) {
                     PlezyFrame(boot.graph, platform, appearance = null, Modifier.size(width, height)) { Top(app) }
                 }
             }
@@ -107,6 +111,8 @@ class SettingsRowDialogsTest {
                 waitUntil(timeoutMillis = 20_000) { "settings.list" in placed }
                 test(app, placed)
             } finally {
+                mounted = false
+                waitForIdle()
                 runBlocking(main) { app.close() }
             }
         }
