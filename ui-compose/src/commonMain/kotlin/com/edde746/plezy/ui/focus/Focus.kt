@@ -40,6 +40,7 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Dp
+import com.edde746.plezy.ui.theme.LocalAppearance
 import androidx.compose.ui.unit.dp
 import com.edde746.plezy.ui.components.LocalOverlayHost
 import com.edde746.plezy.ui.image.LocalArtworkDisplay
@@ -91,6 +92,9 @@ private enum class FocusStyle { ARTWORK, CONTROL, CONTROL_RING, CONTROL_INSET }
  * scale would swell over the elements beside it.
  */
 private val MaxFocusGrowth = 8.dp
+
+/** Fork: the width of each of the two strokes of the halo around focus on TV (FocusIndicationNode.drawTvFocus). */
+private val HaloWidth = 3.dp
 
 /** The gap between a control's edge and its ring: outside it ([focusGrowth] with `ring`) or inside it ([focusInset]). */
 private val RingGap = 2.dp
@@ -158,6 +162,31 @@ private class FocusIndicationNode(var shape: Shape, var style: FocusStyle, var g
         }
     }
 
+    /**
+     * Fork: focus on TV, for every style: a ring in the accent ([PlezyColorSet.focusRing]) on artwork's own edge, just
+     * outside a growing control, on the inside edge of one that keeps its size (a row of a list, a chip); and, while
+     * [Appearance.focusGlow] is on and effects aren't reduced, a soft halo of two fading strokes beyond the ring (strokes,
+     * not a blur: blur is missing before Android 12 and costly on a TV's GPU).
+     */
+    fun ContentDrawScope.drawTvFocus(dimens: PlezyDimens) {
+        val ring = currentValueOf(LocalPlezyColors).focusRing
+        val width = dimens.focusRing.toPx()
+        val outside = style == FocusStyle.CONTROL_RING || (style == FocusStyle.CONTROL && grows)
+        val offset = if (outside) RingGap.toPx() + width / 2 else -width / 2
+        fun stroke(at: Float, strokeWidth: Float, color: androidx.compose.ui.graphics.Color) = translate(-at, -at) {
+            val outline = shape.createOutline(Size(size.width + 2 * at, size.height + 2 * at), layoutDirection, this)
+            drawOutline(outline, color, style = Stroke(strokeWidth))
+        }
+        val glow = currentValueOf(LocalAppearance).focusGlow && !currentValueOf(LocalArtworkDisplay).reduced
+        if (glow) {
+            val halo = HaloWidth.toPx()
+            val edge = if (outside) offset + width / 2 else 0f
+            stroke(edge + halo * 1.5f, halo, ring.copy(alpha = 0.1f))
+            stroke(edge + halo / 2, halo, ring.copy(alpha = 0.24f))
+        }
+        stroke(offset, width, ring)
+    }
+
     // The scale is drawn, not laid out: no layer (a layer would cull what is drawn outside the bounds), and the
     // element keeps its place and hit area.
     override fun ContentDrawScope.draw() {
@@ -167,7 +196,12 @@ private class FocusIndicationNode(var shape: Shape, var style: FocusStyle, var g
         val growth = if (visible && grows) min(scale - 1f, 2 * MaxFocusGrowth.toPx() / max(size.width, size.height)) else 0f
         scale(1f + growth * grown.value) {
             this@draw.drawContent()
-            if (!focused || style == FocusStyle.CONTROL || !visible) return@scale
+            if (!focused || !visible) return@scale
+            if (dimens.focusGrows) {
+                this@draw.drawTvFocus(dimens)
+                return@scale
+            }
+            if (style == FocusStyle.CONTROL) return@scale
             val width = dimens.focusRing.toPx()
             // Artwork: on its own edge, inside the bounds. A control: just outside, clear of its (primary) fill, in the
             // content colour of where it sits (white over the video); or, inset, as far inside it.
@@ -188,6 +222,7 @@ private class FocusIndicationNode(var shape: Shape, var style: FocusStyle, var g
         }
     }
 }
+
 
 /**
  * Remembers which element of a screen had focus, so it gets focus back when the user returns (Back from the next

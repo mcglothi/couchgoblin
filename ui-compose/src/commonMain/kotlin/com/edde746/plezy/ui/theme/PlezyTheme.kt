@@ -66,12 +66,22 @@ class PlezyColorSet(val palette: Palette) {
     val isDark: Boolean = palette.isDark
 
     /**
-     * A focused control's fill: the accent, where a keyboard moves focus; on TV ([tv]) the text colour, as a remote's
-     * focus never takes the accent. [onFocusFill] is the content on it.
+     * Fork: a focused control's fill on TV: the text a step further over the background than [surfaceHighest], so the
+     * focused control is raised above every resting one while its content keeps the text colour (never text on white).
+     * The accent ring around it ([focusRing]) marks focus.
      */
-    fun focusFill(tv: Boolean): Color = if (tv) text else accent
+    val focusRaise = text.copy(alpha = 0.22f).compositeOver(background)
 
-    fun onFocusFill(tv: Boolean): Color = if (tv) background else onAccent
+    /** Fork: the ring and halo of focus on TV: the accent (white over the video, where the accent is white). */
+    val focusRing = accent
+
+    /**
+     * A focused control's fill: the accent, where a keyboard moves focus; on TV ([tv]) the raised fill ([focusRaise]),
+     * which keeps the content in the text colour while the accent ring marks focus. [onFocusFill] is the content on it.
+     */
+    fun focusFill(tv: Boolean): Color = if (tv) focusRaise else accent
+
+    fun onFocusFill(tv: Boolean): Color = if (tv) text else onAccent
 
     /**
      * Secondary text in [content]: it at 70 % (the monochrome themes' [textMuted]), at 85 % where [content] is the

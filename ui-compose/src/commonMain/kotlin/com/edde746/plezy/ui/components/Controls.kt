@@ -189,6 +189,8 @@ fun PlezySurface(
                 when {
                     focusInset -> Modifier.focusInset(shape)
                     grows || restsPrimary -> Modifier.focusGrowth(shape, ring = restsPrimary, grows = grows)
+                    // Fork: on TV a row of a list shows its accent ring too, not its fill alone.
+                    LocalPlezyDimens.current.focusGrows -> Modifier.focusGrowth(shape, grows = false)
                     else -> Modifier
                 },
             )
@@ -235,6 +237,8 @@ fun PlezyToggleSurface(
     val state = surfaceState(interactions, color, contentColor, enabled, drawnFocused = false)
     Box(
         modifier
+            // Fork: on TV the toggle row's accent ring, as every control's ([PlezySurface]).
+            .then(if (LocalPlezyDimens.current.focusGrows) Modifier.focusGrowth(shape, grows = false) else Modifier)
             .clip(shape)
             .surfaceFill(state.fill, shape)
             .overlayOpener()
