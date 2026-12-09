@@ -56,7 +56,15 @@ internal class AppControl(private val app: AppSession) {
         }
     }
 
-    private fun status(): JsonObject {
+    /** The device's name as Settings gives it; null while unset. */
+    private var deviceName: String? = null
+
+    private suspend fun status(): JsonObject {
+        deviceName = app.graph.data.deviceSettings.observe(AppSettings.remoteControlName).first().ifBlank { null }
+        return statusNow()
+    }
+
+    private fun statusNow(): JsonObject {
         val navigator = app.navigator
         val active = app.playbacks.active.value
         val playing = active?.let {
@@ -71,6 +79,7 @@ internal class AppControl(private val app: AppSession) {
             )
         }
         return obj(
+            "device" to deviceName,
             "screen" to routeName(navigator.current),
             "backStack" to JsonArray(navigator.backStack.value.map { JsonPrimitive(routeName(it)) }),
             "profile" to app.servers.profiles.active.value?.displayName,

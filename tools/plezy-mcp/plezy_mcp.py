@@ -7,9 +7,10 @@
 
 Configure with environment variables, never a committed file:
   PLEZY_DEVICES  name=host[:port]=token entries separated by commas,
-                 e.g. "bedroom=10.30.0.120=abcd-efgh-jkmn-pqrs,mac=127.0.0.1=..."
+                 e.g. "bedroom=10.30.0.120=abcd-efgh-jkmn-pqrs,living_room=10.30.0.121=..."
 The first device is the default; every tool takes an optional `device` name.
 """
+import concurrent.futures
 import os
 
 import httpx
@@ -57,9 +58,32 @@ def _call(device: str | None, method: str, path: str, body: dict | None = None) 
 
 
 @mcp.tool()
-def list_devices() -> list[str]:
-    """The Plezy devices this server can control (the first is the default)."""
-    return list(DEVICES)
+def list_devices() -> list[dict]:
+    """The Plezy devices configured here (the first is the default), each with whether it answers, the name it
+    gives itself (Settings > General > Remote Control > Device Name), its screen and what it plays."""
+    def one(name: str) -> dict:
+        data = _call(name, "GET", "/status")
+        return {"device": name, "address": DEVICES[name][0], "reachable": "error" not in data, **data}
+
+    with concurrent.futures.ThreadPoolExecutor(len(DEVICES)) as pool:
+        return list(pool.map(one, DEVICES))
+
+
+@mcp.tool()
+def scan_network(subnet: str) -> list[str]:
+    """Find Plezy devices with Remote Control on in a /24 subnet ("10.30.0"): addresses whose control port answers.
+    Each still needs its own token (shown on that device's settings) added to PLEZY_DEVICES."""
+    prefix = subnet.rstrip(".")
+
+    def probe(host: str) -> str | None:
+        try:
+            response = httpx.get(f"http://{host}:{DEFAULT_PORT}/status", timeout=1.5)
+        except httpx.HTTPError:
+            return None
+        return host if response.status_code == 401 and "token" in response.text else None
+
+    with concurrent.futures.ThreadPoolExecutor(64) as pool:
+        return [h for h in pool.map(probe, (f"{prefix}.{i}" for i in range(1, 255))) if h]
 
 
 @mcp.tool()

@@ -30,7 +30,7 @@ internal class GeneralPage(
         follow(InterfaceLocale.tag) {}
         follow(session.remoteControl) { remoteControl = it }
         start(
-            listOf(AppSettings.appLocale, AppSettings.startupSection, AppSettings.requireProfileSelectionOnOpen, AppSettings.forceTvMode, AppSettings.startInFullscreen, AppSettings.remoteControl),
+            listOf(AppSettings.appLocale, AppSettings.startupSection, AppSettings.requireProfileSelectionOnOpen, AppSettings.forceTvMode, AppSettings.startInFullscreen, AppSettings.remoteControl, AppSettings.remoteControlName),
         )
     }
 
@@ -74,6 +74,22 @@ internal class GeneralPage(
                     T.settings.remoteControlGroup,
                     listOfNotNull(
                         rows.toggle(REMOTE_CONTROL, AppSettings.remoteControl, T.settings.remoteControl, T.settings.remoteControlDescription, SettingIcon.TV),
+                        remoteControl?.let {
+                            val name = value(AppSettings.remoteControlName)
+                            rows.text(
+                                REMOTE_CONTROL_NAME,
+                                T.settings.remoteControlName,
+                                name.ifEmpty { T.settings.remoteControlNameUnset },
+                                name,
+                                T.settings.remoteControlName,
+                                T.settings.remoteControlNameHint,
+                                null,
+                                SettingIcon.TV,
+                            ) { typed ->
+                                write(AppSettings.remoteControlName, typed.trim().take(40))
+                                null
+                            }
+                        },
                         remoteControl?.let { info ->
                             rows.link(
                                 REMOTE_CONTROL_TOKEN,
@@ -126,6 +142,7 @@ internal class GeneralPage(
     companion object {
         const val REMOTE_CONTROL = "remote_control"
         const val REMOTE_CONTROL_TOKEN = "remote_control_token"
+        const val REMOTE_CONTROL_NAME = "remote_control_name"
         const val LANGUAGE = "language"
         const val STARTUP_SECTION = "startup_section"
         const val REQUIRE_PROFILE_SELECTION = "require_profile_selection_on_open"

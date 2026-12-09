@@ -95,6 +95,24 @@ class PlayLinkResolver(private val sources: PlayLinkSources, private val serverW
         }
         val item = bestQueryMatch(target.text, hits) ?: return PlayLinkResolution.Failure(PlayLinkFailure.NOT_FOUND)
         val client = ServerId.tryParse(item.serverId)?.let(sources.clientFor) ?: return PlayLinkResolution.Failure(PlayLinkFailure.SERVER_UNAVAILABLE)
+        // The same title on several servers or libraries: as a catalogue link does, resume the copy being watched (of
+        // several, the one watched last), not whichever copy the search listed first.
+        val copies = sameTitleCopies(item, hits).mapNotNull { hit ->
+            ServerId.tryParse(hit.serverId)?.let(sources.clientFor)?.let { Copy(it, hit) }
+        }
+        if (copies.size > 1 && mode != PlayMode.SHUFFLE) {
+            if (item.kind == MediaKind.MOVIE) {
+                val fresh = coroutineScope { copies.map { async { refreshed(it) } }.awaitAll() }
+                return PlayLinkResolution.Item(fresh.watchedLast { it })
+            }
+            if (item.kind == MediaKind.SHOW) {
+                val watching = coroutineScope { copies.map { async { onDeck(it) } }.awaitAll() }.filter { it.episode != null }
+                if (watching.isNotEmpty()) {
+                    val latest = watching.watchedLast { it.show }
+                    return PlayLinkResolution.Item(latest.episode!!.onServer(latest.copy.serverId), showPlay = true)
+                }
+            }
+        }
         return forItem(client, item, mode)
     }
 
@@ -269,6 +287,17 @@ private fun titleKey(text: String): String =
  * Fork: what a request for [query] plays among the search's [hits] (best first): the first movie or show whose title
  * matches the words, else the first episode that does, else the first movie or show, else the first episode.
  */
+/** Fork: [best] and the other [hits] that are the same title: same kind, title and (where both have one) year. */
+internal fun sameTitleCopies(best: MediaItem, hits: List<MediaItem>): List<MediaItem> {
+    if (best.kind != MediaKind.MOVIE && best.kind != MediaKind.SHOW) return listOf(best)
+    val key = titleKey(best.title.orEmpty())
+    val others = hits.filter { hit ->
+        hit !== best && hit.kind == best.kind && titleKey(hit.title.orEmpty()) == key &&
+            (hit.year == null || best.year == null || hit.year == best.year)
+    }
+    return listOf(best) + others
+}
+
 internal fun bestQueryMatch(query: String, hits: List<MediaItem>): MediaItem? {
     val playable = hits.filter { it.kind == MediaKind.MOVIE || it.kind == MediaKind.SHOW || it.kind == MediaKind.EPISODE }
     val wanted = titleKey(query)

@@ -37,4 +37,15 @@ class VoiceQueryTest {
         assertEquals("2", bestQueryMatch("office", hits)?.id)
         assertNull(bestQueryMatch("anything", listOf(item("3", MediaKind.TRACK, "Song"))))
     }
+
+    @Test
+    fun `copies of the same title on other servers are found`() {
+        val a = MediaItem(id = "1", backend = BackendKind.PLEX, kind = MediaKind.SHOW, title = "Parks and Recreation", year = 2009, serverId = "plex:a")
+        val b = MediaItem(id = "9", backend = BackendKind.PLEX, kind = MediaKind.SHOW, title = "Parks and Recreation", year = 2009, serverId = "plex:b")
+        val remake = MediaItem(id = "5", backend = BackendKind.PLEX, kind = MediaKind.SHOW, title = "Parks and Recreation", year = 2031, serverId = "plex:b")
+        val other = item("7", MediaKind.SHOW, "Parks")
+        assertEquals(listOf(a, b), sameTitleCopies(a, listOf(a, other, b, remake)))
+        val episode = item("3", MediaKind.EPISODE, "Pilot")
+        assertEquals(listOf(episode), sameTitleCopies(episode, listOf(episode, a)))
+    }
 }

@@ -194,6 +194,9 @@ object AppSettings {
     /** Fork: the remote-control API (an agent, a script or Home Assistant drives Plezy over the LAN). Device-local. */
     val remoteControl = bool("remote_control", false, R)
 
+    /** Fork: this device's name to remote-control clients ("Bedroom"), so they tell several apart. Device-local. */
+    val remoteControlName = string("remote_control_name", "", R)
+
     /** Fork: where the TV sidebar's destinations sit (upstream: centred). */
     val sidebarPosition = setting("sidebar_position", SidebarPosition.CENTER, SidebarPosition.serializer(), R_E)
 
@@ -578,7 +581,7 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
             visualEffects, autoCheckUpdatesOnStartup, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, advancedSettings, voicePlay, remoteControl, sidebarPosition, textScaleSidebar,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
             textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,
