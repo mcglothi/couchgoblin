@@ -1,5 +1,6 @@
 package com.edde746.plezy.presentation.search
 
+import com.edde746.plezy.catalog.CatalogItem
 import com.edde746.plezy.backend.MediaBackend
 import com.edde746.plezy.backend.localizedErrorReason
 import com.edde746.plezy.image.Artwork
@@ -84,6 +85,18 @@ sealed interface SearchResultUi {
         override val key: String get() = card.id
     }
 
+    /**
+     * Fork: a title the servers don't have, from Seerr; selecting opens its Seerr page, where it can be requested.
+     * [caption] is its year and kind ("2024 · Movie").
+     */
+    data class Request(
+        override val key: String,
+        val title: String,
+        val caption: String?,
+        val posterUrl: String?,
+        val item: CatalogItem,
+    ) : SearchResultUi
+
     /** An actor or director; selecting opens their titles on their server. [source] names that server after [backend]'s mark. */
     data class Person(
         override val key: String,
@@ -152,6 +165,10 @@ class SearchDeps(
     val fetchItem: suspend (ServerId, String) -> MediaItem?,
     /** The names of the servers the profile sees that refused its sign-in (the session expired), as they change. */
     val sessionExpired: Flow<List<String>> = flowOf(emptyList()),
+    /** Fork: Seerr's titles for a query that the servers don't have; null when Search doesn't list them. */
+    val requestSearch: (suspend (String) -> List<CatalogItem>)? = null,
+    /** Fork: opens a [requestSearch] title's page. */
+    val openRequest: (CatalogItem) -> Unit = {},
     val debounce: Duration = 500.milliseconds,
 )
 
@@ -275,7 +292,16 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
         lastSearched = null
         focusQuery = null
         result = null
+        requestable = emptyList()
         mutableState.value = SearchUiState("", SearchPhase.IDLE, emptyList(), SearchFilter.All, emptyList(), false)
+    }
+
+    /** Fork: the shown query's [SearchDeps.requestSearch] titles. */
+    private var requestable: List<CatalogItem> = emptyList()
+
+    /** Fork: opens the Seerr title of row [key]. */
+    fun openRequest(key: String) {
+        requestable.firstOrNull { requestKey(it) == key }?.let(deps.openRequest)
     }
 
     /** Selects the title of row [key] as selecting it does anywhere else. */
@@ -310,7 +336,24 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
         val runGeneration = ++generation
         inFlightQuery = query
         publish(searching = true)
+        if (requestable.isNotEmpty() && lastSearched != query) requestable = emptyList()
         searchJob = scope.launch {
+            // Fork: Seerr answers on its own; a failure costs only its group.
+            deps.requestSearch?.let { search ->
+                launch {
+                    val found = try {
+                        search(query)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, e) { "Seerr search failed" }
+                        emptyList()
+                    }
+                    if (runGeneration != generation) return@launch
+                    requestable = found
+                    publish(searching = mutableState.value.searching)
+                }
+            }
             deps.hiddenLibrariesReady()
             watchHiddenLibraries()
             val answer = try {
@@ -418,10 +461,16 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
             filter == SearchFilter.People -> rankPeopleSearchResults(answer.people, query, LIMIT).map { SearchHit.Person(it) }
             else -> answer.hits
         }
-        val groups = when {
+        val serverGroups = when {
             hits.isEmpty() -> emptyList()
             filter == SearchFilter.All -> groupsOf(hits, filters)
             else -> listOf(SearchResultGroup(null, hits.map(::row)))
+        }
+        // Fork: Seerr's titles the servers don't have, last, under All.
+        val groups = if (filter == SearchFilter.All && requestable.isNotEmpty() && (answer != null || !searching)) {
+            serverGroups + SearchResultGroup(T.search.requestGroup, requestable.map(::requestRow))
+        } else {
+            serverGroups
         }
         val phase = when {
             searching && groups.isEmpty() -> SearchPhase.SEARCHING
@@ -447,6 +496,16 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
         if (present.size + (if (people) 1 else 0) <= 1) return emptyList()
         return listOf(SearchFilter.All) + present + listOfNotNull(SearchFilter.People.takeIf { people })
     }
+
+    private fun requestKey(item: CatalogItem): String = "seerr/${item.kind.id}/${item.ids.tmdb ?: item.title}"
+
+    private fun requestRow(item: CatalogItem): SearchResultUi.Request = SearchResultUi.Request(
+        key = requestKey(item),
+        title = item.title,
+        caption = listOfNotNull(item.year?.toString(), kindLabel(item.kind)).joinToString(" · ").ifEmpty { null },
+        posterUrl = item.posterUrl,
+        item = item,
+    )
 
     private fun row(hit: SearchHit): SearchResultUi = when (hit) {
         is SearchHit.Media -> mediaRow(hit.item)

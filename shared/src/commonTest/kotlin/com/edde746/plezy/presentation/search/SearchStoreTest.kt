@@ -1,5 +1,8 @@
 package com.edde746.plezy.presentation.search
 
+import com.edde746.plezy.catalog.CatalogSourceId
+import com.edde746.plezy.catalog.CatalogItemIds
+import com.edde746.plezy.catalog.CatalogItem
 import com.edde746.plezy.model.BackendKind
 import com.edde746.plezy.model.MediaItem
 import com.edde746.plezy.model.MediaKind
@@ -41,6 +44,8 @@ class SearchStoreTest {
     private val edits = MutableSharedFlow<EditedItem>()
     private var fetched: (String) -> MediaItem? = { null }
     private val expired = MutableStateFlow(emptyList<String>())
+    private var requestSearch: (suspend (String) -> List<CatalogItem>)? = null
+    private val requested = mutableListOf<CatalogItem>()
 
     private fun movie(id: String, title: String, kind: MediaKind = MediaKind.MOVIE, library: String = "1") =
         MediaItem(id = id, backend = BackendKind.JELLYFIN, kind = kind, title = title, serverId = "a", libraryId = library)
@@ -74,9 +79,40 @@ class SearchStoreTest {
             edited = edits,
             fetchItem = { _, id -> fetched(id) },
             sessionExpired = expired,
+            requestSearch = requestSearch,
+            openRequest = { requested += it },
         ),
         backgroundScope,
     )
+
+    @Test
+    fun `fork Seerr titles the servers lack follow theirs under All and open their page`() = runTest {
+        answer = { ok(it, listOf(movie("1", "Dune"))) }
+        val dune2 = CatalogItem(CatalogSourceId.SEERR, MediaKind.MOVIE, "Dune: Part Two", CatalogItemIds(tmdb = 693134), year = 2024)
+        requestSearch = { listOf(dune2) }
+        val store = store()
+        store.setQuery("dune")
+        advanceTimeBy(501)
+        runCurrent()
+        val groups = store.state.value.groups
+        assertEquals(listOf(null, T.search.requestGroup), groups.map { it.title })
+        val row = groups.last().results.single() as SearchResultUi.Request
+        assertEquals("Dune: Part Two", row.title)
+        store.openRequest(row.key)
+        assertEquals(listOf(dune2), requested)
+    }
+
+    @Test
+    fun `fork a failing Seerr search keeps the servers results`() = runTest {
+        answer = { ok(it, listOf(movie("1", "Dune"))) }
+        requestSearch = { error("down") }
+        val store = store()
+        store.setQuery("dune")
+        advanceTimeBy(501)
+        runCurrent()
+        assertEquals(SearchPhase.RESULTS, store.state.value.phase)
+        assertEquals(1, store.state.value.groups.size)
+    }
 
     @Test
     fun `a field focus asked before the screen shows reaches it once`() = runTest {

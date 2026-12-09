@@ -1,5 +1,8 @@
 package com.edde746.plezy.ui.search
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -263,6 +266,7 @@ internal fun SearchBody(state: SearchUiState, store: SearchStore, memory: FocusM
                                 label = result.label,
                             )
                             is SearchResultUi.Person -> PersonRow(result, focus) { open(result.route) }
+                            is SearchResultUi.Request -> RequestRow(result, focus) { store.openRequest(result.key) }
                         }
                     }
                 }
@@ -305,6 +309,48 @@ private fun PersonRow(person: SearchResultUi.Person, modifier: Modifier, onClick
             )
             person.credit?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = all ?: 1) }
             person.source?.let { SourceLine(person.backend, it) }
+        }
+    }
+}
+
+/**
+ * Fork: a title the servers don't have, from Seerr: its poster, title and "2024 · Movie". Select or a tap opens its
+ * Seerr page, which offers Request.
+ */
+@Composable
+private fun RequestRow(request: SearchResultUi.Request, modifier: Modifier, onClick: () -> Unit) {
+    PlezySurface(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = listOfNotNull(request.title, request.caption).joinToString(", ") },
+        color = Color.Transparent,
+        grows = false,
+    ) {
+        val stacked = largeFontScale()
+        val width = rowArtworkWidth(CardShape.POSTER)
+        ArtworkRow(
+            stacked,
+            gap = RowInset,
+            artwork = {
+                com.edde746.plezy.ui.image.RemoteImage(
+                    request.posterUrl,
+                    contentDescription = null,
+                    modifier = Modifier.width(width).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small),
+                )
+            },
+            modifier = Modifier.padding(RowInset),
+            textModifier = Modifier.clearAndSetSemantics {},
+        ) {
+            val muted = PlezyColors.MutedContent
+            val all = if (stacked) Int.MAX_VALUE else null
+            Text(
+                request.title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold).contentDirection(),
+                maxLines = all ?: 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            request.caption?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = all ?: 1) }
         }
     }
 }

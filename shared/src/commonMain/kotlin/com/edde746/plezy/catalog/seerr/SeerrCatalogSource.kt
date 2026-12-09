@@ -88,6 +88,26 @@ class SeerrCatalogSource(val client: SeerrClient) : CatalogSource {
         }
     }
 
+    /**
+     * Fork: Search's "Request" group: [query]'s movies and shows that Seerr's media server doesn't have (not available,
+     * not partly available), best first, at most [limit].
+     */
+    suspend fun searchRequestable(query: String, limit: Int): List<CatalogItem> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        return coroutineScope {
+            val results = async { client.search(trimmed) }
+            val origin = async { imageOrigin() }
+            val product = client.session.product
+            val missing = results.await().items.filter { media ->
+                (media.mediaType == "movie" || media.mediaType == "tv") && media.displayTitle.isNotEmpty() &&
+                    media.mediaInfo?.status(product) !in setOf(SeerrMediaStatus.AVAILABLE, SeerrMediaStatus.PARTIALLY_AVAILABLE)
+            }
+            val imageOrigin = origin.await()
+            missing.take(limit).map { rowItem(it, imageOrigin) }
+        }
+    }
+
     /** The detail, the recommendations and the artwork origin load concurrently; each failure is isolated. */
     override suspend fun fetchDetail(item: CatalogItem, castLimit: Int, relatedLimit: Int): CatalogDetail {
         val tmdbId = item.ids.tmdb ?: return CatalogDetail(item)

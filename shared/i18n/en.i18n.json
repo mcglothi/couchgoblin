@@ -256,6 +256,8 @@
     "homeShortcutsDescription": "Show the row of library and action chips between Continue Watching and the hubs.",
     "advancedSettings": "Advanced Settings",
     "advancedSettingsDescription": "Show power-user options: text sizes and sidebar layout.",
+    "searchSeerr": "Request from Search",
+    "searchSeerrDescription": "Search also lists titles your servers don't have, to request through Seerr.",
     "voicePlay": "Voice Requests",
     "voicePlayDescription": "Let \"play <title> on Plezy\" from the Assistant or the remote's mic play the best match.",
     "textAndLayout": "Text & Layout",
@@ -584,7 +586,8 @@
     "sessionExpiredMessageOne": "Your sign-in to ${name} has expired. Sign in again to search it.",
     "sessionExpiredMessageMany": "Your sign-in to ${names} has expired. Sign in again to search them.",
     "enterTitleActorOrKeyword": "Enter a title, actor, or keyword",
-    "people": "People"
+    "people": "People",
+    "requestGroup": "Not in your library"
   },
   "hotkeys": {
     "setShortcutFor": "Set Shortcut for ${actionName}",

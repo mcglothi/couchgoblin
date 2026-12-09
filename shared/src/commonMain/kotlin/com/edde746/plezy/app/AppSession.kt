@@ -1757,6 +1757,9 @@ class AppSession(
         CollectionStore::close,
     )
 
+    /** Fork: the `search_seerr` setting. */
+    private val searchSeerr by lazy { setting(AppSettings.searchSeerr) }
+
     /** The Search destination's store. */
     fun search(route: Route): SearchStore? {
         if (route != Route.Search) return null
@@ -1777,6 +1780,11 @@ class AppSession(
             edited = metadata.edited,
             fetchItem = { serverId, id -> servers.manager.client(serverId)?.fetchItem(id) },
             sessionExpired = servers.store.state.map { state -> state.authErrorServers.map { it.displayName } },
+            requestSearch = { query ->
+                val seerr = catalog.state.value.seerr as? com.edde746.plezy.catalog.seerr.SeerrCatalogSource
+                if (seerr == null || !searchSeerr.value) emptyList() else seerr.searchRequestable(query, limit = 12)
+            },
+            openRequest = { navigator.navigate(Route.CatalogDetail(it)) },
         )
         return navigator.retain(route, SEARCH, { SearchStore(deps, scope) }, SearchStore::close)
     }
