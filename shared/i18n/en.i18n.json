@@ -256,6 +256,8 @@
     "homeShortcutsDescription": "Show the row of library and action chips between Continue Watching and the hubs.",
     "advancedSettings": "Advanced Settings",
     "advancedSettingsDescription": "Show power-user options: text sizes and sidebar layout.",
+    "voicePlay": "Voice Requests",
+    "voicePlayDescription": "Let \"play <title> on Plezy\" from the Assistant or the remote's mic play the best match.",
     "textAndLayout": "Text & Layout",
     "sidebarPosition": "Sidebar Position",
     "sidebarPositionCenter": "Centred",

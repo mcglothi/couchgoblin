@@ -1,5 +1,6 @@
 package com.edde746.plezy
 
+import android.content.pm.PackageManager
 import com.edde746.plezy.links.PlayTarget
 import com.edde746.plezy.links.DeepLink
 import android.provider.MediaStore
@@ -142,6 +143,18 @@ class PlezyActivity : ComponentActivity() {
         boot?.let { boot ->
             lifecycleScope.launch {
                 boot.graph.data.deviceSettings.observe(AppSettings.rotationLocked).collect { playerOrientation?.rotationLockChanged(it) }
+            }
+        }
+        // Fork: the voice-request alias follows the Voice Requests setting.
+        boot?.let { boot ->
+            lifecycleScope.launch {
+                boot.graph.data.deviceSettings.observe(AppSettings.voicePlay).collect { on ->
+                    val alias = ComponentName(this@PlezyActivity, PlezyActivity::class.java.name.substringBeforeLast('.') + ".VoicePlay")
+                    val state = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                    if (packageManager.getComponentEnabledSetting(alias) != state) {
+                        packageManager.setComponentEnabledSetting(alias, state, PackageManager.DONT_KILL_APP)
+                    }
+                }
             }
         }
         // A link that launched the app; not again when the activity is recreated or relaunched from Recents.

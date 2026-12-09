@@ -1,5 +1,7 @@
 package com.edde746.plezy.plex
 
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.withTimeoutOrNull
 import com.edde746.plezy.backend.HubFetchDiagnostics
 import com.edde746.plezy.backend.ItemWithOnDeck
 import com.edde746.plezy.backend.LibraryEventChannel
@@ -448,10 +450,14 @@ internal suspend fun PlexClient.fetchGlobalHubsImpl(limit: Int, diagnostics: Hub
 private suspend fun PlexClient.withShowLogos(hubs: List<MediaHub>): List<MediaHub> {
     val items = hubs.flatMap { it.items }
     if (items.none { it.clearLogoPath.isNullOrEmpty() && (it.kind == MediaKind.EPISODE || it.kind == MediaKind.SEASON) }) return hubs
-    val filled = backfillMissingLogos(items.toMutableList())
+    // At most a moment: a server on a relay must not hold Home's rows back for the logos.
+    val filled = withTimeoutOrNull(LOGO_BACKFILL_DEADLINE) { backfillMissingLogos(items.toMutableList()) } ?: return hubs
     var next = 0
     return hubs.map { hub -> hub.copy(items = hub.items.map { filled[next++] }) }
 }
+
+/** Fork: how long Home's hubs wait for [withShowLogos]' lookup before showing without the logos. */
+private val LOGO_BACKFILL_DEADLINE = 1500.milliseconds
 
 /** A section's hubs, stamped with the section; video and music rows. */
 internal suspend fun PlexClient.fetchLibraryHubsImpl(libraryId: String, limit: Int, diagnostics: HubFetchDiagnostics?): List<MediaHub> = fetchHubs(

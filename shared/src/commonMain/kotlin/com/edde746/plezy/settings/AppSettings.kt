@@ -179,6 +179,9 @@ object AppSettings {
     /** Fork: shows the power-user rows (text sizes, sidebar layout) in Settings → Appearance (off upstream). */
     val advancedSettings = bool("advanced_settings", false, R_E)
 
+    /** Fork: Android's "play <title> on Plezy" voice requests reach the app (off: as upstream, they don't). */
+    val voicePlay = bool("voice_play", false, R_E)
+
     /** Fork: where the TV sidebar's destinations sit (upstream: centred). */
     val sidebarPosition = setting("sidebar_position", SidebarPosition.CENTER, SidebarPosition.serializer(), R_E)
 
@@ -563,7 +566,7 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
             visualEffects, autoCheckUpdatesOnStartup, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, sidebarLibraries, advancedSettings, sidebarPosition, textScaleSidebar,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, sidebarLibraries, advancedSettings, voicePlay, sidebarPosition, textScaleSidebar,
             textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,

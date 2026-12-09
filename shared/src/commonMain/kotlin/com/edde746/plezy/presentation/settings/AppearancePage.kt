@@ -45,7 +45,7 @@ internal class AppearancePage(
                 AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries,
                 AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions,
                 AppSettings.homeFocusInfoTitleSize, AppSettings.homeCardSize,
-                AppSettings.advancedSettings, AppSettings.sidebarPosition, AppSettings.textScaleSidebar,
+                AppSettings.advancedSettings, AppSettings.voicePlay, AppSettings.sidebarPosition, AppSettings.textScaleSidebar,
                 AppSettings.textScaleDescriptions, AppSettings.textScaleCards,
             ),
         )
@@ -216,6 +216,7 @@ internal class AppearancePage(
         }
         val advancedRows = listOfNotNull(
             if (compose) rows.toggle(ADVANCED_SETTINGS, AppSettings.advancedSettings, T.settings.advancedSettings, T.settings.advancedSettingsDescription, SettingIcon.TUNE) else null,
+            if (advanced && facts.android) rows.toggle(VOICE_PLAY, AppSettings.voicePlay, T.settings.voicePlay, T.settings.voicePlayDescription, SettingIcon.VOICE) else null,
         )
         val liveTv = listOf(
             rows.toggle(LIVE_TV_DEFAULT_FAVORITES, AppSettings.liveTvDefaultFavorites, T.settings.liveTvDefaultFavorites, T.settings.liveTvDefaultFavoritesDescription, SettingIcon.LIVE_TV),
@@ -255,6 +256,7 @@ internal class AppearancePage(
         const val ALWAYS_KEEP_SIDEBAR_OPEN = "always_keep_sidebar_open"
         const val GROUP_LIBRARIES_BY_SERVER = "group_libraries_by_server"
         const val ADVANCED_SETTINGS = "advanced_settings"
+        const val VOICE_PLAY = "voice_play"
         const val HOME_SHORTCUTS = "home_shortcuts"
         const val HOME_CARD_SIZE = "home_card_size"
         const val FULL_SCREEN_DESCRIPTIONS = "full_screen_descriptions"
