@@ -1,5 +1,7 @@
 package com.edde746.plezy.app
 
+import com.edde746.plezy.links.PlayLinkFailure
+import com.edde746.plezy.links.PlayTarget
 import kotlin.time.Duration.Companion.days
 import com.edde746.plezy.presentation.seerr.SeerrRequestsStore
 import com.edde746.plezy.downloads.DownloadOfflineWatchItems
@@ -1543,12 +1545,32 @@ class AppSession(
         }
     }
 
+    /**
+     * Fork: a title asked for by name ("play X") that no server has: with Seerr connected, its Seerr page opens so it
+     * can be requested. Whether it did.
+     */
+    private suspend fun offerRequest(link: DeepLink.Play, reason: PlayLinkFailure): Boolean {
+        val query = (link.target as? PlayTarget.Query)?.text ?: return false
+        if (reason != PlayLinkFailure.NOT_FOUND) return false
+        val seerr = catalog.state.value.seerr as? SeerrCatalogSource ?: return false
+        val item = try {
+            seerr.searchRequestable(query, limit = 1).firstOrNull()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("VoiceRequest", e) { "Seerr search for a voice request failed" }
+            null
+        } ?: return false
+        navigator.navigate(Route.CatalogDetail(item))
+        return true
+    }
+
     /** Acts on [link] in the active profile, its profile already applied. */
     private suspend fun launchLink(link: DeepLink, resolver: PlayLinkResolver) {
         when (link) {
             is DeepLink.Open, is DeepLink.ExternalPlayerReturn -> Unit
             is DeepLink.Play -> when (val resolution = resolver.resolve(link)) {
-                is PlayLinkResolution.Failure -> links.report(resolution.reason)
+                is PlayLinkResolution.Failure -> if (!offerRequest(link, resolution.reason)) links.report(resolution.reason)
                 // Replaces whatever plays.
                 is PlayLinkResolution.Item -> resolution.item.let { item ->
                     play(PlayRequest.Item(ServerId(item.serverId!!), item.id, item, offline = resolution.offline, showPlay = resolution.showPlay))
