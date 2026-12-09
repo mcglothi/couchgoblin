@@ -1,5 +1,6 @@
 package com.edde746.plezy.presentation.settings
 
+import kotlinx.coroutines.launch
 import com.edde746.plezy.data.settings.DeviceSettingsRepository
 import com.edde746.plezy.presentation.navigation.NavigationTabs
 import com.edde746.plezy.settings.AppLocale
@@ -22,12 +23,14 @@ internal class GeneralPage(
     parentScope: CoroutineScope,
 ) : RowPageStore(settings, parentScope, { T.settings.general }) {
     private var profileCount = 0
+    private var remoteControl: RemoteControlInfo? = null
 
     init {
         follow(session.profiles) { profileCount = it.size }
         follow(InterfaceLocale.tag) {}
+        follow(session.remoteControl) { remoteControl = it }
         start(
-            listOf(AppSettings.appLocale, AppSettings.startupSection, AppSettings.requireProfileSelectionOnOpen, AppSettings.forceTvMode, AppSettings.startInFullscreen),
+            listOf(AppSettings.appLocale, AppSettings.startupSection, AppSettings.requireProfileSelectionOnOpen, AppSettings.forceTvMode, AppSettings.startInFullscreen, AppSettings.remoteControl),
         )
     }
 
@@ -64,6 +67,28 @@ internal class GeneralPage(
                     },
                 ),
             ),
+            // Fork: the remote-control API, off by default.
+            if (facts.android || facts.desktopOs) {
+                SettingsGroup(
+                    "remoteControl",
+                    T.settings.remoteControlGroup,
+                    listOfNotNull(
+                        rows.toggle(REMOTE_CONTROL, AppSettings.remoteControl, T.settings.remoteControl, T.settings.remoteControlDescription, SettingIcon.TV),
+                        remoteControl?.let { info ->
+                            rows.link(
+                                REMOTE_CONTROL_TOKEN,
+                                T.settings.remoteControlToken,
+                                T.settings.remoteControlTokenCaption(info.port.toString(), info.token),
+                                SettingIcon.MANAGE_ACCOUNTS,
+                                trailing = LinkTrailing.NONE,
+                                subtitleLines = 3,
+                            ) { scope.launch { session.regenerateRemoteControlToken() } }
+                        },
+                    ),
+                )
+            } else {
+                null
+            },
             if (facts.desktopOs) {
                 SettingsGroup(
                     "window",
@@ -99,6 +124,8 @@ internal class GeneralPage(
     }
 
     companion object {
+        const val REMOTE_CONTROL = "remote_control"
+        const val REMOTE_CONTROL_TOKEN = "remote_control_token"
         const val LANGUAGE = "language"
         const val STARTUP_SECTION = "startup_section"
         const val REQUIRE_PROFILE_SELECTION = "require_profile_selection_on_open"

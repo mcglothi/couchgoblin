@@ -1920,6 +1920,54 @@ class AppSession(
         override val castSenders: Flow<List<CastPeerInfo>> get() = cast.senders.peers.map { peers -> peers.map { it.device } }
 
         override suspend fun forgetCastSender(id: String) = cast.senders.forget(id)
+
+        override val remoteControl: Flow<com.edde746.plezy.presentation.settings.RemoteControlInfo?> get() = remoteControlInfo
+
+        override suspend fun regenerateRemoteControlToken() {
+            graph.secrets.put(CONTROL_TOKEN_KEY, newControlToken().encodeToByteArray())
+            remoteControlInfo.value?.let { remoteControlInfo.value = it.copy(token = controlToken()) }
+        }
+    }
+
+    // ---- Fork: the remote-control API ----
+
+    private val remoteControlInfo = MutableStateFlow<com.edde746.plezy.presentation.settings.RemoteControlInfo?>(null)
+    private var controlServer: com.edde746.plezy.control.ControlServer? = null
+    private val controlSelector by lazy { io.ktor.network.selector.SelectorManager(kotlinx.coroutines.Dispatchers.IO) }
+    private val control by lazy { AppControl(this) }
+
+    init {
+        scope.launch {
+            graph.data.deviceSettings.observe(AppSettings.remoteControl).distinctUntilChanged().collect { on ->
+                controlServer?.close()
+                controlServer = null
+                remoteControlInfo.value = null
+                if (!on) return@collect
+                val server = com.edde746.plezy.control.ControlServer(controlSelector, scope, token = ::controlToken, handle = control::handle)
+                try {
+                    val port = server.open()
+                    controlServer = server
+                    remoteControlInfo.value = com.edde746.plezy.presentation.settings.RemoteControlInfo(port, controlToken())
+                    Log.i("RemoteControl") { "Remote control API listening on port $port" }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("RemoteControl", e) { "The remote control API couldn't listen" }
+                }
+            }
+        }
+    }
+
+    /** The remote-control token, made on first use and kept in the secret store. */
+    private suspend fun controlToken(): String =
+        graph.secrets.get(CONTROL_TOKEN_KEY)?.decodeToString()?.takeIf { it.isNotEmpty() }
+            ?: newControlToken().also { graph.secrets.put(CONTROL_TOKEN_KEY, it.encodeToByteArray()) }
+
+    /** 16 characters in groups of 4 from an alphabet without look-alikes (80 bits): easy to read off a TV. */
+    private fun newControlToken(): String {
+        val alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+        val bytes = dev.whyoleg.cryptography.random.CryptographyRandom.nextBytes(16)
+        return bytes.map { alphabet[(it.toInt() and 0xFF) % alphabet.length] }.chunked(4).joinToString("-") { it.joinToString("") }
     }
 
     /**
@@ -1976,6 +2024,7 @@ class AppSession(
         const val CATALOG_DETAIL = "catalogDetail"
         const val SEERR_REQUEST = "seerrRequest"
         const val SEERR_PERSON = "seerrPerson"
+        const val CONTROL_TOKEN_KEY = "fork.remoteControl.token"
         const val SEERR_REQUESTS = "seerrRequests"
         const val SEERR_CONNECT = "seerrConnect"
         const val SEERR_SETTINGS = "seerrSettings"

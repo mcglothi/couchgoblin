@@ -1,0 +1,159 @@
+package com.edde746.plezy.control
+
+import com.edde746.plezy.cast.WebSocketWire
+import com.edde746.plezy.log.Log
+import io.ktor.network.selector.SelectorManager
+import io.ktor.network.sockets.ServerSocket
+import io.ktor.network.sockets.Socket
+import io.ktor.network.sockets.aSocket
+import io.ktor.network.sockets.openReadChannel
+import io.ktor.network.sockets.openWriteChannel
+import io.ktor.network.sockets.port
+import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.readByteArray
+import io.ktor.utils.io.writeStringUtf8
+import io.ktor.utils.io.writeFully
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Fork: one request to the control API: [path] without its query, [body] the JSON sent (null without one). */
+data class ControlRequest(val method: String, val path: String, val body: String?)
+
+/** Fork: the control API's answer: [status] and a JSON [body]. */
+data class ControlResponse(val status: Int, val body: String) {
+    companion object {
+        fun error(status: Int, message: String) = ControlResponse(status, """{"error":${kotlinx.serialization.json.JsonPrimitive(message)}}""")
+    }
+}
+
+/**
+ * Fork: the remote-control API's HTTP server: JSON over plain HTTP/1.1 on the LAN, one request per connection. Every
+ * request carries `Authorization: Bearer <token>` ([token]); a missing or wrong one is 401 and never reaches
+ * [handle]. Connections are capped as the cast server's are. Off unless [open] is called.
+ */
+class ControlServer(
+    private val selector: SelectorManager,
+    private val scope: CoroutineScope,
+    private val token: suspend () -> String?,
+    private val handle: suspend (ControlRequest) -> ControlResponse,
+    private val port: Int = PORT,
+) {
+    private var server: ServerSocket? = null
+    private var acceptJob: Job? = null
+    private var open = 0
+
+    /** The port listened on, null while closed. */
+    var boundPort: Int? = null
+        private set
+
+    /** Listens on [port] (else a free one); returns the port. */
+    suspend fun open(): Int {
+        close()
+        val bound = try {
+            aSocket(selector).tcp().bind("0.0.0.0", port) { reuseAddress = true }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, e) { "Port $port is taken; using a free one" }
+            aSocket(selector).tcp().bind("0.0.0.0", 0)
+        }
+        server = bound
+        boundPort = bound.port
+        acceptJob = scope.launch {
+            while (true) {
+                val socket = try {
+                    bound.accept()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (server === bound) Log.w(TAG, e) { "Accept failed" }
+                    return@launch
+                }
+                launch { serve(socket) }
+            }
+        }
+        return bound.port
+    }
+
+    fun close() {
+        acceptJob?.cancel()
+        acceptJob = null
+        server?.close()
+        server = null
+        boundPort = null
+    }
+
+    private suspend fun serve(socket: Socket) {
+        if (open >= MAX_CONNECTIONS) return socket.close()
+        open++
+        try {
+            val input = socket.openReadChannel()
+            val output = socket.openWriteChannel(autoFlush = false)
+            val head = withTimeoutOrNull(READ_TIMEOUT_MS) { WebSocketWire.readRequest(input) } ?: return
+            val expected = token()
+            val given = head.headers["authorization"]?.removePrefix("Bearer ")?.trim()
+            if (expected.isNullOrEmpty() || given == null || !sameToken(given, expected)) {
+                return write(output, ControlResponse.error(401, "Missing or wrong token"))
+            }
+            val length = head.headers["content-length"]?.toIntOrNull() ?: 0
+            if (length < 0 || length > MAX_BODY) return write(output, ControlResponse.error(413, "Body too large"))
+            val body = if (length > 0) withTimeoutOrNull(READ_TIMEOUT_MS) { input.readByteArray(length).decodeToString() } ?: return else null
+            val response = try {
+                handle(ControlRequest(head.method, head.path, body))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, e) { "Control request ${head.method} ${head.path} failed" }
+                ControlResponse.error(500, e.message ?: "Failed")
+            }
+            write(output, response)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.d(TAG, e) { "A control connection failed" }
+        } finally {
+            open--
+            socket.close()
+        }
+    }
+
+    private suspend fun write(output: ByteWriteChannel, response: ControlResponse) {
+        val bytes = response.body.encodeToByteArray()
+        output.writeStringUtf8(
+            "HTTP/1.1 ${response.status} ${reason(response.status)}\r\ncontent-type: application/json\r\ncontent-length: ${bytes.size}\r\nconnection: close\r\n\r\n",
+        )
+        output.writeFully(bytes)
+        output.flush()
+    }
+
+    companion object {
+        const val PORT: Int = 48650
+        private const val TAG = "ControlServer"
+        private const val MAX_CONNECTIONS = 16
+        private const val MAX_BODY = 64 * 1024
+        private const val READ_TIMEOUT_MS = 10_000L
+
+        /** Compares in time independent of where they differ. */
+        internal fun sameToken(a: String, b: String): Boolean {
+            val x = a.encodeToByteArray()
+            val y = b.encodeToByteArray()
+            var diff = x.size xor y.size
+            for (i in 0 until maxOf(x.size, y.size)) diff = diff or ((x.getOrElse(i) { 0 }.toInt()) xor (y.getOrElse(i) { 0 }.toInt()))
+            return diff == 0
+        }
+
+        private fun reason(status: Int) = when (status) {
+            200 -> "OK"
+            400 -> "Bad Request"
+            401 -> "Unauthorized"
+            404 -> "Not Found"
+            405 -> "Method Not Allowed"
+            409 -> "Conflict"
+            413 -> "Payload Too Large"
+            else -> "Error"
+        }
+    }
+}

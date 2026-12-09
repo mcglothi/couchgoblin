@@ -146,7 +146,16 @@ internal interface SettingsSession {
 
     /** Forgets the sender [id]: it asks again before it casts here. */
     suspend fun forgetCastSender(id: String) = Unit
+
+    /** Fork: the remote-control API while it listens (its port and token); null while off. */
+    val remoteControl: Flow<RemoteControlInfo?> get() = flowOf(null)
+
+    /** Fork: replaces the remote-control token; clients with the old one are refused. */
+    suspend fun regenerateRemoteControlToken() = Unit
 }
+
+/** Fork: where the remote-control API listens and the token it wants. */
+data class RemoteControlInfo(val port: Int, val token: String)
 
 /**
  * The settings pages' stores ([com.edde746.plezy.app.AppSession.settings]): each call makes a new store, which the UI

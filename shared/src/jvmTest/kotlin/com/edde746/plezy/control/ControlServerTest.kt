@@ -1,0 +1,83 @@
+package com.edde746.plezy.control
+
+import io.ktor.network.selector.SelectorManager
+import java.net.ConnectException
+import java.net.HttpURLConnection
+import java.net.URI
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** Fork: the remote-control API's HTTP server, over a real loopback socket. */
+class ControlServerTest {
+    private fun call(port: Int, method: String, path: String, token: String?, body: String? = null): Pair<Int, String> {
+        val connection = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
+        connection.requestMethod = method
+        token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+        if (body != null) {
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.outputStream.use { it.write(body.encodeToByteArray()) }
+        }
+        val status = connection.responseCode
+        val text = (if (status < 400) connection.inputStream else connection.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()
+        return status to text
+    }
+
+    private fun <T> withServer(block: (port: Int, seen: MutableList<ControlRequest>, server: ControlServer) -> T): T {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val selector = SelectorManager(Dispatchers.IO)
+        val seen = mutableListOf<ControlRequest>()
+        val server = ControlServer(selector, scope, token = { "good-token" }, handle = { request ->
+            seen += request
+            if (request.path == "/echo") ControlResponse(200, request.body ?: "{}") else ControlResponse.error(404, "nope")
+        }, port = 0)
+        return try {
+            val port = runBlocking { server.open() }
+            block(port, seen, server)
+        } finally {
+            server.close()
+            selector.close()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `a request without the token is refused before the handler`() = withServer { port, seen, _ ->
+        assertEquals(401, call(port, "GET", "/echo", null).first)
+        assertEquals(401, call(port, "GET", "/echo", "wrong").first)
+        assertTrue(seen.isEmpty())
+        Unit
+    }
+
+    @Test
+    fun `an authorized request reaches the handler with its body`() = withServer { port, seen, _ ->
+        val (status, text) = call(port, "POST", "/echo", "good-token", """{"query":"parks"}""")
+        assertEquals(200, status)
+        assertEquals("""{"query":"parks"}""", text)
+        assertEquals("POST", seen.single().method)
+        assertEquals(404, call(port, "GET", "/missing", "good-token").first)
+        Unit
+    }
+
+    @Test
+    fun `a closed server refuses connections`() = withServer { port, _, server ->
+        server.close()
+        assertFailsWith<ConnectException> { call(port, "GET", "/echo", "good-token") }
+        Unit
+    }
+
+    @Test
+    fun `tokens compare equal only when identical`() {
+        assertTrue(ControlServer.sameToken("abcd-efgh", "abcd-efgh"))
+        assertFalse(ControlServer.sameToken("abcd-efgh", "abcd-efgi"))
+        assertFalse(ControlServer.sameToken("abcd", "abcd-efgh"))
+    }
+}

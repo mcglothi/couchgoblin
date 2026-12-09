@@ -4,6 +4,7 @@ import com.edde746.plezy.app.AppSession
 import com.edde746.plezy.app.RootScreen
 import com.edde746.plezy.data.settings.DeviceSettings
 import com.edde746.plezy.presentation.navigation.Route
+import com.edde746.plezy.presentation.navigation.routeName
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -18,51 +19,7 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 object Report {
     /** `home`, `libraries`, `liveTv`, …, `catalogDetail`, `player`, `settings.<page>`: [route]'s name in `screen` and `backStack` (spelled out: R8 renames classes). */
-    fun name(route: Route): String = when (route) {
-        Route.Home -> "home"
-        Route.Libraries -> "libraries"
-        Route.Downloads -> "downloads"
-        Route.LiveTv -> "liveTv"
-        is Route.LiveTvShowSchedule -> "liveTvShowSchedule"
-        Route.Explore -> "explore"
-        Route.Search -> "search"
-        Route.SyncRules -> "syncRules"
-        Route.Settings -> "settings"
-        Route.Services -> "services"
-        is Route.TrackerSettings -> "trackerSettings.${route.service.id}"
-        is Route.TrackerLibraryFilter -> "trackerLibraryFilter.${route.service.id}"
-        Route.WatchTogether -> "watchTogether"
-        is Route.SettingsPage -> "settings.${route.page.name.lowercase()}"
-        Route.Player -> "player"
-        Route.SignIn -> "signIn"
-        is Route.ProfilePicker -> "profilePicker"
-        Route.AddProfile -> "addProfile"
-        is Route.ProfileDetail -> "profileDetail"
-        is Route.AddConnection -> "addConnection"
-        is Route.AddPlexAccount -> "addPlexAccount"
-        is Route.AddMediaBrowser -> "addMediaBrowser"
-        is Route.EditConnection -> "editConnection"
-        is Route.BorrowConnection -> "borrowConnection"
-        Route.NowPlaying -> "nowPlaying"
-        is Route.MusicArtist -> "musicArtist"
-        is Route.MusicAlbum -> "musicAlbum"
-        is Route.MusicPlaylist -> "musicPlaylist"
-        is Route.MediaDetail -> "mediaDetail"
-        is Route.Person -> "person"
-        is Route.CollectionDetail -> "collectionDetail"
-        is Route.CatalogDetail -> "catalogDetail"
-        is Route.CatalogSearch -> "catalogSearch"
-        is Route.ExploreRow -> "exploreRow"
-        is Route.SeerrPerson -> "seerrPerson"
-        Route.SeerrConnect -> "seerrConnect"
-        Route.SeerrSettings -> "seerrSettings"
-        Route.SeerrRequests -> "seerrRequests"
-        is Route.SeerrRequest -> "seerrRequest"
-        is Route.MetadataEdit -> "metadataEdit"
-        is Route.PlexMatch -> "plexMatch"
-        is Route.HubDetail -> "hubDetail"
-        is Route.PlaylistDetail -> "playlistDetail"
-    }
+    fun name(route: Route): String = routeName(route)
 
     /**
      * `servers`: the active profile's name, how many servers are online and the libraries they offer, by title: what a
