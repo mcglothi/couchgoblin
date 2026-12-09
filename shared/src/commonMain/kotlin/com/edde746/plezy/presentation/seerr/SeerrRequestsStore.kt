@@ -80,7 +80,8 @@ class SeerrRequestsStore(
             while (true) {
                 delay(pollEvery)
                 val shown = mutableState.value as? SeerrRequestsUiState.Rows ?: continue
-                if (shown.rows.any { it.stage == SeerrRequestStage.DOWNLOADING || it.stage == SeerrRequestStage.SEARCHING }) refresh()
+                // Only a running download changes by the minute; an approved title can wait weeks for a release.
+                if (shown.rows.any { it.stage == SeerrRequestStage.DOWNLOADING }) refresh()
             }
         }
     }

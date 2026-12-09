@@ -114,19 +114,23 @@ class SeerrCatalogSource(val client: SeerrClient) : CatalogSource {
      * Fork: the newest requests with their titles as catalog items (null when the title's details failed), for the
      * Requests screen. Seerr's list names no titles, so each one's details load alongside.
      */
-    suspend fun requests(take: Int = 30): List<Pair<SeerrRequestEntry, CatalogItem?>> = coroutineScope {
+    suspend fun requests(take: Int = 20): List<Pair<SeerrRequestEntry, CatalogItem?>> = coroutineScope {
         val origin = async { imageOrigin() }
         val entries = client.getRequests(take).items
+        // Titles don't change: a reload asks only for those it hasn't seen.
+        val known = requestTitles.toMap()
         val titles = entries.map { entry ->
             async {
                 val tmdbId = entry.tmdbId ?: return@async null
+                if (known.containsKey("${entry.mediaType}/$tmdbId")) return@async null
                 val movie = entry.mediaType == "movie"
                 withoutFailure("request title", tmdbId) { if (movie) client.getMovie(tmdbId) else client.getTv(tmdbId) }
             }
         }
         val imageOrigin = origin.await()
         entries.zip(titles.awaitAll()).map { (entry, details) ->
-            entry to details?.let {
+            val cacheKey = "${entry.mediaType}/${entry.tmdbId}"
+            entry to (known[cacheKey] ?: details?.let {
                 rowItem(
                     SeerrMedia(
                         id = entry.tmdbId!!,
@@ -142,10 +146,13 @@ class SeerrCatalogSource(val client: SeerrClient) : CatalogSource {
                         voteCount = it.voteCount,
                     ),
                     imageOrigin,
-                )
-            }
+                ).also { item -> requestTitles[cacheKey] = item }
+            })
         }
     }
+
+    /** Fork: [requests]' titles by `mediaType/tmdbId`, kept for the source's life. */
+    private val requestTitles = mutableMapOf<String, CatalogItem>()
 
     /** The detail, the recommendations and the artwork origin load concurrently; each failure is isolated. */
     override suspend fun fetchDetail(item: CatalogItem, castLimit: Int, relatedLimit: Int): CatalogDetail {
