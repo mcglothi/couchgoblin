@@ -42,6 +42,8 @@ data class SeerrRequestRowUi(
     val stage: SeerrRequestStage,
     val progress: Float?,
     val item: CatalogItem?,
+    /** Seerr's id of the request, for [SeerrRequestsStore.decide]. */
+    val requestId: Int = 0,
 )
 
 /** Fork: the Requests screen's state. */
@@ -53,7 +55,16 @@ sealed interface SeerrRequestsUiState {
     data object Empty : SeerrRequestsUiState
 
     /** [refreshing]: a reload is running over the rows shown. */
-    data class Rows(val rows: List<SeerrRequestRowUi>, val refreshing: Boolean = false) : SeerrRequestsUiState
+    data class Rows(
+        val rows: List<SeerrRequestRowUi>,
+        val refreshing: Boolean = false,
+        /** The user may approve and decline: waiting rows offer it. */
+        val canManage: Boolean = false,
+        /** The row a decision is being sent for. */
+        val deciding: String? = null,
+        /** A decision that failed, until shown. */
+        val message: String? = null,
+    ) : SeerrRequestsUiState
 }
 
 /**
@@ -65,6 +76,10 @@ class SeerrRequestsStore(
     private val product: () -> SeerrProduct,
     parentScope: CoroutineScope,
     private val pollEvery: Duration = 30.seconds,
+    /** Whether the signed-in user may manage requests. */
+    private val canManage: () -> Boolean = { false },
+    /** Approves (true) or declines a request by id. */
+    private val decideRequest: suspend (id: Int, approve: Boolean) -> Unit = { _, _ -> },
 ) {
     private val scope = parentScope.childScope()
     private val mutableState = MutableStateFlow<SeerrRequestsUiState>(SeerrRequestsUiState.Loading)
@@ -109,8 +124,35 @@ class SeerrRequestsStore(
             }
             val product = product()
             val rows = loaded.map { (entry, item) -> row(entry, item, product) }
-            mutableState.value = if (rows.isEmpty()) SeerrRequestsUiState.Empty else SeerrRequestsUiState.Rows(rows)
+            mutableState.value = if (rows.isEmpty()) SeerrRequestsUiState.Empty else SeerrRequestsUiState.Rows(rows, canManage = canManage())
         }
+    }
+
+    /** Approves ([approve]) or declines the waiting row [key], then reloads. */
+    fun decide(key: String, approve: Boolean) {
+        val shown = mutableState.value as? SeerrRequestsUiState.Rows ?: return
+        if (!shown.canManage || shown.deciding != null) return
+        val row = shown.rows.firstOrNull { it.key == key && it.stage == SeerrRequestStage.WAITING } ?: return
+        mutableState.value = shown.copy(deciding = key)
+        scope.launch {
+            try {
+                decideRequest(row.requestId, approve)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, e) { "Deciding a Seerr request failed" }
+                (mutableState.value as? SeerrRequestsUiState.Rows)?.let { mutableState.value = it.copy(deciding = null, message = localizedErrorReason(e)) }
+                return@launch
+            }
+            job?.cancel()
+            job = null
+            (mutableState.value as? SeerrRequestsUiState.Rows)?.let { mutableState.value = it.copy(deciding = null) }
+            refresh()
+        }
+    }
+
+    fun messageShown() {
+        (mutableState.value as? SeerrRequestsUiState.Rows)?.let { mutableState.value = it.copy(message = null) }
     }
 
     fun close() = scope.cancel()
@@ -150,6 +192,7 @@ internal fun row(entry: SeerrRequestEntry, item: CatalogItem?, product: SeerrPro
     val seasons = entry.seasons.takeIf { it.isNotEmpty() && entry.mediaType != "movie" }?.let { T.seerr.requestSeasons(it.sorted().joinToString(", ")) }
     return SeerrRequestRowUi(
         key = "request/${entry.id}",
+        requestId = entry.id,
         title = item?.title ?: T.seerr.requestUnknownTitle,
         caption = listOfNotNull(item?.year?.toString(), kind, seasons, entry.requestedBy).joinToString(" · ").ifEmpty { null },
         posterUrl = item?.posterUrl,

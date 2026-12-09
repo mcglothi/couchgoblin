@@ -2299,6 +2299,8 @@
     "requestWaiting": "Waiting for approval",
     "requestDeclined": "Declined",
     "requestFailedStage": "Failed",
+    "approve": "Approve",
+    "decline": "Decline",
     "requestSearching": "Approved · looking for a download",
     "requestPartlyAvailable": "Partly available",
     "requestAvailable": "Available",

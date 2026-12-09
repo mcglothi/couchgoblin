@@ -825,6 +825,13 @@ class AppSession(
                 load = { checkNotNull(catalog.state.value.seerr as? SeerrCatalogSource) { "Seerr is not connected" }.requests() },
                 product = { (catalog.state.value.seerr as? SeerrCatalogSource)?.client?.session?.product ?: com.edde746.plezy.seerr.SeerrProduct.UNKNOWN },
                 parentScope = scope,
+                canManage = {
+                    val permissions = (catalog.state.value.seerr as? SeerrCatalogSource)?.client?.session?.permissions ?: 0
+                    com.edde746.plezy.seerr.SeerrPermission.has(permissions, com.edde746.plezy.seerr.SeerrPermission.MANAGE_REQUESTS)
+                },
+                decideRequest = { id, approve ->
+                    checkNotNull(catalog.state.value.seerr as? SeerrCatalogSource) { "Seerr is not connected" }.client.decideRequest(id, approve)
+                },
             )
         },
         SeerrRequestsStore::close,

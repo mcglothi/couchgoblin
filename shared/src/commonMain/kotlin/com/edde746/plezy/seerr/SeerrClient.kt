@@ -185,6 +185,11 @@ class SeerrClient(
         SeerrPage.fromJson(requireObject(request(HttpMethod.Get, "/request", query = query), "/request")) { SeerrRequestEntry.fromJson(it) }
     }
 
+    /** Fork: approves ([approve]) or declines the request [id] (`POST /request/{id}/approve|decline`). */
+    suspend fun decideRequest(id: Int, approve: Boolean) {
+        confined { request(HttpMethod.Post, "/request/$id/${if (approve) "approve" else "decline"}") }
+    }
+
     // ---- Radarr and Sonarr options (the request sheet's advanced choices) ----
 
     suspend fun getRadarrServices(): List<SeerrServiceInstance> = serviceList("/service/radarr")

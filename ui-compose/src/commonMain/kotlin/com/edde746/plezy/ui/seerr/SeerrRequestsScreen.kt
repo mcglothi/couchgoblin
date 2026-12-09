@@ -1,5 +1,9 @@
 package com.edde746.plezy.ui.seerr
 
+import com.edde746.plezy.ui.components.TimedToast
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -88,13 +92,24 @@ fun SeerrRequestsScreen(app: AppSession, modifier: Modifier = Modifier) {
                         contentPadding = PaddingValues(start = dimens.screenPadding, end = dimens.screenPadding, bottom = dimens.sectionSpacing),
                     ) {
                         items(shown.rows, key = { it.key }) { row ->
-                            RequestEntryRow(
-                                row,
-                                Modifier.rememberFocus(memory, row.key).layoutProbe("seerrRequests.row.${row.key}"),
-                            ) { row.item?.let { app.navigator.navigate(Route.CatalogDetail(it)) } }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RequestEntryRow(
+                                    row,
+                                    Modifier.weight(1f).rememberFocus(memory, row.key).layoutProbe("seerrRequests.row.${row.key}"),
+                                ) { row.item?.let { app.navigator.navigate(Route.CatalogDetail(it)) } }
+                                // Fork: managers approve or decline what waits, from the couch.
+                                if (shown.canManage && row.stage == SeerrRequestStage.WAITING) {
+                                    val busy = shown.deciding == row.key
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        PlezyChip(T.seerr.approve, false, { if (!busy) store.decide(row.key, approve = true) }, Modifier.layoutProbe("seerrRequests.approve.${row.key}"))
+                                        PlezyChip(T.seerr.decline, false, { if (!busy) store.decide(row.key, approve = false) }, Modifier.layoutProbe("seerrRequests.decline.${row.key}"))
+                                    }
+                                }
+                            }
                         }
                     }
                     RestoreFocus(memory, ready = true, fallback = shown.rows.firstOrNull()?.key)
+                    shown.message?.let { TimedToast(it, "seerrRequests.message", store::messageShown, Modifier.align(Alignment.BottomCenter), isError = true) }
                 }
             }
         }

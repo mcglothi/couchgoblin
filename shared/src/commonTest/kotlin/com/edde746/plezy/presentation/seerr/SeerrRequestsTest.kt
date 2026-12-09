@@ -67,4 +67,44 @@ class SeerrRequestsTest {
         assertEquals("1 d 2 h", minutesText(26 * 60 + 3))
         assertNull(downloadProgress(listOf(SeerrDownload(size = 0, sizeLeft = 0))))
     }
+
+    @Test
+    fun `a manager approves a waiting request and the list reloads`() = kotlinx.coroutines.test.runTest {
+        var status = SeerrRequestStatus.PENDING
+        val decided = mutableListOf<Pair<Int, Boolean>>()
+        val store = SeerrRequestsStore(
+            load = { listOf(SeerrRequestEntry(9, status, "movie", 693134, 2) to dune) },
+            product = { SeerrProduct.OVERSEERR },
+            parentScope = backgroundScope,
+            canManage = { true },
+            decideRequest = { id, approve -> decided += id to approve; status = SeerrRequestStatus.APPROVED },
+        )
+        store.refresh()
+        testScheduler.runCurrent()
+        val waiting = store.state.value as SeerrRequestsUiState.Rows
+        assertTrue(waiting.canManage)
+        assertEquals(SeerrRequestStage.WAITING, waiting.rows.single().stage)
+        store.decide(waiting.rows.single().key, approve = true)
+        testScheduler.runCurrent()
+        assertEquals(listOf(9 to true), decided)
+        val after = store.state.value as SeerrRequestsUiState.Rows
+        assertEquals(SeerrRequestStage.SEARCHING, after.rows.single().stage)
+        assertNull(after.deciding)
+    }
+
+    @Test
+    fun `a user who cannot manage requests cannot decide`() = kotlinx.coroutines.test.runTest {
+        val decided = mutableListOf<Int>()
+        val store = SeerrRequestsStore(
+            load = { listOf(SeerrRequestEntry(9, SeerrRequestStatus.PENDING, "movie", 693134, 2) to dune) },
+            product = { SeerrProduct.OVERSEERR },
+            parentScope = backgroundScope,
+            decideRequest = { id, _ -> decided += id },
+        )
+        store.refresh()
+        testScheduler.runCurrent()
+        store.decide("request/9", approve = false)
+        testScheduler.runCurrent()
+        assertTrue(decided.isEmpty())
+    }
 }

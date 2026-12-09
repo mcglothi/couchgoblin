@@ -41,6 +41,7 @@ object SeerrMediaServerType {
  */
 object SeerrPermission {
     const val ADMIN = 2
+    const val MANAGE_REQUESTS = 16
     const val REQUEST = 32
     const val REQUEST_4K = 1024
     const val REQUEST_4K_MOVIE = 2048
