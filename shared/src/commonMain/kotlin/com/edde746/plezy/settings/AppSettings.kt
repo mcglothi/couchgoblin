@@ -161,6 +161,9 @@ object AppSettings {
     /** Fork: Home's row of shortcut chips (libraries, Watch Together, Refresh) under Continue Watching (upstream: shown). */
     val homeShortcuts = bool("home_shortcuts", true, R_E)
 
+    /** Fork: a detail page's More opens the description full screen instead of in place (upstream: in place). */
+    val fullScreenDescriptions = bool("full_screen_descriptions", false, R_E)
+
     /** Fork: the TV sidebar lists the libraries under Libraries, as 2.x's did (off upstream: Home's chips and the picker). */
     val sidebarLibraries = bool("sidebar_libraries", false, R_E)
 
@@ -551,7 +554,7 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
             visualEffects, autoCheckUpdatesOnStartup, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeShortcuts, sidebarLibraries, advancedSettings, sidebarPosition, textScaleSidebar,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeShortcuts, fullScreenDescriptions, sidebarLibraries, advancedSettings, sidebarPosition, textScaleSidebar,
             textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,

@@ -242,6 +242,8 @@
     "homeFocusInfoSizeLarger": "More details",
     "homeFocusInfoArtwork": "Details Panel Artwork",
     "homeFocusInfoArtworkDescription": "Show the focused item's background picture behind the details panel.",
+    "fullScreenDescriptions": "Read Descriptions Full Screen",
+    "fullScreenDescriptionsDescription": "More on a details page opens the whole description full screen instead of expanding it in place.",
     "homeShortcuts": "Home Shortcut Row",
     "homeShortcutsDescription": "Show the row of library and action chips between Continue Watching and the hubs.",
     "advancedSettings": "Advanced Settings",

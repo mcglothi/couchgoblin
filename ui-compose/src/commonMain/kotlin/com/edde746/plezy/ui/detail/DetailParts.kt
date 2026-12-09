@@ -1,5 +1,6 @@
 package com.edde746.plezy.ui.detail
 
+import com.edde746.plezy.ui.components.FullTextOverlay
 import com.edde746.plezy.ui.theme.asDescription
 import com.edde746.plezy.ui.components.ArtworkPlaceholder
 import com.edde746.plezy.presentation.browse.PlaceholderKind
@@ -418,6 +419,10 @@ internal fun MoreButton(intents: DetailIntents, onRow: Set<RowAction>, modifier:
 internal fun Overview(text: String, focus: FocusMemory, up: FocusRequester?, modifier: Modifier = Modifier, lines: Int = 3) {
     var expanded by rememberSaveable(text) { mutableStateOf(false) }
     var overflows by remember(text) { mutableStateOf(false) }
+    // Fork: More opens the text full screen where the user picked it, instead of expanding it here.
+    val fullScreen = LocalAppearance.current.fullScreenDescriptions
+    var reading by remember(text) { mutableStateOf(false) }
+    if (reading) FullTextOverlay(null, text) { reading = false }
     Column(modifier.fillMaxWidth().layoutProbe("detail.overview", reportsFocus = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text,
@@ -429,7 +434,7 @@ internal fun Overview(text: String, focus: FocusMemory, up: FocusRequester?, mod
         )
         if (overflows || expanded) {
             PlezySurface(
-                onClick = { expanded = !expanded },
+                onClick = { if (fullScreen) reading = true else expanded = !expanded },
                 modifier = Modifier
                     .offset(x = (-8).dp)
                     .rememberFocus(focus, OVERVIEW_KEY)

@@ -43,7 +43,7 @@ internal class AppearancePage(
                 AppSettings.alwaysKeepSidebarOpen, AppSettings.groupLibrariesByServer, AppSettings.showNavBarLabels,
                 AppSettings.showUnwatchedCount, AppSettings.liveTvDefaultFavorites,
                 AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries,
-                AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts,
+                AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions,
                 AppSettings.advancedSettings, AppSettings.sidebarPosition, AppSettings.textScaleSidebar,
                 AppSettings.textScaleDescriptions, AppSettings.textScaleCards,
             ),
@@ -123,6 +123,8 @@ internal class AppearancePage(
             if (tv) null else rows.toggle(SHOW_SEASON_POSTERS, AppSettings.showSeasonPostersOnTabs, T.settings.showSeasonPostersOnTabs, T.settings.showSeasonPostersOnTabsDescription, SettingIcon.IMAGE),
             rows.toggle(HIDE_SPOILERS, AppSettings.hideSpoilers, T.settings.hideSpoilers, T.settings.hideSpoilersDescription, SettingIcon.VISIBILITY_OFF),
             rows.toggle(SHOW_WATCHED_INDICATORS, AppSettings.showWatchedIndicators, T.settings.showWatchedIndicators, T.settings.showWatchedIndicatorsDescription, SettingIcon.CHECK),
+            // Fork: More opens a detail page's description full screen (Compose UI only).
+            if (compose) rows.toggle(FULL_SCREEN_DESCRIPTIONS, AppSettings.fullScreenDescriptions, T.settings.fullScreenDescriptions, T.settings.fullScreenDescriptionsDescription, SettingIcon.ARTICLE) else null,
             if (tv) rows.toggle(TV_FULL_CARDS, AppSettings.tvFullCardLayout, T.settings.tvFullCardLayout, T.settings.tvFullCardLayoutDescription, SettingIcon.GRID) else null,
         )
         val home = listOfNotNull(
@@ -232,6 +234,7 @@ internal class AppearancePage(
         const val GROUP_LIBRARIES_BY_SERVER = "group_libraries_by_server"
         const val ADVANCED_SETTINGS = "advanced_settings"
         const val HOME_SHORTCUTS = "home_shortcuts"
+        const val FULL_SCREEN_DESCRIPTIONS = "full_screen_descriptions"
         const val HOME_FOCUS_INFO_SIZE = "home_focus_info_size"
         const val HOME_FOCUS_INFO_ARTWORK = "home_focus_info_artwork"
         const val SIDEBAR_POSITION = "sidebar_position"

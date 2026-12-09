@@ -50,6 +50,7 @@ data class AppearanceSettings(
     val homeFocusInfoSize: Int = 45,
     val homeFocusInfoArtwork: Boolean = true,
     val homeShortcuts: Boolean = true,
+    val fullScreenDescriptions: Boolean = false,
 ) {
     companion object {
         private val SETTINGS = listOf(
@@ -60,6 +61,7 @@ data class AppearanceSettings(
             AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries,
             AppSettings.sidebarPosition, AppSettings.textScaleSidebar, AppSettings.textScaleDescriptions, AppSettings.textScaleCards,
             AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts,
+            AppSettings.fullScreenDescriptions,
         )
 
         /** The stored settings now and after every change. */
@@ -96,6 +98,7 @@ data class AppearanceSettings(
             homeFocusInfoSize = values[23] as Int,
             homeFocusInfoArtwork = values[24] as Boolean,
             homeShortcuts = values[25] as Boolean,
+            fullScreenDescriptions = values[26] as Boolean,
         )
     }
 }
@@ -139,6 +142,8 @@ data class Appearance(
     val homeFocusInfoArtwork: Boolean = true,
     /** Fork: Home's shortcut chip row shows. */
     val homeShortcuts: Boolean = true,
+    /** Fork: More opens a detail page's description full screen. */
+    val fullScreenDescriptions: Boolean = false,
 ) {
     val tv: Boolean get() = formFactor == FormFactor.TV
 
@@ -170,6 +175,7 @@ data class Appearance(
                 homeFocusInfoSize = settings.homeFocusInfoSize / 100f,
                 homeFocusInfoArtwork = settings.homeFocusInfoArtwork,
                 homeShortcuts = settings.homeShortcuts,
+                fullScreenDescriptions = settings.fullScreenDescriptions,
                 sidebarAtTop = settings.sidebarPosition == SidebarPosition.TOP,
                 textScales = TextScales(
                     sidebar = settings.textScaleSidebar / 100f,

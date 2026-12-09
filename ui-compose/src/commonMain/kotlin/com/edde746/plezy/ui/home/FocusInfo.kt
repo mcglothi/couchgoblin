@@ -1,5 +1,10 @@
 package com.edde746.plezy.ui.home
 
+import com.edde746.plezy.ui.probe.layoutProbe
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.offset
+import com.edde746.plezy.ui.components.PlezySurface
+import com.edde746.plezy.ui.components.FullTextOverlay
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import com.edde746.plezy.ui.theme.LocalAppearance
@@ -60,6 +65,9 @@ internal fun FocusInfo(card: () -> MediaCardUi?, modifier: Modifier = Modifier) 
         }
     }
     val dimens = LocalPlezyDimens.current
+    // Fork: the description opened in full (Up from the rows to it, then Select).
+    var reading by remember { mutableStateOf<MediaCardUi?>(null) }
+    reading?.let { item -> FullTextOverlay(item.title, item.summary.orEmpty()) { reading = null } }
     // Its height is [modifier]'s (the user's share of Home); the description takes what the rest leaves.
     Box(
         modifier
@@ -75,13 +83,13 @@ internal fun FocusInfo(card: () -> MediaCardUi?, modifier: Modifier = Modifier) 
             contentKey = { it?.id },
             label = "focusInfo",
         ) { item ->
-            if (item != null) FocusInfoContent(item)
+            if (item != null) FocusInfoContent(item) { reading = item }
         }
     }
 }
 
 @Composable
-private fun FocusInfoContent(item: MediaCardUi) {
+private fun FocusInfoContent(item: MediaCardUi, onRead: () -> Unit) {
     Column(
         Modifier.widthIn(max = 760.dp).fillMaxHeight(),
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom),
@@ -89,7 +97,8 @@ private fun FocusInfoContent(item: MediaCardUi) {
         val title = @Composable {
             Text(
                 item.title,
-                style = MaterialTheme.typography.headlineMedium,
+                // Fork: the show's (or film's) name large, as its logo would stand.
+                style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -101,7 +110,7 @@ private fun FocusInfoContent(item: MediaCardUi) {
             RemoteImage(
                 logo,
                 contentDescription = item.title,
-                modifier = Modifier.widthIn(max = 320.dp).height(56.dp),
+                modifier = Modifier.widthIn(max = 480.dp).height(96.dp),
                 contentScale = ContentScale.Fit,
                 alignment = Alignment.BottomStart,
                 error = { title() },
@@ -114,7 +123,7 @@ private fun FocusInfoContent(item: MediaCardUi) {
         if (caption != null) {
             Text(
                 caption,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -123,8 +132,17 @@ private fun FocusInfoContent(item: MediaCardUi) {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = PlezyColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         item.summary?.let {
-            // As many lines as the panel has room for, cut short with an ellipsis.
-            Text(it, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge.asDescription(), overflow = TextOverflow.Ellipsis)
+            // As many lines as the panel has room for, cut short with an ellipsis; it takes focus (Up from the rows),
+            // and Select opens it in full.
+            PlezySurface(
+                onClick = onRead,
+                modifier = Modifier.weight(1f, fill = false).offset(x = (-8).dp).layoutProbe("home.focusInfo.description"),
+                shape = MaterialTheme.shapes.small,
+                color = Color.Transparent,
+                grows = false,
+            ) {
+                Text(it, Modifier.padding(8.dp), style = MaterialTheme.typography.bodyLarge.asDescription(), overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
