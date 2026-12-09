@@ -215,7 +215,7 @@ internal class ProfileHarness(val test: TestScope) {
         dispatcher = StandardTestDispatcher(test.testScheduler),
     )
 
-    val removal = ProfileRemoval(services, data, downloads, seerr)
+    val removal = ProfileRemoval(services, data, downloads, seerr, secrets)
 
     fun requestsTo(pathSuffix: String): List<HttpRequestData> = requests.filter { it.url.encodedPath.endsWith(pathSuffix) }
 

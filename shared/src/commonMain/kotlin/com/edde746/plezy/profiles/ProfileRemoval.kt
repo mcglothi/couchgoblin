@@ -27,6 +27,8 @@ class ProfileRemoval(
     private val data: LocalData,
     private val downloads: ProfileDownloads?,
     private val seerr: SeerrAccounts,
+    /** Fork: clears direct media manager credentials along with the owning profile. */
+    private val secrets: com.edde746.plezy.secrets.SecretStore? = null,
 ) {
     private val teardown: ProfileTeardown get() = profiles.teardown
 
@@ -88,12 +90,14 @@ class ProfileRemoval(
             data.trackerAccounts.connections().forEach { add(profileUserScope(it.first)) }
             profiles.profiles.value.forEach { add(profileUserScope(it.id)) }
         }
+        secrets?.deleteAll("arr.")
         data.trackerAccounts.clear()
         seerr.forgetScopes(scopes)
         profiles.logOutAll()
     }
 
     private suspend fun forgetIntegrations(profileIds: Set<String>) {
+        profileIds.forEach { profileId -> com.edde746.plezy.arr.ArrService.entries.forEach { service -> secrets?.delete("arr.$profileId.${service.id}") } }
         val scopes = profileIds.mapTo(HashSet(), ::profileUserScope)
         data.trackerAccounts.forgetScopes(scopes)
         seerr.forgetScopes(scopes)

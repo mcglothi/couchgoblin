@@ -79,8 +79,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -798,9 +796,8 @@ private fun TvSideNavigation(
     val width = animateDpAsState(if (open) TvExpandedWidth else TvCollapsedWidth, tween(effectMillis(180)), label = "tvNav")
     // Fork: The rounded panel stays visible while its labels expand.
     val background = PlezyColors.Surface
-    // In a texture of its own (the avatar's focus growth stays inside its padding): Android redraws the whole window on
-    // each frame the screen beside it scrolls, and the column is then one cached draw.
-    Row(Modifier.fillMaxHeight().zIndex(1f).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+    // Fork: avoid reallocating a full-height offscreen texture as the rail animates its width on Shield.
+    Row(Modifier.fillMaxHeight().zIndex(1f)) {
         Column(
             Modifier
                 .layout { measurable, constraints ->
@@ -852,7 +849,7 @@ private fun TvSideNavigation(
                         nav.itemModifier(destination, entered),
                     ) { onSelect(destination) }
                     if (destination == TopLevelDestination.LIBRARIES) {
-                        if (open && libraries.isNotEmpty()) Text(T.settings.sidebarLibraryPins, Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.labelSmall, color = PlezyColors.TextMuted)
+                        if (open && libraries.isNotEmpty()) Text(T.settings.sidebarLibraryPins, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.labelSmall, color = PlezyColors.TextMuted)
                         for (library in libraries) {
                             TvItem(
                                 library.label,
@@ -869,13 +866,11 @@ private fun TvSideNavigation(
                 }
             }
             }
-            Box(Modifier.fillMaxWidth().background(PlezyColors.SurfaceHigh, RoundedCornerShape(14.dp)).border(1.dp, PlezyColors.Hairline, RoundedCornerShape(14.dp))) {
-                footer?.invoke(open, false)
-            }
+            footer?.invoke(open, false)
         }
         // The screen under the open column dims towards it, eased so the dim shows no edge.
         AnimatedVisibility(open, enter = fadeIn(tween(effectMillis(180))), exit = fadeOut(tween(effectMillis(180)))) {
-            Box(Modifier.width(96.dp).fillMaxHeight().background(Brush.horizontalGradient(*fadeStops(background, 0f, 1f, from = 1f))))
+            Box(Modifier.width(96.dp).fillMaxHeight().padding(vertical = 28.dp).background(Brush.horizontalGradient(*fadeStops(background, 0f, 1f, from = 1f))))
         }
     }
 }

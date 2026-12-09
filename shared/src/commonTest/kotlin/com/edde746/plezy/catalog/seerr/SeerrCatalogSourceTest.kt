@@ -65,6 +65,23 @@ class SeerrCatalogSourceTest {
     private fun date(iso: String) = Instant.parse("${iso}T00:00:00Z")
 
     @Test
+    fun requestSearchAndVoiceFallbackIncludeBothMoviesAndShows(): Unit = runTest {
+        for ((kind, titleKey, expected) in listOf(Triple("movie", "title", MediaKind.MOVIE), Triple("tv", "name", MediaKind.SHOW))) {
+            val source = source { request ->
+                assertEquals("/api/v1/search", request.path)
+                json(page(
+                    """{"id":1,"mediaType":"person","name":"Person"}""",
+                    """{"id":2,"mediaType":"$kind","$titleKey":"Already here","mediaInfo":{"status":5}}""",
+                    """{"id":3,"mediaType":"$kind","$titleKey":"Request me","mediaInfo":{"status":1}}""",
+                ))
+            }
+            val result = source.searchRequestable("Request me", limit = 1).single()
+            assertEquals("Request me", result.title)
+            assertEquals(expected, result.kind)
+        }
+    }
+
+    @Test
     fun trendingMapsRowMetadataTotalResultsAndTheResponsiveTmdbImageLadders() = runTest {
         val source = source { request ->
             assertEquals("/api/v1/discover/trending", request.path)

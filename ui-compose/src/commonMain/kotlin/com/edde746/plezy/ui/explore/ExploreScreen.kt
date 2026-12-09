@@ -97,6 +97,8 @@ class ExploreIntents(
     val openViewAll: (ExploreRow) -> Unit,
     /** Fork: the Requests screen; null when Explore doesn't offer it. */
     val openRequests: (() -> Unit)? = null,
+    /** Fork: direct media managers, also offered when no catalog source is connected. */
+    val openArr: (() -> Unit)? = null,
 )
 
 /** Explore over [app]'s store: loads what is missing or stale each time it is shown. */
@@ -115,6 +117,7 @@ fun ExploreScreen(app: AppSession, modifier: Modifier = Modifier) {
             retry = store::retry,
             openSearch = { app.navigator.navigate(Route.CatalogSearch(it)) },
             openViewAll = { app.navigator.navigate(Route.ExploreRow(it.hub.id, it.hub.title)) },
+            openArr = { app.navigator.navigate(Route.Arr) },
             openRequests = if (requestsShown) ({ app.navigator.navigate(Route.SeerrRequests) }) else null,
         )
     }
@@ -293,6 +296,9 @@ private fun FilterRow(state: ExploreUiState, intents: ExploreIntents, memory: Fo
             item(key = "search") {
                 PlezyChip(T.common.search, false, { intents.openSearch(active.id) }, Modifier.rememberFocus(memory, "filter:search").layoutProbe("explore.openSearch"), leadingIcon = PlezyIcons.Search)
             }
+        }
+        intents.openArr?.let { openArr ->
+            item(key = "arr") { PlezyChip(T.arr.title, false, openArr, Modifier.rememberFocus(memory, "filter:arr").layoutProbe("explore.arr")) }
         }
         intents.openRequests?.let { openRequests ->
             item(key = "requests") {

@@ -49,7 +49,8 @@ class TaskSettingsTvTest {
         row.requestFocus()
         val before = runBlocking(TestMain.dispatcher) { app.graph.data.deviceSettings.value(AppSettings.libraryDensity) }
         onRoot().performKeyInput { pressKey(Key.DirectionRight) }
-        row.assertIsNotFocused()
+        // Fork: an inspector without actions cannot steal focus from the slider row.
+        row.assertIsFocused()
         assertEquals(before, runBlocking(TestMain.dispatcher) { app.graph.data.deviceSettings.value(AppSettings.libraryDensity) })
         row.requestFocus()
         select()

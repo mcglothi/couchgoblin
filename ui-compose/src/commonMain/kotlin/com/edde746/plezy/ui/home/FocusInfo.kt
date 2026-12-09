@@ -91,6 +91,7 @@ internal fun FocusInfo(card: () -> MediaCardUi?, modifier: Modifier = Modifier) 
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun FocusInfoContent(item: MediaCardUi, onRead: () -> Unit) {
     Column(
@@ -134,7 +135,9 @@ private fun FocusInfoContent(item: MediaCardUi, onRead: () -> Unit) {
             )
         }
         item.metadata?.let {
-            com.edde746.plezy.ui.components.Badge(it)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                it.split(" · ", " • ").filter { label -> label.isNotBlank() }.forEach { label -> com.edde746.plezy.ui.components.Badge(label) }
+            }
         }
         item.summary?.let {
             // As many lines as the panel has room for, cut short with an ellipsis; it takes focus (Up from the rows),

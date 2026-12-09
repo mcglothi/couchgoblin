@@ -170,6 +170,71 @@ class SeerrRequestStoreTest {
     }
 
     @Test
+    fun movieAndTv4kRequestsSendTheChosenServerProfileAndRootFolder(): Unit = runTest {
+        for (kind in listOf(MediaKind.MOVIE, MediaKind.SHOW)) {
+            val movie = kind == MediaKind.MOVIE
+            val service = if (movie) "radarr" else "sonarr"
+            var posted: JsonObject? = null
+            fun instance(id: Int, fourK: Boolean) = """{"id":$id,"name":"Server $id","is4k":$fourK,"isDefault":true,"activeProfileId":20,"activeDirectory":"/default"}"""
+            val sheet = Sheet(this, SeerrPermission.ADMIN, kind, 603) { request ->
+                when (request.path) {
+                    "/api/v1/settings/public" -> json(settings().replace("4kEnabled\":false", "4kEnabled\":true"))
+                    "/api/v1/movie/603" -> json(movieWith("""{"status":1,"status4k":1}"""))
+                    "/api/v1/tv/603" -> json("""{"id":603,"name":"Show","seasons":[{"seasonNumber":1,"episodeCount":8}],"mediaInfo":{"status":1,"status4k":1}}""")
+                    "/api/v1/service/$service" -> json("[${instance(0, false)},${instance(1, true)},${instance(2, true)}]")
+                    "/api/v1/service/$service/0", "/api/v1/service/$service/1", "/api/v1/service/$service/2" -> {
+                        val id = request.path.substringAfterLast('/').toInt()
+                        json("""{"server":${instance(id, id != 0)},"profiles":[{"id":20,"name":"Default"},{"id":21,"name":"Remux"}],"rootFolders":[{"id":1,"path":"/default"},{"id":2,"path":"/chosen"}]}""")
+                    }
+                    "/api/v1/request" -> { posted = request.bodyJson(); json("""{"id":11,"status":2}""", 201) }
+                    else -> fail("Unexpected request ${request.path}")
+                }
+            }
+            sheet.settled()
+            sheet.store.set4k(true)
+            assertEquals(2, sheet.settled().picker(SeerrPickerKind.SERVER)?.options?.size)
+            sheet.store.select(SeerrPickerKind.SERVER, 2)
+            sheet.settled()
+            sheet.store.select(SeerrPickerKind.QUALITY_PROFILE, 21)
+            sheet.store.select(SeerrPickerKind.ROOT_FOLDER, 2)
+            if (!movie) sheet.store.setAllSeasons(true)
+            sheet.submitAndClose()
+            assertEquals("true", posted?.get("is4k").toString())
+            assertEquals("2", posted?.get("serverId").toString())
+            assertEquals("21", posted?.get("profileId").toString())
+            assertEquals("\"/chosen\"", posted?.get("rootFolder").toString())
+            sheet.store.release()
+        }
+    }
+
+    @Test
+    fun availableStandardCopiesStillOfferMissing4kForMoviesAndShows(): Unit = runTest {
+        for (kind in listOf(MediaKind.MOVIE, MediaKind.SHOW)) {
+            val movie = kind == MediaKind.MOVIE
+            var posted: JsonObject? = null
+            val sheet = Sheet(this, SeerrPermission.ADMIN, kind, 603) { request ->
+                when (request.path) {
+                    "/api/v1/settings/public" -> json(settings().replace("4kEnabled\":false", "4kEnabled\":true"))
+                    "/api/v1/movie/603" -> json(movieWith("""{"status":5,"status4k":1}"""))
+                    "/api/v1/tv/603" -> json("""{"id":603,"name":"Show","seasons":[{"seasonNumber":1,"episodeCount":8}],"mediaInfo":{"status":5,"status4k":1,"seasons":[{"seasonNumber":1,"status":5,"status4k":1}]}}""")
+                    "/api/v1/service/radarr", "/api/v1/service/sonarr" -> json("[]")
+                    "/api/v1/request" -> { posted = request.bodyJson(); json("""{"id":11,"status":2}""", 201) }
+                    else -> fail("Unexpected request ${request.path}")
+                }
+            }
+            assertEquals(false, sheet.settled().request4k)
+            assertFalse(sheet.store.state.value.form.canSubmit)
+            sheet.store.set4k(true)
+            if (!movie) sheet.store.setAllSeasons(true)
+            assertTrue(sheet.store.state.value.form.canSubmit)
+            sheet.submitAndClose()
+            assertEquals(true, posted?.get("is4k")?.toString()?.toBoolean())
+            assertEquals(if (movie) "movie" else "tv", posted?.get("mediaType")?.toString()?.trim('"'))
+            sheet.store.release()
+        }
+    }
+
+    @Test
     fun aMovieThatIsAlreadyAvailableOffersNothingToRequest() = runTest {
         val sheet = Sheet(this, SeerrPermission.REQUEST, MediaKind.MOVIE, 603) { request ->
             when (request.path) {

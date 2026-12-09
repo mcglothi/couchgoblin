@@ -602,6 +602,7 @@ private fun RouteContent(app: AppSession, route: Route) {
         is Route.SeerrPerson -> SeerrPersonScreen(app, route)
         Route.SeerrConnect -> SeerrConnectScreen(app)
         Route.SeerrSettings -> SeerrSettingsScreen(app)
+        Route.Arr -> com.edde746.plezy.ui.arr.ArrScreen(app)
         Route.SeerrRequests -> com.edde746.plezy.ui.seerr.SeerrRequestsScreen(app)
         is Route.SeerrRequest -> SheetContent(app, route, onNotice = { _, _ -> })
         is Route.LiveTvShowSchedule -> ShowScheduleScreen(app, route)

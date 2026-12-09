@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
@@ -315,7 +316,9 @@ fun PlayerScreen(
         // In picture-in-picture: the video alone (the window's own actions play, pause and seek).
         if (!pictureInPicture) {
             // Everything over the video draws in its white (OnVideoTheme), the controls named or not.
-            val seekAccent = PlezyColors.Primary
+            val themeAccent = PlezyColors.Primary
+            // Fork: A light scheme can have a dark accent; the video overlay needs a bright seek fill.
+            val seekAccent = if (themeAccent.luminance() >= .35f) themeAccent else Color.White
             OnVideoTheme {
                 CompositionLocalProvider(
                     LocalPlayerAccent provides seekAccent,
@@ -484,6 +487,8 @@ private fun BoxScope.PlayerOverlays(
     val formFactor = LocalWindowLayout.current.formFactor
     val desktop = formFactor == FormFactor.DESKTOP
     val handheld = formFactor == FormFactor.HANDHELD
+    // Fork: hidden prompts keep the floating island's transport baseline, including its outer margin.
+    val bottomInset = metrics.vertical * if (handheld) 1 else 3
     val panelMenu = state.menu
     val window by LocalWindowSize.current
     // A menu docked along the right edge at full height (the long lists on the desktop; every menu but the room's on a
@@ -650,7 +655,7 @@ private fun BoxScope.PlayerOverlays(
         val rooms = infoRooms(
             width = picture.width,
             top = if (up) topReach?.let { with(density) { it.bottom.toDp() } + 12.dp } ?: belowTopBar else metrics.vertical,
-            bottom = picture.height - (if (up) aboveBar else metrics.vertical) - corner,
+            bottom = picture.height - (if (up) aboveBar else bottomInset) - corner,
             side = metrics.edge,
             transport = transport.takeIf { up && handheld && state.showsPlaybackControls && state.hasFirstFrame }?.toDp(),
             hint = bar?.hint?.takeIf { up }?.translate(0f, bounds.height)?.toDp(),
@@ -673,7 +678,7 @@ private fun BoxScope.PlayerOverlays(
                     val gap = 12.dp.roundToPx()
                     val bar = bottomReach
                     val above = if (controlsHeight <= 0f || bar == null) aboveControls.roundToPx() else bar.topRow + gap
-                    val hidden = metrics.vertical.roundToPx()
+                    val hidden = bottomInset.roundToPx()
                     val bottom = hidden + ((above - hidden) * up).roundToInt()
                     layout(corner.width, corner.height) { corner.place(0, -bottom) }
                 }

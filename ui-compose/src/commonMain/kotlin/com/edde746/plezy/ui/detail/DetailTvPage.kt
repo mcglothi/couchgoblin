@@ -168,7 +168,7 @@ internal fun TvDetailPage(state: MediaDetailUiState, hero: DetailHeroUi, focus: 
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             TitleArt(hero, centred = false, LogoBox)
-                            MetaLine(hero, centred = false, maxLines = 1)
+                            MetaLine(hero, centred = false, maxLines = 3)
                             RatingsRow(hero, centred = false, tv = true)
                             hero.summary?.let { Overview(it, focus, up = null) }
                         }

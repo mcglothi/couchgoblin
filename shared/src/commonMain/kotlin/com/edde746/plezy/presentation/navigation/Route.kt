@@ -164,6 +164,9 @@ sealed interface Route {
     /** Fork: Seerr's newest requests with their approval and download progress. */
     data object SeerrRequests : Route
 
+    /** Fork: direct Sonarr and Radarr queue, calendar and secure connections. */
+    data object Arr : Route
+
     /** The profile's Seerr account: its instance, user and disconnect. */
     data object SeerrSettings : Route
 
@@ -335,7 +338,7 @@ enum class TopLevelDestination(
             Route.Libraries, is Route.Person, is Route.PlaylistDetail, is Route.MusicArtist, is Route.MusicAlbum,
             is Route.MusicPlaylist, is Route.MetadataEdit, is Route.PlexMatch,
             -> LIBRARIES
-            Route.Explore, is Route.CatalogDetail, is Route.CatalogSearch, is Route.ExploreRow, is Route.SeerrPerson, Route.SeerrRequests -> EXPLORE
+            Route.Explore, is Route.CatalogDetail, is Route.CatalogSearch, is Route.ExploreRow, is Route.SeerrPerson, Route.SeerrRequests, Route.Arr -> EXPLORE
             Route.Search -> SEARCH
             Route.Settings, is Route.SettingsPage, Route.Services, is Route.TrackerSettings, is Route.TrackerLibraryFilter,
             Route.SeerrConnect, Route.SeerrSettings, Route.AddProfile, is Route.ProfileDetail, is Route.AddConnection,

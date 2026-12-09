@@ -432,7 +432,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
     val selection = if (beside) retainedStore(app, Route.Settings, "settings.selection", ::HubSelection) {} else null
     val stack = drawnStack(app, route)
     val selectedSection = (stack.getOrNull(1) as? Route.SettingsPage)?.arg?.substringBefore("#")?.takeIf { it.startsWith("section/") }
-    val showLevel = id == SettingsPageId.HUB || state.inspector.isNotEmpty()
+    val showLevel = id == SettingsPageId.HUB || !tv && state.inspector.isNotEmpty()
     val place: (show: () -> Unit) -> Unit = if (beside) {
         { show ->
             // The section beside the list gives way to the next one.
@@ -544,7 +544,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
             }
         }
     }
-    if (restore || memory.lastFocused != null) RestoreFocus(memory, ready = !state.loading && targetReady, fallback = target ?: if (id == SettingsPageId.HUB && beside) HubGeneral else firstFocusRow(shown.map { (_, rows) -> rows }))
+    if (restore) RestoreFocus(memory, ready = !state.loading && targetReady, fallback = target ?: if (id == SettingsPageId.HUB && beside) HubGeneral else firstFocusRow(shown.map { (_, rows) -> rows }))
     SettingsDialogsContent(dialogs, app, store)
 }
 
@@ -684,6 +684,7 @@ internal fun SettingsDialogsContent(dialogs: SettingsDialogs, app: AppSession, s
 @Composable
 private fun RowOverlay(row: SettingRow, store: SettingsPageStore, close: () -> Unit) {
     when (row) {
+        is SettingSliderRow -> SliderOverlay(row, { store.setSlider(row.id, it) }, close)
         is SettingNumberRow -> NumberOverlay(row, onSave = { store.setNumber(row.id, it) }, validate = { store.checkNumber(row.id, it) }, onDismiss = close)
         is SettingChecklistRow -> ChecklistSheet(row, onSave = { store.setChecked(row.id, it) }, onDismiss = close)
         is SettingTextRow -> TextOverlay(
@@ -776,7 +777,7 @@ internal fun SettingRowItem(
         is SettingToggleRow -> SettingToggleItem(row, { store.toggle(row.id, it) }, shape, focus.layoutProbe(probe))
         is SettingChoiceRow -> SettingChoiceItem(row, { store.choose(row.id, it) }, probe, shape, focus)
         is SettingNumberRow -> OverlayRow(row, shape, focus.layoutProbe(probe), subtitle = row.subtitle, onOpen = onOpen, value = row.trailingValue)
-        is SettingSliderRow -> SliderItem(row, { store.setSlider(row.id, it) }, shape, focus, probe)
+        is SettingSliderRow -> SliderItem(row, { store.setSlider(row.id, it) }, shape, focus, probe, onOpen)
         is SettingLinkRow -> LinkItem(row, {
             if (row.trailing == LinkTrailing.CHEVRON || row.id.startsWith("section/")) onActivated()
             store.activate(row.id)
@@ -878,24 +879,17 @@ private fun OptionItem(row: SettingOptionRow, onPick: () -> Unit, onRemove: () -
  * under it. Every move writes. Harness name: `[probe]` on the slider.
  */
 @Composable
-private fun SliderItem(row: SettingSliderRow, onChange: (Double) -> Unit, shape: Shape, focus: Modifier, probe: String) {
+private fun SliderItem(row: SettingSliderRow, onChange: (Double) -> Unit, shape: Shape, focus: Modifier, probe: String, onOpen: (SettingRow) -> Unit) {
     // The slider follows the finger at once; the store's value, once written, replaces it.
     var value by remember(row.value) { mutableFloatStateOf(row.value.toFloat()) }
     val tv = LocalWindowLayout.current.formFactor == FormFactor.TV
-    var adjusting by remember { mutableStateOf(false) }
-    // Fork: TV arrows navigate the row and inspector; Select opens an adjustment panel.
+    // Fork: The page owns the dialog so recycling this lazy row cannot dismiss it.
     if (tv) {
-        PlezySurface(onClick = { adjusting = true }, modifier = focus.layoutProbe(probe).fillMaxWidth(), shape = shape, color = PlezyColors.SurfaceHigh, grows = false) {
+        PlezySurface(onClick = { onOpen(row) }, modifier = focus.layoutProbe(probe).fillMaxWidth(), shape = shape, color = PlezyColors.SurfaceHigh, grows = false) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 RowHeading(row.title, T.settingsSections.adjustSlider, row.icon?.vector, Modifier.weight(1f))
                 row.valueLabel?.let { Text(it, color = PlezyColors.MutedContent) }
             }
-        }
-        if (adjusting) com.edde746.plezy.ui.components.ModalOverlay(row.title, { adjusting = false }) {
-            PlezySlider(value, { value = it; onChange(it.toDouble()) }, row.min.toFloat()..row.max.toFloat(),
-                steps = (row.steps - 1).coerceAtLeast(0), label = row.title)
-            row.valueLabel?.let { Text(it) }
-            PlezyButton(T.common.close, { adjusting = false }, style = ButtonStyle.TEXT)
         }
         return
     }
@@ -924,6 +918,19 @@ private fun SliderItem(row: SettingSliderRow, onChange: (Double) -> Unit, shape:
     }
 }
 
+/** Fork: A TV slider dialog is owned by the page and enters on its adjustment control. */
+@Composable
+private fun SliderOverlay(row: SettingSliderRow, onChange: (Double) -> Unit, onDismiss: () -> Unit) {
+    var value by remember(row.id) { mutableFloatStateOf(row.value.toFloat()) }
+    val sliderFocus = remember { FocusRequester() }
+    com.edde746.plezy.ui.components.ModalOverlay(row.title, onDismiss, initialFocus = sliderFocus) {
+        PlezySlider(value, { value = it; onChange(it.toDouble()) }, row.min.toFloat()..row.max.toFloat(),
+            steps = (row.steps - 1).coerceAtLeast(0), label = row.title, modifier = Modifier.focusRequester(sliderFocus))
+        Text(value.toString(), color = PlezyColors.MutedContent)
+        PlezyButton(T.common.close, onDismiss, style = ButtonStyle.TEXT)
+    }
+}
+
 /** A row that isn't one control: the grouped row's fill in [shape], [content] inside its padding. */
 @Composable
 private fun RowSurface(shape: Shape, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
@@ -942,7 +949,7 @@ private fun RowHeading(title: String, subtitle: String?, icon: androidx.compose.
 /** Fork: The inspector stays outside the scrolling list so a remote can reach setup and reset directly. */
 @Composable
 private fun FocusInspector(row: SettingRow, detail: SettingInspector, store: SettingsPageStore, app: AppSession, beforeSetup: () -> Unit, modifier: Modifier) {
-    Column(modifier.verticalScroll(rememberScrollState()).then(if (!detail.modified && detail.reason == null) Modifier.focusable() else Modifier).background(PlezyColors.Surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.verticalScroll(rememberScrollState()).background(PlezyColors.Surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(if (detail.profile) T.settingsSections.scopeProfile else T.settingsSections.scopeDevice, Modifier.background(PlezyColors.SurfaceHigh, MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 4.dp), color = PlezyColors.TextMuted, style = MaterialTheme.typography.labelMedium)
         if (detail.advanced) Text(T.settingsSections.advanced, color = PlezyColors.Primary, style = MaterialTheme.typography.labelMedium)
         Text(row.title, style = MaterialTheme.typography.titleLarge)

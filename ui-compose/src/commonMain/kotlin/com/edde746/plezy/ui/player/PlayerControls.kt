@@ -499,9 +499,11 @@ internal fun PlayerBottomBar(
             .padding(start = metrics.edge - metrics.inset, end = metrics.edge - metrics.inset, top = metrics.vertical * 3)
             // Below the bar's top margin: the timeline row, the buttons and the bottom margin.
             .onSizeChanged { onControlsHeight(it.height) }
-            .background(PlezyColors.Surface, RoundedCornerShape(28.dp))
-            .border(1.dp, PlezyColors.Hairline, RoundedCornerShape(28.dp))
-            .padding(bottom = metrics.vertical),
+            .then(if (handheld) Modifier.padding(bottom = metrics.vertical) else Modifier
+                .padding(bottom = metrics.vertical * 2)
+                .background(PlezyColors.Surface.copy(alpha = .88f), RoundedCornerShape(28.dp))
+                .border(1.dp, PlezyColors.Hairline, RoundedCornerShape(28.dp))
+                .padding(horizontal = metrics.inset, vertical = metrics.vertical)),
     ) {
         if (handheld && state.hasStripContent) {
             // The chapters and queue page's hint, as a swipe up on the bar opens it: a tap does too.

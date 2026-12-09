@@ -42,7 +42,7 @@ internal class TaskSettingsPage(
     init {
         sources.forEach { source -> scope.launch { source.events.collect { outgoing.send(it) } } }
         scope.launch {
-            combine(combine(sources.map { it.state }) { it.toList() }, values, prerequisites, filter) { states, stored, connected, filter ->
+            combine(combine(sources.map { it.state }) { it.toList() }, values, prerequisites, filter, facts ?: flowOf(null)) { states, stored, connected, filter, currentFacts ->
                 val advanced = stored[AppSettings.advancedSettings.key] == true
                 owners.value = sources.zip(states).flatMap { (source, state) -> state.groups.flatMap { it.rows }.map { it.id to source } }.toMap()
                 val integrations: List<SettingRow> = listOf(
@@ -70,7 +70,7 @@ internal class TaskSettingsPage(
                     row.id to SettingInspector(settingArea(row.id, task), description = settingDescription(row.id),
                         profile = row.id in setOf("services", "add_connection", "profiles", "account_preferences", "logout", "manage_libraries", "seerr_account"),
                         modified = if (row.id == "theme") listOf(AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Accent).any { stored[it.key] != it.default }
-                            else setting != null && settingModified(row.id, stored[key], setting.default, facts?.value),
+                            else setting != null && settingModified(row.id, stored[key], setting.default, currentFacts),
                         advanced = advancedSetting(row.id), reason = blocked?.first,
                         dependency = blocked?.second, dependencyTitle = blocked?.third)
                 } }.toMap()

@@ -39,6 +39,7 @@ fun routeName(route: Route): String = when (route) {
     is Route.SeerrPerson -> "seerrPerson"
     Route.SeerrConnect -> "seerrConnect"
     Route.SeerrSettings -> "seerrSettings"
+    Route.Arr -> "arr"
     Route.SeerrRequests -> "seerrRequests"
     is Route.SeerrRequest -> "seerrRequest"
     is Route.MetadataEdit -> "metadataEdit"

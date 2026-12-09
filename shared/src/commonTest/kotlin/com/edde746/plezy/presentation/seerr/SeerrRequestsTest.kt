@@ -21,6 +21,28 @@ class SeerrRequestsTest {
     private val dune = CatalogItem(CatalogSourceId.SEERR, MediaKind.MOVIE, "Dune: Part Two", CatalogItemIds(tmdb = 693134), year = 2024)
 
     @Test
+    fun `ready to watch includes arriving episodes and movies but excludes old and undated requests`() {
+        val since = kotlin.time.Instant.parse("2026-11-09T00:00:00Z")
+        for ((kind, status) in listOf("movie" to 5, "tv" to 4)) {
+            val entry = SeerrRequestEntry(1, SeerrRequestStatus.APPROVED, kind, 1, status, availableAt = "2026-12-01T00:00:00Z")
+            assertTrue(readyToWatch(entry, SeerrProduct.JELLYSEERR, since))
+            kotlin.test.assertFalse(readyToWatch(entry.copy(availableAt = "2026-01-01T00:00:00Z"), SeerrProduct.JELLYSEERR, since))
+            kotlin.test.assertFalse(readyToWatch(entry.copy(availableAt = null), SeerrProduct.JELLYSEERR, since))
+            kotlin.test.assertFalse(readyToWatch(entry.copy(status = SeerrRequestStatus.DECLINED), SeerrProduct.JELLYSEERR, since))
+        }
+    }
+
+    @Test
+    fun `4k movie and episode progress uses only the requested variant`() {
+        for (kind in listOf("movie", "tv")) {
+            val entry = SeerrRequestEntry.fromJson(Json.parseToJsonElement("""{"id":1,"type":"$kind","status":2,"is4k":true,"media":{"tmdbId":1,"status":5,"status4k":3,"downloadStatus":[{"size":100,"sizeLeft":0}],"downloadStatus4k":[{"size":1000.0,"sizeLeft":300.0,"timeLeft":"01:00:00"},{"size":1000,"sizeLeft":700}]}}""").jsonObject)!!
+            val shown = row(entry, null, SeerrProduct.JELLYSEERR)
+            assertEquals(SeerrRequestStage.DOWNLOADING, shown.stage)
+            assertEquals(.5f, shown.progress)
+        }
+    }
+
+    @Test
     fun `a request list entry parses its media downloads and requester`() {
         val json = Json.parseToJsonElement(
             """{"id":7,"status":2,"type":"movie","is4k":false,"createdAt":"2026-12-01T10:00:00.000Z",

@@ -153,7 +153,7 @@ private fun RequestEntryRow(row: SeerrRequestRowUi, modifier: Modifier, onClick:
                     .border(1.dp, stageColor(row.stage).copy(alpha = .4f), MaterialTheme.shapes.small)
                     .padding(horizontal = 10.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                color = stageColor(row.stage),
+                color = if (androidx.compose.material3.LocalContentColor.current == PlezyColors.OnPrimary) PlezyColors.OnPrimary else stageColor(row.stage),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -168,7 +168,7 @@ private fun RequestEntryRow(row: SeerrRequestRowUi, modifier: Modifier, onClick:
 @Composable
 private fun stageColor(stage: SeerrRequestStage): Color = when (stage) {
     SeerrRequestStage.AVAILABLE, SeerrRequestStage.PARTLY_AVAILABLE -> PlezyColors.Success
-    SeerrRequestStage.DECLINED, SeerrRequestStage.FAILED -> MaterialTheme.colorScheme.error
-    SeerrRequestStage.DOWNLOADING, SeerrRequestStage.SEARCHING -> MaterialTheme.colorScheme.primary
+    SeerrRequestStage.DECLINED, SeerrRequestStage.FAILED -> PlezyColors.Error
+    SeerrRequestStage.DOWNLOADING, SeerrRequestStage.SEARCHING -> PlezyColors.Primary
     SeerrRequestStage.WAITING -> PlezyColors.Warning
 }

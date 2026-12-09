@@ -444,6 +444,14 @@ class SeerrRequestStore internal constructor(
 
     private val nothingToRequest: Boolean get() = if (movie) availability.movieBlock != null else requestableSeasons.isEmpty()
 
+    /** Fork: an available standard copy must not hide the switch for a missing 4K copy, or vice versa. */
+    private val otherVariantRequestable: Boolean
+        get() {
+            if (!can4k) return false
+            val other = SeerrAvailability(mediaInfo, client.session.product, !is4k)
+            return if (movie) other.movieBlock == null else seasons.any { other.seasonBlock(it.seasonNumber) == null }
+        }
+
     private val canSubmit: Boolean
         get() {
             if (closed != null || !connected || submitting || loading || loadFailed || nothingToRequest) return false
@@ -475,7 +483,7 @@ class SeerrRequestStore internal constructor(
         val body = when {
             loading -> SeerrRequestBody.Loading
             loadFailed -> SeerrRequestBody.LoadFailed(T.seerr.requestsLoadFailed, T.common.retry)
-            nothingToRequest -> SeerrRequestBody.NothingToRequest((if (movie) availability.movieBlock?.label else null) ?: T.seerr.nothingToRequest)
+            nothingToRequest && !otherVariantRequestable -> SeerrRequestBody.NothingToRequest((if (movie) availability.movieBlock?.label else null) ?: T.seerr.nothingToRequest)
             else -> form()
         }
         val form = body as? SeerrRequestBody.Form

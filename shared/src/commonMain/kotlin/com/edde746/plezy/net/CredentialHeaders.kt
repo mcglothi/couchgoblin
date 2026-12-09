@@ -14,6 +14,7 @@ internal val CREDENTIAL_HEADERS: Set<String> = setOf(
     HttpHeaders.Authorization,
     HttpHeaders.Cookie,
     HttpHeaders.ProxyAuthorization,
+    "X-Api-Key",
     "X-Plex-Token",
     "X-Emby-Token",
     "X-MediaBrowser-Token",

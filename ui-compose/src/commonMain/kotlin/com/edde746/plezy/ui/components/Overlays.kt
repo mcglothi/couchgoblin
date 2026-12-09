@@ -554,7 +554,7 @@ private fun OverlayCard(
         }
         val fit = remember { CardFit() }
         Column(
-            modifier = (if (docked) Modifier.sidePanel() else Modifier.padding(24.dp).widthIn(max = maxWidth).fillMaxWidth())
+            modifier = (if (docked) Modifier.padding(16.dp).sidePanel() else Modifier.padding(24.dp).widthIn(max = maxWidth).fillMaxWidth())
                 .then(modifier)
                 .semantics {
                     if (title != null) paneTitle = title
@@ -817,7 +817,7 @@ private fun SheetFrame(
                 val top = if (tv) 32.dp else 16.dp
                 // The header line can stand taller than the button (the music queue's icons): the button centres on it.
                 var headerHeight by remember { mutableStateOf(0.dp) }
-                Box(modifier.sidePanel().then(trap).background(PlezyColors.Surface)) {
+                Box(modifier.padding(if (tv) 16.dp else 0.dp).sidePanel().then(trap).background(PlezyColors.Surface, MaterialTheme.shapes.extraLarge).border(1.dp, PlezyColors.Hairline, MaterialTheme.shapes.extraLarge)) {
                     Column(
                         Modifier.fillMaxSize().padding(start = start, end = end + after, top = top + above, bottom = (if (tv) TvSafeVertical else 16.dp) + below),
                         verticalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 8.dp),

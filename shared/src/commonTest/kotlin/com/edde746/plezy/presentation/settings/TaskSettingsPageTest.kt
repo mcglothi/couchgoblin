@@ -15,6 +15,29 @@ import kotlin.test.assertTrue
 /** Fork: Task navigation, inactive saved preferences, discovery and reset share the original settings stores. */
 class TaskSettingsPageTest {
     @Test
+    fun inspectorReevaluatesDefaultsWhenOnlyDeviceFactsChange(): Unit = runTest {
+        val fixture = settingsFixture(SettingsPlatform(os = "Android", formFactor = FormFactor.HANDHELD))
+        val settings = fixture.data.deviceSettings
+        settings.set(AppSettings.gridSpacing, AppSettings.defaultGridSpacing(true))
+        val facts = kotlinx.coroutines.flow.MutableStateFlow(fixture.stores.facts)
+        val source = object : RowPageStore(settings, backgroundScope, { "Appearance" }) {
+            init { start(listOf(AppSettings.gridSpacing)) }
+            override fun build(rows: Rows) = listOf(SettingsGroup("library", null, listOf(SettingLinkRow("grid_spacing", "Grid spacing", null))))
+        }
+        val page = TaskSettingsPage(listOf(source), settings, "appearance", backgroundScope,
+            kotlinx.coroutines.flow.flowOf(false), kotlinx.coroutines.flow.flowOf(false), kotlinx.coroutines.flow.flowOf(emptySet()), facts = facts)
+        runCurrent()
+        assertTrue(page.state.value.inspector.getValue("grid_spacing").modified)
+        val unchanged = source.state.value
+        facts.value = facts.value.copy(formFactor = FormFactor.TV)
+        runCurrent()
+        assertFalse(page.state.value.inspector.getValue("grid_spacing").modified)
+        kotlin.test.assertSame(unchanged, source.state.value)
+        page.release()
+        fixture.checkFailures()
+    }
+
+    @Test
     fun resettingZoomScopeKeepsTheGlobalFallback(): Unit = runTest {
         val fixture = settingsFixture()
         val settings = fixture.data.deviceSettings

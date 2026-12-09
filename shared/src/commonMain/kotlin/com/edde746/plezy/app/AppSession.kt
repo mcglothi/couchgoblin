@@ -363,7 +363,7 @@ class AppSession(
     val seerr = SeerrAccounts(graph.http, graph.secrets, scope, plexToken = { activePlexToken()?.token }, language = ::serviceLanguage)
 
     /** Removing profiles, connections and accounts with their downloads and integrations. */
-    private val removal = ProfileRemoval(profiles, graph.data, downloads?.controller, seerr)
+    private val removal = ProfileRemoval(profiles, graph.data, downloads?.controller, seerr, graph.secrets)
 
     private val catalog = CatalogSources(
         trackerBindings = profiles.active.map { it?.id }.distinctUntilChanged()
@@ -816,6 +816,14 @@ class AppSession(
         },
         SeerrPersonStore::release,
     )
+
+    /** Fork: the active profile's direct media manager screen, released with its route. */
+    fun arr(route: Route.Arr): com.edde746.plezy.presentation.arr.ArrStore? {
+        val profileId = profiles.active.value?.id ?: return null
+        return navigator.retain(route, "arr.$profileId", {
+            com.edde746.plezy.presentation.arr.ArrStore(com.edde746.plezy.arr.ArrConnections(graph.secrets, profileId), graph.http, scope)
+        }, com.edde746.plezy.presentation.arr.ArrStore::close)
+    }
 
     /** Fork: whether Explore offers the Requests screen: Seerr is connected and the setting is on. */
     val seerrRequestsShown: StateFlow<Boolean> by lazy {
@@ -1297,9 +1305,7 @@ class AppSession(
                 val product = seerr.client.session.product
                 val since = kotlin.time.Clock.System.now() - 30.days
                 val arrived = seerr.requests(take = 30, mine = true).filter { (entry, item) ->
-                    item != null &&
-                        com.edde746.plezy.presentation.seerr.row(entry, item, product).stage == com.edde746.plezy.presentation.seerr.SeerrRequestStage.AVAILABLE &&
-                        (entry.availableAt?.let { runCatching { kotlin.time.Instant.parse(it) }.getOrNull() }?.let { it >= since } ?: true)
+                    item != null && com.edde746.plezy.presentation.seerr.readyToWatch(entry, product, since)
                 }
                 val match = matcher ?: return@launch
                 arrived.mapNotNull { (_, item) -> match.match(item!!).items.firstOrNull { !it.isWatched } }.distinctBy { it.globalKey }

@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.edde746.plezy.presentation.browse.BadgeIcon
@@ -50,10 +51,10 @@ fun Badge(text: String, modifier: Modifier = Modifier, emphasised: Boolean = fal
     val (fill, color) = badgeColors(emphasised)
     val style = badgeStyle()
     val box = modifier.background(fill, BadgeShape).padding(horizontal = BADGE_PADDING, vertical = 2.dp)
-    if (leading == null) return Text(text, box, color = color, style = style, maxLines = maxLines)
+    if (leading == null) return Text(text, box, color = color, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
     Row(box, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         CompositionLocalProvider(LocalContentColor provides color) { leading() }
-        Text(text, color = color, style = style, maxLines = maxLines)
+        Text(text, color = color, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
     }
 }
 

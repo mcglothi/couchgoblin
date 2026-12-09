@@ -4,8 +4,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -345,9 +345,11 @@ private fun Tile(
     val size = tileAvatarSize()
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
+    val raised = focused && com.edde746.plezy.ui.focus.isFocusVisible()
     Column(
         modifier
             .overlayOpener()
+            .focusRing(RoundedCornerShape(20.dp))
             .combinedClickable(
                 interactionSource = interactions,
                 indication = null,
@@ -357,13 +359,13 @@ private fun Tile(
                 onLongClick = onLongClick,
                 onClick = onClick,
             )
-            .background(PlezyColors.Surface, RoundedCornerShape(20.dp))
+            .background(if (raised) com.edde746.plezy.ui.theme.LocalPlezyColors.current.focusRaise else PlezyColors.Surface, RoundedCornerShape(20.dp))
             .border(1.dp, PlezyColors.Hairline, RoundedCornerShape(20.dp))
             .padding(12.dp)
             .width(size + 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        avatar(Modifier.focusRing(CircleShape, focused))
+        avatar(Modifier)
         Text(
             label,
             Modifier.padding(top = 12.dp),

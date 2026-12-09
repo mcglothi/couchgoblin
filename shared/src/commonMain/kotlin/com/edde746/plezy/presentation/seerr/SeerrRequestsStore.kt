@@ -231,3 +231,11 @@ internal fun minutesText(minutes: Int): String {
         else -> "${minutes / (24 * 60)} d ${(minutes / 60) % 24} h"
     }
 }
+
+/** Fork: a show can be watchable as soon as an episode arrives; approval alone never makes a title ready. */
+internal fun readyToWatch(entry: SeerrRequestEntry, product: SeerrProduct, since: kotlin.time.Instant): Boolean {
+    if (entry.status == SeerrRequestStatus.DECLINED || entry.status == SeerrRequestStatus.FAILED) return false
+    val available = SeerrMediaStatus.resolve(entry.mediaStatusCode, product) in setOf(SeerrMediaStatus.AVAILABLE, SeerrMediaStatus.PARTIALLY_AVAILABLE) || entry.status == SeerrRequestStatus.COMPLETED
+    val added = entry.availableAt?.let { runCatching { kotlin.time.Instant.parse(it) }.getOrNull() } ?: return false
+    return available && added >= since
+}

@@ -52,6 +52,18 @@ class ProfileRemovalTest {
     private val all = Triple(true, true, true)
 
     @Test
+    fun deletingAProfileClearsOnlyItsArrSecrets(): Unit = profileTest { h ->
+        h.localWithJellyfin()
+        h.secrets.put("arr.p.sonarr", "secret".encodeToByteArray())
+        h.secrets.put("arr.p.radarr", "secret".encodeToByteArray())
+        h.secrets.put("arr.p.other.sonarr", "other".encodeToByteArray())
+        h.removal.deleteLocalProfile("p")
+        assertEquals(null, h.secrets.get("arr.p.sonarr"))
+        assertEquals(null, h.secrets.get("arr.p.radarr"))
+        assertTrue(h.secrets.get("arr.p.other.sonarr") != null)
+    }
+
+    @Test
     fun deletingAProfileDeletesItsDownloadsWhileItIsStillThere() = profileTest { h ->
         h.localWithJellyfin()
 
