@@ -260,6 +260,8 @@
     "searchSeerrDescription": "Search also lists titles your servers don't have, to request through Seerr.",
     "seerrRequests": "Requests Screen",
     "seerrRequestsDescription": "Explore gets a Requests button: Seerr's requests with their approval and download progress.",
+    "homeReadyToWatch": "Ready to Watch Row",
+    "homeReadyToWatchDescription": "Home shows your Seerr requests that arrived in the last 30 days and you haven't watched.",
     "voicePlay": "Voice Requests",
     "voicePlayDescription": "Let \"play <title> on Plezy\" from the Assistant or the remote's mic play the best match.",
     "textAndLayout": "Text & Layout",
@@ -2293,6 +2295,7 @@
   },
   "seerr": {
     "requestsTitle": "Requests",
+    "readyToWatch": "Ready to Watch",
     "requestWaiting": "Waiting for approval",
     "requestDeclined": "Declined",
     "requestFailedStage": "Failed",

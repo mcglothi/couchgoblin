@@ -127,6 +127,8 @@ data class SeerrRequestEntry(
     val requestedBy: String? = null,
     val seasons: List<Int> = emptyList(),
     val is4k: Boolean = false,
+    /** When the title reached the media server (`media.mediaAddedAt`), else when Seerr last touched it; ISO-8601. */
+    val availableAt: String? = null,
 ) {
     companion object {
         fun fromJson(json: JsonObject): SeerrRequestEntry? {
@@ -145,6 +147,7 @@ data class SeerrRequestEntry(
                 requestedBy = json.obj("requestedBy")?.let { it.str("displayName") ?: it.str("username") ?: it.str("plexUsername") },
                 seasons = (json["seasons"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.int("seasonNumber") }.orEmpty(),
                 is4k = is4k,
+                availableAt = media?.str("mediaAddedAt") ?: media?.str("updatedAt"),
             )
         }
     }

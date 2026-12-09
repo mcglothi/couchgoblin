@@ -101,11 +101,13 @@ class SeerrCatalogSource(val client: SeerrClient) : CatalogSource {
             val results = async { client.search(trimmed) }
             val origin = async { imageOrigin() }
             val product = client.session.product
-            val missing = results.await().items.filter { media ->
+            val found = results.await().items
+            val missing = found.filter { media ->
                 (media.mediaType == "movie" || media.mediaType == "tv") && media.displayTitle.isNotEmpty() &&
                     media.mediaInfo?.status(product) !in setOf(SeerrMediaStatus.AVAILABLE, SeerrMediaStatus.PARTIALLY_AVAILABLE)
             }
             val imageOrigin = origin.await()
+            Log.i(TAG) { "Seerr search: ${found.size} results, ${missing.size} not available" }
             missing.take(limit).map { rowItem(it, imageOrigin) }
         }
     }
@@ -114,9 +116,9 @@ class SeerrCatalogSource(val client: SeerrClient) : CatalogSource {
      * Fork: the newest requests with their titles as catalog items (null when the title's details failed), for the
      * Requests screen. Seerr's list names no titles, so each one's details load alongside.
      */
-    suspend fun requests(take: Int = 20): List<Pair<SeerrRequestEntry, CatalogItem?>> = coroutineScope {
+    suspend fun requests(take: Int = 20, mine: Boolean = false): List<Pair<SeerrRequestEntry, CatalogItem?>> = coroutineScope {
         val origin = async { imageOrigin() }
-        val entries = client.getRequests(take).items
+        val entries = client.getRequests(take, mine).items
         // Titles don't change: a reload asks only for those it hasn't seen.
         val known = requestTitles.toMap()
         val titles = entries.map { entry ->

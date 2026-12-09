@@ -1,5 +1,6 @@
 package com.edde746.plezy.app
 
+import kotlin.time.Duration.Companion.days
 import com.edde746.plezy.presentation.seerr.SeerrRequestsStore
 import com.edde746.plezy.downloads.DownloadOfflineWatchItems
 import com.edde746.plezy.model.FormFactor
@@ -1259,6 +1260,44 @@ class AppSession(
         }
     }
 
+    /** Fork: Home's "Ready to watch" titles ([refreshReadyToWatch]). */
+    private val readyToWatch = MutableStateFlow<List<MediaItem>>(emptyList())
+    private var readyToWatchJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Fork: reloads [readyToWatch]: the profile's own Seerr requests that are available, arrived within 30 days, and
+     * have an unwatched copy on its servers. Off, or with no Seerr, it empties.
+     */
+    private fun refreshReadyToWatch() {
+        if (readyToWatchJob?.isActive == true) return
+        readyToWatchJob = scope.launch {
+            val seerr = catalog.state.value.seerr as? SeerrCatalogSource
+            val on = graph.data.deviceSettings.observe(AppSettings.homeReadyToWatch).first()
+            if (!on || seerr == null) {
+                readyToWatch.value = emptyList()
+                return@launch
+            }
+            val found = try {
+                val product = seerr.client.session.product
+                val since = kotlin.time.Clock.System.now() - 30.days
+                val arrived = seerr.requests(take = 30, mine = true).filter { (entry, item) ->
+                    item != null &&
+                        com.edde746.plezy.presentation.seerr.row(entry, item, product).stage == com.edde746.plezy.presentation.seerr.SeerrRequestStage.AVAILABLE &&
+                        (entry.availableAt?.let { runCatching { kotlin.time.Instant.parse(it) }.getOrNull() }?.let { it >= since } ?: true)
+                }
+                val match = matcher ?: return@launch
+                arrived.mapNotNull { (_, item) -> match.match(item!!).items.firstOrNull { !it.isWatched } }.distinctBy { it.globalKey }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("ReadyToWatch", e) { "Loading Ready to watch failed" }
+                return@launch
+            }
+            Log.i("ReadyToWatch") { "Ready to watch: ${found.size} titles" }
+            readyToWatch.value = found
+        }
+    }
+
     /** Home's store, kept while its route is on a stack; null for another route. */
     fun home(route: Route): HomeStore? {
         if (route != Route.Home) return null
@@ -1278,6 +1317,8 @@ class AppSession(
                 // As the sidebar's library rows.
                 selectLibrary = ::pickLibrary,
                 scope = scope,
+                readyToWatch = readyToWatch,
+                refreshReadyToWatch = ::refreshReadyToWatch,
             )
         }, { })
     }
@@ -1778,9 +1819,6 @@ class AppSession(
         CollectionStore::close,
     )
 
-    /** Fork: the `search_seerr` setting. */
-    private val searchSeerr by lazy { setting(AppSettings.searchSeerr) }
-
     /** The Search destination's store. */
     fun search(route: Route): SearchStore? {
         if (route != Route.Search) return null
@@ -1803,7 +1841,9 @@ class AppSession(
             sessionExpired = servers.store.state.map { state -> state.authErrorServers.map { it.displayName } },
             requestSearch = { query ->
                 val seerr = catalog.state.value.seerr as? com.edde746.plezy.catalog.seerr.SeerrCatalogSource
-                if (seerr == null || !searchSeerr.value) emptyList() else seerr.searchRequestable(query, limit = 12)
+                // The saved value itself: a fresh StateFlow would still hold the default on its first read.
+                val on = graph.data.deviceSettings.observe(AppSettings.searchSeerr).first()
+                if (seerr == null || !on) emptyList() else seerr.searchRequestable(query, limit = 12)
             },
             openRequest = { navigator.navigate(Route.CatalogDetail(it)) },
         )
