@@ -65,9 +65,10 @@ class SingleInstanceTest {
     fun aLaterStartHandsItsLinkToTheRunningAppAndStepsAside() {
         val received = app().received()
         assertNull(SingleInstance.claim(directory, "plezy://open?server=4242"))
+        assertNull(SingleInstance.claim(directory, "goblin://open?profile=Kids"))
         assertNull(SingleInstance.claim(directory, link = null))
         // The app has taken each link by the time its start returns.
-        assertEquals(listOf("plezy://open?server=4242", null), received.toList())
+        assertEquals(listOf("plezy://open?server=4242", "goblin://open?profile=Kids", null), received.toList())
     }
 
     @Test
@@ -81,7 +82,7 @@ class SingleInstanceTest {
         } finally {
             System.setErr(stderr)
         }
-        assertContains(said.toString(), "Plezy is already running (process ${ProcessHandle.current().pid()}, data in $directory)")
+        assertContains(said.toString(), "CouchGoblin is already running (process ${ProcessHandle.current().pid()}, data in $directory)")
     }
 
     @Test

@@ -186,8 +186,8 @@ def main() -> int:
     parser.add_argument("--arch", required=True, choices=ARCHITECTURES)
     args = parser.parse_args()
     tree = args.tree.resolve()
-    if not (tree / "bin" / "Plezy").is_file() or not (tree / MPV_DEPS).is_dir():
-        parser.error(f"{tree} is not a staged app tree (bin/Plezy, {MPV_DEPS})")
+    if not (tree / "bin" / "CouchGoblin").is_file() or not (tree / MPV_DEPS).is_dir():
+        parser.error(f"{tree} is not a staged app tree (bin/CouchGoblin, {MPV_DEPS})")
 
     depends = declared_depends()
     host, errors = needs(tree, ARCHITECTURES[args.arch][1], args.arch)

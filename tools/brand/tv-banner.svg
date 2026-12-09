@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" fill="none" role="img" aria-label="CouchGoblin">
+  <title>CouchGoblin</title>
+  <defs>
+    <linearGradient id="tv-bg" x1="0" y1="0" x2="320" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#14171d"/>
+      <stop offset="0.6" stop-color="#0d0f13"/>
+      <stop offset="1" stop-color="#0b0d11"/>
+    </linearGradient>
+    <radialGradient id="tv-glow" cx="160" cy="64" r="130" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f2b544" stop-opacity="0.22"/>
+      <stop offset="0.48" stop-color="#f2b544" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#f2b544" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tv-amber" x1="56" y1="0" x2="56" y2="85" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fad274"/>
+      <stop offset="0.52" stop-color="#f2b544"/>
+      <stop offset="1" stop-color="#d88418"/>
+    </linearGradient>
+    <linearGradient id="tv-text-amber" x1="0" y1="0" x2="0" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fad274"/>
+      <stop offset="0.55" stop-color="#f2b544"/>
+      <stop offset="1" stop-color="#de9220"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Charcoal TV launcher canvas -->
+  <rect width="320" height="180" fill="url(#tv-bg)"/>
+  <!-- Soft cozy amber ambient glow behind the mark -->
+  <rect width="320" height="180" fill="url(#tv-glow)"/>
+
+  <!-- Stacked CouchGoblin mark (85.1 x 64.6, centred horizontally at x=160) -->
+  <g transform="translate(117.44 34) scale(0.76)">
+    <path fill="url(#tv-amber)" fill-rule="evenodd" d="
+      M 56,0
+      C 70.5,0 81.4,6.2 86.2,15.2
+      C 94.3,12.8 102.0,8.8 108.1,7.4
+      C 111.1,6.7 112.9,9.5 111.0,12.6
+      C 105.8,20.8 97.4,28.8 88.2,34.0
+      C 87.6,36.8 86.8,38.8 85.6,40.8
+      C 77.4,39.2 67.0,38.4 56,38.4
+      C 45.0,38.4 34.6,39.2 26.4,40.8
+      C 25.2,38.8 24.4,36.8 23.8,34.0
+      C 14.6,28.8 6.2,20.8 1.0,12.6
+      C -0.9,9.5 0.9,6.7 3.9,7.4
+      C 10.0,8.8 17.7,12.8 25.8,15.2
+      C 30.6,6.2 41.5,0 56,0 Z
+      M 32.2,22.4
+      C 32.8,27.4 35.6,31.5 40.6,32.2
+      C 45.0,32.8 48.8,31.2 50.6,28.2
+      C 51.6,26.4 51.2,24.5 49.6,23.4
+      C 46.6,21.4 41.8,19.9 36.4,19.2
+      C 33.6,18.8 31.8,20.4 32.2,22.4 Z
+      M 79.8,22.4
+      C 80.2,20.4 78.4,18.8 75.6,19.2
+      C 70.2,19.9 65.4,21.4 62.4,23.4
+      C 60.8,24.5 60.4,26.4 61.4,28.2
+      C 63.2,31.2 67.0,32.8 71.4,32.2
+      C 76.4,31.5 79.2,27.4 79.8,22.4 Z
+    "/>
+    <path fill="url(#tv-amber)" d="
+      M 35.0,44.0
+      C 41.8,43.0 48.8,42.5 56,42.5
+      C 63.2,42.5 70.2,43.0 77.0,44.0
+      C 82.6,44.9 86.0,48.8 86.0,54.4
+      L 86.0,61.8
+      C 86.0,65.8 82.8,68.8 78.6,68.8
+      L 33.4,68.8
+      C 29.2,68.8 26.0,65.8 26.0,61.8
+      L 26.0,54.4
+      C 26.0,48.8 29.4,44.9 35.0,44.0 Z
+    "/>
+    <path fill="url(#tv-amber)" d="
+      M 15.0,50.5
+      C 19.4,50.5 22.0,53.6 22.0,58.2
+      L 22.0,68.0
+      C 22.0,71.0 24.4,73.0 27.6,73.0
+      L 84.4,73.0
+      C 87.6,73.0 90.0,71.0 90.0,68.0
+      L 90.0,58.2
+      C 90.0,53.6 92.6,50.5 97.0,50.5
+      C 101.8,50.5 105.2,54.2 105.2,59.8
+      L 105.2,71.2
+      C 105.2,79.0 99.2,85.0 90.8,85.0
+      L 21.2,85.0
+      C 12.8,85.0 6.8,79.0 6.8,71.2
+      L 6.8,59.8
+      C 6.8,54.2 10.2,50.5 15.0,50.5 Z
+    "/>
+  </g>
+
+  <!-- Centred "CouchGoblin" vector wordmark (210px wide, 26px cap height) -->
+  <g transform="translate(54.8 117) scale(0.73)">
+    <g fill="#e9ecf1">
+      <path d="M 29.50,6.55 A 16.5,18.6 0 1,0 29.50,29.45 L 24.77,26.07 A 10.5,13.1 0 1,1 24.77,9.93 Z"/>
+      <path transform="translate(33.2 0)" fill-rule="evenodd" d="M 12.6,9.4 A 12.6,13.6 0 1,0 12.6,36.6 A 12.6,13.6 0 1,0 12.6,9.4 Z M 12.6,14.6 A 6.8,8.4 0 1,1 12.6,31.4 A 6.8,8.4 0 1,1 12.6,14.6 Z"/>
+      <path transform="translate(62.8 0)" d="M 0,10.0 L 5.8,10.0 L 5.8,24.6 C 5.8,28.8 8.2,31.2 11.4,31.2 C 14.8,31.2 17.0,28.6 17.0,24.0 L 17.0,10.0 L 22.8,10.0 L 22.8,36.0 L 17.3,36.0 L 17.3,32.2 C 15.5,34.9 12.7,36.6 9.2,36.6 C 3.5,36.6 0,32.6 0,25.6 Z"/>
+      <path transform="translate(89.8 0)" d="M 22.07,15.01 A 12.2,13.6 0 1,0 22.07,30.99 L 17.54,27.94 A 6.6,8.4 0 1,1 17.54,18.06 Z"/>
+      <path transform="translate(115.8 0)" d="M 0,0 L 5.8,0 L 5.8,13.6 C 7.6,11.0 10.4,9.4 13.8,9.4 C 19.5,9.4 23.0,13.4 23.0,20.4 L 23.0,36.0 L 17.2,36.0 L 17.2,21.4 C 17.2,17.2 14.8,14.8 11.6,14.8 C 8.2,14.8 5.8,17.4 5.8,22.0 L 5.8,36.0 L 0,36.0 Z"/>
+    </g>
+    <g fill="url(#tv-text-amber)" transform="translate(146.6 0)">
+      <path d="M 29.50,6.55 A 16.5,18.6 0 1,0 27.6,32.8 L 27.6,36.0 L 32.8,36.0 L 32.8,17.4 L 16.8,17.4 L 16.8,22.6 L 26.8,22.6 L 26.8,24.4 C 25.0,28.8 21.0,31.1 16.5,31.1 A 10.5,13.1 0 1,1 24.77,9.93 Z"/>
+      <path transform="translate(37.4 0)" fill-rule="evenodd" d="M 12.6,9.4 A 12.6,13.6 0 1,0 12.6,36.6 A 12.6,13.6 0 1,0 12.6,9.4 Z M 12.6,14.6 A 6.8,8.4 0 1,1 12.6,31.4 A 6.8,8.4 0 1,1 12.6,14.6 Z"/>
+      <path transform="translate(67.0 0)" fill-rule="evenodd" d="M 0,0 L 5.8,0 L 5.8,13.5 C 7.7,10.9 10.7,9.4 14.2,9.4 C 20.6,9.4 25.2,14.8 25.2,23.0 C 25.2,31.2 20.6,36.6 14.2,36.6 C 10.7,36.6 7.7,35.0 5.8,32.4 L 5.8,36.0 L 0,36.0 Z M 12.5,14.6 C 8.5,14.6 5.8,18.0 5.8,23.0 C 5.8,28.0 8.5,31.4 12.5,31.4 C 16.6,31.4 19.3,28.0 19.3,23.0 C 19.3,18.0 16.6,14.6 12.5,14.6 Z"/>
+      <rect x="96.4" y="0" width="5.8" height="36.0" rx="0.6"/>
+      <circle cx="110.5" cy="3.4" r="3.3"/>
+      <rect x="107.6" y="10.0" width="5.8" height="26.0" rx="0.6"/>
+      <path transform="translate(119.0 0)" d="M 0,10.0 L 5.5,10.0 L 5.5,13.8 C 7.3,11.1 10.1,9.4 13.6,9.4 C 19.3,9.4 22.8,13.4 22.8,20.4 L 22.8,36.0 L 17.0,36.0 L 17.0,21.4 C 17.0,17.2 14.6,14.8 11.4,14.8 C 8.0,14.8 5.8,17.4 5.8,22.0 L 5.8,36.0 L 0,36.0 Z"/>
+    </g>
+  </g>
+</svg>

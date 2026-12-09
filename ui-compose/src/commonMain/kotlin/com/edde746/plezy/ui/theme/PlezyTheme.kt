@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.edde746.plezy.presentation.theme.base16.Base16Tokens
 import com.edde746.plezy.presentation.theme.Palette
 import com.edde746.plezy.strings.InterfaceLocale
 import com.edde746.plezy.ui.focus.FocusVisibleRipple
@@ -41,14 +42,23 @@ import com.edde746.plezy.ui.focus.FocusVisibleRipple
  * raised fill a step from the background, faint and hover tints of the text). [PlezyColors] reads the current set.
  */
 @Immutable
-class PlezyColorSet(val palette: Palette) {
+class PlezyColorSet(val palette: Palette, val tokens: Base16Tokens? = null) {
+    /** Fork: Derived surfaces and semantic roles; old surface accessors remain aliases. */
+    val panel = Color(tokens?.panel ?: palette.surface)
+    val panel2 = tokens?.panel2?.let(::Color) ?: Color(palette.text).copy(alpha = 0.118f).compositeOver(Color(palette.bg))
+    val raise = tokens?.let { androidx.compose.ui.graphics.lerp(Color(it.raise), Color(it.text), .10f) } ?: Color(palette.text).copy(alpha = 0.177f).compositeOver(Color(palette.bg))
+    val line = Color(tokens?.line ?: palette.outline)
+    val dim = tokens?.dim?.let(::Color) ?: Color(palette.text).copy(alpha = 0.38f)
+    val warning = Color(tokens?.warning ?: if (palette.isDark) 0xFFFFCC80 else 0xFF8A5000)
+    val success = Color(tokens?.success ?: if (palette.isDark) 0xFF7BD88F else 0xFF126B2D)
+    val hues = tokens?.hues?.map(::Color) ?: listOf(Color(palette.accent))
     val background = Color(palette.bg)
-    val surface = Color(palette.surface)
-    val outline = Color(palette.outline)
+    val surface = panel
+    val outline = line
     val text = Color(palette.text)
-    val textMuted = Color(palette.textMuted)
+    val textMuted = Color(tokens?.muted ?: palette.textMuted)
     val accent = Color(palette.accent)
-    val onAccent = Color(palette.onAccent)
+    val onAccent = Color(tokens?.onAccent ?: palette.onAccent)
 
     /**
      * On TV, the rest of a text button: the text a little over whatever lies under it, see-through, so it shows as
@@ -57,11 +67,11 @@ class PlezyColorSet(val palette: Palette) {
     val tonalRest = text.copy(alpha = 0.118f)
 
     /** Solid chips, secondary buttons, icon buttons, grouped rows: the text a little over the background. */
-    val surfaceHigh = tonalRest.compositeOver(background)
+    val surfaceHigh = panel2
 
     /** Dropdown menus, hovered or pressed raised fills: a step past [surfaceHigh]. */
-    val surfaceHighest = text.copy(alpha = 0.177f).compositeOver(background)
-    val textFaint = text.copy(alpha = 0.38f)
+    val surfaceHighest = raise
+    val textFaint = dim
     val hoverTint = text.copy(alpha = 0.12f)
     val isDark: Boolean = palette.isDark
 
@@ -70,7 +80,7 @@ class PlezyColorSet(val palette: Palette) {
      * focused control is raised above every resting one while its content keeps the text colour (never text on white).
      * The accent ring around it ([focusRing]) marks focus.
      */
-    val focusRaise = text.copy(alpha = 0.22f).compositeOver(background)
+    val focusRaise = tokens?.let { androidx.compose.ui.graphics.lerp(Color(it.raise), Color(it.text), .10f) } ?: text.copy(alpha = 0.22f).compositeOver(background)
 
     /** Fork: the ring and halo of focus on TV: the accent (white over the video, where the accent is white). */
     val focusRing = accent
@@ -106,11 +116,11 @@ class PlezyColorSet(val palette: Palette) {
     val primaryRest = accent.copy(alpha = if (isDark) 0.4f else 0.5f).compositeOver(background)
 
     /** Errors: Apple's dark red on a dark theme; on a light one a deeper red that keeps 4.5:1 on its background. */
-    val error = if (isDark) Color(0xFFFF453A) else Color(0xFFD70015)
+    val error = tokens?.error?.let(::Color) ?: if (isDark) Color(0xFFFF453A) else Color(0xFFD70015)
 
-    override fun equals(other: Any?): Boolean = other is PlezyColorSet && other.palette == palette
+    override fun equals(other: Any?): Boolean = other is PlezyColorSet && other.palette == palette && other.tokens == tokens
 
-    override fun hashCode(): Int = palette.hashCode()
+    override fun hashCode(): Int = 31 * palette.hashCode() + tokens.hashCode()
 }
 
 /** The colours of where the composition draws: the app's theme, or the player's white over the video. */
@@ -172,6 +182,9 @@ object PlezyColors {
 
     /** Errors: failed states, destructive actions. */
     val Error: Color @Composable @ReadOnlyComposable get() = LocalPlezyColors.current.error
+
+    val Warning: Color @Composable @ReadOnlyComposable get() = LocalPlezyColors.current.warning
+    val Success: Color @Composable @ReadOnlyComposable get() = LocalPlezyColors.current.success
 
     /** The player's live dot, beside LIVE in [OnVideo]: the one red of a live playback. */
     val Live = Color(0xFFE5251B)
@@ -313,13 +326,13 @@ private val shapes = Shapes(
     small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(12.dp),
     large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(24.dp),
 )
 
 /** The app's theme in [palette] (the OLED one where none is given: tests, the desktop's splash). */
 @Composable
-fun PlezyTheme(palette: Palette = Palette.OLED, content: @Composable () -> Unit) {
-    val colors = remember(palette) { PlezyColorSet(palette) }
+fun PlezyTheme(palette: Palette = Palette.OLED, tokens: Base16Tokens? = null, content: @Composable () -> Unit) {
+    val colors = remember(palette, tokens) { PlezyColorSet(palette, tokens) }
     ColorsTheme(colors, content)
 }
 

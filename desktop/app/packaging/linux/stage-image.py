@@ -3,7 +3,7 @@
 
   stage-image.py --app <image dir> --arch x64|arm64 --output <dir>
 
-Writes <dir>/plezy: the app image as built (createReleaseDistributable's Plezy/), plezy.sh at its root (the packages
+Writes <dir>/plezy: the app image as built (createReleaseDistributable's CouchGoblin/), plezy.sh at its root (the packages
 install it as /usr/bin/plezy; the tarball's and the AppImage's entry point), and in lib/mpv-deps the Ubuntu libraries
 libmpv links under Ubuntu's sonames (linux_image.UBUNTU_LIBS), as this host resolves libmpv's dependencies: run it on
 Ubuntu 24.04, where mpv-build builds libmpv, with those packages installed. Each must come from its Ubuntu package,
@@ -45,7 +45,7 @@ def deb_owner(path: str) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--app", required=True, type=Path, help="the app image (createReleaseDistributable's Plezy/)")
+    parser.add_argument("--app", required=True, type=Path, help="the app image (createReleaseDistributable's CouchGoblin/)")
     parser.add_argument("--arch", required=True, choices=ARCHITECTURES)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()

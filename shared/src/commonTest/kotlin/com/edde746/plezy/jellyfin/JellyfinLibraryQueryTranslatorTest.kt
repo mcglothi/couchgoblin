@@ -16,6 +16,14 @@ class JellyfinLibraryQueryTranslatorTest {
     private fun params(query: LibraryQuery) = translator.toQueryParameters(query)
 
     @Test
+    fun `own section excludes BoxSets and the collections tab still requests them`() {
+        assertEquals("BoxSet", params(LibraryQuery(kind = MediaKind.MOVIE, excludeCollections = true))["ExcludeItemTypes"])
+        assertFalse(params(LibraryQuery(kind = MediaKind.MOVIE)).containsKey("ExcludeItemTypes"))
+        assertEquals("BoxSet", params(LibraryQuery(kind = MediaKind.COLLECTION))["IncludeItemTypes"])
+        assertFalse(params(LibraryQuery(kind = MediaKind.COLLECTION)).containsKey("ExcludeItemTypes"))
+    }
+
+    @Test
     fun alwaysSetsUserParentRecursiveFieldsAndImageParams() {
         val p = params(LibraryQuery())
         assertEquals("user-1", p["userId"])

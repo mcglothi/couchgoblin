@@ -10,6 +10,7 @@ import com.edde746.plezy.model.MediaKind
 /**
  * A neutral [LibraryQuery] as `/Items` parameters for one user's browse of library [parentId], asking for [fields].
  * Kept apart from the client so the filter and sort name mappings are testable without HTTP.
+ * Fork: collection exclusion uses `ExcludeItemTypes=BoxSet` without filtering pages on the device.
  */
 internal class JellyfinLibraryQueryTranslator(val userId: String, val parentId: String, val fields: String) {
     fun toQueryParameters(query: LibraryQuery): LinkedHashMap<String, String> {
@@ -23,6 +24,8 @@ internal class JellyfinLibraryQueryTranslator(val userId: String, val parentId: 
             "IncludeItemTypes" to includeTypesFor(query),
             "Fields" to fields,
         )
+        // Fork: BoxSets must stay out of mixed library roots as well as typed movie lists.
+        if (query.excludeCollections) params["ExcludeItemTypes"] = "BoxSet"
         params.putAll(JellyfinCore.IMAGE_PARAMS)
         applyFilterClauses(query.filters, params)
         // Unsorted, the server lists by `SortName`, which the app shows as the title order; a season's and an

@@ -11,6 +11,7 @@ import com.edde746.plezy.strings.T
 
 /** A theme's name: System, Light, …, Custom. */
 internal fun themeLabel(mode: ThemeMode): String = when (mode) {
+    ThemeMode.BASE16 -> T.themeGallery.title
     ThemeMode.SYSTEM -> T.settings.systemTheme
     ThemeMode.LIGHT -> T.settings.lightTheme
     ThemeMode.DARK -> T.settings.darkTheme

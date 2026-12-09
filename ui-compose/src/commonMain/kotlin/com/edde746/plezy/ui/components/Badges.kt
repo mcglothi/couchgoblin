@@ -137,7 +137,7 @@ private fun badgeColors(emphasised: Boolean): Pair<Color, Color> {
     val fill = when {
         onLight && emphasised -> PlezyColors.OnPrimary
         onLight && PlezyColors.Text.luminance() < 0.5f -> PlezyColors.Text.copy(alpha = 0.08f)
-        onLight -> OnLightBadge
+        onLight -> PlezyColors.OnPrimary.copy(alpha = 0.22f)
         emphasised -> PlezyColors.Primary
         else -> PlezyColors.Text.copy(alpha = 0.14f)
     }
@@ -153,6 +153,3 @@ private fun badgeColors(emphasised: Boolean): Pair<Color, Color> {
 private val BADGE_PADDING = 6.dp
 
 private val BadgeShape = RoundedCornerShape(6.dp)
-
-/** A badge's fill on a light (focused) row: a mid grey under dark text. */
-private val OnLightBadge = Color(0xFFBDBDBD)

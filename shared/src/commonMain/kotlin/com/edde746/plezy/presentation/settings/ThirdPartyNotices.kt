@@ -144,6 +144,8 @@ internal object ThirdPartyNotices {
     private val harfBuzz = ThirdPartyNotice("HarfBuzz", "MIT-Modern-Variant", "https://github.com/harfbuzz/harfbuzz")
 
     private val common = listOf(
+        // Fork: Bundled Base16 scheme data, MIT licensed.
+        ThirdPartyNotice("Tinted Theming Schemes", "MIT", "https://github.com/tinted-theming/schemes"),
         // The standard library's own third-party parts (BSD-3-Clause, BSL-1.0) are listed there.
         ThirdPartyNotice("Kotlin", "Apache-2.0", "https://github.com/JetBrains/kotlin/tree/master/license"),
         ThirdPartyNotice("kotlinx.coroutines", "Apache-2.0", "https://github.com/Kotlin/kotlinx.coroutines"),

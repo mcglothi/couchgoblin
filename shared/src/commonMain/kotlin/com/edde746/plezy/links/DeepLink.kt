@@ -10,16 +10,16 @@ import com.edde746.plezy.profiles.PlexHomeProfile
 import com.edde746.plezy.profiles.Profile
 
 /**
- * A `plezy://` link. The one grammar for every platform: the platforms hand the URL over unchanged
- * ([com.edde746.plezy.app.RootSession.openUrl]) and only this file reads it.
+ * Fork: A `goblin://` link, also accepting legacy `plezy://` links. The one grammar for every platform: platforms
+ * hand the URL over unchanged ([com.edde746.plezy.app.RootSession.openUrl]) and only this file reads it.
  *
  * ```text
- * plezy://open
- * plezy://play?server=<serverId>&id=<itemId>[&mode=next|shuffle]
- * plezy://play?type=movie|show&tmdb=<n>|tvdb=<n>|imdb=tt<n>|plex=<hash>[&mode=next|shuffle]
- * plezy://play?content_id=plezy_<serverId>_<itemId>      (launcher shelf rows)
- * plezy://live?channel=<channel>[&server=<serverId>][&start=beginning|live]
- * plezy://external-player/<result>/<session>?...           (external player return links)
+ * goblin://open
+ * goblin://play?server=<serverId>&id=<itemId>[&mode=next|shuffle]
+ * goblin://play?type=movie|show&tmdb=<n>|tvdb=<n>|imdb=tt<n>|plex=<hash>[&mode=next|shuffle]
+ * goblin://play?content_id=plezy_<serverId>_<itemId>      (launcher shelf rows)
+ * goblin://live?channel=<channel>[&server=<serverId>][&start=beginning|live]
+ * goblin://external-player/<result>/<session>?...           (external player return links)
  * ```
  *
  * Every link except the external-player return link may add `profile=<profile>`, matched by [resolveLinkProfile]. The
@@ -35,13 +35,13 @@ sealed interface DeepLink {
     /** This link as a URL. Parsing the result yields an equal link. */
     fun toUrl(): String
 
-    /** `plezy://open`: bring the app forward, as [profile] when the link names one. */
+    /** `goblin://open`: bring the app forward, as [profile] when the link names one. */
     data class Open(override val profile: String? = null) : DeepLink {
         override fun toUrl(): String = url(OPEN, profileParam(profile))
     }
 
     /**
-     * `plezy://play`: play one title. [mode] is used when the target is a show or season; movies and episodes ignore
+     * `goblin://play`: play one title. [mode] is used when the target is a show or season; movies and episodes ignore
      * it.
      */
     data class Play(val target: PlayTarget, val mode: PlayMode = PlayMode.NEXT, override val profile: String? = null) : DeepLink {
@@ -52,7 +52,7 @@ sealed interface DeepLink {
     }
 
     /**
-     * `plezy://live`: tune a live TV channel. [channel] is matched against the channel key, identifier, number and call
+     * `goblin://live`: tune a live TV channel. [channel] is matched against the channel key, identifier, number and call
      * sign; [serverId] restricts the lookup to one server; [start] answers the "watch from start" prompt.
      */
     data class Live(
@@ -80,7 +80,7 @@ sealed interface DeepLink {
     }
 
     /**
-     * `plezy://external-player/<result>/<session>`: an external player handing control back (x-callback-url). The
+     * `goblin://external-player/<result>/<session>`: an external player handing control back (x-callback-url). The
      * player appends its own query parameters, so the whole [url] is kept. It never names a profile.
      */
     data class ExternalPlayerReturn(val url: String) : DeepLink {
@@ -90,7 +90,8 @@ sealed interface DeepLink {
     }
 
     companion object {
-        const val SCHEME = "plezy"
+        const val SCHEME = "goblin"
+        const val LEGACY_SCHEME = "plezy"
         private const val OPEN = "open"
         private const val PLAY = "play"
         private const val LIVE = "live"
@@ -100,7 +101,7 @@ sealed interface DeepLink {
         fun parse(link: String): DeepLink? {
             val url = link.trim()
             val colon = url.indexOf(':')
-            if (colon <= 0 || !url.substring(0, colon).equals(SCHEME, ignoreCase = true)) return null
+            if (colon <= 0 || !listOf(SCHEME, LEGACY_SCHEME).any { url.substring(0, colon).equals(it, ignoreCase = true) }) return null
             val rest = url.substring(colon + 1).substringBefore('#')
             if (!rest.startsWith("//")) return null
             val afterSlashes = rest.substring(2)
@@ -199,7 +200,7 @@ sealed interface PlayTarget {
     fun params(): List<Pair<String, String>>
 
     /**
-     * Fork: a title in words ("the office", a voice request's), `plezy://play?query=<words>`: the best match across the
+     * Fork: a title in words ("the office", a voice request's), `goblin://play?query=<words>`: the best match across the
      * profile's online servers, movies and shows before episodes.
      */
     data class Query(val text: String) : PlayTarget {
@@ -235,7 +236,7 @@ sealed interface PlayTarget {
 
 /**
  * The id a launcher shelf row carries for an item (Android TV's Watch Next, the Apple TV's Top Shelf):
- * `plezy_<serverId>_<itemId>`, opened as `plezy://play?content_id=<id>`.
+ * `plezy_<serverId>_<itemId>`, opened as `goblin://play?content_id=<id>`.
  */
 object ShelfContentId {
     private const val PREFIX = "plezy_"

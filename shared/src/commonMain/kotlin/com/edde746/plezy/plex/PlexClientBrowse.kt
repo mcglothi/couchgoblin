@@ -242,9 +242,9 @@ internal suspend fun PlexClient.fetchLibrariesImpl(): List<MediaLibrary> {
     return container?.get("Directory").objectList().map { PlexMappers.mediaLibrary(it, serverId, serverName) }
 }
 
-/** One page of a section (`shared`: the individually shared items), collections included. */
+/** One page of a section (`shared`: the individually shared items), respecting the collection placement policy. */
 internal suspend fun PlexClient.fetchLibraryPagedContentImpl(libraryId: String, query: LibraryQuery, libraryKind: MediaKind?): LibraryPage<MediaItem> {
-    val filters = plexLibraryQueryParameters(query).toMap() + ("includeCollections" to "1")
+    val filters = mapOf("includeCollections" to "1") + plexLibraryQueryParameters(query).toMap()
     val path = if (libraryId == "shared") "/library/shared/all" else "/library/sections/$libraryId/all"
     return fetchPlexPage(path, query.offset, query.limit, plexLibrarySectionIdFromString(libraryId), query = filters)
 }

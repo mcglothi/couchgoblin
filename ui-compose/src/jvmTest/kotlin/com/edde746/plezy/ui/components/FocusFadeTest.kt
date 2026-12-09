@@ -20,16 +20,14 @@ import com.edde746.plezy.ui.focus.LocalFocusVisibility
 import com.edde746.plezy.ui.theme.PlezyTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
 
 /**
- * A control's content changes colour on the same curve as its fill: halfway through a focus change it is between its
- * resting and focused colours, never already at its new one over the old fill (a white icon on a still-white disc).
+ * Fork: TV content retains the theme text colour while focus raises the fill and adds its accent ring.
  */
 @OptIn(ExperimentalTestApi::class)
 class FocusFadeTest {
     @Test
-    fun theContentFadesWithTheFillWhenFocusArrives() = runComposeUiTest {
+    fun tvContentStaysLegibleWhileTheRaisedFillAnimates() = runComposeUiTest {
         var content = Color.Unspecified
         lateinit var requester: FocusRequester
         setContent {
@@ -55,9 +53,8 @@ class FocusFadeTest {
         mainClock.autoAdvance = true
         waitForIdle()
         val focused = content
-        assertNotEquals(rest, focused, "focus changes the content colour")
-        assertNotEquals(focused, midway, "midway the content is not yet at its focused colour")
-        assertNotEquals(rest, midway, "midway the content has left its resting colour")
+        assertEquals(rest, midway, "TV content retains its text colour during focus")
+        assertEquals(rest, focused, "TV focus uses a raised fill and accent ring")
         assertEquals(focused, content)
     }
 }

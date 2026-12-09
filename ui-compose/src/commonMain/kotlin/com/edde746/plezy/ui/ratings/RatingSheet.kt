@@ -334,7 +334,7 @@ private fun FavoriteControl(favorite: Boolean, enabled: Boolean, onToggle: () ->
                 contentDescription = null,
                 Modifier.size(24.dp),
                 tint = when {
-                    favorite -> FavoriteRed
+                    favorite -> PlezyColors.Primary
                     enabled -> PlezyColors.MutedContent
                     else -> PlezyColors.TextFaint
                 },
@@ -351,6 +351,3 @@ internal fun starValueAt(x: Float, width: Float): Int {
 
 /** Below this window width the rows' controls narrow, leaving their names room on a small phone. */
 private val NarrowWindow = 390.dp
-
-/** The heart of a favourite. */
-internal val FavoriteRed = Color(0xFFFF5252)

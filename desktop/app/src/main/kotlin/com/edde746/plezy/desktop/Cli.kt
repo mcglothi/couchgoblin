@@ -3,7 +3,7 @@ package com.edde746.plezy.desktop
 import java.nio.file.Path
 
 /**
- * The desktop app's command line: the product (the device's database) with mpv's diagnostics and a `plezy://` link as
+ * The desktop app's command line: the product (the device's database) with mpv's diagnostics and a `goblin://` link as
  * its last argument. The OS starts the app that way for a link the user opens (Windows' MSIX
  * protocol passes it alone as `"%1"`, the Linux .desktop file's `%u`), and the app follows it. Nothing may follow the
  * link, so a link with a `"` in it, which Windows would split into more arguments, can't add an option (`--mpv-opt`).
@@ -14,15 +14,15 @@ internal data class Cli(
     val mpvLog: Path? = null,
     /** Extra mpv options, by name. */
     val mpvOptions: Map<String, String> = emptyMap(),
-    /** A `plezy://` link to hand to the app once it runs. */
+    /** A `goblin://` link to hand to the app once it runs. */
     val link: String? = null,
 ) {
     class Error(message: String) : Exception(message)
 
     companion object {
         val USAGE = """
-            usage: plezy [--mpv-log <file>] [--mpv-opt <name>=<value>]... [<plezy:// link>]
-              <plezy:// link>
+            usage: plezy [--mpv-log <file>] [--mpv-opt <name>=<value>]... [<goblin:// link>]
+              <goblin:// link>
                             hand this link to the app once it runs (the OS passes the links it opens this way); the
                             last argument
               --mpv-log     write mpv's debug log, links redacted, to this file
@@ -41,7 +41,7 @@ internal data class Cli(
             var i = 0
             fun value(name: String): String = args.getOrNull(++i) ?: throw Error("$name needs a value")
             while (i < args.size) {
-                if (link != null) throw Error("nothing may follow the plezy:// link, got '${args[i]}'")
+                if (link != null) throw Error("nothing may follow the goblin:// link, got '${args[i]}'")
                 when (val a = args[i]) {
                     "--mpv-log" -> mpvLog = Path.of(value(a))
                     "--mpv-opt" -> {
@@ -52,7 +52,7 @@ internal data class Cli(
                     }
                     else -> when {
                         testOption(a) { value(a) } -> Unit
-                        a.startsWith("plezy:", ignoreCase = true) -> link = a
+                        (a.startsWith("goblin:", ignoreCase = true) || a.startsWith("plezy:", ignoreCase = true)) -> link = a
                         else -> throw Error("unknown argument '$a'")
                     }
                 }

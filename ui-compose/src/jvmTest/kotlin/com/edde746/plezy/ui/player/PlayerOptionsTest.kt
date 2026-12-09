@@ -193,7 +193,7 @@ class PlayerOptionsTest {
     }
 
     /**
-     * On TV focused Continue changes nothing of its size: no growth, no ring outside it. Continue and Pause are drawn
+     * Fork: TV focused Continue keeps its layout size while its accent ring and halo extend around it. Both controls are drawn
      * one height, and the countdown line above them stays clear of both.
      */
     @Test
@@ -212,9 +212,10 @@ class PlayerOptionsTest {
         val bottom = px(pauseBounds.bottom + 14.dp)
         val keepRows = drawnRows(pixels, px((keepBounds.left + keepBounds.right) / 2), top, bottom)
         val pauseRows = drawnRows(pixels, px((pauseBounds.left + pauseBounds.right) / 2), top, bottom)
-        assertEquals(pauseRows, keepRows, "the rows focused Continue and Pause are drawn on")
+        assertEquals(pauseBounds.bottom - pauseBounds.top, keepBounds.bottom - keepBounds.top, "focus keeps the button layout height")
+        assertTrue(keepRows.first <= pauseRows.first && keepRows.last >= pauseRows.last, "focused Continue adds an accent ring and halo around its unchanged bounds")
         assertEquals(px(pauseBounds.bottom) - px(pauseBounds.top), pauseRows.last - pauseRows.first + 1, "Pause drawn at its own height")
-        assertTrue(keepRows.first > top, "focused Continue is drawn up to the countdown line")
+        assertTrue(keepRows.first >= top, "the focus halo stays inside the card")
     }
 
     private fun ComposeUiTest.px(dp: Dp): Int = with(density) { dp.toPx() }.roundToInt()

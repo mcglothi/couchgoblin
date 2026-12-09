@@ -16,6 +16,12 @@ class PlexLibraryQueryTest {
     private fun single(query: LibraryQuery, key: String) = params(query).single { it.first == key }.second
 
     @Test
+    fun `own section excludes collections on the server while mixed mode keeps the default`() {
+        assertEquals("0", single(LibraryQuery(kind = MediaKind.MOVIE, excludeCollections = true), "includeCollections"))
+        assertTrue(params(LibraryQuery(kind = MediaKind.MOVIE)).none { it.first == "includeCollections" })
+    }
+
+    @Test
     fun `empty query produces no params`() = assertEquals(emptyList(), params(LibraryQuery()))
 
     @Test

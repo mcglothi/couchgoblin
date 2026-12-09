@@ -127,19 +127,23 @@ internal fun LibrarySheets(sheet: LibrarySheet, store: LibrariesScreenStore, onD
 /**
  * The library chip, first in the filter row: the selected library's name with its kind's icon where [icon]. It opens the
  * visible libraries under their servers' headers as the setting says, the selected one checked, as a menu
- * ([SectionedItemMenu]). Harness names: the chip `libraries.picker`, its entries `libraries.pick.<title>`.
+ * ([SectionedItemMenu]). Fork: [hidden] leaves the heading while the sidebar replaces the chip.
+ * Harness names: the chip `libraries.picker`, its entries `libraries.pick.<title>`.
  */
 @Composable
 internal fun LibraryPicker(
     state: LibrariesUiState,
     onLibrary: (String) -> Unit,
     icon: Boolean = true,
+    hidden: Boolean = false,
 ) {
     val selected = state.selected
     if (state.entries.isEmpty()) return
     var open by remember { mutableStateOf(false) }
     Box {
-        PlezyChip(
+        // Fork: sidebar shortcuts replace the picker chip, while the library keeps its heading.
+        if (hidden) Text(selected?.title ?: T.libraries.title, style = MaterialTheme.typography.titleMedium)
+        if (!hidden) PlezyChip(
             selected?.title ?: T.libraries.title,
             selected = false,
             onClick = { open = true },
@@ -148,33 +152,41 @@ internal fun LibraryPicker(
             contentLabel = selected != null,
             modifier = Modifier.layoutProbe("libraries.picker"),
         )
-        val sections = buildList {
-            var title: String? = null
-            val rows = mutableListOf<ItemMenuEntry>()
-            fun flush() {
-                if (rows.isNotEmpty() || title != null) add(ItemMenuSection(title, rows.toList()))
-                rows.clear()
-            }
-            for (entry in state.entries) {
-                when (entry) {
-                    is LibraryListEntry.Header -> {
-                        flush()
-                        title = entry.serverName
-                    }
-                    is LibraryListEntry.Row -> rows += ItemMenuEntry(
-                        entry.library.title,
-                        probe = entry.library.title,
-                        selected = entry.library.globalKey == selected?.globalKey,
-                        icon = libraryIcon(entry.library.kind),
-                        contentLabel = true,
-                        detail = entry.library.serverName.takeIf { entry.showServerName },
-                    ) { onLibrary(entry.library.globalKey) }
-                }
-            }
-            flush()
-        }
-        SectionedItemMenu(open, onDismiss = { open = false }, sections = sections, probe = "libraries.pick", title = T.libraries.selectLibrary)
+        LibrarySelectionMenu(state, onLibrary, open) { open = false }
     }
+}
+
+/** Fork: the complete library list, also opened by All Libraries in the TV sidebar. */
+@Composable
+internal fun LibrarySelectionMenu(state: LibrariesUiState, onLibrary: (String) -> Unit, open: Boolean, onDismiss: () -> Unit) {
+    if (!open) return
+    val selected = state.selected
+    val sections = buildList {
+        var title: String? = null
+        val rows = mutableListOf<ItemMenuEntry>()
+        fun flush() {
+            if (rows.isNotEmpty() || title != null) add(ItemMenuSection(title, rows.toList()))
+            rows.clear()
+        }
+        for (entry in state.entries) {
+            when (entry) {
+                is LibraryListEntry.Header -> {
+                    flush()
+                    title = entry.serverName
+                }
+                is LibraryListEntry.Row -> rows += ItemMenuEntry(
+                    entry.library.title,
+                    probe = entry.library.title,
+                    selected = entry.library.globalKey == selected?.globalKey,
+                    icon = libraryIcon(entry.library.kind),
+                    contentLabel = true,
+                    detail = entry.library.serverName.takeIf { entry.showServerName },
+                ) { onLibrary(entry.library.globalKey) }
+            }
+        }
+        flush()
+    }
+    SectionedItemMenu(open, onDismiss = onDismiss, sections = sections, probe = "libraries.pick", title = T.libraries.selectLibrary)
 }
 
 /**

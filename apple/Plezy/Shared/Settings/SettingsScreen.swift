@@ -372,7 +372,7 @@ private struct AboutHeader: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            Text(verbatim: "Plezy")
+            Text(verbatim: "CouchGoblin")
                 .font(.largeTitle.bold())
             ForEach(Array(header.split(separator: "\n").enumerated()), id: \.offset) { _, line in
                 Text(line)

@@ -1,0 +1,140 @@
+package com.edde746.plezy.ui.settings
+
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.*
+import com.edde746.plezy.ui.probe.layoutProbe
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.edde746.plezy.app.AppSession
+import com.edde746.plezy.presentation.theme.base16.*
+import com.edde746.plezy.settings.AppSettings
+import com.edde746.plezy.settings.ThemeMode
+import com.edde746.plezy.strings.T
+import com.edde746.plezy.ui.app.LocalThemePreview
+import com.edde746.plezy.ui.components.*
+import com.edde746.plezy.ui.theme.PlezyColors
+import com.edde746.plezy.ui.theme.LocalPlezyDimens
+import com.edde746.plezy.ui.focus.*
+import kotlinx.coroutines.launch
+import kotlin.time.Instant
+
+/** Fork: Remote-first offline gallery; focus previews at the root, Use persists, Back discards. */
+@Composable
+internal fun Base16GalleryScreen(app: AppSession, onBuiltIn: () -> Unit) {
+    val settings = app.graph.data.deviceSettings
+    val gallery = app.graph.base16Gallery
+    val schemes by gallery.catalog.collectAsState()
+    val refreshed by gallery.lastRefreshed.collectAsState()
+    val installed by remember(settings) { settings.observe(AppSettings.base16Installed) }.collectAsState(emptyList())
+    val selected by remember(settings) { settings.observe(AppSettings.base16Scheme) }.collectAsState("plezy-amber")
+    val mode by remember(settings) { settings.observe(AppSettings.themeMode) }.collectAsState(null)
+    val texture by remember(settings) { settings.observe(AppSettings.backgroundTexture) }.collectAsState(null)
+    val glow by remember(settings) { settings.observe(AppSettings.cornerGlow) }.collectAsState(true)
+    val preview = LocalThemePreview.current
+    val scope = rememberCoroutineScope()
+    val queryField = remember { TextFieldState() }
+    val query = queryField.text.toString()
+    val keyboard = rememberKeyboardOnSelect()
+    val memory = rememberFocusMemory()
+    val dimens = LocalPlezyDimens.current
+    val savedAccent by remember(settings) { settings.observe(AppSettings.base16Accent) }.collectAsState(null)
+    DisposableEffect(preview) { onDispose { preview.clear() } }
+    var variant by remember { mutableStateOf("all") }
+    var refreshing by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val draft = preview.scheme ?: schemes.find { it.id == selected } ?: Base16Defaults.PLEZY_AMBER
+    val leave: () -> Unit = { preview.clear(); app.navigator.back() }
+    SystemBackHandler { leave() }
+    val shown = remember(schemes, query, variant) {
+        val words = query.lowercase().split(' ').filter { it.isNotBlank() }
+        schemes.filter { s -> (variant == "all" || s.variant == variant) && words.all { it in "${s.name} ${s.author} ${s.id}".lowercase() } }
+    }
+    val grid = rememberLazyGridState(initialFirstVisibleItemIndex = shown.indexOfFirst { it.id == selected }.coerceAtLeast(0))
+    SettingsPageFrame(T.themeGallery.title, app, hub = false, toasts = remember { SettingsToasts() }, onBack = leave) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = dimens.screenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(state = queryField, readOnly = keyboard.readOnly, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(T.themeGallery.search) }, modifier = Modifier.fillMaxWidth().then(keyboard.modifier).remoteLeavesField(queryField))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("all" to T.themeGallery.all, "dark" to T.themeGallery.dark, "light" to T.themeGallery.light).forEach { (id, label) ->
+                    PlezyChip(label, selected = variant == id, onClick = { variant = id })
+                }
+                PlezyButton(T.themeEditor.builtIn, { preview.clear(); onBuiltIn() }, style = ButtonStyle.TEXT)
+                PlezyButton(T.themeGallery.refresh, {
+                    scope.launch {
+                        refreshing = true
+                        try { failed = !gallery.refresh(force = true) } finally { refreshing = false }
+                    }
+                }, enabled = !refreshing, style = ButtonStyle.TEXT)
+            }
+            Text(refreshed?.let { T.themeGallery.refreshed(com.edde746.plezy.format.formatDate(Instant.fromEpochMilliseconds(it).toString())) } ?: T.themeGallery.never, color = PlezyColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+            if (failed) Text(T.themeGallery.refreshFailed, color = PlezyColors.Warning)
+        }
+        LazyVerticalGrid(state = grid, columns = GridCells.Adaptive(220.dp), modifier = Modifier.weight(1f).padding(horizontal = dimens.screenPadding), contentPadding = PaddingValues(dimens.focusReach + 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(shown, key = { it.id }) { scheme ->
+                val tokens = remember(scheme) { Base16Tokens.of(scheme) }
+                    PlezySurface(onClick = { preview.scheme = scheme; preview.accent = null }, color = Color(scheme.palette[0]), contentColor = Color(tokens.text), modifier = Modifier.fillMaxWidth().rememberFocus(memory, scheme.id).layoutProbe("settings.base16.${scheme.id}").onFocusChanged {
+                        if (it.isFocused && preview.scheme?.id != scheme.id) { preview.scheme = scheme; preview.accent = null }
+                    }, shape = MaterialTheme.shapes.large) {
+                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(Modifier.background(Color(scheme.palette[0]), MaterialTheme.shapes.small).padding(6.dp)) { Text("Aa", style = MaterialTheme.typography.displaySmall, color = Color(tokens.accent)) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                scheme.palette.subList(8, 16).forEach { Box(Modifier.size(16.dp).background(Color(it), MaterialTheme.shapes.small)) }
+                            }
+                            Text(scheme.name, style = MaterialTheme.typography.titleMedium)
+                            Text(scheme.author, style = MaterialTheme.typography.bodySmall)
+                            Text(if (scheme.isLight) T.themeGallery.light else T.themeGallery.dark, style = MaterialTheme.typography.bodySmall)
+                            if (selected == scheme.id && (mode == null || mode == ThemeMode.BASE16)) Text(T.themeGallery.inUse, color = PlezyColors.Primary)
+                            else if (installed.any { it.id == scheme.id }) Text(T.themeGallery.added, color = PlezyColors.Primary)
+                        }
+                    }
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = dimens.screenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(draft.name, style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(T.themeGallery.accent)
+                for (slot in 8..15) {
+                    val key = "base0${slot.toString(16).uppercase()}"
+                    Box(Modifier.size(16.dp).background(Color(draft.palette[slot]), MaterialTheme.shapes.small))
+                    PlezyButton(key, { preview.scheme = draft; preview.accent = draft.palette[slot] },
+                        modifier = Modifier.layoutProbe("settings.base16.accent.$key"),
+                        style = if (preview.accent == draft.palette[slot]) ButtonStyle.PRIMARY else ButtonStyle.TEXT)
+                }
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("none" to T.themeGallery.none, "dots" to T.themeGallery.dots, "grid" to T.themeGallery.grid, "scanlines" to T.themeGallery.scanlines).forEach { (id, label) ->
+                    PlezyChip(label, selected = (preview.texture ?: texture ?: if (draft.id.startsWith("docket")) "dots" else "none") == id, onClick = { preview.texture = id })
+                }
+                PlezyChip(T.themeGallery.glow, selected = preview.glow ?: glow, onClick = { preview.glow = !(preview.glow ?: glow) })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PlezyButton(T.themeGallery.back, leave, style = ButtonStyle.TEXT)
+                Spacer(Modifier.weight(1f))
+                PlezyButton(T.themeGallery.add, { scope.launch { settings.update(AppSettings.base16Installed) { (it + draft).distinctBy { s -> s.id } } } }, style = ButtonStyle.TEXT)
+                PlezyButton(T.themeGallery.use, {
+                    val accent = preview.accent?.let { color -> (8..15).firstOrNull { draft.palette[it] == color }?.let { "base0${it.toString(16).uppercase()}" } } ?: savedAccent.takeIf { selected == draft.id }
+                    scope.launch {
+                        if (Base16Bundled.schemes.none { it.id == draft.id }) settings.update(AppSettings.base16Installed) { (it + draft).distinctBy { s -> s.id } }
+                        preview.texture?.let { settings.set(AppSettings.backgroundTexture, it) }
+                        preview.glow?.let { settings.set(AppSettings.cornerGlow, it) }
+                        settings.set(AppSettings.base16Accent, accent)
+                        settings.set(AppSettings.base16Scheme, draft.id)
+                        settings.set(AppSettings.themeMode, ThemeMode.BASE16)
+                        // Keep the root preview until its observed settings have caught up.
+                        app.navigator.back()
+                    }
+                }, style = ButtonStyle.PRIMARY)
+            }
+        }
+    }
+    RestoreFocus(memory, ready = shown.isNotEmpty(), fallback = selected.takeIf { id -> shown.any { it.id == id } } ?: shown.firstOrNull()?.id)
+    LaunchedEffect(selected, mode) { if (selected == preview.scheme?.id && mode == ThemeMode.BASE16) preview.clear() }
+}

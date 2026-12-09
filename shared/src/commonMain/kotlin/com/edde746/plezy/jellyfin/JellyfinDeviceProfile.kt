@@ -29,7 +29,7 @@ object JellyfinDeviceProfile {
         isLiveTv: Boolean,
         audioProfile: Boolean,
     ): JsonObject = buildJsonObject {
-        put("Name", "Plezy")
+        put("Name", "CouchGoblin")
         maxStreamingBitrate?.let { put("MaxStreamingBitrate", it) }
         put("CodecProfiles", JsonArray(emptyList()))
         put("TranscodingProfiles", buildJsonArray {
@@ -69,7 +69,7 @@ object JellyfinDeviceProfile {
      * subtitles are delivered as files; image ones have no profile.
      */
     fun download(maxStreamingBitrate: Long, maxWidth: Int, maxHeight: Int): JsonObject = buildJsonObject {
-        put("Name", "Plezy download")
+        put("Name", "CouchGoblin download")
         put("MaxStreamingBitrate", maxStreamingBitrate)
         put("DirectPlayProfiles", JsonArray(emptyList()))
         put("TranscodingProfiles", buildJsonArray {

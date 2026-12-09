@@ -4,6 +4,7 @@ import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
+import plezy.buildlogic.GenerateBase16Bundled
 import plezy.buildlogic.GenerateChapterMarkerModel
 import plezy.buildlogic.GenerateRegistrations
 
@@ -480,3 +481,10 @@ if (System.getProperty("os.name").startsWith("Mac")) {
         filter.excludeTestsMatching("com.edde746.plezy.secrets.KeychainSecretStoreTest")
     }
 }
+
+// Fork: The offline Base16 catalog is code on every KMP target.
+val generateBase16Bundled = tasks.register<GenerateBase16Bundled>("generateBase16Bundled") {
+    index.set(layout.projectDirectory.file("src/commonMain/models/base16-index.json"))
+    output.set(layout.buildDirectory.dir("generated/plezy/base16/commonMain/kotlin"))
+}
+kotlin.sourceSets.commonMain { kotlin.srcDir(generateBase16Bundled) }

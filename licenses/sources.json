@@ -749,5 +749,14 @@
       "OFL.txt": "https://raw.githubusercontent.com/notofonts/latin-greek-cyrillic/NotoSans-v2.012/OFL.txt",
       "Sans/LICENSE": "https://raw.githubusercontent.com/googlefonts/noto-cjk/1c7ca85cb5195a3332e18c2b5cfe196ffb084e72/Sans/LICENSE"
     }
+  },
+  "common/tinted-theming-schemes": {
+    "notices": [
+      "Tinted Theming Schemes"
+    ],
+    "version": "6f92e2d42f1ecff784a7a7b2e1dc9da00a97b8b6",
+    "files": {
+      "LICENSE": "https://raw.githubusercontent.com/tinted-theming/schemes/6f92e2d42f1ecff784a7a7b2e1dc9da00a97b8b6/LICENSE"
+    }
   }
 }

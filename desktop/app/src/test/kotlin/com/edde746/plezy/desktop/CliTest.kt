@@ -27,8 +27,9 @@ class CliTest {
 
     @Test
     fun theLinkTheOsPassesIsFollowed() {
-        val link = "plezy://open?server=4242"
+        val link = "goblin://open?server=4242"
         assertEquals(Cli(link = link), parse(link))
+        assertEquals(Cli(link = "plezy://open"), parse("plezy://open"))
         assertEquals(Cli(link = "PLEZY://item/4242"), parse("PLEZY://item/4242"))
         assertEquals(link, parse("--mpv-opt", "mute=yes", link).link)
         assertFailsWith<Cli.Error> { parse(link, "plezy://home") }

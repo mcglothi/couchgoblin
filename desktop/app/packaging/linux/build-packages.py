@@ -146,7 +146,7 @@ def root_owned(member: tarfile.TarInfo) -> tarfile.TarInfo:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--app", required=True, type=Path, help="the app image (createReleaseDistributable's Plezy/)")
+    parser.add_argument("--app", required=True, type=Path, help="the app image (createReleaseDistributable's CouchGoblin/)")
     parser.add_argument("--arch", required=True, choices=ARCHITECTURES)
     parser.add_argument("--version", required=True, help="the app's semantic version: X.Y.Z, 3.0.0-beta.3 for a beta")
     parser.add_argument("--output", required=True, type=Path)

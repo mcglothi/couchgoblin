@@ -72,7 +72,7 @@ final class MusicGaplessProof {
     }
 
     private nonisolated static func prove(_ player: any AudioPlayer, first: String, second: String) async -> String {
-        let headers = ["X-Plex-Product": "Plezy"]
+        let headers = ["X-Plex-Product": "CouchGoblin"]
         let lead = 3.0
         let clock = ContinuousClock()
         var duration = 0.0

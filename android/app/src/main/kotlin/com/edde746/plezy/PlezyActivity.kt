@@ -61,7 +61,7 @@ import kotlinx.coroutines.launch
  *
  * A playing video goes to picture-in-picture on Home ([PictureInPicture]); the activity stays started there, so the
  * surfaces and the playback carry on. The player's window follows its rotation lock and hides the system bars ([PlayerOrientation]). A
- * `plezy://` link opens the app (or comes to the running one) and goes to the product's root ([openLink]). An external
+ * `goblin://` link opens the app (or comes to the running one) and goes to the product's root ([openLink]). An external
  * player a play hands off to reports back as an activity result ([com.edde746.plezy.players.AndroidPlayerApps]). The
  * network and the system's settings reach the shared cores from
  * the process ([ProcessNetwork], [PlezyApplication]), not from here.
@@ -208,7 +208,7 @@ class PlezyActivity : ComponentActivity() {
     }
 
     /**
-     * A `plezy://` link [intent] views (the manifest's intent filter), handed over unchanged to the product's root
+     * A `goblin://` link [intent] views (the manifest's intent filter), handed over unchanged to the product's root
      * ([com.edde746.plezy.app.RootSession.openUrl]), or to a dev session's app ([com.edde746.plezy.app.AppSession.links]).
      */
     private fun openLink(intent: Intent?) {
@@ -222,7 +222,7 @@ class PlezyActivity : ComponentActivity() {
         }
         if (intent?.action != Intent.ACTION_VIEW) return
         val url = intent.dataString ?: return
-        if (!url.startsWith("plezy:", ignoreCase = true)) return
+        if (!url.startsWith("goblin:", ignoreCase = true) && !url.startsWith("plezy:", ignoreCase = true)) return
         val product = product
         if (product != null) product.root.openUrl(url) else launch?.devApp?.links?.open(url)
     }

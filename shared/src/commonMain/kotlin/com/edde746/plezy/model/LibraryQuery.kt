@@ -77,6 +77,8 @@ data class LibraryQuery(
     val search: String? = null,
     /** The first-character jump bar's prefix. */
     val nameStartsWith: String? = null,
+    /** Fork: omit collection cards from a library listing while keeping their members. */
+    val excludeCollections: Boolean = false,
 )
 
 data class LibraryPage<T>(val items: List<T>, val totalCount: Int, val offset: Int = 0)

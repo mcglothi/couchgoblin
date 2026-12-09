@@ -56,7 +56,7 @@ function New-AppxManifest {
     # DirectComposition need nothing from AppContainer. privateNetworkClientServer declares the local network: a
     # media server at home.
     #
-    # The plezy protocol opens plezy:// links in Plezy: Windows starts Plezy.exe with the link as its one argument
+    # The plezy protocol opens plezy:// links in Plezy: Windows starts CouchGoblin.exe with the link as its one argument
     # (uap3's Parameters, "%1"), and a start while Plezy runs hands it over and exits. The app takes nothing after a
     # link, so a link holding a quote, which splits there into more arguments, can't add options.
     return @"
@@ -73,7 +73,7 @@ function New-AppxManifest {
             ProcessorArchitecture="$Architecture" />
 
   <Properties>
-    <DisplayName>Plezy</DisplayName>
+    <DisplayName>CouchGoblin</DisplayName>
     <PublisherDisplayName>$PublisherDisplayName</PublisherDisplayName>
     <Logo>assets\StoreLogo.png</Logo>
   </Properties>
@@ -95,8 +95,8 @@ function New-AppxManifest {
   </Capabilities>
 
   <Applications>
-    <Application Id="Plezy" Executable="Plezy.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Plezy"
+    <Application Id="Plezy" Executable="CouchGoblin.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="CouchGoblin"
                           Description="A modern client for Plex and Jellyfin"
                           BackgroundColor="transparent"
                           Square150x150Logo="assets\Square150x150Logo.png"
@@ -106,6 +106,9 @@ function New-AppxManifest {
         <uap:SplashScreen Image="assets\SplashScreen.png" />
       </uap:VisualElements>
       <Extensions>
+        <uap3:Extension Category="windows.protocol">
+          <uap3:Protocol Name="goblin" Parameters="&quot;%1&quot;" />
+        </uap3:Extension>
         <uap3:Extension Category="windows.protocol">
           <uap3:Protocol Name="plezy" Parameters="&quot;%1&quot;" />
         </uap3:Extension>

@@ -59,6 +59,9 @@ data class PlezyDimens(
     val gridRoundsUp: Boolean = false,
     val device: PlezyDimens? = null,
 ) {
+    /** Fork: Room for artwork growth and its halo before the title starts. */
+    val cardLabelGap: Dp get() = if (focusGrows) 20.dp else 6.dp
+
     /** Whether focused elements grow (TV). */
     val focusGrows: Boolean get() = controlFocusScale > 1f
 

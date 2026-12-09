@@ -258,12 +258,12 @@ compose.desktop.application {
     javaHome = runtimeJdkHome.absolutePath
     jvmArgs += appJvmFlags
     nativeDistributions {
-        packageName = "Plezy"
+        packageName = "CouchGoblin"
         packageVersion = appVersion
         // Plezy.exe's version resource (CompanyName, FileDescription, LegalCopyright): Task Manager and the file's
         // properties show them.
         vendor = "com.edde746"
-        description = "Plezy"
+        description = "CouchGoblin"
         copyright = "Copyright (C) 2025 edde746. All rights reserved."
         // Beyond Compose's defaults: what `./gradlew :app-desktop:suggestRuntimeModules` lists (java.sql for the
         // SQLite driver, jdk.unsupported, java.management, java.instrument; on Linux also jdk.security.auth, whose

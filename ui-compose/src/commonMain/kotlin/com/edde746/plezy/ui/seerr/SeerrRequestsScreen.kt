@@ -162,7 +162,7 @@ private fun RequestEntryRow(row: SeerrRequestRowUi, modifier: Modifier, onClick:
 /** The status line's colour: green once watchable, red when it won't come, the accent while it moves, muted waiting. */
 @Composable
 private fun stageColor(stage: SeerrRequestStage): Color = when (stage) {
-    SeerrRequestStage.AVAILABLE, SeerrRequestStage.PARTLY_AVAILABLE -> Color(0xFF4CAF50)
+    SeerrRequestStage.AVAILABLE, SeerrRequestStage.PARTLY_AVAILABLE -> PlezyColors.Success
     SeerrRequestStage.DECLINED, SeerrRequestStage.FAILED -> MaterialTheme.colorScheme.error
     SeerrRequestStage.DOWNLOADING, SeerrRequestStage.SEARCHING -> MaterialTheme.colorScheme.primary
     SeerrRequestStage.WAITING -> PlezyColors.MutedContent

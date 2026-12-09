@@ -33,7 +33,7 @@ private val isWindows = System.getProperty("os.name").startsWith("Windows")
  * One app per data directory. The first start on a
  * directory locks `instance.lock` there and listens on a loopback port it writes to `instance.port`, with a random
  * token and its process id (a file only its user can read). A later
- * start, such as the one the OS makes for a `plezy://` link while Plezy runs, sends that app the token and its link
+ * start, such as the one the OS makes for a `goblin://` link while Plezy runs, sends that app the token and its link
  * (the token alone for a plain start, which brings the window forward) and exits once the app answers `ok`, saying on
  * standard error which process took it (an app whose window can't be seen would otherwise look like a start that did
  * nothing); on Windows
@@ -114,7 +114,7 @@ internal class SingleInstance private constructor(
     private fun linkIn(line: String): String? {
         if (!MessageDigest.isEqual(line.substringBefore(' ').toByteArray(), token.toByteArray())) throw IOException("it sent no token or a wrong one")
         val link = line.substringAfter(' ', missingDelimiterValue = "").ifEmpty { return null }
-        if (!link.startsWith(LINK_SCHEME, ignoreCase = true)) throw IOException("its link isn't a $LINK_SCHEME link")
+        if (!listOf("goblin:", LINK_SCHEME).any { link.startsWith(it, ignoreCase = true) }) throw IOException("its link isn't a $LINK_SCHEME link")
         return link
     }
 
@@ -162,13 +162,13 @@ internal class SingleInstance private constructor(
                 try {
                     val running = running(directory.resolve(PORT_FILE))
                     if (send(running, link, deadline)) {
-                        System.err.println("plezy: Plezy is already running (process ${running.pid}, data in $directory): this start went to it")
+                        System.err.println("plezy: CouchGoblin is already running (process ${running.pid}, data in $directory): this start went to it")
                         return null
                     }
                 } catch (e: IOException) {
                     failure = e
                 }
-                if (failure is Unanswered || deadline.hasPassedNow()) throw IOException("Plezy is running on $directory but didn't answer within $patience", failure)
+                if (failure is Unanswered || deadline.hasPassedNow()) throw IOException("CouchGoblin is running on $directory but didn't answer within $patience", failure)
                 Thread.sleep(100)
             }
         }

@@ -87,6 +87,11 @@ import com.edde746.plezy.ui.theme.PlezyTheme
  */
 @Composable
 internal fun ThemePickerScreen(app: AppSession, route: Route) {
+    var gallery by remember { mutableStateOf(true) }
+    if (gallery) {
+        Base16GalleryScreen(app, onBuiltIn = { gallery = false })
+        return
+    }
     val store = retainedStore(app, route, "settings.theme", { app.settings.themePicker() }, ThemePickerPage::release) ?: return
     val state by store.state.collectAsState()
     val memory = rememberFocusMemory()
@@ -103,7 +108,7 @@ internal fun ThemePickerScreen(app: AppSession, route: Route) {
         SettingsList(state = list) {
             for (group in state.groups) {
                 val rows = group.rows.map { row ->
-                    SettingsItem("theme.${row.mode.name}") { shape -> ThemeRow(row, shape, memory) { store.choose(row.mode) } }
+                    SettingsItem("theme.${row.mode.name}") { shape -> ThemeRow(row, shape, memory) { if (row.mode == ThemeMode.BASE16) gallery = true else { store.choose(row.mode) } } }
                 }
                 settingsGroup(group.id, group.header, rows)
             }

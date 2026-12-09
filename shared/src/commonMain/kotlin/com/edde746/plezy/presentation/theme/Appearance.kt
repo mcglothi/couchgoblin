@@ -8,6 +8,7 @@ import com.edde746.plezy.settings.CustomThemePalette
 import com.edde746.plezy.settings.GridSpacing
 import com.edde746.plezy.settings.SidebarPosition
 import com.edde746.plezy.settings.StartupSection
+import com.edde746.plezy.presentation.theme.base16.*
 import com.edde746.plezy.settings.ThemeMode
 import com.edde746.plezy.settings.ViewMode
 import com.edde746.plezy.settings.VisualEffects
@@ -53,6 +54,12 @@ data class AppearanceSettings(
     val fullScreenDescriptions: Boolean = false,
     val homeFocusInfoTitleSize: Int = 100,
     val homeCardSize: Int = 0,
+    /** Fork: Stored Base16 selection and app frame decorations. */
+    val base16Scheme: String = "plezy-amber",
+    val base16Accent: String? = null,
+    val base16Installed: List<Base16Scheme> = emptyList(),
+    val backgroundTexture: String? = null,
+    val cornerGlow: Boolean = true,
 ) {
     companion object {
         private val SETTINGS = listOf(
@@ -64,7 +71,8 @@ data class AppearanceSettings(
             AppSettings.sidebarPosition, AppSettings.textScaleSidebar, AppSettings.textScaleDescriptions, AppSettings.textScaleCards,
             AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts,
             AppSettings.fullScreenDescriptions, AppSettings.homeFocusInfoTitleSize,
-            AppSettings.homeCardSize,
+            AppSettings.homeCardSize, AppSettings.base16Scheme, AppSettings.base16Accent, AppSettings.base16Installed,
+            AppSettings.backgroundTexture, AppSettings.cornerGlow,
         )
 
         /** The stored settings now and after every change. */
@@ -104,6 +112,11 @@ data class AppearanceSettings(
             fullScreenDescriptions = values[26] as Boolean,
             homeFocusInfoTitleSize = values[27] as Int,
             homeCardSize = values[28] as Int,
+            base16Scheme = values[29] as String,
+            base16Accent = values[30] as String?,
+            base16Installed = values[31] as List<Base16Scheme>,
+            backgroundTexture = values[32] as String?,
+            cornerGlow = values[33] as Boolean,
         )
     }
 }
@@ -153,6 +166,11 @@ data class Appearance(
     val homeFocusInfoTitleSize: Float = 1f,
     /** Fork: the library density Home's rows size their cards by; null: [libraryDensity] (upstream). */
     val homeCardDensity: Int? = null,
+    /** Fork: Decorations drawn once in the app frame. */
+    val backgroundTexture: String = "none",
+    val cornerGlow: Boolean = true,
+    /** Fork: Null lets transient scheme previews choose their own default texture. */
+    val backgroundTextureOverride: String? = null,
 ) {
     val tv: Boolean get() = formFactor == FormFactor.TV
 
@@ -165,7 +183,16 @@ data class Appearance(
             val formFactor = if (settings.forceTvMode) FormFactor.TV else detected
             val tv = formFactor == FormFactor.TV
             return Appearance(
-                theme = AppTheme.resolve(settings.themeMode, settings.customThemePalette?.let(Palette::of), supporterUnlocked, tv),
+                theme = AppTheme.resolve(settings.themeMode, settings.customThemePalette?.let(Palette::of), supporterUnlocked, tv,
+                    (Base16Bundled.schemes + settings.base16Installed).find { it.id == settings.base16Scheme } ?: Base16Defaults.PLEZY_AMBER,
+                    settings.base16Accent?.let { slot ->
+                        val scheme = (Base16Bundled.schemes + settings.base16Installed).find { it.id == settings.base16Scheme } ?: Base16Defaults.PLEZY_AMBER
+                        if (slot.startsWith("base")) slot.removePrefix("base").toIntOrNull(16)?.takeIf { it in 8..15 }?.let { scheme.palette[it] }
+                        else Palette.parseHex(slot)
+                    }),
+                backgroundTexture = settings.backgroundTexture ?: if (settings.base16Scheme.startsWith("docket")) "dots" else "none",
+                cornerGlow = settings.cornerGlow,
+                backgroundTextureOverride = settings.backgroundTexture,
                 formFactor = formFactor,
                 gridSpacing = settings.gridSpacing ?: AppSettings.defaultGridSpacing(tv),
                 libraryDensity = settings.libraryDensity.coerceIn(1, 5),

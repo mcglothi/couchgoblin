@@ -8,4 +8,4 @@ set -euo pipefail
 dir="$(dirname "$(readlink -f "$0")")"
 [[ $dir != /usr/bin ]] || dir=/opt/plezy
 export LD_LIBRARY_PATH="$dir/lib/mpv-deps${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-exec "$dir/bin/Plezy" "$@"
+exec "$dir/bin/CouchGoblin" "$@"

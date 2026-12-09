@@ -69,6 +69,8 @@ class LibraryTabContext(
     val timeSource: TimeSource = TimeSource.Monotonic,
     /** Shows an error snackbar (a folder that failed to expand). */
     val notifyError: (String) -> Unit = {},
+    /** Fork: the device collection placement, shared with browse and its alphabet counts. */
+    val collectionsOwnSection: () -> Boolean = { true },
 )
 
 /** The live push refresh's windows: a burst is merged over [debounce], passes are [cooldown] apart, a blocked one retries. */

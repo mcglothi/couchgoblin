@@ -1,5 +1,6 @@
 package com.edde746.plezy.presentation.theme
 
+import com.edde746.plezy.presentation.theme.base16.*
 import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.settings.ThemeMode
 
@@ -8,7 +9,7 @@ import com.edde746.plezy.settings.ThemeMode
  * platform between [Palette.LIGHT] and [Palette.DARK] ([paletteFor]). [lockedStored] is the stored choice while only a
  * missing Supporter entitlement keeps it off screen, so a theme picker can mark it as still saved.
  */
-data class AppTheme(val mode: ThemeMode, val palette: Palette?, val lockedStored: ThemeMode?) {
+data class AppTheme(val mode: ThemeMode, val palette: Palette?, val lockedStored: ThemeMode?, val tokens: Base16Tokens? = null) {
     /** The palette on screen, System resolved against the platform's [systemDark]. */
     fun paletteFor(systemDark: Boolean): Palette = palette ?: if (systemDark) Palette.DARK else Palette.LIGHT
 
@@ -27,17 +28,19 @@ data class AppTheme(val mode: ThemeMode, val palette: Palette?, val lockedStored
          * ([AppSettings.defaultThemeMode]) paints, and the stored choice is never rewritten, so regaining the
          * entitlement brings it back.
          */
-        fun resolve(stored: ThemeMode?, custom: Palette?, unlocked: Boolean, tv: Boolean): AppTheme {
+        fun resolve(stored: ThemeMode?, custom: Palette?, unlocked: Boolean, tv: Boolean, scheme: Base16Scheme = Base16Defaults.PLEZY_AMBER, accent: Long? = null): AppTheme {
             val fallback = AppSettings.defaultThemeMode(tv)
             val chosen = stored ?: fallback
             val missingCustom = chosen == ThemeMode.CUSTOM && custom == null
             val locked = chosen.isSupporterPerk && !unlocked
             val mode = if (locked || missingCustom) fallback else chosen
             val lockedStored = chosen.takeIf { locked && !missingCustom && it != mode }
-            return AppTheme(mode, paletteOf(mode, custom), lockedStored)
+            val tokens = if (mode == ThemeMode.BASE16) Base16Tokens.of(scheme, accent) else null
+            return AppTheme(mode, tokens?.toPalette() ?: paletteOf(mode, custom), lockedStored, tokens)
         }
 
         private fun paletteOf(mode: ThemeMode, custom: Palette?): Palette? = when (mode) {
+            ThemeMode.BASE16 -> Base16Tokens.of(Base16Defaults.PLEZY_AMBER).toPalette()
             ThemeMode.SYSTEM -> null
             ThemeMode.LIGHT -> Palette.LIGHT
             ThemeMode.DARK -> Palette.DARK

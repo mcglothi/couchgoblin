@@ -4,15 +4,15 @@
 Run through tools/brand/generate.sh, which checks the toolchain first.
 
 Sources:
-  plezy.svg                      the mark, its viewBox cropped to it;
-  plezy-adaptive-foreground.svg  the mark placed on the Android adaptive icon's 108 dp canvas.
+  couchgoblin.svg                 the mark, its viewBox cropped to it;
+  couchgoblin-adaptive-foreground.svg  the mark placed on the Android adaptive icon's 108 dp canvas.
 Compositions are built as SVG and rendered once per pixel size with rsvg-convert, so no output is resampled from
 another bitmap.
 
 Not generated, committed as is (Plezy's artwork, edited in its own tools):
   apple/AppIcon.icon                             the Icon Composer document (its Assets/plezy-cropped.svg is plezy.svg);
   apple/Brand.xcassets                           the tvOS layered icon and the Top Shelf images;
-  android/app/src/main/res/drawable-*/banner.png the Android TV banner.
+The Android TV banner densities are also generated from tv-banner.svg.
 """
 from __future__ import annotations
 
@@ -256,12 +256,16 @@ def write_ico(path: Path, entries: list[tuple[int, bytes]]) -> None:
 
 
 def main() -> int:
-    mark = Source("plezy")
-    adaptive = Source("plezy-adaptive-foreground")
+    mark = Source("couchgoblin")
+    adaptive = Source("couchgoblin-adaptive-foreground")
     with tempfile.TemporaryDirectory(prefix="plezy-brand-") as tmp:
         r = Renderer(Path(tmp))
         android(r, mark, adaptive)
         desktop(r, mark)
+        # Fork: Android TV banners are 320 by 180 dp at each resource density.
+        banner = Source("tv-banner")
+        for qualifier, density in DENSITIES.items():
+            r.render(banner.root, ANDROID_RES / f"drawable-{qualifier}" / "banner.png", round(320 * density), round(180 * density))
     return 0
 
 

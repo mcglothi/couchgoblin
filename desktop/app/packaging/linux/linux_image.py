@@ -1,7 +1,7 @@
 """What the Linux packaging scripts know about the desktop app image (`:app-desktop:createReleaseDistributable`'s
 Plezy/).
 
-The image is self-contained but for libraries of the host: its launcher bin/Plezy, the app's jars and resources in
+The image is self-contained but for libraries of the host: its launcher bin/CouchGoblin, the app's jars and resources in
 lib/app (libmpv.so.2 in lib/app/resources/mpv) and JetBrains Runtime in lib/runtime. mpv-build's libmpv is built on
 Ubuntu 24.04 and links four libraries under Ubuntu's sonames, which other distributions ship under other ones or not
 at all (UBUNTU_LIBS): every package carries those, with their Ubuntu packages' copyright files, which the image
@@ -57,7 +57,7 @@ def check_image(app: Path, arch: str) -> list[str]:
     """What is wrong with `app` as the app image for `arch`: nothing when the list is empty."""
     architecture, machine = ARCHITECTURES[arch]
     problems = []
-    launcher = app / "bin" / "Plezy"
+    launcher = app / "bin" / "CouchGoblin"
     if not launcher.is_file() or elf_machine(launcher) != machine:
         problems.append(f"{launcher} is not a 64-bit {architecture} executable")
     # The app needs JetBrains Runtime on Linux: its Wayland toolkit, and on another runtime AWT misses resizes by the

@@ -36,8 +36,8 @@ def tree_files(arch: str) -> list[str]:
     """What the staged tree holds that every install needs, relative to its root."""
     return [
         "plezy.sh",
-        "bin/Plezy",
-        "lib/app/Plezy.cfg",
+        "bin/CouchGoblin",
+        "lib/app/CouchGoblin.cfg",
         "lib/runtime/lib/server/libjvm.so",
         f"lib/app/resources/mpv/lib/{ARCH_TRIPLES[arch]}/libmpv.so.2",
         *(f"{MPV_DEPS}/{soname}" for soname in UBUNTU_LIBS),

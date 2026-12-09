@@ -646,7 +646,7 @@ private fun AboutHeader(header: String) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(PlezyLogo, contentDescription = null, Modifier.size(72.dp, 80.dp), tint = Color.Unspecified)
-        Text("Plezy", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+        Text(T.app.name, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
         for (line in header.lines()) {
             Text(line, style = MaterialTheme.typography.bodyMedium, color = PlezyColors.TextMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
@@ -754,7 +754,7 @@ private fun LinkItem(row: SettingLinkRow, onActivate: () -> Unit, shape: Shape, 
         enabled = row.enabled,
         selected = selected,
         destructive = row.destructive,
-        iconTint = if (row.accent) Warning else null,
+        iconTint = if (row.accent) PlezyColors.Warning else null,
         subtitleLines = if (beside) maxOf(row.subtitleLines, 2) else row.subtitleLines,
         trailing = trailing,
     )
@@ -787,7 +787,7 @@ private fun OptionItem(row: SettingOptionRow, onPick: () -> Unit, onRemove: () -
 }
 
 /** The warning colour: an update waiting. */
-private val Warning = Color(0xFFFFB300)
+
 
 /**
  * A continuous setting: the row's title and value over a slider (the D-pad's left and right move it), its end labels

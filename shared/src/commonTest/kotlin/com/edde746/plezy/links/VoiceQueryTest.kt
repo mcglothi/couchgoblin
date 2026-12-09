@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Fork: `plezy://play?query=` and how a voice request picks its title. */
+/** Fork: `goblin://play?query=` and how a voice request picks its title. */
 class VoiceQueryTest {
     private fun item(id: String, kind: MediaKind, title: String) = MediaItem(id = id, backend = BackendKind.PLEX, kind = kind, title = title)
 
@@ -15,7 +15,7 @@ class VoiceQueryTest {
     fun aQueryLinkRoundTrips() {
         val link = DeepLink.Play(PlayTarget.Query("The Office"))
         assertEquals(link, DeepLink.parse(link.toUrl()))
-        assertEquals(link, DeepLink.parse("plezy://play?query=The%20Office"))
+        assertEquals(link, DeepLink.parse("goblin://play?query=The%20Office"))
     }
 
     @Test

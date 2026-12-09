@@ -109,7 +109,7 @@ sealed interface ExternalLaunchOutcome {
  * platform's [launcher], and reports where each launch's player stopped on [ended]. One per running app.
  *
  * Off Android, players launched through x-callback-url ([KnownPlayers.launchesWithCallback]) get return links
- * `plezy://external-player/{success|cancel|error}/<session>`; the app hands every link it is opened with to
+ * `goblin://external-player/{success|cancel|error}/<session>`; the app hands every link it is opened with to
  * [handleCallbackUrl]. Only the latest launch can call back: a new launch replaces it, and each link is used once.
  */
 class ExternalPlayerService(
@@ -239,14 +239,14 @@ class ExternalPlayerService(
     }
 
     /**
-     * Handles `plezy://external-player/<result>/<session>?position=&duration=`, the return link an x-callback-url player
-     * opens when playback ends, and reports what it says on [ended]. Returns whether the link belonged to the pending
+     * Fork: Handles canonical and legacy callbacks (`goblin://external-player/<result>/<session>?position=&duration=`).
+     * An x-callback-url player opens the return link when playback ends, and reports what it says on [ended]. Returns whether the link belonged to the pending
      * launch; anything else is ignored.
      */
     fun handleCallbackUrl(url: String): Boolean {
         callbackLog { "received: ${redactTokens(url)}" }
         val link = AppLink.parse(url)
-        if (link == null || link.scheme != SCHEME || link.host != RETURN_HOST || link.segments.size < 2) {
+        if (link == null || link.scheme !in setOf(SCHEME, "plezy") || link.host != RETURN_HOST || link.segments.size < 2) {
             callbackLog { "not an external-player return link; ignoring" }
             return false
         }
@@ -292,10 +292,10 @@ class ExternalPlayerService(
     )
 
     companion object {
-        /** The app's link scheme. */
-        const val SCHEME: String = "plezy"
+        /** Fork: Newly generated callbacks use goblin; pending legacy callbacks remain accepted. */
+        const val SCHEME: String = "goblin"
 
-        /** The host of the return links: `plezy://external-player/…`. */
+        /** The host of the return links: `goblin://external-player/…`. */
         const val RETURN_HOST: String = "external-player"
 
         private const val SUCCESS = "success"
@@ -310,7 +310,7 @@ class ExternalPlayerService(
         }
 
         /** [url] is an external player's return link, for the app's link handling to route. */
-        fun isReturnLink(url: String): Boolean = AppLink.parse(url)?.let { it.scheme == SCHEME && it.host == RETURN_HOST } == true
+        fun isReturnLink(url: String): Boolean = AppLink.parse(url)?.let { it.scheme in setOf(SCHEME, "plezy") && it.host == RETURN_HOST } == true
 
         /**
          * Where the handed-over file starts: the resume point, or for an item stacked across files the resume point

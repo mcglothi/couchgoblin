@@ -20,11 +20,12 @@ import com.edde746.plezy.ui.probe.layoutProbe
  * its [SortMenu]: a dropdown chip naming the order shown after its direction's arrow (the sort icon while none is
  * shown), heard as the menu's spoken label ("Sort By: Title, Ascending"); where the row gives it no room for the name
  * ([label] false) a round chip of the arrow alone, its tooltip the spoken label. It opens the menu's rows as a
- * [ChoiceMenu] titled Sort (a dropdown at the chip, a sheet on TV), [onPick] taking a row's index. Harness names: the
- * chip [probe], each row `[rows].<name>` ([com.edde746.plezy.presentation.browse.SortRow.name]).
+ * [ChoiceMenu] titled Sort (a dropdown at the chip, a sheet on TV), [onPick] taking a row's index.
+ * Fork: [labelText] can name Sort explicitly beside the current field on TV.
+ * Harness names: the chip [probe], each row `[rows].<name>` ([com.edde746.plezy.presentation.browse.SortRow.name]).
  */
 @Composable
-fun SortChip(menu: SortMenu, onPick: (Int) -> Unit, probe: String, rows: String, modifier: Modifier = Modifier, label: Boolean = true) {
+fun SortChip(menu: SortMenu, onPick: (Int) -> Unit, probe: String, rows: String, modifier: Modifier = Modifier, label: Boolean = true, labelText: String? = null) {
     var open by remember { mutableStateOf(false) }
     val shown = menu.shown
     val icon = when {
@@ -37,7 +38,7 @@ fun SortChip(menu: SortMenu, onPick: (Int) -> Unit, probe: String, rows: String,
     }
     Box {
         PlezyChip(
-            if (label) menu.label else "",
+            if (label) labelText ?: menu.label else "",
             selected = false,
             onClick = { open = true },
             modifier = modifier.semantics { contentDescription = menu.spoken }.layoutProbe(probe),

@@ -30,7 +30,7 @@ Needs flatpak, and flatpak-builder (with unzip) or the org.flatpak.Builder flatp
 org.freedesktop.Sdk 26.08 for the target architecture installed for the user. Downloads only the Noto Sans release the
 manifest pins by sha256.
 
-  build-flatpak.py --app desktop/app/build/compose/binaries/main-release/app/Plezy --libs <dir> --arch x64 [--output <dir>]
+  build-flatpak.py --app desktop/app/build/compose/binaries/main-release/app/CouchGoblin --libs <dir> --arch x64 [--output <dir>]
 
 --libs is searched for those libraries by name and for their packages' copyright files (usr/share/doc/<package>/
 copyright; the release workflow passes the tree dpkg-deb unpacked the Ubuntu packages into). Writes
@@ -60,7 +60,7 @@ def builder() -> list[str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--app", required=True, type=Path, help="the app image (createReleaseDistributable's Plezy/)")
+    parser.add_argument("--app", required=True, type=Path, help="the app image (createReleaseDistributable's CouchGoblin/)")
     parser.add_argument("--libs", required=True, type=Path, help="a tree holding the Ubuntu libraries")
     parser.add_argument("--arch", required=True, choices=ARCHITECTURES)
     parser.add_argument("--output", type=Path, default=Path.cwd())

@@ -172,12 +172,12 @@ class InstallerTest(unittest.TestCase):
 
     def test_identity_and_install_location_are_the_earlier_releases(self) -> None:
         setup = self.iss.setup()
-        self.assertEqual(self.iss.expand(setup["AppName"]), "Plezy")
+        self.assertEqual(self.iss.expand(setup["AppName"]), "CouchGoblin")
         self.assertEqual(self.iss.expand(setup["AppPublisher"]), "edde746")
         self.assertEqual(self.iss.expand(setup["AppVersion"]), "2.26.0")
         self.assertEqual(self.iss.expand(setup["VersionInfoVersion"]), "2.26.0")
-        self.assertEqual(self.iss.expand(setup["DefaultDirName"]), r"{autopf}\Plezy")
-        self.assertEqual(self.iss.expand(setup["DefaultGroupName"]), "Plezy")
+        self.assertEqual(self.iss.expand(setup["DefaultDirName"]), r"{autopf}\CouchGoblin")
+        self.assertEqual(self.iss.expand(setup["DefaultGroupName"]), "CouchGoblin")
         # The release asset name the appcast, WinGet and the website use.
         self.assertEqual(setup["OutputBaseFilename"], "plezy-windows-installer")
         self.assertEqual(setup["Compression"], "lzma")
@@ -221,9 +221,8 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(
             self.iss.sections["CustomMessages"],
             [
-                "ElevationRequired=Plezy is installed in %1, which requires administrator privileges to update.%n%n"
-                'Re-run this installer using "Run as administrator", or download the latest installer from '
-                "https://github.com/edde746/plezy/releases/latest"
+                "ElevationRequired=CouchGoblin is installed in %1, which requires administrator privileges to update.%n%n"
+                'Re-run this installer using "Run as administrator". CouchGoblin builds are distributed by the fork maintainer.'
             ],
         )
 
@@ -245,7 +244,7 @@ class InstallerTest(unittest.TestCase):
 
     def test_launches_after_install_unless_norun(self) -> None:
         (run,) = self.iss.entries("Run")
-        self.assertEqual(self.iss.expand(run["Filename"]), r"{app}\Plezy.exe")
+        self.assertEqual(self.iss.expand(run["Filename"]), r"{app}\CouchGoblin.exe")
         self.assertEqual(run["Check"], "not IsNoRun")
         # No skipifsilent: the in-app updater's /SILENT /SP- install starts the app again.
         self.assertEqual(run["Flags"].split(), ["nowait", "postinstall"])
@@ -253,9 +252,9 @@ class InstallerTest(unittest.TestCase):
 
     def test_shortcuts(self) -> None:
         icons = [{k: self.iss.expand(v) for k, v in e.items()} for e in self.iss.entries("Icons")]
-        self.assertIn({"Name": r"{group}\Plezy", "Filename": r"{app}\Plezy.exe"}, icons)
-        self.assertIn({"Name": r"{group}\{cm:UninstallProgram,Plezy}", "Filename": "{uninstallexe}"}, icons)
-        self.assertIn({"Name": r"{autodesktop}\Plezy", "Filename": r"{app}\Plezy.exe", "Tasks": "desktopicon"}, icons)
+        self.assertIn({"Name": r"{group}\CouchGoblin", "Filename": r"{app}\CouchGoblin.exe"}, icons)
+        self.assertIn({"Name": r"{group}\{cm:UninstallProgram,CouchGoblin}", "Filename": "{uninstallexe}"}, icons)
+        self.assertIn({"Name": r"{autodesktop}\CouchGoblin", "Filename": r"{app}\CouchGoblin.exe", "Tasks": "desktopicon"}, icons)
         (task,) = self.iss.entries("Tasks")
         self.assertEqual((task["Name"], task["Flags"]), ("desktopicon", "unchecked"))
 
@@ -274,13 +273,15 @@ class InstallerTest(unittest.TestCase):
         for entry in registry.values():
             # HKA: the user's classes in a per-user install, the machine's in a machine-wide one.
             self.assertEqual(entry["Root"], "HKA")
-        self.assertEqual(registry[(r"Software\Classes\plezy", "")]["ValueData"], "URL:Plezy")
+        self.assertEqual(registry[(r"Software\Classes\plezy", "")]["ValueData"], "URL:CouchGoblin")
         self.assertEqual(registry[(r"Software\Classes\plezy", "")]["Flags"], "uninsdeletekey")
         self.assertEqual(registry[(r"Software\Classes\plezy", "URL Protocol")]["ValueData"], "")
-        # Inno's "" is one quote: "{app}\Plezy.exe" "%1", the link as the app's one (last) argument.
+        # Inno's "" is one quote: "{app}\CouchGoblin.exe" "%1", the link as the app's one (last) argument.
         command = registry[(r"Software\Classes\plezy\shell\open\command", "")]["ValueData"]
-        self.assertEqual(self.iss.expand(command), r'"{app}\Plezy.exe" "%1"')
+        self.assertEqual(self.iss.expand(command), r'"{app}\CouchGoblin.exe" "%1"')
         self.assertIn("ProtocolSubkey = 'Software\\Classes\\plezy';", self.code)
+        self.assertEqual(registry[(r"Software\Classes\goblin", "")]["ValueData"], "URL:CouchGoblin")
+        self.assertEqual(self.iss.expand(registry[(r"Software\Classes\goblin\shell\open\command", "")]["ValueData"]), r'"{app}\CouchGoblin.exe" "%1"')
 
     def test_packages_the_sideloaded_images(self) -> None:
         self.assertIn("-Flavor SIDELOADED", self.text)
@@ -322,7 +323,7 @@ class MsixTest(unittest.TestCase):
         self.assertEqual(identity.get("Publisher"), PUBLISHER)
         self.assertEqual(identity.get("Version"), "2.26.0.0")
         self.assertEqual(self.find("f:Properties/f:PublisherDisplayName").text, PUBLISHER_DISPLAY_NAME)
-        self.assertEqual(self.find("f:Properties/f:DisplayName").text, "Plezy")
+        self.assertEqual(self.find("f:Properties/f:DisplayName").text, "CouchGoblin")
         self.assertEqual([r.get("Language") for r in self.package.iterfind(f"{{{FOUNDATION}}}Resources/*")], ["en-us"])
         # The publisher hashes to the package family name Partner Center reports: SHA-256 of the UTF-16LE publisher,
         # first 8 bytes, as 13 characters of Windows' base32 alphabet.
@@ -346,11 +347,13 @@ class MsixTest(unittest.TestCase):
         self.assertEqual(application.get("Executable"), exe_name())
         self.assertEqual(application.get("EntryPoint"), "Windows.FullTrustApplication")
         visual = self.find("f:Applications/f:Application/uap:VisualElements")
-        self.assertEqual(visual.get("DisplayName"), "Plezy")
+        self.assertEqual(visual.get("DisplayName"), "CouchGoblin")
         self.assertEqual(visual.get("Description"), "A modern client for Plex and Jellyfin")
         self.assertEqual(visual.get("BackgroundColor"), "transparent")
         protocol = self.find("f:Applications/f:Application/f:Extensions/uap3:Extension/uap3:Protocol")
-        self.assertEqual((protocol.get("Name"), protocol.get("Parameters")), ("plezy", '"%1"'))
+        self.assertEqual((protocol.get("Name"), protocol.get("Parameters")), ("goblin", '"%1"'))
+        protocols = self.package.findall("f:Applications/f:Application/f:Extensions/uap3:Extension/uap3:Protocol", {"f": FOUNDATION, "uap": UAP, "uap3": UAP3})
+        self.assertEqual({p.get("Name") for p in protocols}, {"goblin", "plezy"})
 
     def test_assets_exist_and_resolve(self) -> None:
         referenced = {

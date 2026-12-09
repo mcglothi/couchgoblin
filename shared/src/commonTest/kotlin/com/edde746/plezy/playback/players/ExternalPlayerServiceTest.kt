@@ -80,7 +80,7 @@ class ExternalPlayerServiceTest {
     private val stacked = listOf(MediaPart(id = "11", durationMs = 3_000_000), MediaPart(id = "12", durationMs = 2_400_000))
 
     private fun link(result: String, session: String, query: String = "") =
-        "plezy://external-player/$result/$session" + if (query.isEmpty()) "" else "?$query"
+        "goblin://external-player/$result/$session" + if (query.isEmpty()) "" else "?$query"
 
     /** Every result [service] reports from now on, as it reports it. */
     private fun TestScope.ended(service: ExternalPlayerService): MutableList<ExternalPlaybackEnded> {
@@ -333,7 +333,7 @@ class ExternalPlayerServiceTest {
         val url = ExternalPlayerService.returnLinks(session).cancel +
             "?url=https://srv.plex.direct:32400/library/parts/1/2/file.mkv?X-Plex-Token=t&position=283.283&duration=1420.016"
         assertTrue(ExternalPlayerService.isReturnLink(url))
-        assertTrue(service.handleCallbackUrl(url))
+        assertTrue(service.handleCallbackUrl(url.replace("goblin:", "plezy:")))
         assertEquals(ExternalPlaybackResult(283_283, 1_420_016), seen.single().result)
     }
 
@@ -341,17 +341,20 @@ class ExternalPlayerServiceTest {
     fun otherLinksAndLinksWithoutASessionAreNotCallbacks() = runTest {
         val service = service(FakeLauncher(ExternalPlayerPlatform.IOS))
         service.beginCallbackSession("outplayer", movie(), null)
-        assertFalse(ExternalPlayerService.isReturnLink("plezy://live?channel=4.1"))
-        assertFalse(service.handleCallbackUrl("plezy://live?channel=4.1"))
-        assertFalse(service.handleCallbackUrl("plezy://external-player/cancel"))
+        assertFalse(ExternalPlayerService.isReturnLink("goblin://live?channel=4.1"))
+        assertFalse(service.handleCallbackUrl("goblin://live?channel=4.1"))
+        assertFalse(service.handleCallbackUrl("goblin://external-player/cancel"))
         assertFalse(service.handleCallbackUrl("other://external-player/cancel/x"))
     }
 
     @Test
     fun returnLinksCarryTheResultAndTheSessionInThePath() {
         val links = ExternalPlayerService.returnLinks("s1")
-        assertEquals(ExternalPlayerReturnLinks("plezy://external-player/success/s1", "plezy://external-player/cancel/s1", "plezy://external-player/error/s1"), links)
-        for (link in listOf(links.success, links.cancel, links.error)) assertTrue(ExternalPlayerService.isReturnLink(link))
+        assertEquals(ExternalPlayerReturnLinks("goblin://external-player/success/s1", "goblin://external-player/cancel/s1", "goblin://external-player/error/s1"), links)
+        for (link in listOf(links.success, links.cancel, links.error)) {
+            assertTrue(ExternalPlayerService.isReturnLink(link))
+            assertTrue(ExternalPlayerService.isReturnLink(link.replace("goblin:", "plezy:")))
+        }
     }
 
     // ---- File name and logs ---------------------------------------------------------------------------------------

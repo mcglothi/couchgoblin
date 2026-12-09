@@ -308,9 +308,10 @@ class DesktopEntryTest(unittest.TestCase):
         entry.read(HERE / f"{APP_ID}.desktop")
         section = entry["Desktop Entry"]
         self.assertEqual(section["Exec"], "plezy %u")
+        self.assertIn("x-scheme-handler/goblin", section["MimeType"].split(";"))
         self.assertIn("x-scheme-handler/plezy", section["MimeType"].split(";"))
         self.assertEqual(section["Icon"], "plezy")
-        self.assertEqual(section["Name"], "Plezy")
+        self.assertEqual(section["Name"], "CouchGoblin")
         # The windows' class and Wayland app id (awt.app.id), so the desktop shows them as this entry's app.
         self.assertEqual(section["StartupWMClass"], APP_ID)
 
@@ -321,11 +322,7 @@ class DesktopEntryTest(unittest.TestCase):
         self.assertEqual(component.find("developer").get("id"), "com.edde746")
         self.assertEqual(component.findtext("metadata_license"), "CC0-1.0")
         self.assertEqual(component.findtext("project_license"), "GPL-3.0-only")
-        self.assertEqual({url.get("type"): url.text for url in component.iter("url")}, {
-            "homepage": "https://plezy.app",
-            "bugtracker": "https://github.com/edde746/plezy/issues",
-            "vcs-browser": "https://github.com/edde746/plezy",
-        })
+        self.assertEqual({url.get("type"): url.text for url in component.iter("url")}, {})
         self.assertEqual(component.find("content_rating").get("type"), "oars-1.1")
         self.assertIsNone(component.find("releases"))
         self.assertEqual(component.find("launchable").text, f"{APP_ID}.desktop")
@@ -349,7 +346,7 @@ class WrapperTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             tree = Path(temporary) / "plezy"
             (tree / "bin").mkdir(parents=True)
-            launcher = tree / "bin" / "Plezy"
+            launcher = tree / "bin" / "CouchGoblin"
             launcher.write_text('#!/bin/sh\nprintf "%s\\n" "$LD_LIBRARY_PATH" "$@"\n')
             launcher.chmod(0o755)
             (tree / "plezy.sh").write_bytes((HERE / "plezy.sh").read_bytes())
@@ -363,7 +360,7 @@ class WrapperTest(unittest.TestCase):
     def test_from_usr_bin_it_starts_the_app_in_opt_plezy(self):
         text = (HERE / "plezy.sh").read_text()
         self.assertIn('[[ $dir != /usr/bin ]] || dir=/opt/plezy', text)
-        self.assertIn('exec "$dir/bin/Plezy" "$@"', text)
+        self.assertIn('exec "$dir/bin/CouchGoblin" "$@"', text)
 
 
 def elf(path: Path):
@@ -403,7 +400,7 @@ class HostDepsGuardTest(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         base = Path(self.temporary.name)
         self.tree = base / "plezy"
-        elf(self.tree / "bin" / "Plezy")
+        elf(self.tree / "bin" / "CouchGoblin")
         for soname in UBUNTU_LIBS:
             elf(self.tree / MPV_DEPS / soname)
         self.tools = base / "tools"

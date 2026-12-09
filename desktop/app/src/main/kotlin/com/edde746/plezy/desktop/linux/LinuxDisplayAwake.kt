@@ -75,7 +75,7 @@ internal class LinuxDisplayAwake : DesktopDisplayAwake {
         const val TAG = "ScreenSaver"
         const val SERVICE = "org.freedesktop.ScreenSaver"
         const val OBJECT_PATH = "/org/freedesktop/ScreenSaver"
-        const val APPLICATION = "Plezy"
+        const val APPLICATION = "CouchGoblin"
         const val REASON = "Playing a video"
     }
 }

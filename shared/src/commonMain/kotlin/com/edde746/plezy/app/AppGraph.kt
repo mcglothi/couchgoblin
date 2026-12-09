@@ -29,6 +29,7 @@ import com.edde746.plezy.trackers.BuildTrackerConfig
 import com.edde746.plezy.trackers.TrackerHub
 import com.edde746.plezy.trackers.TrackerTokenStore
 import com.edde746.plezy.trackers.devTrackerRedirect
+import com.edde746.plezy.presentation.theme.base16.Base16Gallery
 import com.edde746.plezy.trackers.ids.AnimeMappings
 import com.edde746.plezy.trackers.ids.mediaTrackerIdResolvers
 import com.edde746.plezy.trackers.relay.OAuthRelayClient
@@ -122,6 +123,9 @@ class AppGraph internal constructor(
 
     /** The start's work after the app's first frame has run ([afterFirstFrame]): once per process. Main thread. */
     internal var firstFrameWorkDone = false
+
+    /** Fork: Offline Base16 catalog and conditional online extras. */
+    val base16Gallery: Base16Gallery by lazy { Base16Gallery(http, filesDirectory, data.deviceSettings, scope) }
 
     private var trackerHub: TrackerHub? = null
 

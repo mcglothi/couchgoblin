@@ -51,7 +51,7 @@ class ThemePickerPageTest {
         val groups = picker.store.state.value.groups
         assertEquals(listOf("built_in"), groups.map { it.id })
         assertNull(groups.single().header)
-        assertEquals(listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.OLED), picker.rows.map { it.mode })
+        assertEquals(listOf(ThemeMode.BASE16, ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.OLED), picker.rows.map { it.mode })
         assertTrue(picker.rows.none { it.locked })
     }
 
@@ -59,7 +59,7 @@ class ThemePickerPageTest {
     fun aLockedBuildLocksEveryPerkAndTheSheetDecides() = runTest {
         val picker = picker(unlocked = false)
         for (mode in perks) assertTrue(picker.row(mode).locked, mode.name)
-        for (mode in listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.OLED)) assertFalse(picker.row(mode).locked, mode.name)
+        for (mode in listOf(ThemeMode.BASE16, ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.OLED)) assertFalse(picker.row(mode).locked, mode.name)
         assertTrue(picker.row(ThemeMode.CUSTOM).locked)
 
         picker.store.choose(ThemeMode.EMBER)
@@ -111,13 +111,13 @@ class ThemePickerPageTest {
     }
 
     @Test
-    fun aStoredLockedPerkShowsSystemSelectedStaysStoredAndSaysSo() = runTest {
+    fun aStoredLockedPerkShowsAmberSelectedStaysStoredAndSaysSo() = runTest {
         val picker = picker(stored = ThemeMode.FOREST, unlocked = false)
-        assertEquals(listOf(ThemeMode.SYSTEM), picker.selected)
+        assertEquals(listOf(ThemeMode.BASE16), picker.selected)
         assertEquals(ThemeMode.FOREST, picker.stored())
         assertEquals(T.themeEditor.savedLocked, picker.row(ThemeMode.FOREST).note)
         assertEquals(1, picker.rows.count { it.note == T.themeEditor.savedLocked })
-        assertEquals(ThemeMode.SYSTEM, picker.focused)
+        assertEquals(ThemeMode.BASE16, picker.focused)
     }
 
     @Test
@@ -145,15 +145,15 @@ class ThemePickerPageTest {
     fun focusOpensOnTheThemeThatPaints() = runTest {
         assertEquals(ThemeMode.OLED, picker(stored = ThemeMode.OLED, unlocked = false).focused)
         assertEquals(ThemeMode.CUSTOM, picker(stored = ThemeMode.CUSTOM, custom = Palette.PLUM).focused)
-        assertEquals(ThemeMode.SYSTEM, picker(stored = ThemeMode.GLACIER, unlocked = false).focused)
+        assertEquals(ThemeMode.BASE16, picker(stored = ThemeMode.GLACIER, unlocked = false).focused)
     }
 
     @Test
-    fun onTvALockedSavedPerkShowsTheTvDefaultOled() = runTest {
+    fun onTvALockedSavedPerkShowsTheDefaultAmber() = runTest {
         val tv = SettingsPlatform(os = "tvOS", isTv = true, formFactor = FormFactor.TV, appleTv = true, hasFileDialogs = false)
         val picker = picker(stored = ThemeMode.GLACIER, unlocked = false, platform = tv)
-        assertEquals(listOf(ThemeMode.OLED), picker.selected)
-        assertEquals(ThemeMode.OLED, picker.focused)
+        assertEquals(listOf(ThemeMode.BASE16), picker.selected)
+        assertEquals(ThemeMode.BASE16, picker.focused)
         assertEquals(T.themeEditor.savedLocked, picker.row(ThemeMode.GLACIER).note)
         assertEquals(ThemeMode.GLACIER, picker.stored())
     }

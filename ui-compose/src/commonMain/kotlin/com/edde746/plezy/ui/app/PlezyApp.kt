@@ -171,15 +171,10 @@ internal fun playerShown(app: AppSession): Boolean = app.navigator.backStack.col
 
 /**
  * The palette a frame paints: [appearance]'s theme (System following [systemDark]); without one (before the stored
- * settings are read, or when they can't be) the device's default, OLED on a TV ([formFactor]), else the system's light
- * or dark.
+ * Fork: settings are read, or when they cannot be) Plezy Amber on every device.
  */
 fun framePalette(appearance: Appearance?, formFactor: FormFactor, systemDark: Boolean): Palette =
-    appearance?.theme?.paletteFor(systemDark) ?: when {
-        formFactor == FormFactor.TV -> Palette.OLED
-        systemDark -> Palette.DARK
-        else -> Palette.LIGHT
-    }
+    appearance?.theme?.paletteFor(systemDark) ?: com.edde746.plezy.presentation.theme.base16.Base16Tokens.of(com.edde746.plezy.presentation.theme.base16.Base16Defaults.PLEZY_AMBER).toPalette()
 
 /**
  * The theme, image loading and adaptive layout every screen of the app sits in, with [platform] provided to the
@@ -209,7 +204,13 @@ internal fun PlezyFrame(
     val focusVisibility = remember(formFactor) { FocusVisibility(initial = formFactor == FormFactor.TV) }
     // A game controller the platform reads itself shows focus as a key does.
     LaunchedEffect(platform, focusVisibility) { platform.nonPointerInput.collect { focusVisibility.reportNonPointerInput() } }
-    val palette = framePalette(appearance, formFactor, isSystemInDarkTheme())
+    val preview = remember(graph) { ThemePreviewState() }
+    val previewTokens = preview.scheme?.let { com.edde746.plezy.presentation.theme.base16.Base16Tokens.of(it, preview.accent) }
+    val tokens = previewTokens ?: appearance?.theme?.tokens
+    LaunchedEffect(previewTokens, appearance?.theme?.tokens) {
+        if (previewTokens != null && previewTokens == appearance?.theme?.tokens) preview.clear()
+    }
+    val palette = previewTokens?.toPalette() ?: framePalette(appearance, formFactor, isSystemInDarkTheme())
     // The video under the player is dark whatever the theme.
     val darkBars = palette.isDark || playerShown
     SideEffect { platform.tintSystemBars(darkBars) }
@@ -237,6 +238,7 @@ internal fun PlezyFrame(
         )
     }
     CompositionLocalProvider(
+        LocalThemePreview provides preview,
         LocalPlezyPlatform provides platform,
         LocalFocusVisibility provides focusVisibility,
         LocalLayoutDirection provides direction,
@@ -244,11 +246,18 @@ internal fun PlezyFrame(
         LocalDensity provides scaledDensity(LocalDensity.current, appearance?.uiScale ?: 1.0),
     ) {
         key(language) {
-            PlezyTheme(palette) {
+            PlezyTheme(palette, tokens) {
                 ProvideImageLoader(graph.http, reduced = artworkDisplay.reduced, memory = imageMemory, directory = platform.artworkCacheDirectory)
                 // The theme's background drawn before [modifier]'s insets: under the system bars too.
                 val background = if (transparent) Color.Transparent else MaterialTheme.colorScheme.background
-                val frame = Modifier.background(background).then(modifier)
+                val frame = Modifier.background(background).frameDecorations(
+                    !transparent && !artworkDisplay.reduced,
+                    preview.texture ?: appearance?.backgroundTextureOverride
+                        ?: preview.scheme?.let { if (it.id.startsWith("docket")) "dots" else "none" }
+                        ?: appearance?.backgroundTexture ?: "none",
+                    preview.glow ?: appearance?.cornerGlow ?: true,
+                    Color(palette.accent), Color(palette.text),
+                ).then(modifier)
                 AdaptiveLayout(formFactor, frame.trackFocusVisibility(focusVisibility, tv = formFactor == FormFactor.TV).arrowKeyFocus(), device = platform.formFactor) {
                     CompositionLocalProvider(LocalAppearance provides (appearance ?: LocalAppearance.current)) {
                         OverlayHostBox(Modifier.fillMaxSize().layoutProbe("app", reportsFocus = false)) { content() }
@@ -315,7 +324,7 @@ private fun AccountShell(app: AppSession) {
     val tv = LocalWindowLayout.current.formFactor == FormFactor.TV
     // As the app's: a desktop keyboard's Escape at the root only takes the window out of fullscreen.
     val backKeys = Modifier.backOnKeyUp(escapeIsBack = { tv || backStack.size > 1 }, onEscape = { platform.setFullscreen(false) })
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(backKeys)) {
+    Box(Modifier.fillMaxSize().then(backKeys)) {
         SystemBackHandler {
             if (backStack.size > 1) app.navigator.back() else if (app.shell.back() == ShellBack.EXIT) platform.exit()
         }
@@ -367,7 +376,10 @@ private fun ChromeContent(app: AppSession) {
     val libraryRows by app.sidebarLibraries.collectAsState()
     val sideLibraries = remember(libraryRows, appearance.sidebarLibraries, tv) {
         if (!tv || !appearance.sidebarLibraries) emptyList()
-        else libraryRows.map { SideLibrary(it.globalKey, it.title, it.serverName, libraryIcon(it.kind)) { app.pickLibrary(it.globalKey) } }
+        else listOf(SideLibrary("all", T.libraries.allLibraries, null, PlezyIcons.VideoLibrary) {
+            app.shell.openAtRoot(TopLevelDestination.LIBRARIES)
+            app.libraries()?.showLibraryPicker(true)
+        }) + libraryRows.map { SideLibrary(it.globalKey, it.title, it.serverName, libraryIcon(it.kind)) { app.pickLibrary(it.globalKey) } }
     }
     Box(Modifier.fillMaxSize().trackMenuAnchor(menuAnchor).then(backKeys).desktopShortcuts(app)) {
         // The navigation container hands Back on only at a stack's root.

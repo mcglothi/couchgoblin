@@ -6,7 +6,7 @@
 // release build (R8, the same rules) with src/debug's extras and manifest: what the harness runs on to check
 // minified code.
 //
-// The test builds (debug, harness) install as com.edde746.plezy.dev, "Plezy Dev" in the launcher, beside the
+// The test builds (debug, harness) install as com.edde746.plezy.dev, "CouchGoblin Dev" in the launcher, beside the
 // release build's com.edde746.plezy: a device keeps its owner's release app and its data through every harness run.
 // The device test harness installs, stops, clears and uninstalls only that package.
 //
@@ -72,7 +72,7 @@ android {
         // the default.
         buildConfigField("String", "BUILD_FLAVOR", "\"${project.extra["plezy.flavor"]}\"")
         // The launcher's label (the manifest's android:label); the test builds' own below.
-        manifestPlaceholders["appLabel"] = "Plezy"
+        manifestPlaceholders["appLabel"] = "CouchGoblin"
         if (amazon) ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
         // Device tests (src/androidTest).
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -105,7 +105,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".dev"
-            manifestPlaceholders["appLabel"] = "Plezy Dev"
+            manifestPlaceholders["appLabel"] = "CouchGoblin Dev"
         }
         release {
             // R8 with mpv-android's consumer rules (JNI names, the callbacks native code resolves by name).
@@ -123,7 +123,7 @@ android {
             // A test build: debug-signed even where the upload keystore is configured, with debug's package and label.
             signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".dev"
-            manifestPlaceholders["appLabel"] = "Plezy Dev"
+            manifestPlaceholders["appLabel"] = "CouchGoblin Dev"
             ndk { debugSymbolLevel = "NONE" }
             matchingFallbacks += "release"
             // The test APK that instruments it is neither shrunk nor renamed (it takes the app's R8 mapping).

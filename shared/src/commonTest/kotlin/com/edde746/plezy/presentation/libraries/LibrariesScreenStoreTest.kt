@@ -836,6 +836,50 @@ class LibraryTabStoreTest {
 }
 
 class LibraryBrowseStoreTest {
+    @Test
+    fun `collection placement reloads browse and persists on the device`() = runTest {
+        val h = Harness(this, listOf(movies)).start()
+        val screen = h.screen()
+        settle()
+        val browse = screen.browse()!!
+        settle()
+        assertTrue(browse.buildQuery(0, 50).excludeCollections)
+        assertTrue(LibraryTab.COLLECTIONS in screen.state.value.tabs)
+        screen.setCollectionsOwnSection(false)
+        settle()
+        assertFalse(browse.buildQuery(0, 50).excludeCollections)
+        assertFalse(h.backend.queries.last().excludeCollections)
+        assertFalse(h.data.deviceSettings.value(AppSettings.collectionsOwnSection))
+        screen.showLibraryPicker(true)
+        assertTrue(screen.state.value.libraryPickerOpen)
+        screen.showLibraryPicker(false)
+        assertFalse(screen.state.value.libraryPickerOpen)
+        screen.close()
+        val reopened = h.screen()
+        settle()
+        assertFalse(reopened.state.value.collectionsOwnSection)
+        assertFalse(reopened.browse()!!.buildQuery(0, 50).excludeCollections)
+        reopened.close()
+    }
+
+    @Test
+    fun `all server sorts stay selectable and random direction is remembered per library`() = runTest {
+        val h = Harness(this, listOf(movies, shows)).start()
+        h.backend.sorts = listOf(MediaSort("serverSpecific", "Server specific"), MediaSort("random", "Random", defaultDirection = "asc"))
+        val store = browse(h)
+        assertEquals(h.backend.sorts, store.state.value.sorts)
+        store.pick("random")
+        settle()
+        assertEquals("random", h.backend.queries.last().sort?.field)
+        assertEquals(LibrarySortDirection.ASCENDING, h.backend.queries.last().sort?.direction)
+        store.pick(SortMenu.DESCENDING)
+        settle()
+        val reopened = browse(h)
+        assertEquals("random", reopened.state.value.sortMenu.shown?.key)
+        assertTrue(reopened.state.value.sortMenu.shownDescending)
+        assertNull(h.prefs.sort(shows.globalKey))
+    }
+
     private suspend fun TestScope.browse(h: Harness, library: MediaLibrary = movies, client: MediaBackend = h.backend): LibraryBrowseStore =
         LibraryBrowseStore(h.context(library, client), backgroundScope, h.prefs, canGroupByFolders = true).also {
             it.reload()
@@ -880,12 +924,12 @@ class LibraryBrowseStoreTest {
         val store = browse(h, section, plex.client)
         assertEquals(6, store.state.value.alphaLetters.size)
         assertEquals("/library/sections/1/firstCharacter", plex.asked.single().url.encodedPath)
-        assertEquals("1", plex.asked.single().url.parameters["includeCollections"])
+        assertEquals("0", plex.asked.single().url.parameters["includeCollections"])
 
         store.applyFilters(listOf(LibraryFilter("genre", listOf("7"))))
         settle()
         assertEquals("7", plex.asked.last().url.parameters["genre"], "the alphabet follows the filters")
-        assertEquals("1", plex.asked.last().url.parameters["includeCollections"])
+        assertEquals("0", plex.asked.last().url.parameters["includeCollections"])
 
         plex.letters = 5
         store.reload()
@@ -1562,7 +1606,7 @@ class PlexAlphaBarTest {
         val request = server.letterRequests.single().url
         assertEquals("/library/sections/p/firstCharacter", request.encodedPath)
         assertEquals("7", request.parameters["genre"])
-        assertEquals("1", request.parameters["includeCollections"])
+        assertEquals("0", request.parameters["includeCollections"])
         assertEquals("1", request.parameters["type"])
         assertEquals(listOf("A", "B", "C", "D", "E", "F"), store.state.value.alphaLetters)
         server.client.close()

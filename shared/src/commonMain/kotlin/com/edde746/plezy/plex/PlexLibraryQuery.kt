@@ -42,7 +42,7 @@ object PlexMetadataType {
 /**
  * [query] as `/library/sections/{id}/all` parameters, in order, a key repeated where Plex should AND: `type` (the
  * include kinds' codes as CSV, else the kind's code), `sort=field:asc|desc`, `title` (search), `alphaPrefix`, then the
- * filter clauses ([plexFilterQueryParameters]). Paging is not included.
+ * filter clauses ([plexFilterQueryParameters]). Paging is not included. Fork: collection exclusion uses `includeCollections=0`.
  */
 fun plexLibraryQueryParameters(query: LibraryQuery): List<Pair<String, String>> = buildList {
     if (query.includeKinds.isNotEmpty()) {
@@ -51,6 +51,7 @@ fun plexLibraryQueryParameters(query: LibraryQuery): List<Pair<String, String>> 
     } else {
         PlexMetadataType.forKind(query.kind)?.let { add("type" to it.toString()) }
     }
+    if (query.excludeCollections) add("includeCollections" to "0")
     query.sort?.let {
         add("sort" to it.field + if (it.direction == LibrarySortDirection.DESCENDING) ":desc" else ":asc")
     }

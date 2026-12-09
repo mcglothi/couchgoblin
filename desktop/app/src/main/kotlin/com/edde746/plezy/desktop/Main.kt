@@ -159,7 +159,7 @@ fun main(args: Array<String>) {
  */
 internal fun runApp(cli: Cli, test: TestLaunch?) {
     val session = test?.session
-    // One app per data directory (SingleInstance): a later start, such as the one the OS makes for a plezy:// link
+    // One app per data directory (SingleInstance): a later start, such as the one the OS makes for a goblin:// link
     // while Plezy runs, hands its link to the running app and exits, before it touches the database or starts the test
     // launch. A test session without a data directory has a database of its own in memory: any number run side by side.
     val instance = (test?.dataDir?.toAbsolutePath() ?: DatabaseFactory.defaultDirectory().takeUnless { session != null })?.let { directory ->
@@ -191,10 +191,10 @@ internal fun runApp(cli: Cli, test: TestLaunch?) {
     // that address on the aborting thread, and HotSpot reports faults, never SIGABRT, so no handler code of ours runs
     // inside the abort.
     if (isWindows || isLinux) NativeAborts.install(windows = isWindows)
-    // The product's portable copy opens plezy:// links from now on (the packages register them themselves).
+    // The product's portable copy opens goblin:// links from now on (the packages register them themselves).
     if (session == null) Thread(LinkRegistration::register, "link-registration").apply { isDaemon = true }.start()
     if (isLinux && !System.getProperty("java.vm.vendor").orEmpty().contains("JetBrains")) {
-        System.err.println("plezy: warning: not running on JetBrains Runtime; without its Wayland toolkit there is no video, and window resizes by the window manager may be missed. Start Plezy with JetBrains Runtime 25, which the Flatpak bundles.")
+        System.err.println("plezy: warning: not running on JetBrains Runtime; without its Wayland toolkit there is no video, and window resizes by the window manager may be missed. Start CouchGoblin with JetBrains Runtime 25, which the Flatpak bundles.")
     }
     // The system's languages, region and caption settings, before the window's title or the core reads them.
     Bootstrap.reportSystemInputs()
@@ -439,7 +439,7 @@ private fun JFrame.paintTheme(palette: Palette) {
  * through MPRIS ([LinuxMediaControls]). On both the Passthrough setting reaches each playback's mpv
  * ([WindowsDisplayMatching], [LinuxPlaybackOutput]), and with the Discord setting on, the playbacks show on Discord
  * ([DesktopDiscordPresence]). A playing video keeps the display awake ([WindowsDisplayAwake], [LinuxDisplayAwake])
- * while the window isn't minimized. The app hands the `plezy://` link it started with and, on Windows, the ones later
+ * while the window isn't minimized. The app hands the `goblin://` link it started with and, on Windows, the ones later
  * starts hand it ([SingleInstance]) to the product's root, bringing its window forward. Closing hides the window, then
  * releases the playback (under Wayland before the window goes: the video's plane hangs on it) and puts the display
  * back, then exits ([close]).

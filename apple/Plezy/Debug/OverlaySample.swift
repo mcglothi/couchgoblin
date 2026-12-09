@@ -97,7 +97,7 @@ struct OverlaySample: ViewModifier {
             ItemMenuEntry(label: "Add to playlist", systemImage: "text.badge.plus", action: close),
             ItemMenuEntry(label: "Go to series", systemImage: "tv", action: close),
             ItemMenuEntry(label: "Play with…", systemImage: "play.rectangle.on.rectangle", submenu: [
-                ItemMenuEntry(label: "Plezy", action: close),
+                ItemMenuEntry(label: "CouchGoblin", action: close),
                 ItemMenuEntry(label: "VLC", action: close),
             ]) {},
             ItemMenuEntry(label: "Remove from Continue Watching", systemImage: "trash", destructive: true, action: close),

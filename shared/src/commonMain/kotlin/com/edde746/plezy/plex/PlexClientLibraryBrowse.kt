@@ -288,7 +288,7 @@ private fun fallbackSorts(libraryType: String?): List<MediaSort> {
 
 /**
  * Date added, plays and the user's rating sort correctly on video sections (`clip` home-video sections included)
- * but aren't advertised; appended unless already listed.
+ * but aren't advertised; appended unless already listed. Fork: Random is also available when unadvertised.
  */
 private fun withExtraSorts(base: List<MediaSort>, libraryType: String?): List<MediaSort> {
     if (libraryType !in setOf("movie", "show", "clip")) return base
@@ -296,6 +296,7 @@ private fun withExtraSorts(base: List<MediaSort>, libraryType: String?): List<Me
     val keys = base.mapTo(HashSet()) { it.key }
     val extras = listOf(
         dateAddedSort(),
+        MediaSort("random", labels.random, defaultDirection = "asc"),
         MediaSort("viewCount", labels.playCount, "viewCount:desc", "desc"),
         MediaSort("userRating", labels.userRating, "userRating:desc", "desc"),
     ).filter { it.key !in keys }

@@ -104,17 +104,18 @@
             android:supportsPictureInPicture="true"
             android:configChanges="orientation|keyboardHidden|keyboard|navigation|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:windowSoftInputMode="adjustResize">
-            <!-- Every plezy:// link, whatever its host (PlezyActivity hands it to the app). The test builds drop this
+            <!-- Every goblin:// link, whatever its host (PlezyActivity hands it to the app). The test builds drop this
                  filter (src/debug/AndroidManifest.xml). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="goblin" />
                 <data android:scheme="plezy" />
             </intent-filter>
         </activity>
         <!-- Fork: "play <title> on Plezy" from the Assistant and the remote's voice search, played as
-             plezy://play?query=<title>. Disabled until the Voice Requests setting enables it (PlezyActivity). -->
+             goblin://play?query=<title>. Disabled until the Voice Requests setting enables it (PlezyActivity). -->
         <activity-alias
             android:name=".VoicePlay"
             android:enabled="false"

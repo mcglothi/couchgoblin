@@ -8,7 +8,7 @@ import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 
 /**
- * Registers Plezy with the OS as the app that opens `plezy://` links, where no package did: the OS then starts the app
+ * Fork: Registers CouchGoblin with the OS as the app that opens `goblin://` links, where no package did: the OS then starts the app
  * with the link as its last argument ([Cli.link]), and a start while Plezy runs hands it to the running app
  * ([SingleInstance]).
  *
@@ -26,7 +26,8 @@ import kotlin.io.path.invariantSeparatorsPathString
  */
 internal object LinkRegistration {
     private const val TAG = "LinkRegistration"
-    private const val SCHEME = "plezy"
+    /** Fork: Register the canonical protocol and its legacy automation alias together. */
+    private val SCHEMES = listOf("goblin", "plezy")
 
     fun register() {
         val launcher = System.getProperty("jpackage.app-path")?.let(Path::of) ?: return
@@ -37,7 +38,7 @@ internal object LinkRegistration {
                 os.startsWith("Linux") -> if (isPortableLinuxCopy(launcher, System.getenv())) registerLinux(launcher)
             }
         } catch (e: Exception) {
-            Log.w(TAG, e) { "Registering the plezy:// links failed" }
+            Log.w(TAG, e) { "Registering the goblin:// links failed" }
         }
     }
 
@@ -64,25 +65,25 @@ internal object LinkRegistration {
         return """
             |[Desktop Entry]
             |Type=Application
-            |Name=Plezy
+            |Name=CouchGoblin
             |Exec=$exec
-            |MimeType=x-scheme-handler/$SCHEME;
+            |MimeType=${SCHEMES.joinToString("") { "x-scheme-handler/$it;" }}
             |NoDisplay=true
             |Terminal=false
             |
         """.trimMargin()
     }
 
-    private fun registerWindows(launcher: Path) {
+    private fun registerWindows(launcher: Path) = SCHEMES.forEach { scheme ->
         val root = WindowsRegistry.Root.CURRENT_USER
-        val key = "Software\\Classes\\$SCHEME"
-        if (WindowsRegistry.string(root, "$key\\shell\\open\\command", "") == windowsCommand(launcher)) return
+        val key = "Software\\Classes\\$scheme"
+        if (WindowsRegistry.string(root, "$key\\shell\\open\\command", "") == windowsCommand(launcher)) return@forEach
         fun write(path: String, value: String, data: String) = check(WindowsRegistry.setString(root, path, value, data)) { "Couldn't write $path" }
-        write(key, "", "URL:Plezy")
+        write(key, "", "URL:CouchGoblin")
         write(key, "URL Protocol", "")
         write("$key\\DefaultIcon", "", "\"$launcher\",0")
         write("$key\\shell\\open\\command", "", windowsCommand(launcher))
-        Log.i(TAG) { "Registered plezy:// links" }
+        Log.i(TAG) { "Registered goblin:// links" }
     }
 
     private fun registerLinux(launcher: Path) {
@@ -95,12 +96,14 @@ internal object LinkRegistration {
         Files.createDirectories(applications)
         Files.writeString(file, content)
         try {
-            val process = ProcessBuilder("xdg-mime", "default", file.fileName.toString(), "x-scheme-handler/$SCHEME")
-                .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
-            if (process.waitFor() != 0) Log.w(TAG) { "xdg-mime refused the plezy:// handler: ${process.exitValue()}" }
+            for (scheme in SCHEMES) {
+                val process = ProcessBuilder("xdg-mime", "default", file.fileName.toString(), "x-scheme-handler/$scheme")
+                    .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+                if (process.waitFor() != 0) Log.w(TAG) { "xdg-mime refused the goblin:// handler: ${process.exitValue()}" }
+            }
         } catch (e: IOException) {
-            Log.w(TAG) { "No xdg-mime to make Plezy open plezy:// links: ${e.message}" }
+            Log.w(TAG) { "No xdg-mime to make CouchGoblin open goblin:// links: ${e.message}" }
         }
-        Log.i(TAG) { "Registered plezy:// links" }
+        Log.i(TAG) { "Registered goblin:// links" }
     }
 }

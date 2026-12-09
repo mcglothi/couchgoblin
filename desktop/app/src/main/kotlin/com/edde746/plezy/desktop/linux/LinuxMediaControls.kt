@@ -271,7 +271,7 @@ internal class LinuxMediaControls(
 
         override fun Raise() = SwingUtilities.invokeLater(raise)
 
-        override fun Quit() = throw NotSupported("Plezy quits from its own window")
+        override fun Quit() = throw NotSupported("CouchGoblin quits from its own window")
 
         override fun Next() {
             if (shown?.nowPlaying?.canSkipNext == true) deliver(MediaCommand.Next)
@@ -301,7 +301,7 @@ internal class LinuxMediaControls(
             deliver(MediaCommand.SeekTo(position / 1e6))
         }
 
-        override fun OpenUri(uri: String) = throw NotSupported("Plezy opens no URIs from MPRIS")
+        override fun OpenUri(uri: String) = throw NotSupported("CouchGoblin opens no URIs from MPRIS")
 
         @Suppress("UNCHECKED_CAST")
         override fun <A : Any?> Get(_interfaceName: String, _propertyName: String): A =
@@ -332,7 +332,7 @@ internal class LinuxMediaControls(
         const val TRACK_PATH = "/com/edde746/plezy/track"
         const val ROOT = "org.mpris.MediaPlayer2"
         const val PLAYER = "org.mpris.MediaPlayer2.Player"
-        const val IDENTITY = "Plezy"
+        const val IDENTITY = "CouchGoblin"
 
         /** The desktop entry the Flatpak installs (com.edde746.plezy.desktop). */
         const val DESKTOP_ENTRY = "com.edde746.plezy"

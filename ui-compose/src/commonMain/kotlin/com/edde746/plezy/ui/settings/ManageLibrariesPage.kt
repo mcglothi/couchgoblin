@@ -23,6 +23,8 @@ import com.edde746.plezy.model.FormFactor
 import com.edde746.plezy.model.MediaLibrary
 import com.edde746.plezy.presentation.libraries.LibrariesUiState
 import com.edde746.plezy.presentation.libraries.LibraryAdminAction
+import com.edde746.plezy.presentation.settings.SettingChoiceOption
+import com.edde746.plezy.presentation.settings.SettingChoiceRow
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.strings.isolate
 import com.edde746.plezy.ui.adaptive.LocalWindowLayout
@@ -45,7 +47,7 @@ import com.edde746.plezy.ui.focus.rememberFocusMemory
 import com.edde746.plezy.ui.icons.PlezyIcons
 import com.edde746.plezy.ui.probe.layoutProbe
 
-/** Manage libraries ([com.edde746.plezy.presentation.settings.SettingsPageId.MANAGE_LIBRARIES]) over the Libraries destination's store. */
+/** Manage libraries over the Libraries destination's store. Fork: includes device collection placement. */
 @Composable
 internal fun ManageLibrariesPage(app: AppSession) {
     val store = remember { app.libraries() } ?: return
@@ -53,7 +55,7 @@ internal fun ManageLibrariesPage(app: AppSession) {
     val toasts = remember { SettingsToasts() }
     val list = rememberLazyListState()
     SettingsPageFrame(T.libraries.manageLibraries, app, hub = false, toasts, scrolled = { list.canScrollBackward }) {
-        ManageLibrariesPane(state, store::adminActions, store::runAdminAction, store::moveLibrary, store::setHidden, list)
+        ManageLibrariesPane(state, store::adminActions, store::runAdminAction, store::moveLibrary, store::setHidden, list, store::setCollectionsOwnSection)
     }
 }
 
@@ -76,6 +78,7 @@ internal fun ManageLibrariesPane(
     onMove: (globalKey: String, toIndex: Int) -> Unit,
     onHidden: (globalKey: String, hide: Boolean) -> Unit,
     list: LazyListState = rememberLazyListState(),
+    onCollectionsOwnSection: (Boolean) -> Unit = {},
 ) {
     val libraries = state.libraries
     if (libraries.isEmpty()) return EmptyState(T.libraries.noLibrariesFound, icon = PlezyIcons.VideoLibrary)
@@ -85,6 +88,18 @@ internal fun ManageLibrariesPane(
     val memory = rememberFocusMemory()
     var asking by remember { mutableStateOf<Pair<MediaLibrary, LibraryAdminAction>?>(null) }
     SettingsList(state = list) {
+        // Fork: use the existing settings choice row for device collection placement.
+        settingsGroup("collectionPlacement", null, listOf(SettingsItem("collections") { shape ->
+            SettingChoiceItem(
+                SettingChoiceRow(
+                    "collections", T.libraries.tabs.collections, null, listOf(
+                        SettingChoiceOption("mixed", T.libraries.collectionsMixedIn, !state.collectionsOwnSection),
+                        SettingChoiceOption("own", T.libraries.collectionsOwnSection, state.collectionsOwnSection),
+                    ),
+                ),
+                { onCollectionsOwnSection(it == "own") }, "settings.libraries.collections", shape,
+            )
+        }))
         // Keyed by library, so focus stays on a moved row and it can be moved again at once.
         settingsGroup(
             "libraries",

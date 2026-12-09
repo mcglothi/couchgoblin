@@ -11,6 +11,7 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 enum class ThemeMode {
+    @SerialName("base16") BASE16,
     @SerialName("system") SYSTEM,
     @SerialName("light") LIGHT,
     @SerialName("dark") DARK,
@@ -25,7 +26,7 @@ enum class ThemeMode {
 
     /** The presets and Custom are Supporter perks; the built-in four are free in every build. */
     val isSupporterPerk: Boolean get() = when (this) {
-        SYSTEM, LIGHT, DARK, OLED -> false
+        BASE16, SYSTEM, LIGHT, DARK, OLED -> false
         else -> true
     }
 }

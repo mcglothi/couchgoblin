@@ -1,5 +1,6 @@
 package com.edde746.plezy.presentation.theme
 
+import com.edde746.plezy.presentation.theme.base16.*
 import com.edde746.plezy.model.FormFactor
 import com.edde746.plezy.settings.CustomThemePalette
 import com.edde746.plezy.settings.GridSpacing
@@ -11,19 +12,32 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AppThemeTest {
+    /** Fork: Fresh installs use the same Amber scheme on every device. */
     @Test
-    fun aFreshInstallPaintsOledOnTvAndFollowsTheSystemElsewhere() {
-        assertEquals(AppTheme(ThemeMode.OLED, Palette.OLED, null), AppTheme.resolve(null, null, unlocked = false, tv = true))
-        val system = AppTheme.resolve(null, null, unlocked = false, tv = false)
-        assertEquals(ThemeMode.SYSTEM, system.mode)
-        assertEquals(Palette.DARK, system.paletteFor(systemDark = true))
-        assertEquals(Palette.LIGHT, system.paletteFor(systemDark = false))
+    fun aFreshInstallPaintsAmberOnEveryDevice() {
+        val tokens = Base16Tokens.of(Base16Defaults.PLEZY_AMBER)
+        for (tv in listOf(true, false)) {
+            val theme = AppTheme.resolve(null, null, unlocked = false, tv = tv)
+            assertEquals(ThemeMode.BASE16, theme.mode)
+            assertEquals(tokens, theme.tokens)
+            assertEquals(tokens.toPalette(), theme.paletteFor(systemDark = true))
+            assertEquals(tokens.toPalette(), theme.paletteFor(systemDark = false))
+        }
+    }
+
+    /** Fork: Explicit Base16 uses the selected scheme and accent without entitlement. */
+    @Test
+    fun base16ResolvesTheSelectedSchemeAndAccent() {
+        val scheme = Base16Defaults.DOCKET_LIGHT
+        val theme = AppTheme.resolve(ThemeMode.BASE16, null, false, true, scheme, scheme.palette[13])
+        assertEquals(Base16Tokens.of(scheme, scheme.palette[13]), theme.tokens)
+        assertFalse(theme.palette!!.isDark)
     }
 
     @Test
     fun aLockedPresetPaintsTheDefaultAndKeepsTheStoredChoiceMarked() {
         val locked = AppTheme.resolve(ThemeMode.EMBER, null, unlocked = false, tv = false)
-        assertEquals(ThemeMode.SYSTEM, locked.mode)
+        assertEquals(ThemeMode.BASE16, locked.mode)
         assertEquals(ThemeMode.EMBER, locked.lockedStored)
 
         val unlocked = AppTheme.resolve(ThemeMode.EMBER, null, unlocked = true, tv = false)
@@ -33,7 +47,7 @@ class AppThemeTest {
     @Test
     fun customWithoutASavedPaletteFallsBackUnmarked() {
         val missing = AppTheme.resolve(ThemeMode.CUSTOM, null, unlocked = true, tv = true)
-        assertEquals(AppTheme(ThemeMode.OLED, Palette.OLED, null), missing)
+        assertEquals(AppTheme.resolve(null, null, false, true), missing)
         assertNull(AppTheme.resolve(ThemeMode.CUSTOM, null, unlocked = false, tv = true).lockedStored)
 
         val custom = Palette.PLUM.copy(accent = 0xFF00FF00)
@@ -101,11 +115,31 @@ class PaletteTest {
 }
 
 class AppearanceTest {
+    /** Fork: Stored scheme and accent choices reach the root along with scheme decoration defaults. */
+    @Test
+    fun storedBase16SettingsResolveTokensAndFrameDefaults() {
+        val scheme = Base16Defaults.DOCKET
+        val appearance = Appearance.of(AppearanceSettings(base16Scheme = scheme.id, base16Accent = "base0D"), FormFactor.TV, false)
+        assertEquals(Base16Tokens.of(scheme, scheme.palette[13]), appearance.theme.tokens)
+        assertEquals("dots", appearance.backgroundTexture)
+        assertTrue(appearance.cornerGlow)
+        val explicit = Appearance.of(AppearanceSettings(base16Scheme = scheme.id, backgroundTexture = "none", cornerGlow = false), FormFactor.TV, false)
+        assertEquals("none", explicit.backgroundTexture)
+        assertFalse(explicit.cornerGlow)
+    }
+
+    /** Fork: Missing schemes recover offline, and existing hexadecimal accent overrides remain readable. */
+    @Test
+    fun missingSchemesRecoverOfflineAndHexAccentsStillResolve() {
+        val appearance = Appearance.of(AppearanceSettings(base16Scheme = "missing", base16Accent = "#5AB0FF"), FormFactor.DESKTOP, false)
+        assertEquals(Base16Tokens.of(Base16Defaults.PLEZY_AMBER, 0xFF5AB0FF), appearance.theme.tokens)
+    }
+
     @Test
     fun forceTvModeMakesAnyDeviceATvWithTheTvDefaults() {
         val forced = Appearance.of(AppearanceSettings(forceTvMode = true), FormFactor.HANDHELD, supporterUnlocked = false)
         assertEquals(FormFactor.TV, forced.formFactor)
-        assertEquals(ThemeMode.OLED, forced.theme.mode)
+        assertEquals(ThemeMode.BASE16, forced.theme.mode)
         assertEquals(GridSpacing.NORMAL, forced.gridSpacing)
 
         val phone = Appearance.of(AppearanceSettings(), FormFactor.HANDHELD, supporterUnlocked = false)

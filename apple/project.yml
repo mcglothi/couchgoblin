@@ -76,7 +76,7 @@ targetTemplates:
     type: application
     settings:
       base:
-        PRODUCT_NAME: Plezy
+        PRODUCT_NAME: CouchGoblin
         PRODUCT_MODULE_NAME: Plezy
         # One bundle ID for all three apps' releases; the Mac's Debug build has its own (Plezy-macOS below).
         PRODUCT_BUNDLE_IDENTIFIER: com.edde746.plezy
@@ -87,10 +87,10 @@ targetTemplates:
         # PLEZY_TVOS, PLEZY_MACOS).
         INFOPLIST_PREPROCESS: YES
         INFOPLIST_OTHER_PREPROCESSOR_FLAGS: -traditional -Wno-invalid-pp-token
-        INFOPLIST_KEY_CFBundleDisplayName: Plezy
+        INFOPLIST_KEY_CFBundleDisplayName: CouchGoblin
         # The local network prompt's purpose (iPhone, iPad; the Mac from macOS 15): reaching a media server at home. This English text is the key's base value; the prompt shows i18n's app.localNetworkUsage in
         # the app's language, from the InfoPlist.strings the Kotlin phase below copies in.
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Plezy connects to your media servers on your local network.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: CouchGoblin connects to your media servers on your local network.
         # Export compliance: Plezy's own code only hashes, and its encryption is HTTPS (URLSession,
         # and MPVKit's OpenSSL for FFmpeg's streams), which is exempt; App Store Connect then asks nothing at upload.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
@@ -271,7 +271,7 @@ targets:
         PRODUCT_NAME: PlezyTopShelf
         PRODUCT_BUNDLE_IDENTIFIER: com.edde746.plezy.TopShelfExtension
         INFOPLIST_FILE: TopShelf/Info.plist
-        INFOPLIST_KEY_CFBundleDisplayName: Plezy Top Shelf
+        INFOPLIST_KEY_CFBundleDisplayName: CouchGoblin Top Shelf
         TARGETED_DEVICE_FAMILY: "3"
         # App Store Connect rejects an extension with a 64-bit slice whose Info.plist doesn't require arm64; Xcode
         # writes the key for the app, not for an extension.

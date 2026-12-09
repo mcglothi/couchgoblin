@@ -41,6 +41,20 @@ class SortChipTest {
     private val picks = mutableListOf<Int>()
 
     @Test
+    fun `TV can explicitly name Sort beside its current field and open the existing sheet`() = runComposeUiTest {
+        val current = SortMenu(FIELDS, sort = FIELDS[1], descending = true)
+        val label = T.libraries.sortWithField(FIELDS[1].title)
+        setContent { TvFrame {
+            SortChip(current, onPick = { picks += it }, probe = "libraries.chip.sort", rows = "libraries.sort", labelText = label)
+        } }
+        onNode(hasText(label)).performClick()
+        waitForIdle()
+        onNode(isFocused()).assert(hasText(FIELDS[1].title))
+        onNode(hasText(T.libraries.ascending)).performClick()
+        assertEquals(listOf(1), picks)
+    }
+
+    @Test
     fun `the directions show on the first open while the page keeps its own order`() = runComposeUiTest {
         setContent { TvFrame { Sort() } }
         onNode(hasContentDescription(T.libraries.sort)).performClick()

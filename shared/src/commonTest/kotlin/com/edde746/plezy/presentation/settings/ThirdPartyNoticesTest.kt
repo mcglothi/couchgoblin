@@ -33,7 +33,7 @@ class ThirdPartyNoticesTest {
     private val subtitleFont = setOf("Go Noto Current")
 
     /** Every platform's: the player stack, the shared core. */
-    private val common = setOf("mpv", "FFmpeg", "libass", "mpv-build", "Kotlin", "Ktor", "SQLDelight")
+    private val common = setOf("Tinted Theming Schemes", "mpv", "FFmpeg", "libass", "mpv-build", "Kotlin", "Ktor", "SQLDelight")
 
     private fun names(platform: String) = ThirdPartyNotices.forPlatform(platform).map { it.name }
 

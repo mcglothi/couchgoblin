@@ -178,7 +178,7 @@ fun PosterCard(
         )
         if (!caption && !tv) return@Column
         // On TV the focused artwork grows over the gap: the caption stays clear of it.
-        Spacer(Modifier.height(if (tv) 10.dp else 6.dp))
+        Spacer(Modifier.height(dimens.cardLabelGap))
         val lines = if (largeFontScale()) 2 else 1
         // A TV card without its caption keeps the room, shown while focused.
         val shown = caption || focus.value
@@ -538,11 +538,11 @@ fun ArtworkProgress(progress: Float, modifier: Modifier = Modifier) {
 @Composable
 fun BlankCard(shape: CardShape, modifier: Modifier = Modifier, width: Dp = rowCardWidth(shape)) {
     val fill = PlezyColors.SurfaceHigh
-    val tv = LocalPlezyDimens.current.focusGrows
+    val dimens = LocalPlezyDimens.current
     val lines = if (largeFontScale()) 2 else 1
     Column(modifier.width(width)) {
         Box(Modifier.fillMaxWidth().aspectRatio(shape.aspectRatio).background(fill, MaterialTheme.shapes.medium))
-        Spacer(Modifier.height(if (tv) 10.dp else 6.dp))
+        Spacer(Modifier.height(dimens.cardLabelGap))
         BlankLine(MaterialTheme.typography.titleSmall, lines, 0.7f, 12.dp)
         BlankLine(MaterialTheme.typography.bodySmall, lines, 0.4f, 10.dp)
     }

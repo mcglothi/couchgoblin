@@ -18,6 +18,7 @@ import com.edde746.plezy.playback.ShaderPreset
 import com.edde746.plezy.playback.VideoFit
 import com.edde746.plezy.trackers.TrackerService
 import com.edde746.plezy.watch.WatchPartyRelays
+import com.edde746.plezy.presentation.theme.base16.Base16Scheme
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.nullable
@@ -130,6 +131,21 @@ object AppSettings {
         R_E,
     )
 
+    /** Fork: Background texture override; null follows the scheme. */
+    val backgroundTexture = nullableString("background_texture", R_E)
+
+    /** Fork: App frame accent glows, disabled by reduced effects. */
+    val cornerGlow = bool("corner_glow", true, R_E)
+
+    /** Fork: Selected Base16 scheme id. */
+    val base16Scheme = string("base16_scheme", "plezy-amber", R_E)
+
+    /** Fork: Optional Base16 accent slot (base08 through base0F) or hex colour. */
+    val base16Accent = nullableString("base16_accent", R_E)
+
+    /** Fork: Online schemes retained independently of the bundled catalog. */
+    val base16Installed = setting("base16_installed", emptyList<Base16Scheme>(), ListSerializer(Base16Scheme.serializer()), R_E)
+
     val viewMode = setting("view_mode", ViewMode.GRID, ViewMode.serializer(), R_E)
 
     /** Library card density, 1 (most compact) to 5 (most comfortable). */
@@ -181,6 +197,9 @@ object AppSettings {
 
     /** Fork: Home shows "Ready to watch": your Seerr requests that arrived in the last 30 days, not yet watched. */
     val homeReadyToWatch = bool("home_ready_to_watch", false, R_E)
+
+    /** Fork: collections have their own tab by default; upstream has no placement setting. */
+    val collectionsOwnSection = bool("collections_own_section", true, R_E)
 
     /** Fork: the TV sidebar lists the libraries under Libraries, as 2.x's did (off upstream: Home's chips and the picker). */
     val sidebarLibraries = bool("sidebar_libraries", false, R_E)
@@ -547,7 +566,7 @@ object AppSettings {
     // ---- Device-dependent defaults ----------------------------------------------------------------------------------
 
     /** OLED on a TV, else the system's. */
-    fun defaultThemeMode(isTv: Boolean): ThemeMode = if (isTv) ThemeMode.OLED else ThemeMode.SYSTEM
+    fun defaultThemeMode(isTv: Boolean): ThemeMode = ThemeMode.BASE16
 
     /** Gaps between cards on a TV, where gapless cards read as one slab across the room; none elsewhere. */
     fun defaultGridSpacing(isTv: Boolean): GridSpacing = if (isTv) GridSpacing.NORMAL else GridSpacing.TIGHT
@@ -583,8 +602,8 @@ object AppSettings {
         listOf(
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
             visualEffects, autoCheckUpdatesOnStartup, startInFullscreen, enableDiscordRpc, allowCasting,
-            watchPartyRelayUrl, themeMode, customThemePalette, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, sidebarLibraryPins, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
+            watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, sidebarLibraryPins, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
             textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,

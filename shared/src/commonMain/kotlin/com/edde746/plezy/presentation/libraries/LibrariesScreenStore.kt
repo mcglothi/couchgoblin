@@ -89,6 +89,9 @@ data class LibrariesUiState(
     val groupByServer: Boolean = true,
     /** Browse has filters set: the dot on the mobile options action. */
     val filtersActive: Boolean = false,
+    /** Fork: device collection placement and the sidebar request for the complete picker. */
+    val collectionsOwnSection: Boolean = true,
+    val libraryPickerOpen: Boolean = false,
     /** Shuffle library is offered for the selected library. */
     val canShuffle: Boolean = false,
 ) {
@@ -152,7 +155,25 @@ class LibrariesScreenStore(
     ) { mode, number, spoilers, watched, unwatched -> CardOptions(mode, number, spoilers, watched, unwatched) }
         .stateIn(scope, SharingStarted.Eagerly, CardOptions())
 
+    /** Fork: opens the complete library list even when sidebar shortcuts are pinned. */
+    fun showLibraryPicker(open: Boolean) {
+        mutableState.value = mutableState.value.copy(libraryPickerOpen = open)
+    }
+
+    /** Fork: writes the device collection placement; its observer reloads existing browse stores. */
+    fun setCollectionsOwnSection(own: Boolean) {
+        scope.launch { settings.set(AppSettings.collectionsOwnSection, own) }
+    }
+
     init {
+        scope.launch {
+            settings.observe(AppSettings.collectionsOwnSection).collect { own ->
+                if (mutableState.value.collectionsOwnSection != own) {
+                    mutableState.value = mutableState.value.copy(collectionsOwnSection = own)
+                    tabStores[LibraryTab.BROWSE]?.reload()
+                }
+            }
+        }
         scope.launch {
             combine(libraries.state, hidden.state, settings.observe(AppSettings.groupLibrariesByServer)) { list, hiddenState, group ->
                 Snapshot(list.libraries, list.loadState, list.errorMessage, hiddenState.hiddenLibraryKeys, hiddenState.isInitialized, group)
@@ -292,6 +313,7 @@ class LibrariesScreenStore(
             cardOptions = { cardOptions.value },
             visible = { screenVisible },
             notifyError = { notify(it, true) },
+            collectionsOwnSection = { mutableState.value.collectionsOwnSection },
         )
         val store = when (tab) {
             LibraryTab.RECOMMENDED -> LibraryRecommendedStore(context, scope)

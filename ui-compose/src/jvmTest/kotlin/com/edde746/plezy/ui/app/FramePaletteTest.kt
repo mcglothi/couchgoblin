@@ -1,5 +1,6 @@
 package com.edde746.plezy.ui.app
 
+import com.edde746.plezy.presentation.theme.base16.*
 import com.edde746.plezy.model.FormFactor
 import com.edde746.plezy.presentation.theme.Appearance
 import com.edde746.plezy.presentation.theme.AppearanceSettings
@@ -13,6 +14,7 @@ import kotlin.test.assertEquals
  * (`RootSession.startupAppearance`), not the platform's brightness; the device's default before.
  */
 class FramePaletteTest {
+    private val amber = Base16Tokens.of(Base16Defaults.PLEZY_AMBER).toPalette()
     private fun stored(mode: ThemeMode, forceTv: Boolean = false, detected: FormFactor = FormFactor.HANDHELD, unlocked: Boolean = false) =
         Appearance.of(AppearanceSettings(themeMode = mode, forceTvMode = forceTv), detected, unlocked)
 
@@ -32,14 +34,14 @@ class FramePaletteTest {
     @Test
     fun `a supporter preset paints only while the cached entitlement unlocks it`() {
         assertEquals(Palette.EMBER, framePalette(stored(ThemeMode.EMBER, unlocked = true), FormFactor.HANDHELD, systemDark = false))
-        assertEquals(Palette.LIGHT, framePalette(stored(ThemeMode.EMBER), FormFactor.HANDHELD, systemDark = false))
-        assertEquals(Palette.OLED, framePalette(stored(ThemeMode.EMBER, detected = FormFactor.TV), FormFactor.TV, systemDark = false))
+        assertEquals(amber, framePalette(stored(ThemeMode.EMBER), FormFactor.HANDHELD, systemDark = false))
+        assertEquals(amber, framePalette(stored(ThemeMode.EMBER, detected = FormFactor.TV), FormFactor.TV, systemDark = false))
     }
 
     @Test
-    fun `before the settings are read a tv paints oled and others the platform brightness`() {
-        assertEquals(Palette.OLED, framePalette(null, FormFactor.TV, systemDark = false))
-        assertEquals(Palette.DARK, framePalette(null, FormFactor.HANDHELD, systemDark = true))
-        assertEquals(Palette.LIGHT, framePalette(null, FormFactor.DESKTOP, systemDark = false))
+    fun `before the settings are read every device paints amber`() {
+        assertEquals(amber, framePalette(null, FormFactor.TV, systemDark = false))
+        assertEquals(amber, framePalette(null, FormFactor.HANDHELD, systemDark = true))
+        assertEquals(amber, framePalette(null, FormFactor.DESKTOP, systemDark = false))
     }
 }

@@ -35,7 +35,7 @@ MPV_ARTIFACTS = Path(__file__).resolve().parents[3] / "mpv" / "build" / "mpv"
 # so the host never resolves these dependencies.
 CHECK = r'''
 set -euo pipefail
-for executable in /app/bin/plezy /app/plezy/bin/Plezy; do
+for executable in /app/bin/plezy /app/plezy/bin/CouchGoblin; do
     test -x "$executable" || { echo "Not executable: $executable" >&2; exit 1; }
 done
 grep -aq 'JetBrains s.r.o.' /app/plezy/lib/runtime/lib/modules ||

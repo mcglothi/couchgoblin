@@ -306,7 +306,7 @@ class LibraryBrowseStore(
     private suspend fun fetchPage(start: Int, size: Int): LibraryPage<MediaItem> =
         requireClient().fetchLibraryPagedContent(library.id, buildQuery(start, size), library.kind)
 
-    /** The page query: the grouping's type, the filters, the sort and the alphabet prefix. */
+    /** The page query: grouping, filters, sort and alphabet prefix. Fork: applies the device collection placement. */
     internal fun buildQuery(offset: Int, limit: Int): LibraryQuery {
         val state = mutableState.value
         val grouping = state.grouping
@@ -326,7 +326,8 @@ class LibraryBrowseStore(
         )
         val rootKinds = (query.kind == null || query.kind == MediaKind.FOLDER) && query.includeKinds.isEmpty() &&
             grouping == BrowseGrouping.ALL && library.defaultBrowseKinds.isNotEmpty()
-        return if (rootKinds) query.copy(includeKinds = library.defaultBrowseKinds) else query
+        return (if (rootKinds) query.copy(includeKinds = library.defaultBrowseKinds) else query)
+            .copy(excludeCollections = context.collectionsOwnSection())
     }
 
     private suspend fun loadFirstCharacters(load: Int) {
@@ -335,7 +336,7 @@ class LibraryBrowseStore(
             backend != BackendKind.PLEX -> AlphaJump.MEDIA_BROWSER_ALPHABET
             library.isShared -> emptyList()
             else -> try {
-                val params = plexFilterQueryParameters(state.selectedFilters).toMap() + ("includeCollections" to "1")
+                val params = plexFilterQueryParameters(state.selectedFilters).toMap() + ("includeCollections" to if (context.collectionsOwnSection()) "0" else "1")
                 (requireClient() as PlexClient).fetchFirstCharacters(library.id, state.grouping.plexType, params)
             } catch (e: CancellationException) {
                 throw e

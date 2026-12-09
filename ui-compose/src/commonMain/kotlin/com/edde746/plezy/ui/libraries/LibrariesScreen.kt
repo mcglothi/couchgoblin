@@ -258,13 +258,19 @@ fun LibrariesScreen(app: AppSession, modifier: Modifier = Modifier) {
         tab = state.tab,
         focus = focus,
         onTab = onTab,
-        picker = { icon -> LibraryPicker(state, onLibrary = store::selectLibrary, icon = icon) },
+        picker = { icon ->
+            LibraryPicker(
+                state, onLibrary = store::selectLibrary, icon = icon,
+                hidden = chrome.tv && appearance.sidebarLibraries,
+            )
+        },
         options = browseOptions(state, store, chrome, chrome.phone) { sheet = it },
         name = state.selected?.title ?: T.libraries.title,
         onShuffle = if (state.canShuffle) store::shuffle else null,
         more = { shuffle -> LibrariesMore(state.libraries.isNotEmpty(), onShuffle = shuffle, onManage = manage, onRefresh = store::refresh) },
         modifier = modifier.layoutProbe("libraries", reportsFocus = false),
-        optionsRoom = browse?.let { browseOptionsRoom(it, compact = chrome.phone) } ?: OptionsRoom(),
+        optionsRoom = browse?.let { browseOptionsRoom(it, compact = chrome.phone, tv = chrome.tv) } ?: OptionsRoom(),
+        keepSortLabel = chrome.tv,
     ) {
         when (state.load) {
             LibrariesLoad.LOADING -> LoadingState()
@@ -282,6 +288,8 @@ fun LibrariesScreen(app: AppSession, modifier: Modifier = Modifier) {
             }
         }
     }
+    // Fork: a single picker sheet, outside the header's measurement copies.
+    LibrarySelectionMenu(state, store::selectLibrary, state.libraryPickerOpen) { store.showLibraryPicker(false) }
     sheet?.let { LibrarySheets(it, store, onDismiss = { sheet = null }) }
     val fallback = focus.fallback(state, placed = appearance.tv || !touch)
     RestoreFocus(memory, ready = state.load == LibrariesLoad.CONTENT && fallback != null, fallback = fallback)
@@ -305,7 +313,7 @@ private fun browseOptions(
             if (compact) {
                 BrowseOptionsMenu(browse, filtersActive = state.filtersActive, onSheet)
             } else {
-                BrowseOptionChips(browse, chrome.anchoredMenus, forms.sortLabel, forms.filtersLabel, forms.groupingLabel, onSheet)
+                BrowseOptionChips(browse, chrome.anchoredMenus, forms.sortLabel || chrome.tv, forms.filtersLabel, forms.groupingLabel, onSheet, tv = chrome.tv)
             }
         }
     }
@@ -350,14 +358,14 @@ private fun <R> LibraryBrowseStore.project(select: (BrowseUiState) -> R): Pair<F
 
 /** [browse]'s options' room in a fitted header row ([browseOptionsRoom]). */
 @Composable
-private fun browseOptionsRoom(browse: LibraryBrowseStore, compact: Boolean): OptionsRoom {
+private fun browseOptionsRoom(browse: LibraryBrowseStore, compact: Boolean, tv: Boolean): OptionsRoom {
     // On phones the fitted row reserves one round icon chip regardless of Browse's state: don't subscribe the root
     // screen to scroll and page updates.
     if (compact) return browseOptionsRoom(compact = true, filtersLabel = null, sorts = emptyList(), groupings = emptyList())
     val (flow, initial) = remember(browse) { browse.project(BrowseUiState::roomInputs) }
     val inputs by flow.collectAsState(initial)
-    val sorts = remember(inputs.showsSort, inputs.sorts) {
-        if (inputs.showsSort) inputs.sorts.map { it.title } else emptyList()
+    val sorts = remember(inputs.showsSort, inputs.sorts, tv) {
+        if (inputs.showsSort) inputs.sorts.map { if (tv) T.libraries.sortWithField(it.title) else it.title } else emptyList()
     }
     val groupings = remember(inputs.groupings) { inputs.groupings.map { it.label } }
     return browseOptionsRoom(
@@ -460,6 +468,7 @@ internal fun LibrariesBar(
     more: @Composable (shuffle: (() -> Unit)?) -> Unit,
     modifier: Modifier = Modifier,
     optionsRoom: OptionsRoom = OptionsRoom(),
+    keepSortLabel: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     var forms by remember { mutableStateOf(FittedForms()) }
@@ -478,7 +487,7 @@ internal fun LibrariesBar(
             val options = if (tabs[index] != LibraryTab.BROWSE) {
                 0
             } else {
-                optionsRoom.narrow + (if (forms.sortLabel) optionsRoom.sortLabel else 0) + (if (forms.filtersLabel) optionsRoom.filtersLabel else 0) +
+                optionsRoom.narrow + (if (forms.sortLabel || keepSortLabel) optionsRoom.sortLabel else 0) + (if (forms.filtersLabel) optionsRoom.filtersLabel else 0) +
                     (if (forms.groupingLabel) optionsRoom.groupingLabel else 0)
             }
             gap + (if (forms.viewLabel) labels[index] else round) + options
@@ -779,6 +788,7 @@ private fun BrowseOptionChips(
     filtersLabel: Boolean,
     groupingLabel: Boolean,
     onSheet: (LibrarySheet) -> Unit,
+    tv: Boolean,
 ) {
     val (flow, initial) = remember(browse) { browse.project(BrowseUiState::chipInputs) }
     val chips by flow.collectAsState(initial)
@@ -797,7 +807,10 @@ private fun BrowseOptionChips(
         }
     }
     if (chips.showsSort) {
-        SortChip(chips.sortMenu, browse::pickSort, "libraries.chip.sort", rows = "libraries.sort", label = sortLabel)
+        SortChip(
+            chips.sortMenu, browse::pickSort, "libraries.chip.sort", rows = "libraries.sort", label = sortLabel,
+            labelText = T.libraries.sortWithField(chips.sortMenu.label).takeIf { tv && chips.sortMenu.shown != null },
+        )
     }
     GroupingChip(browse, groupingLabel)
 }
@@ -1320,20 +1333,20 @@ private val GENRE_TILE_WIDTH = 160.dp
 /** A genre: its art under its accent colour, its name over it. */
 @Composable
 private fun GenreTile(genre: GenreTileUi, modifier: Modifier, onClick: () -> Unit) {
-    val accent = Color(0xFF000000 or genre.accentRgb.toLong())
+    val accent = PlezyColors.SurfaceHigh
     PlezySurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().aspectRatio(16f / 9f).layoutProbe("libraries.genre.${genre.title}"),
         color = accent,
-        contentColor = Color.White,
+        contentColor = PlezyColors.Text,
         contentAlignment = Alignment.Center,
     ) {
         genre.art?.let { RemoteImage(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         Box(Modifier.fillMaxSize().background(accent.copy(alpha = 0.78f)))
         Text(
             genre.title,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, shadow = Shadow(Color.Black.copy(alpha = 0.4f), blurRadius = 6f)),
-            color = Color.White,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, shadow = null),
+            color = PlezyColors.Text,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(12.dp),

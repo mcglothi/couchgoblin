@@ -39,7 +39,7 @@ class LinkRegistrationTest {
         assertEquals("\"C:\\Users\\me\\Plezy\\Plezy.exe\" \"%1\"", LinkRegistration.windowsCommand(Path.of("C:\\Users\\me\\Plezy\\Plezy.exe")))
         val desktop = LinkRegistration.linuxDesktopFile(Path.of("/home/me/My Apps/Plezy/bin/Plezy"))
         assertTrue("Exec=\"/home/me/My Apps/Plezy/bin/Plezy\" %u\n" in desktop, desktop)
-        assertTrue("MimeType=x-scheme-handler/plezy;\n" in desktop, desktop)
+        assertTrue("MimeType=x-scheme-handler/goblin;x-scheme-handler/plezy;\n" in desktop, desktop)
         assertTrue("NoDisplay=true\n" in desktop, desktop)
     }
 

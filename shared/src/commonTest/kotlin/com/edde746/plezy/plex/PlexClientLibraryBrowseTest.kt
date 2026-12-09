@@ -191,7 +191,7 @@ class PlexLibraryFiltersAndSortsTest {
 
         for (type in listOf("movie", "show", "clip")) {
             val sorts = client().fetchSortOptions("1", type)
-            assertEquals(listOf("titleSort", "addedAt", "viewCount", "userRating"), sorts.map { it.key }, type)
+            assertEquals(listOf("titleSort", "addedAt", "random", "viewCount", "userRating"), sorts.map { it.key }, type)
             val dateAdded = sorts.single { it.key == "addedAt" }
             assertEquals("addedAt:desc", dateAdded.descKey, type)
             assertEquals("desc", dateAdded.defaultDirection, type)
@@ -215,7 +215,7 @@ class PlexLibraryFiltersAndSortsTest {
             }
         })
 
-        assertEquals(listOf("titleSort", "addedAt", "viewCount", "userRating"), client.fetchSortOptions("1", "movie").map { it.key })
+        assertEquals(listOf("titleSort", "addedAt", "viewCount", "random", "userRating"), client.fetchSortOptions("1", "movie").map { it.key })
     }
 
     @Test
@@ -253,7 +253,7 @@ class PlexLibraryFiltersAndSortsTest {
         val sorts = client.fetchSortOptions("1", "show")
 
         assertEquals(
-            listOf("titleSort", "addedAt", "episode.originallyAvailableAt", "originallyAvailableAt", "rating", "viewCount", "userRating"),
+            listOf("titleSort", "addedAt", "episode.originallyAvailableAt", "originallyAvailableAt", "rating", "random", "viewCount", "userRating"),
             sorts.map { it.key },
         )
     }

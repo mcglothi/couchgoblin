@@ -111,7 +111,7 @@ class CardMarqueeTest {
     private fun ComposeUiTest.label(title: String): List<Int> {
         val whole = onNodeWithTag(title)
         val artwork = onNode(card(title)).fetchSemanticsNode().boundsInRoot
-        val gap = with(density) { 10.dp.toPx() }
+        val gap = with(density) { 20.dp.toPx() }
         val top = ceil(artwork.bottom - whole.fetchSemanticsNode().boundsInRoot.top + gap).toInt()
         val image = whole.captureToImage().toPixelMap()
         return (top until image.height).flatMap { y -> (0 until image.width).map { x -> image[x, y].toArgb() } }

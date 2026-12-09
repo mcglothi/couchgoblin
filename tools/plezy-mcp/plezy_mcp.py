@@ -3,10 +3,10 @@
 # requires-python = ">=3.10"
 # dependencies = ["mcp", "httpx"]
 # ///
-"""Fork: an MCP server over a Plezy device's remote-control API (Settings > General > Remote Control).
+"""Fork: an MCP server over a CouchGoblin device's remote-control API (Settings > General > Remote Control).
 
 Configure with environment variables, never a committed file:
-  PLEZY_DEVICES  name=host[:port]=token entries separated by commas,
+  COUCHGOBLIN_DEVICES  name=host[:port]=token entries separated by commas,
                  e.g. "bedroom=10.30.0.120=abcd-efgh-jkmn-pqrs,living_room=10.30.0.121=..."
 The first device is the default; every tool takes an optional `device` name.
 """
@@ -25,18 +25,18 @@ DEFAULT_PORT = 48650
 
 def _devices() -> dict[str, tuple[str, str]]:
     devices: dict[str, tuple[str, str]] = {}
-    for entry in filter(None, (e.strip() for e in os.environ.get("PLEZY_DEVICES", "").split(","))):
+    for entry in filter(None, (e.strip() for e in os.environ.get("COUCHGOBLIN_DEVICES", os.environ.get("PLEZY_DEVICES", "")).split(","))):
         name, address, token = entry.split("=", 2)
         if ":" not in address:
             address = f"{address}:{DEFAULT_PORT}"
         devices[name] = (f"http://{address}", token)
     if not devices:
-        raise RuntimeError("Set PLEZY_DEVICES (name=host[:port]=token, comma separated)")
+        raise RuntimeError("Set COUCHGOBLIN_DEVICES (name=host[:port]=token, comma separated)")
     return devices
 
 
 DEVICES = _devices()
-mcp = _Server("plezy")
+mcp = _Server("CouchGoblin")
 
 
 def _call(device: str | None, method: str, path: str, body: dict | None = None) -> dict:
@@ -47,7 +47,7 @@ def _call(device: str | None, method: str, path: str, body: dict | None = None) 
     try:
         response = httpx.request(method, base + path, json=body, headers={"Authorization": f"Bearer {token}"}, timeout=20)
     except httpx.HTTPError as e:
-        return {"error": f"{name} is unreachable ({e.__class__.__name__}): is Plezy open with Remote Control on?"}
+        return {"error": f"{name} is unreachable ({e.__class__.__name__}): is CouchGoblin open with Remote Control on?"}
     try:
         data = response.json()
     except ValueError:
@@ -59,7 +59,7 @@ def _call(device: str | None, method: str, path: str, body: dict | None = None) 
 
 @mcp.tool()
 def list_devices() -> list[dict]:
-    """The Plezy devices configured here (the first is the default), each with whether it answers, the name it
+    """The CouchGoblin devices configured here (the first is the default), each with whether it answers, the name it
     gives itself (Settings > General > Remote Control > Device Name), its screen and what it plays."""
     def one(name: str) -> dict:
         data = _call(name, "GET", "/status")
@@ -71,8 +71,8 @@ def list_devices() -> list[dict]:
 
 @mcp.tool()
 def scan_network(subnet: str) -> list[str]:
-    """Find Plezy devices with Remote Control on in a /24 subnet ("10.30.0"): addresses whose control port answers.
-    Each still needs its own token (shown on that device's settings) added to PLEZY_DEVICES."""
+    """Find CouchGoblin devices with Remote Control on in a /24 subnet ("10.30.0"): addresses whose control port answers.
+    Each still needs its own token (shown on that device's settings) added to COUCHGOBLIN_DEVICES."""
     prefix = subnet.rstrip(".")
 
     def probe(host: str) -> str | None:

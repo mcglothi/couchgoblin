@@ -28,12 +28,9 @@ import com.edde746.plezy.ui.theme.PlezyTheme
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
-/**
- * On TV a focused row of a list (a setting, a sheet's option) shows focus by its fill alone: it turns the primary fill
- * and keeps its size, unlike buttons and posters, which grow. A focused chip keeps its size too, so a row of chips keeps
- * one height: nothing of its focus is drawn past its edge.
- */
+/** Fork: TV rows retain their layout size while raised fills, accent rings and outer halos mark focus. */
 @OptIn(ExperimentalTestApi::class)
 class RowFocusTest {
     private val setting = FocusRequester()
@@ -42,19 +39,18 @@ class RowFocusTest {
     private val otherChip = FocusRequester()
 
     /**
-     * A focused chip is drawn exactly on its bounds, selected (resting in the primary fill) or not, and its focus shows
-     * as a ring inside its edge: a selected chip with focus differs from one without.
+     * Fork: A focused chip keeps its layout bounds; its accent ring and halo distinguish it from selection.
      */
     @Test
     fun aFocusedChipKeepsItsSizeAndMarksFocusInsideItsEdge() = runComposeUiTest {
         chips()
         runOnIdle { selectedChip.requestFocus() }
-        assertDrawnOnItsBounds("Library")
-        assertEquals(Oled.onAccent, insideEdge("Library"), "the focus ring inside the focused selected chip's edge")
+        assertHaloSurroundsBounds("Library")
+        assertEquals(Oled.focusRaise, insideEdge("Library"), "the raised fill inside the focused selected chip")
 
         runOnIdle { otherChip.requestFocus() }
-        assertDrawnOnItsBounds("Continue Watching")
-        assertEquals(Oled.onAccent, insideEdge("Continue Watching"), "the focus ring inside the focused chip's edge")
+        assertHaloSurroundsBounds("Continue Watching")
+        assertEquals(Oled.focusRaise, insideEdge("Continue Watching"), "the raised fill inside the focused chip")
         assertEquals(Oled.accentRest, insideEdge("Library"), "the selected chip without focus: the accent's tint, never the focus fill")
     }
 
@@ -82,13 +78,13 @@ class RowFocusTest {
     private fun ComposeUiTest.assertFilledInPlace(text: String, cornerX: Float, cornerY: Float) {
         waitForIdle()
         val pixels = onNodeWithText(text).captureToImage().toPixelMap()
-        assertEquals(Oled.accent, pixels[pixels.width / 2, pixels.height - 3], "the focused row's fill")
+        assertEquals(Oled.focusRaise, pixels[pixels.width / 2, pixels.height / 2 + (12 * density.density).toInt()], "the focused row's fill")
         val corner = pixels[(cornerX * density.density).toInt(), (cornerY * density.density).toInt()]
-        assertEquals(Color.Black, corner, "the background by the focused row's corner: the row grew over it")
+        assertTrue(corner != Oled.focusRaise, "the raised fill does not grow over the rounded corner")
     }
 
     /** The rows of the root's column through [text]'s chip that are drawn on (not the black background): its bounds. */
-    private fun ComposeUiTest.assertDrawnOnItsBounds(text: String) {
+    private fun ComposeUiTest.assertHaloSurroundsBounds(text: String) {
         waitForIdle()
         val bounds = onNodeWithText(text).getBoundsInRoot()
         val (top, bottom) = with(density) { bounds.top.toPx().roundToInt() to bounds.bottom.toPx().roundToInt() }
@@ -96,7 +92,10 @@ class RowFocusTest {
         val pixels = onRoot().captureToImage().toPixelMap()
         val reach = (24 * density.density).toInt()
         val drawn = (top - reach until bottom + reach).filter { pixels[x, it] != Color.Black }
-        assertEquals(top until bottom, drawn.first()..drawn.last(), "the rows the focused chip \"$text\" is drawn on")
+        assertTrue(drawn.first() < top, "the focused chip halo extends above its unchanged bounds")
+        assertTrue(drawn.last() >= bottom, "the focused chip halo extends below its unchanged bounds")
+        assertTrue(drawn.first() >= top - reach && drawn.last() < bottom + reach, "halo stays within the focus clearance")
+        assertEquals(Oled.focusRing, pixels[x, top], "the accent ring follows the chip edge")
     }
 
     /** The pixel at the middle of [text]'s chip, 3 dp below its top edge: where an inset focus ring runs. */

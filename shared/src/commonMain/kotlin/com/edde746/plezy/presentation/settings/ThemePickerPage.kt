@@ -127,7 +127,7 @@ class ThemePickerPage internal constructor(
     }
 
     companion object {
-        private val BUILT_IN = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.OLED)
+        private val BUILT_IN = listOf(ThemeMode.BASE16, ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.OLED)
         private val PRESETS = listOf(ThemeMode.EMBER, ThemeMode.GLACIER, ThemeMode.FOREST, ThemeMode.PLUM, ThemeMode.PAPER)
 
         /** A built-in or preset theme's palette; System's is its light half ([ThemeRowUi.splitPalette] the dark). */
@@ -140,6 +140,7 @@ class ThemePickerPage internal constructor(
             ThemeMode.FOREST -> Palette.FOREST
             ThemeMode.PLUM -> Palette.PLUM
             ThemeMode.PAPER -> Palette.PAPER
+            ThemeMode.BASE16 -> com.edde746.plezy.presentation.theme.base16.Base16Tokens.of(com.edde746.plezy.presentation.theme.base16.Base16Defaults.PLEZY_AMBER).toPalette()
             ThemeMode.CUSTOM -> null
         }
     }
