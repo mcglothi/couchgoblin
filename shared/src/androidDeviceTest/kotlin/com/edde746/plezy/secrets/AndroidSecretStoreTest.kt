@@ -143,7 +143,7 @@ class AndroidSecretStoreTest : SecretStoreContract() {
     }
 
     private companion object {
-        const val PREFERENCES = "com.edde746.plezy.secrets.test"
-        const val ALIAS = "com.edde746.plezy.secrets.test"
+        const val PREFERENCES = "net.timmcg.couchgoblin.secrets.test"
+        const val ALIAS = "net.timmcg.couchgoblin.secrets.test"
     }
 }

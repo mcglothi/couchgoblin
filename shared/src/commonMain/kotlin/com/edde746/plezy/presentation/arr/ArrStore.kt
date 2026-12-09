@@ -27,16 +27,18 @@ class ArrStore(
     private val connections: ArrConnections,
     private val http: HttpClient,
     parent: CoroutineScope,
+    private val parseDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val clock: Clock = Clock.System,
 ) {
     private val scope = parent.childScope()
     private val mutable = MutableStateFlow(ArrUiState())
     val state = mutable.asStateFlow()
     private var job: Job? = null
+    private var writeJob: Job? = null
     init { refresh() }
 
     fun refresh() {
-        if (job?.isActive == true) return
+        if (job?.isActive == true || writeJob?.isActive == true) return
         mutable.value = mutable.value.copy(loading = true)
         job = scope.launch {
             val rows = coroutineScope { ArrService.entries.map { service -> async { load(service) } }.awaitAll() }
@@ -48,14 +50,24 @@ class ArrStore(
         val connection = try { connections.get(service) } catch (e: CancellationException) { throw e } catch (_: Exception) {
             return ArrServiceUi(service, error = T.arr.storageFailed)
         } ?: return ArrServiceUi(service)
-        val client = ArrClient(http, connection, service)
-        var error: String? = null
-        val queue = try { client.queue() } catch (e: CancellationException) { throw e } catch (_: Exception) { error = T.arr.queueFailed; emptyList() }
-        val start = clock.now()
-        val calendar = try { client.calendar(start.toString(), (start + 30.days).toString()) } catch (e: CancellationException) { throw e } catch (_: Exception) {
-            error = listOfNotNull(error, T.arr.calendarFailed).joinToString("\n"); emptyList()
+        val client = ArrClient(http, connection, service, parseDispatcher)
+        // Fork: independent endpoints settle together, so an unreachable host costs one timeout, not two.
+        return coroutineScope {
+            val queue = async {
+                try { client.queue() to null } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { emptyList<ArrQueueItem>() to T.arr.queueFailed }
+            }
+            val calendar = async {
+                val start = clock.now()
+                try { client.calendar(start.toString(), (start + 30.days).toString()) to null }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { emptyList<ArrCalendarItem>() to T.arr.calendarFailed }
+            }
+            val (queued, queueError) = queue.await()
+            val (upcoming, calendarError) = calendar.await()
+            ArrServiceUi(service, true, queued, upcoming,
+                listOfNotNull(queueError, calendarError).takeIf { it.isNotEmpty() }?.joinToString("\n"))
         }
-        return ArrServiceUi(service, true, queue, calendar, error)
     }
 
     /** Fork: blank input never replaces a working key; validation runs before any secret store write. */
@@ -68,15 +80,19 @@ class ArrStore(
 
     fun disconnect(service: ArrService) = write { connections.delete(service) }
     private fun write(action: suspend () -> Unit) {
-        if (mutable.value.loading) return
-        job?.cancel()
-        mutable.value = mutable.value.copy(loading = true, message = null)
-        job = scope.launch {
+        // Fork: edits can interrupt reads, but a second edit must never cancel a secure-store write.
+        val previous = writeJob
+        writeJob = scope.launch {
+            previous?.join()
+            job?.cancelAndJoin()
+            mutable.value = mutable.value.copy(loading = true, message = null)
             try { action() } catch (e: CancellationException) { throw e } catch (_: Exception) {
                 mutable.value = mutable.value.copy(loading = false, message = T.arr.storageFailed); return@launch
             }
-            val rows = coroutineScope { ArrService.entries.map { service -> async { load(service) } }.awaitAll() }
-            mutable.value = ArrUiState(rows, loading = false)
+            job = scope.launch {
+                val rows = coroutineScope { ArrService.entries.map { service -> async { load(service) } }.awaitAll() }
+                mutable.value = ArrUiState(rows, loading = false)
+            }
         }
     }
     fun messageShown() { mutable.value = mutable.value.copy(message = null) }

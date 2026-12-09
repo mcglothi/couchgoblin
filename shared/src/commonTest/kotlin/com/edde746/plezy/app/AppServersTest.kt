@@ -217,10 +217,10 @@ class AppServersTest {
     }
 
     @Test
-    fun exploreShowsWhileACatalogSourceIsConnectedAndTheTabIsOn() = runTest {
+    fun exploreStaysReachableForArrWithoutACatalogSourceAndFollowsTheTabSetting() = runTest {
         val app = appWithJellyfin()
         fun explore() = TopLevelDestination.EXPLORE in app.shell.state.value.destinations
-        assertFalse(explore())
+        assertTrue(explore())
 
         app.awaitAccounts("profile-1")
         app.seerr.adoptSession(session())
@@ -238,7 +238,7 @@ class AppServersTest {
         app.seerr.disconnect()
         app.catalogSources.first { !it.hasAnySource }
         runCurrent()
-        assertFalse(explore())
+        assertTrue(explore())
         app.close()
     }
 

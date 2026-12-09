@@ -22,6 +22,25 @@ class AppSettingsTest {
     @AfterTest
     fun close() = data.close()
 
+    /** Fork: Tim's bedroom Shield choices are the fresh install defaults. */
+    @Test
+    fun bedroomDefaultsAreUsedOnFreshInstalls(): Unit = runTest {
+        assertEquals(1, settings.value(AppSettings.libraryDensity))
+        assertTrue(settings.value(AppSettings.homeFocusInfo))
+        assertEquals(55, settings.value(AppSettings.homeFocusInfoSize))
+        assertFalse(settings.value(AppSettings.homeShortcuts))
+        assertEquals(3, settings.value(AppSettings.homeCardSize))
+        assertTrue(settings.value(AppSettings.searchSeerr))
+        assertTrue(settings.value(AppSettings.sidebarLibraries))
+        assertEquals(SidebarPosition.TOP, settings.value(AppSettings.sidebarPosition))
+        assertEquals(110, settings.value(AppSettings.textScaleSidebar))
+        assertEquals(140, settings.value(AppSettings.textScaleDescriptions))
+        assertTrue(settings.value(AppSettings.voicePlay))
+        assertEquals(EpisodeAction.DETAILS, settings.value(AppSettings.episodeAction))
+        assertTrue(settings.value(AppSettings.advancedSettings))
+        assertEquals("plezy-amber", settings.value(AppSettings.base16Scheme))
+    }
+
     // ---- Typed values and their stored form ---------------------------------------------------------------------
 
     @Test

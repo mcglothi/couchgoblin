@@ -163,7 +163,7 @@ internal class AndroidPlayerApps(context: Context) : ExternalPlayerLauncher {
 
         /**
          * [PlayerFiles]' authority after the application id (the manifest's `${applicationId}.fileprovider`):
-         * `com.edde746.plezy.fileprovider` in the release build.
+         * `net.timmcg.couchgoblin.fileprovider` in the release build.
          */
         const val AUTHORITY_SUFFIX = ".fileprovider"
 

@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 @RunWith(RobolectricTestRunner::class)
 class AppIconSwitcherTest {
     private companion object {
-        const val PACKAGE = "com.edde746.plezy"
+        const val PACKAGE = "net.timmcg.couchgoblin"
     }
 
     private lateinit var packageManager: PackageManager

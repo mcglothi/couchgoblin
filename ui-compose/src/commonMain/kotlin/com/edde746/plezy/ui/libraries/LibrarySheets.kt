@@ -190,9 +190,8 @@ internal fun LibrarySelectionMenu(state: LibrariesUiState, onLibrary: (String) -
 }
 
 /**
- * Browse's filters as a sheet. Filter edits are staged and committed once as the sheet closes; on touch screens the
- * pages end with Cancel, which drops them, and Apply (harness names `libraries.filters.cancel`,
- * `libraries.filters.apply`), a swipe down still committing them. A focused row already on screen and clear of the
+ * Fork: Browse's filters as a sheet. Apply commits staged edits; Cancel, Back, scrim and swipe dismissal discard them
+ * on every form factor (harness names `libraries.filters.cancel`, `libraries.filters.apply`). A focused row already on screen and clear of the
  * page's fades doesn't scroll the page ([StayInViewSpec]).
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -206,18 +205,17 @@ private fun BrowseOptionsSheet(browse: LibraryBrowseStore, onDismiss: () -> Unit
         browse.applyFilters(staged, libraryKey)
         onDismiss()
     }
-    val back: () -> Unit = if (field != null) ({ field = null }) else close
+    val back: () -> Unit = if (field != null) ({ field = null }) else onDismiss
     val title = field?.title ?: T.libraries.filters
-    val touch = LocalWindowLayout.current.formFactor == FormFactor.HANDHELD
     // The header as one row: Back (on a field's page), then the title. A partial sheet
     // closes by its drag handle, a swipe down, the scrim or Back; a docked panel adds its close button to this row.
     PlezySheet(
-        onDismiss = close,
+        onDismiss = onDismiss,
         onBack = back,
         label = title,
         probe = "libraries.optionsSheet",
         header = {
-            if (back !== close) {
+            if (field != null) {
                 PlezyIconButton(PlezyIcons.ArrowBack, T.common.back, onClick = back, style = IconButtonStyle.PLAIN, modifier = Modifier.layoutProbe("libraries.sheet.back"))
             }
             Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -242,19 +240,16 @@ private fun BrowseOptionsSheet(browse: LibraryBrowseStore, onDismiss: () -> Unit
                 FiltersEditor(browse, state, staged, field, onStaged = { staged = it }, onField = { field = it })
             }
         }
-        if (touch) {
-            OverlayActions {
-                PlezyButton(T.common.cancel, onDismiss, Modifier.layoutProbe("libraries.filters.cancel"), style = ButtonStyle.TEXT)
-                PlezyButton(T.common.apply, close, Modifier.layoutProbe("libraries.filters.apply"), style = ButtonStyle.PRIMARY)
-            }
+        OverlayActions {
+            PlezyButton(T.common.cancel, onDismiss, Modifier.layoutProbe("libraries.filters.cancel"), style = ButtonStyle.TEXT)
+            PlezyButton(T.common.apply, close, Modifier.layoutProbe("libraries.filters.apply"), style = ButtonStyle.PRIMARY)
         }
     }
 }
 
 /**
  * The desktop filters popup's content at its chip, 380 wide and at most 560 tall: the header (Back on a field's page,
- * else the filter icon; the title; Close) over the editor. Edits are staged and committed once, as the popup closes
- * by any route.
+ * else the filter icon; the title; Close) over the editor. Fork: Apply commits staged edits; Back and Cancel discard them.
  */
 @Composable
 internal fun FiltersMenu(browse: LibraryBrowseStore, close: () -> Unit) {
@@ -262,8 +257,7 @@ internal fun FiltersMenu(browse: LibraryBrowseStore, close: () -> Unit) {
     var staged by remember { mutableStateOf(state.selectedFilters) }
     var field by remember { mutableStateOf<MediaFilter?>(null) }
     val libraryKey = remember { browse.libraryKey }
-    val latest by rememberUpdatedState(staged)
-    DisposableEffect(browse) { onDispose { browse.applyFilters(latest, libraryKey) } }
+    // Fork: only Apply commits; dismissal and Back discard staged edits.
     Column(Modifier.width(380.dp).heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (field != null) {
@@ -275,6 +269,10 @@ internal fun FiltersMenu(browse: LibraryBrowseStore, close: () -> Unit) {
             PlezyIconButton(PlezyIcons.Close, T.common.close, onClick = close, style = IconButtonStyle.PLAIN, modifier = Modifier.layoutProbe("libraries.sheet.close"))
         }
         FiltersEditor(browse, state, staged, field, onStaged = { staged = it }, onField = { field = it })
+        OverlayActions {
+            PlezyButton(T.common.cancel, close, style = ButtonStyle.TEXT)
+            PlezyButton(T.common.apply, { browse.applyFilters(staged, libraryKey); close() }, style = ButtonStyle.PRIMARY)
+        }
     }
 }
 

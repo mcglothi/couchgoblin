@@ -48,7 +48,7 @@ class GridMotionTest {
         val stops = ArrayList<String>()
         runComposeUiTest {
             setContent {
-                TvFrame {
+                TvFrame(settings = com.edde746.plezy.presentation.theme.AppearanceSettings(libraryDensity = 3)) {
                     CompositionLocalProvider(LocalBringIntoViewSpec provides pivot) {
                         Box(Modifier.size(1100.dp, 600.dp)) {
                             MediaGrid(CARDS.size, CARDS::getOrNull, CardShape.POSTER, PaddingValues(top = 12.dp), onClick = {}, layerMotion = layerMotion)

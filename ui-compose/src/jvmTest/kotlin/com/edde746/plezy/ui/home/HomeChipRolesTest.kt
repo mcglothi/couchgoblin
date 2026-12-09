@@ -2,6 +2,8 @@ package com.edde746.plezy.ui.home
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -51,11 +53,13 @@ class HomeChipRolesTest {
                 override val formFactor = FormFactor.TV
             }
             val app = runBlocking(main) { AppSession(boot.graph, platform, TopLevelDestination.HOME) }
+            runBlocking(main) { app.graph.data.deviceSettings.set(com.edde746.plezy.settings.AppSettings.homeShortcuts, true) }
             val placed = ConcurrentHashMap.newKeySet<String>()
             val probe = LayoutProbe { name, bounds -> if (bounds == null) placed.remove(name) else placed.add(name) }
             setContent {
+                val appearance by app.appearance.collectAsState()
                 CompositionLocalProvider(LocalLayoutProbe provides probe) {
-                    PlezyFrame(boot.graph, platform, appearance = null, Modifier.size(960.dp, 540.dp)) { HomeScreen(app) }
+                    PlezyFrame(boot.graph, platform, appearance = appearance, Modifier.size(960.dp, 540.dp)) { HomeScreen(app) }
                 }
             }
             try {

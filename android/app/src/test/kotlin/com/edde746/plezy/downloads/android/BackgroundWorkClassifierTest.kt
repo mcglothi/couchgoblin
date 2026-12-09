@@ -168,36 +168,36 @@ class BackgroundWorkClassifierTest {
     @Test
     fun everyTargetFallsBackToTheAppDetailsPage() {
         for (target in BackgroundSettingsTarget.entries) {
-            val last = BackgroundSettingsIntents.specsFor(target, "com.edde746.plezy", 35).last()
+            val last = BackgroundSettingsIntents.specsFor(target, "net.timmcg.couchgoblin", 35).last()
             assertEquals("android.settings.APPLICATION_DETAILS_SETTINGS", last.action)
-            assertEquals("package:com.edde746.plezy", last.data)
+            assertEquals("package:net.timmcg.couchgoblin", last.data)
         }
     }
 
     @Test
     fun theNotificationChannelTargetAddressesTheDownloadsChannel() {
-        val first = BackgroundSettingsIntents.specsFor(BackgroundSettingsTarget.NOTIFICATION_CHANNEL, "com.edde746.plezy", 35).first()
+        val first = BackgroundSettingsIntents.specsFor(BackgroundSettingsTarget.NOTIFICATION_CHANNEL, "net.timmcg.couchgoblin", 35).first()
 
         assertEquals("android.settings.CHANNEL_NOTIFICATION_SETTINGS", first.action)
-        assertEquals("com.edde746.plezy", first.stringExtras["android.provider.extra.APP_PACKAGE"])
+        assertEquals("net.timmcg.couchgoblin", first.stringExtras["android.provider.extra.APP_PACKAGE"])
         assertEquals(DownloadNotifications.CHANNEL, first.stringExtras["android.provider.extra.CHANNEL_ID"])
     }
 
     @Test
     fun theAppNotificationTargetNeedsNoExistingChannel() {
-        val first = BackgroundSettingsIntents.specsFor(BackgroundSettingsTarget.APP_NOTIFICATIONS, "com.edde746.plezy", 35).first()
+        val first = BackgroundSettingsIntents.specsFor(BackgroundSettingsTarget.APP_NOTIFICATIONS, "net.timmcg.couchgoblin", 35).first()
 
         assertEquals("android.settings.APP_NOTIFICATION_SETTINGS", first.action)
-        assertEquals("com.edde746.plezy", first.stringExtras["android.provider.extra.APP_PACKAGE"])
+        assertEquals("net.timmcg.couchgoblin", first.stringExtras["android.provider.extra.APP_PACKAGE"])
         assertNull(first.stringExtras["android.provider.extra.CHANNEL_ID"])
     }
 
     @Test
     fun preOreoNotificationRemediesFallBackToAppDetails() {
         for (target in listOf(BackgroundSettingsTarget.APP_NOTIFICATIONS, BackgroundSettingsTarget.NOTIFICATION_CHANNEL)) {
-            val first = BackgroundSettingsIntents.specsFor(target, "com.edde746.plezy", 25).first()
+            val first = BackgroundSettingsIntents.specsFor(target, "net.timmcg.couchgoblin", 25).first()
             assertEquals("android.settings.APPLICATION_DETAILS_SETTINGS", first.action)
-            assertEquals("package:com.edde746.plezy", first.data)
+            assertEquals("package:net.timmcg.couchgoblin", first.data)
         }
     }
 }

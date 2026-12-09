@@ -434,7 +434,7 @@ class AppSession(
             ShellAvailability(
                 offline = offline,
                 hasLiveTv = servers.hasLiveTv,
-                hasExplore = sources.hasAnySource && stored.showExploreTab,
+                hasExplore = stored.showExploreTab,
             )
         }.stateIn(
             scope,
@@ -442,7 +442,7 @@ class AppSession(
             ShellAvailability(
                 offline = servers.offlineMode.isOffline.value || offlineUntilConnected.value || graph.offlineHeld.value,
                 hasLiveTv = servers.store.state.value.hasLiveTv,
-                hasExplore = catalog.state.value.hasAnySource && storedAppearance.value.showExploreTab,
+                hasExplore = storedAppearance.value.showExploreTab,
             ),
         )
 
@@ -1864,7 +1864,11 @@ class AppSession(
     /** The Search destination's store. */
     fun search(route: Route): SearchStore? {
         if (route != Route.Search) return null
+        val historyScope = servers.profiles.active.value?.let { com.edde746.plezy.profiles.profileUserScope(it.id) }
         val deps = SearchDeps(
+            loadRecent = { historyScope?.let { graph.data.profileSettings.value(it, com.edde746.plezy.settings.ProfileSettings.recentSearches) }.orEmpty() },
+            saveRecent = { terms -> historyScope?.let { graph.data.profileSettings.set(it, com.edde746.plezy.settings.ProfileSettings.recentSearches, terms) }; Unit },
+            serverLabel = { id -> servers.manager.serverDisplayName(id) },
             search = { query, hidden ->
                 servers.aggregation.searchAcrossServers(query, hiddenLibraryKeys = hidden, serverOrder = servers.libraries.librariesServerOrder)
             },
@@ -1967,7 +1971,7 @@ class AppSession(
                 try {
                     val port = server.open()
                     controlServer = server
-                    remoteControlInfo.value = com.edde746.plezy.presentation.settings.RemoteControlInfo(port, controlToken())
+                    remoteControlInfo.value = com.edde746.plezy.presentation.settings.RemoteControlInfo(port, controlToken(), com.edde746.plezy.control.controlPairingHost() ?: "127.0.0.1")
                     Log.i("RemoteControl") { "Remote control API listening on port $port" }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e

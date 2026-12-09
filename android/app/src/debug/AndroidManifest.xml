@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The test builds (debug, and harness through build.gradle.kts), installed as com.edde746.plezy.dev beside the
+<!-- The test builds (debug, and harness through build.gradle.kts), installed as net.timmcg.couchgoblin.dev beside the
      release build:
      - profileable by the shell (Android 10+), so the device test harness's traces can sample the harness build's
        threads (simpleperf, heapprofd) the way they can a debuggable build, without debuggable's slower runtime;

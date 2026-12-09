@@ -81,9 +81,9 @@ class AndroidPlayerAppsTest {
 
     @Test
     fun downloadedSubtitlesAreGrantedAlongsideTheVideo() {
-        val video = Source(Uri.parse("content://com.edde746.plezy.fileprovider/app_files/downloads/Movie.mkv"), grantRead = true, fileName = "Movie.mkv")
-        val first = Uri.parse("content://com.edde746.plezy.fileprovider/app_files/downloads/Movie_subs/401.srt")
-        val second = Uri.parse("content://com.edde746.plezy.fileprovider/app_files/downloads/Movie_subs/402.srt")
+        val video = Source(Uri.parse("content://net.timmcg.couchgoblin.fileprovider/app_files/downloads/Movie.mkv"), grantRead = true, fileName = "Movie.mkv")
+        val first = Uri.parse("content://net.timmcg.couchgoblin.fileprovider/app_files/downloads/Movie_subs/401.srt")
+        val second = Uri.parse("content://net.timmcg.couchgoblin.fileprovider/app_files/downloads/Movie_subs/402.srt")
         val subtitles = listOf(first, second).map { Subtitle(Source(it, grantRead = true, fileName = it.lastPathSegment), name = null, enabled = false) }
 
         val intent = AndroidPlayerApps.buildIntent(video, startPositionMs = 0, title = null, subtitles = subtitles)

@@ -2,6 +2,8 @@
 
 This repository contains CouchGoblin, a modified version of Plezy by edde746
 (https://github.com/edde746/plezy). It is not an official upstream Plezy release.
+
+Android now uses `net.timmcg.couchgoblin` (release) and `net.timmcg.couchgoblin.dev` (debug/harness, CouchGoblin Dev). This is a separate app with a fresh database; there is no migration from the old package. Kotlin packages and namespace remain unchanged.
 Original copyright notices and the GPL-3.0-only license in LICENSE are retained.
 
 ## Fork changes as of 2026-12-09

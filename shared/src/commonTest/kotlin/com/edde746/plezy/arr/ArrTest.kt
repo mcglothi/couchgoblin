@@ -19,6 +19,29 @@ import kotlin.time.Instant
 
 /** Fork: direct media managers use secure profile scope, bounded reads and the actual v3 payload shapes. */
 class ArrTest {
+    /** Fork: replacing an unreachable host cancels its read and saves the new connection. */
+    @Test
+    fun connectionReplacementInterruptsAnUnreachableHost(): Unit = runTest {
+        val connections = ArrConnections(MemorySecretStore(), "tim")
+        connections.put(ArrService.SONARR, ArrConnection("https://unreachable.example", "test-key"))
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val server = MockServer(this) { req ->
+            if (req.url.host == "unreachable.example") {
+                started.complete(Unit)
+                kotlinx.coroutines.awaitCancellation()
+            }
+            if (req.url.encodedPath.endsWith("queue")) json("""{"totalRecords":0,"records":[]}""") else json("[]")
+        }
+        val store = ArrStore(connections, server.http, backgroundScope, kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler))
+        started.await()
+        store.connect(ArrService.SONARR, "https://fixed.example", "replacement-key")
+        val state = store.state.first { !it.loading }
+        assertEquals("https://fixed.example", connections.get(ArrService.SONARR)?.url)
+        assertNull(state.services.first().error)
+        store.close()
+        server.http.close()
+    }
+
     @Test
     fun `connections retain base paths and isolate profiles and services`(): Unit = runTest {
         val secrets = MemorySecretStore()
@@ -77,7 +100,7 @@ class ArrTest {
             val id = if (req.url.parameters["page"] == "1") 1 else 2
             json("""{"totalRecords":101,"records":[{"id":$id,"movie":{"title":"Movie $id"}}]}""")
         }
-        val rows = ArrClient(server.http, ArrConnection("https://arr.example/proxy", "test-key"), ArrService.RADARR).queue()
+        val rows = ArrClient(server.http, ArrConnection("https://arr.example/proxy", "test-key"), ArrService.RADARR, kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)).queue()
         assertEquals(listOf(1, 2), rows.map { it.id })
         assertEquals(2, server.requests.size)
         server.http.close()
@@ -96,7 +119,7 @@ class ArrTest {
                 else -> json("[]")
             }
         }
-        val store = ArrStore(connections, server.http, backgroundScope, object : Clock { override fun now() = Instant.parse("2026-12-09T00:00:00Z") })
+        val store = ArrStore(connections, server.http, backgroundScope, kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler), object : Clock { override fun now() = Instant.parse("2026-12-09T00:00:00Z") })
         val state = store.state.first { !it.loading }
         assertNotNull(state.services[0].error)
         assertFalse(state.services[0].error!!.contains("test-key"))
@@ -115,7 +138,7 @@ class ArrTest {
             if (req.url.encodedPath.endsWith("queue")) kotlinx.coroutines.delay(31_000)
             json("[]")
         }
-        val store = ArrStore(connections, server.http, backgroundScope)
+        val store = ArrStore(connections, server.http, backgroundScope, kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler))
         val state = store.state.first { !it.loading }
         assertNotNull(state.services.first().error)
         assertTrue(server.requests.any { it.url.encodedPath.endsWith("calendar") })
@@ -130,7 +153,7 @@ class ArrTest {
             assertEquals("2027-01-08T00:00:00Z", req.url.parameters["end"])
             json("""[{"id":1,"title":"Later","inCinemas":"2026-01-01T00:00:00Z","digitalRelease":"2026-12-20T00:00:00Z"},{"id":2,"title":"Sooner","inCinemas":"2026-12-10T00:00:00Z","physicalRelease":"2027-04-01T00:00:00Z"}]""")
         }
-        val rows = ArrClient(server.http, ArrConnection("https://radarr.example", "test-key"), ArrService.RADARR).calendar("2026-12-09T00:00:00Z", "2027-01-08T00:00:00Z")
+        val rows = ArrClient(server.http, ArrConnection("https://radarr.example", "test-key"), ArrService.RADARR, kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)).calendar("2026-12-09T00:00:00Z", "2027-01-08T00:00:00Z")
         assertEquals(listOf("Sooner", "Later"), rows.map { it.title })
         assertEquals(listOf("cinema|2026-12-10T00:00:00Z", "digital|2026-12-20T00:00:00Z"), rows.flatMap { it.dates })
         server.http.close()
@@ -148,7 +171,7 @@ class ArrTest {
                 }
             }
         })
-        assertTrue(ArrClient(http, ArrConnection("https://arr.example", "test-key"), ArrService.SONARR).queue().isEmpty())
+        assertTrue(ArrClient(http, ArrConnection("https://arr.example", "test-key"), ArrService.SONARR, kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)).queue().isEmpty())
         http.close()
     }
 }

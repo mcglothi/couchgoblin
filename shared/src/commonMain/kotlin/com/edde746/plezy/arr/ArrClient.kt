@@ -61,7 +61,9 @@ data class ArrQueueItem(val id: Int, val title: String, val status: String?, val
 data class ArrCalendarItem(val id: Int, val title: String, val episode: String?, val dates: List<String>)
 
 /** Fork: only bounded GET requests, using the injected app HTTP client; remote error bodies never reach logs or UI. */
-class ArrClient(private val http: HttpClient, private val connection: ArrConnection, private val service: ArrService) {
+class ArrClient(private val http: HttpClient, private val connection: ArrConnection, private val service: ArrService,
+    private val parseDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
+) {
     /** Fork: loads up to 2000 queued downloads using the service's paging contract. */
     suspend fun queue(): List<ArrQueueItem> {
         val rows = mutableListOf<ArrQueueItem>()
@@ -88,7 +90,7 @@ class ArrClient(private val http: HttpClient, private val connection: ArrConnect
                 instant != null && instant >= from && instant <= until
             }
             item.copy(dates = dates).takeIf { dates.isNotEmpty() }
-        }.sortedBy { it.dates.minOf { date -> date.substringAfter('|') } }
+        }.distinctBy { it.id }.sortedBy { it.dates.minOf { date -> date.substringAfter('|') } }
     }
 
     private suspend fun get(path: String, query: Map<String, String>): JsonElement = withTimeoutOrNull(30_000) {
@@ -99,7 +101,7 @@ class ArrClient(private val http: HttpClient, private val connection: ArrConnect
         }.execute { response ->
             check(response.status.value in 200..299) { "Arr HTTP ${response.status.value}" }
             val text = response.readText(4 * 1024 * 1024) ?: error("Arr response too large")
-            Json.parseToJsonElement(text)
+            kotlinx.coroutines.withContext(parseDispatcher) { Json.parseToJsonElement(text) }
         }
     } ?: error("Arr request timed out")
 }

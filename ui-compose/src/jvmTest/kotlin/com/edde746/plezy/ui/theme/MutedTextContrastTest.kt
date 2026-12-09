@@ -37,6 +37,28 @@ class MutedTextContrastTest {
         }
     }
 
+    /** Fork: test the actual composited text, including TV focus and tinted buttons, in every featured scheme. */
+    @Test
+    fun featuredSchemesKeepPanelAndFocusTextLegible() {
+        for (scheme in com.edde746.plezy.presentation.theme.base16.Base16Bundled.schemes.filter {
+            it.id in com.edde746.plezy.presentation.theme.base16.Base16Defaults.featuredIds
+        }) {
+            val tokens = com.edde746.plezy.presentation.theme.base16.Base16Tokens.of(scheme)
+            val colors = PlezyColorSet(tokens.toPalette(), tokens)
+            for ((name, fill) in mapOf("page" to colors.background, "panel" to colors.panel,
+                "panel2" to colors.panel2, "raise" to colors.raise, "focus" to colors.focusRaise,
+                "selected" to colors.accentRest, "primary" to colors.primaryRest)) {
+                assertReads(colors.text, fill, "${scheme.id} text on $name")
+                for (ink in listOf(colors.accentText, colors.warning, colors.error, colors.success)) {
+                    assertReads(ink, fill, "${scheme.id} semantic label on $name")
+                }
+                assertReads(colors.textMuted, fill, "${scheme.id} secondary on $name")
+                assertReads(colors.muted(colors.text), fill, "${scheme.id} muted content on $name")
+            }
+            assertReads(colors.onAccent, colors.accent, "${scheme.id} accent label")
+        }
+    }
+
     private fun assertReads(text: Color, fill: Color, what: String) {
         val ratio = Palette.contrastRatio(text.compositeOver(fill).argb, fill.argb)
         assertTrue(ratio >= 4.5, "$what: $ratio:1")

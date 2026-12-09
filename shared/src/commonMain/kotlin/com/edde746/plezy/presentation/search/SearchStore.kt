@@ -135,6 +135,9 @@ data class SearchUiState(
     /** A search is running for the query on screen (the spinner over results that may be shown). */
     val searching: Boolean,
     val sessionExpired: String? = null,
+    /** Fork: failures stay visible alongside partial results until a successful retry. */
+    val failedServers: List<String> = emptyList(),
+    val recentSearches: List<String> = emptyList(),
 ) {
     /** Every group's results in the order shown. */
     val results: List<SearchResultUi> = groups.flatMap { it.results }
@@ -170,6 +173,10 @@ class SearchDeps(
     /** Fork: opens a [requestSearch] title's page. */
     val openRequest: (CatalogItem) -> Unit = {},
     val debounce: Duration = 500.milliseconds,
+    /** Fork: profile scoped history; failures are retained in state, never only in a toast. */
+    val loadRecent: suspend () -> List<String> = { emptyList() },
+    val saveRecent: suspend (List<String>) -> Unit = {},
+    val serverLabel: (ServerId) -> String = { it.toString() },
 )
 
 /**
@@ -207,6 +214,10 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
         fieldFocus.trySend(Unit)
     }
 
+    private var recent = emptyList<String>()
+    private var failures = emptyList<String>()
+    private var failedIds = emptySet<ServerId>()
+    private var historyWrite: Job? = null
     private var text = ""
     private var lastSearched: String? = null
     private var inFlightQuery: String? = null
@@ -222,6 +233,11 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
     private var expired: String? = null
 
     init {
+        scope.launch {
+            val loaded = try { deps.loadRecent().take(10) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+            recent = (recent + loaded).distinctBy { it.lowercase() }.take(10)
+            mutableState.value = mutableState.value.copy(recentSearches = recent)
+        }
         scope.launch { deps.watchStates.collect(::onWatchState) }
         scope.launch { deps.edited.collect { edit -> refetch(edit.serverId) { it.id == edit.itemId } } }
         scope.launch {
@@ -293,7 +309,9 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
         focusQuery = null
         result = null
         requestable = emptyList()
-        mutableState.value = SearchUiState("", SearchPhase.IDLE, emptyList(), SearchFilter.All, emptyList(), false)
+        failedIds = emptySet()
+        failures = emptyList()
+        mutableState.value = SearchUiState("", SearchPhase.IDLE, emptyList(), SearchFilter.All, emptyList(), false, recentSearches = recent)
     }
 
     /** Fork: the shown query's [SearchDeps.requestSearch] titles. */
@@ -375,6 +393,9 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
     }
 
     private fun land(query: String, answer: SearchAggregationResult) {
+        failedIds = (failedIds - answer.succeededServerIds) + answer.failedServerIds
+        failures = failedIds.map(deps.serverLabel)
+        mutableState.value = mutableState.value.copy(failedServers = failures)
         val succeeded = answer.succeededServerIds.isNotEmpty()
         if (!succeeded && answer.failedServerIds.isEmpty() && answer.cancelledServerIds.isNotEmpty()) {
             // Every server cancelled: nothing failed, the earlier results stay.
@@ -389,6 +410,14 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
         }
         if (answer.failedServerIds.isNotEmpty()) mutableMessages.tryEmit(T.messages.searchPartialResults)
         result = answer
+        recent = (listOf(query) + recent.filterNot { it.equals(query, ignoreCase = true) }).take(10)
+        val snapshot = recent
+        val previousWrite = historyWrite
+        historyWrite = scope.launch {
+            previousWrite?.join()
+            try { deps.saveRecent(snapshot) } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { /* History must not fail the search. */ }
+        }
         publish(searching = false)
         if (focusQuery == query) {
             focusQuery = null
@@ -479,7 +508,7 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
             groups.isEmpty() -> SearchPhase.EMPTY
             else -> SearchPhase.RESULTS
         }
-        mutableState.value = SearchUiState(text, phase, filters, filter, groups, searching, sessionExpired = expired.takeIf { phase == SearchPhase.FAILED })
+        mutableState.value = SearchUiState(text, phase, filters, filter, groups, searching, sessionExpired = expired.takeIf { phase == SearchPhase.FAILED }, failedServers = failures, recentSearches = recent)
     }
 
     /** All's ranked [hits] by kind, the kinds in [filters]' order; one untitled group when they span one kind. */

@@ -16,7 +16,7 @@
 
 ## Building and running
 
-- **Android:** `./gradlew :app-android:installDebug`. Debug builds install as `com.edde746.plezy.dev`, beside a
+- **Android:** `./gradlew :app-android:installDebug`. Debug builds install as `net.timmcg.couchgoblin.dev`, beside a
   release install.
 - **Desktop (Windows, Linux):** `./gradlew :app-desktop:run`.
 - **iOS, iPadOS, tvOS, macOS:** open `apple/Plezy.xcodeproj` and run the `Plezy-iOS`, `Plezy-tvOS` or `Plezy-macOS`

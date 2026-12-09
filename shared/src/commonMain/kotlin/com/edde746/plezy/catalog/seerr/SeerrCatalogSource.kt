@@ -91,8 +91,7 @@ class SeerrCatalogSource(val client: SeerrClient) : CatalogSource {
     }
 
     /**
-     * Fork: Search's "Request" group: [query]'s movies and shows that Seerr's media server doesn't have (not available,
-     * not partly available), best first, at most [limit].
+     * Fork: Search's Request group includes missing seasons and permitted missing 4K copies, best first, at most [limit].
      */
     suspend fun searchRequestable(query: String, limit: Int): List<CatalogItem> {
         val trimmed = query.trim()
@@ -100,11 +99,17 @@ class SeerrCatalogSource(val client: SeerrClient) : CatalogSource {
         return coroutineScope {
             val results = async { client.search(trimmed) }
             val origin = async { imageOrigin() }
+            val settings = try { client.getPublicSettings() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
             val product = client.session.product
             val found = results.await().items
             val missing = found.filter { media ->
-                (media.mediaType == "movie" || media.mediaType == "tv") && media.displayTitle.isNotEmpty() &&
-                    media.mediaInfo?.status(product) !in setOf(SeerrMediaStatus.AVAILABLE, SeerrMediaStatus.PARTIALLY_AVAILABLE)
+                val movie = media.mediaType == "movie"
+                val supports4k = (if (movie) settings?.movie4kEnabled else settings?.series4kEnabled) == true &&
+                    SeerrPermission.has(client.session.permissions, SeerrPermission.REQUEST_4K,
+                        if (movie) SeerrPermission.REQUEST_4K_MOVIE else SeerrPermission.REQUEST_4K_TV)
+                val missing4k = supports4k && media.mediaInfo?.status4k(product) !in setOf(SeerrMediaStatus.AVAILABLE, SeerrMediaStatus.BLOCKLISTED)
+                (movie || media.mediaType == "tv") && media.displayTitle.isNotEmpty() &&
+                    (media.mediaInfo?.status(product) != SeerrMediaStatus.AVAILABLE || missing4k)
             }
             val imageOrigin = origin.await()
             Log.i(TAG) { "Seerr search: ${found.size} results, ${missing.size} not available" }

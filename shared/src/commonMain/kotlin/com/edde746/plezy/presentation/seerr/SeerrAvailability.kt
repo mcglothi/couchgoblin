@@ -80,21 +80,32 @@ internal class SeerrAvailability(private val info: SeerrMediaInfo?, private val 
 }
 
 /**
- * Why the title [tmdbId] of [kind] can't be requested (not in 4K) on [client]'s instance, null when it can, as its
+ * Fork: why the title [tmdbId] of [kind] can't be requested in either permitted variant on [client]'s instance, null when it can, as its
  * request sheet would judge it. A show counts by its seasons with episodes (specials aside): once none can be
  * requested it is [SeerrBlock.AVAILABLE] when every one is, else [SeerrBlock.REQUESTED].
  */
 internal suspend fun seerrRequestBlock(client: SeerrClient, kind: MediaKind, tmdbId: Int): SeerrBlock? {
-    val product = client.getPublicSettings().product
-    if (kind == MediaKind.MOVIE) return SeerrAvailability(client.getMovie(tmdbId).mediaInfo, product, is4k = false).movieBlock
-    val details = client.getTv(tmdbId)
-    val availability = SeerrAvailability(details.mediaInfo, product, is4k = false)
-    val blocks = details.seasons.orEmpty().filter { it.requestable }.map { availability.seasonBlock(it.seasonNumber) }
-    return when {
-        blocks.isEmpty() || blocks.any { it == null } -> null
-        blocks.all { it == SeerrBlock.AVAILABLE } -> SeerrBlock.AVAILABLE
-        else -> SeerrBlock.REQUESTED
+    val settings = client.getPublicSettings()
+    val product = settings.product
+    val movie = kind == MediaKind.MOVIE
+    val details = if (movie) client.getMovie(tmdbId) else client.getTv(tmdbId)
+    val can4k = (if (movie) settings.movie4kEnabled else settings.series4kEnabled) &&
+        com.edde746.plezy.seerr.SeerrPermission.has(client.session.permissions,
+            com.edde746.plezy.seerr.SeerrPermission.REQUEST_4K,
+            if (movie) com.edde746.plezy.seerr.SeerrPermission.REQUEST_4K_MOVIE else com.edde746.plezy.seerr.SeerrPermission.REQUEST_4K_TV)
+    fun blocked(is4k: Boolean): SeerrBlock? {
+        val availability = SeerrAvailability(details.mediaInfo, product, is4k)
+        if (movie) return availability.movieBlock
+        val blocks = details.seasons.orEmpty().filter { it.requestable }.map { availability.seasonBlock(it.seasonNumber) }
+        return when {
+            blocks.isEmpty() || blocks.any { it == null } -> null
+            blocks.all { it == SeerrBlock.AVAILABLE } -> SeerrBlock.AVAILABLE
+            else -> SeerrBlock.REQUESTED
+        }
     }
+    // Fork: the detail action must remain reachable for a permitted missing 4K variant.
+    val standard = blocked(false)
+    return if (standard != null && can4k && blocked(true) == null) null else standard
 }
 
 /** A season a request can name: a numbered one (not the specials) with episodes. */

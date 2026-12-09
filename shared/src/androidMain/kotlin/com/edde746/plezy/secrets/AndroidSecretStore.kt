@@ -23,7 +23,7 @@ import javax.crypto.spec.GCMParameterSpec
  * [SecretStore] on Android. Each value is sealed with AES-256-GCM (the key name as associated data, so an entry can't
  * be moved to another name) under one key held in the Android Keystore: non-exportable, and usable without user
  * authentication or an unlocked device, so background sync can read it. The ciphertext lives in the app-private
- * SharedPreferences file [PREFERENCES_NAME] (`shared_prefs/com.edde746.plezy.secrets.xml`).
+ * SharedPreferences file [PREFERENCES_NAME] (`shared_prefs/net.timmcg.couchgoblin.secrets.xml`).
  *
  * Keystore keys are never backed up or transferred, and the app excludes the preferences file from cloud backup and
  * device transfer. Should ciphertext still outlive its key (a restore that ignored the rules, a wiped Keystore, an OS
@@ -186,9 +186,9 @@ class AndroidSecretStore internal constructor(
 
     companion object {
         /** The SharedPreferences file (`shared_prefs/<name>.xml`) the app excludes from backup and device transfer. */
-        const val PREFERENCES_NAME = "com.edde746.plezy.secrets"
+        const val PREFERENCES_NAME = "net.timmcg.couchgoblin.secrets"
 
-        private const val KEY_ALIAS = "com.edde746.plezy.secrets"
+        private const val KEY_ALIAS = "net.timmcg.couchgoblin.secrets"
         private const val KEYSTORE = "AndroidKeyStore"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val IV_BYTES = 12

@@ -67,6 +67,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
@@ -796,8 +798,11 @@ private fun TvSideNavigation(
     val width = animateDpAsState(if (open) TvExpandedWidth else TvCollapsedWidth, tween(effectMillis(180)), label = "tvNav")
     // Fork: The rounded panel stays visible while its labels expand.
     val background = PlezyColors.Surface
-    // Fork: avoid reallocating a full-height offscreen texture as the rail animates its width on Shield.
-    Row(Modifier.fillMaxHeight().zIndex(1f)) {
+    // Fork: cache the settled rail; avoid allocating a new full-height texture on each expansion frame.
+    val targetWidth = if (open) TvExpandedWidth else TvCollapsedWidth
+    Row(Modifier.fillMaxHeight().zIndex(1f).graphicsLayer {
+        compositingStrategy = if (width.value == targetWidth) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }) {
         Column(
             Modifier
                 .layout { measurable, constraints ->

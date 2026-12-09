@@ -59,6 +59,14 @@ class SeerrRequestSheetTest {
         onAllNodesWithText(T.seerr.request).assertCountEquals(1)
     }
 
+    /** Fork: a standard copy already exists, so the enabled 4K switch must receive initial focus. */
+    @Test
+    fun aRemoteCanReachTheOnlyRequestableVariant(): Unit = runComposeUiTest {
+        sheet(FormFactor.TV) { state(form().copy(request4k = false, canSubmit = false)) }
+        onNodeWithText(T.seerr.request4k).assertIsFocused().performClick()
+        runOnIdle { assertEquals(listOf("4k:true"), calls) }
+    }
+
     /** A requestable movie's form submits; a failed load offers Retry. */
     @Test
     fun theFormSubmitsAndAFailedLoadRetries() = runComposeUiTest {
@@ -66,6 +74,9 @@ class SeerrRequestSheetTest {
         sheet { state }
         onAllNodesWithText(T.seerr.request).assertCountEquals(2)
         onAllNodesWithText(T.seerr.request).onLast().assertIsEnabled().performClick()
+        runOnIdle { assertEquals(emptyList(), calls) }
+        onNodeWithText(T.seerr.requestSummary("Arrival", T.seerr.standardVariant)).assertExists()
+        onNodeWithText(T.common.confirm).performClick()
         runOnIdle { assertEquals(listOf("submit"), calls) }
 
         state = state(SeerrRequestBody.LoadFailed(T.seerr.requestsLoadFailed, T.common.retry))

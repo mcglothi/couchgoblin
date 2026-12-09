@@ -43,6 +43,9 @@ class ProfileSetting<T>(
  * Seerr sessions are credentials and live in the secret store, never here.
  */
 object ProfileSettings {
+    /** Fork: at most ten completed search terms, newest first, scoped to the active profile. */
+    val recentSearches = ProfileSetting("recent_searches", emptyList<String>(), kotlinx.serialization.builtins.ListSerializer(String.serializer()))
+
     /** The library last opened (`{serverId}:{libraryId}`). */
     val selectedLibraryKey = ProfileSetting<String?>(LibraryPrefs.SELECTED_LIBRARY_KEY, null, String.serializer().nullable)
 

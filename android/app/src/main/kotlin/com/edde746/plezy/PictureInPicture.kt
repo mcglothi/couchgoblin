@@ -236,7 +236,7 @@ internal class PictureInPicture(
 
     private companion object {
         const val TAG = "PictureInPicture"
-        const val BROADCAST = "com.edde746.plezy.PICTURE_IN_PICTURE"
+        const val BROADCAST = "net.timmcg.couchgoblin.PICTURE_IN_PICTURE"
         const val EXTRA_ACTION = "action"
         const val ACTION_PLAY = 1
         const val ACTION_PAUSE = 2

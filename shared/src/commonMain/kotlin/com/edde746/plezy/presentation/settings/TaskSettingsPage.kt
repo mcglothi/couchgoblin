@@ -77,7 +77,7 @@ internal class TaskSettingsPage(
                 val searching = section == "search"
                 val entries = if (searching) grouped.values.flatten() else grouped[section].orEmpty()
                 val groups = if (section == null) listOf(SettingsGroup("sections", null, (listOf("search" to T.settingsSections.search) + taskSections()).map { (id, title) ->
-                    SettingLinkRow("section/$id", title, grouped[id].orEmpty().count { (row, _) -> (advanced || !advancedSetting(row.id)) && info[row.id]?.reason != null && (row !is SettingToggleRow || row.checked) }.takeIf { it > 0 }?.let { T.settingsSections.needSetup(it.toString()) }, SettingIcon.TUNE)
+                    SettingLinkRow("section/$id", title, grouped[id].orEmpty().count { (row, _) -> (advanced || !advancedSetting(row.id)) && info[row.id]?.reason != null && (row !is SettingToggleRow || (row.checked && info[row.id]?.modified == true)) }.takeIf { it > 0 }?.let { T.settingsSections.needSetup(it.toString()) }, SettingIcon.TUNE)
                 })) else entries.groupBy { it.second }.map { (id, entries) ->
                     SettingsGroup(id, states.flatMap { it.groups }.firstOrNull { it.id == id }?.header, entries.map { it.first }.filter { row ->
                         (advanced || !advancedSetting(row.id) || searching || row.id == target) &&

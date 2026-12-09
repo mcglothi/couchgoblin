@@ -247,7 +247,7 @@ internal fun HomeContent(
                 hubs.forEach { add(it.id) }
             }
         }
-        KeepAtTop(list, keys.first(), memory, firstCard) { key -> keys.indexOf(key).takeIf { it >= 0 } }
+        KeepAtTop(list, keys.firstOrNull(), memory, firstCard) { key -> keys.indexOf(key).takeIf { it >= 0 } }
         val cardModifier = @Composable { hub: HubUi, card: MediaCardUi ->
             Modifier
                 .rememberFocus(memory, cardKey(hub, card))

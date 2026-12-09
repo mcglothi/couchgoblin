@@ -462,8 +462,7 @@
             android:name=".downloads.android.DownloadActionReceiver"
             android:exported="false" />
         <!-- A download's file and its saved subtitles, read-only for the player app they are handed to
-             (AndroidPlayerApps). The release build's authority is com.edde746.plezy.fileprovider, as the earlier
-             releases'; the test builds (com.edde746.plezy.dev) get their own, so both install side by side. -->
+             (AndroidPlayerApps). The release build's authority is net.timmcg.couchgoblin.fileprovider; the test builds (net.timmcg.couchgoblin.dev) get their own, so both install side by side. -->
         <provider
             android:name=".players.PlayerFiles"
             android:authorities="${applicationId}.fileprovider"

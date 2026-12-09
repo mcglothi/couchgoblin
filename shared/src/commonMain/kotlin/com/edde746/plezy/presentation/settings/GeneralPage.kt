@@ -94,11 +94,16 @@ internal class GeneralPage(
                             rows.link(
                                 REMOTE_CONTROL_TOKEN,
                                 T.settings.remoteControlToken,
-                                T.settings.remoteControlTokenCaption(info.port.toString(), info.token),
+                                T.settings.remoteControlTokenCaption(info.port.toString()),
                                 SettingIcon.MANAGE_ACCOUNTS,
                                 trailing = LinkTrailing.NONE,
                                 subtitleLines = 3,
-                            ) { scope.launch { session.regenerateRemoteControlToken() } }
+                            ) { emit(SettingsEvent.PairRemote(info)) }
+                        },
+                        remoteControl?.let {
+                            rows.link("remote_control_revoke", T.settings.remoteRotateToken, null, SettingIcon.MANAGE_ACCOUNTS) {
+                                scope.launch { session.regenerateRemoteControlToken() }
+                            }
                         },
                     ),
                 )

@@ -98,7 +98,7 @@ class PreviousExitTest {
 
     @Test
     fun `the description is masked to fixed characters without identifiers`() {
-        assertEquals("[FORCE STOP] stop <pkg> due to from pid #", PreviousExit.description("[FORCE STOP] stop com.edde746.plezy due to from pid 6092"))
+        assertEquals("[FORCE STOP] stop <pkg> due to from pid #", PreviousExit.description("[FORCE STOP] stop net.timmcg.couchgoblin due to from pid 6092"))
         assertEquals("excessive cpu # during # dur=# limit=#", PreviousExit.description("excessive cpu 1234 during 300000 dur=300000 limit=2"))
         assertEquals("kill server", PreviousExit.description("kill\u0000 ü\n server"))
         assertNull(PreviousExit.description("ü\u0000"))

@@ -64,10 +64,10 @@ NOT A VALID LINE
         self.assertEqual(values["C"], 'un"quoted')
 
     def test_expands_references_to_earlier_keys(self) -> None:
-        # The real .env relies on this: SUPPLY_PACKAGE_NAME=${DELIVER_APP_IDENTIFIER}
-        text = "DELIVER_APP_IDENTIFIER=com.edde746.plezy\nSUPPLY_PACKAGE_NAME=${DELIVER_APP_IDENTIFIER}\n"
+        # Android and Apple now have distinct app identities; interpolation still supports a shared Android variable.
+        text = "ANDROID_APP_IDENTIFIER=net.timmcg.couchgoblin\nSUPPLY_PACKAGE_NAME=${ANDROID_APP_IDENTIFIER}\n"
         values = parse_env_text(text)
-        self.assertEqual(values["SUPPLY_PACKAGE_NAME"], "com.edde746.plezy")
+        self.assertEqual(values["SUPPLY_PACKAGE_NAME"], "net.timmcg.couchgoblin")
 
     def test_expands_from_base_environment(self) -> None:
         values = parse_env_text("A=${HOME_LIKE}/sub\n", {"HOME_LIKE": "/base"})
@@ -87,7 +87,8 @@ class LoadEnvFileTest(unittest.TestCase):
             root = Path(tmp)
             (root / ".env").write_text(
                 "DELIVER_APP_IDENTIFIER=com.edde746.plezy\n"
-                "SUPPLY_PACKAGE_NAME=${DELIVER_APP_IDENTIFIER}\n"
+                "ANDROID_APP_IDENTIFIER=net.timmcg.couchgoblin\n"
+                "SUPPLY_PACKAGE_NAME=${ANDROID_APP_IDENTIFIER}\n"
                 "APPLE_TEAM_ID=G88U5B5783\n",
                 encoding="utf-8",
             )
@@ -103,7 +104,7 @@ class LoadEnvFileTest(unittest.TestCase):
                 loaded = deploy.load_env_file()
 
         self.assertEqual(loaded["DELIVER_APP_IDENTIFIER"], "com.edde746.plezy")
-        self.assertEqual(loaded["SUPPLY_PACKAGE_NAME"], "com.edde746.plezy")
+        self.assertEqual(loaded["SUPPLY_PACKAGE_NAME"], "net.timmcg.couchgoblin")
         self.assertEqual(loaded["APPLE_TEAM_ID"], "G88U5B5783")
 
     def test_missing_file_fails_a_real_run_and_not_a_dry_run(self) -> None:

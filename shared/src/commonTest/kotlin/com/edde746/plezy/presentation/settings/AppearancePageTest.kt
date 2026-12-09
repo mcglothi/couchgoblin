@@ -109,7 +109,7 @@ class AppearancePageTest {
         fixture.data.deviceSettings.set(AppSettings.advancedSettings, true)
         runCurrent()
         for (id in powerRows) assertTrue(tv.has(id), id)
-        assertEquals("100%", tv.rowOf<SettingSliderRow>(Appearance.TEXT_SCALE_DESCRIPTIONS).valueLabel)
+        assertEquals("140%", tv.rowOf<SettingSliderRow>(Appearance.TEXT_SCALE_DESCRIPTIONS).valueLabel)
 
         val appleTv = settingsFixture(SettingsPlatform(os = "tvOS", isTv = true, formFactor = FormFactor.TV, appleTv = true)).page(SettingsPageId.APPEARANCE)
         runCurrent()

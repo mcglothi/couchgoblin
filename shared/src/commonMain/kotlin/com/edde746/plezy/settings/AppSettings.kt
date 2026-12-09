@@ -149,7 +149,7 @@ object AppSettings {
     val viewMode = setting("view_mode", ViewMode.GRID, ViewMode.serializer(), R_E)
 
     /** Library card density, 1 (most compact) to 5 (most comfortable). */
-    val libraryDensity = int("library_density", 3, R_E, LIBRARY_DENSITY_RANGE)
+    val libraryDensity = int("library_density", 1, R_E, LIBRARY_DENSITY_RANGE)
 
     /** The gap between grid cards; null while unset ([defaultGridSpacing]). */
     val gridSpacing = AppSetting<GridSpacing?>("grid_spacing", null, GridSpacing.serializer().nullable, policy = R_E)
@@ -169,10 +169,10 @@ object AppSettings {
     val homeBackdrop = bool("home_backdrop", true, R_E)
 
     /** Fork: a panel above Home's rows with the focused item's title, details and description (off upstream). */
-    val homeFocusInfo = bool("home_focus_info", false, R_E)
+    val homeFocusInfo = bool("home_focus_info", true, R_E)
 
     /** Fork: the focused-item panel's share of Home's height, in percent. */
-    val homeFocusInfoSize = int("home_focus_info_size", 45, R_E, FOCUS_INFO_SIZE_RANGE)
+    val homeFocusInfoSize = int("home_focus_info_size", 55, R_E, FOCUS_INFO_SIZE_RANGE)
 
     /** Fork: the focused item's background picture, sharp, behind the panel (2.x's hero) instead of the blurred backdrop. */
     val homeFocusInfoArtwork = bool("home_focus_info_artwork", true, R_E)
@@ -181,16 +181,16 @@ object AppSettings {
     val homeFocusInfoTitleSize = int("home_focus_info_title_size", 100, R_E, FOCUS_INFO_TITLE_SIZE_RANGE)
 
     /** Fork: Home's row of shortcut chips (libraries, Watch Together, Refresh) under Continue Watching (upstream: shown). */
-    val homeShortcuts = bool("home_shortcuts", true, R_E)
+    val homeShortcuts = bool("home_shortcuts", false, R_E)
 
     /** Fork: Home's rows at a card size of their own, 1 smallest to 5 largest; 0 follows [libraryDensity] (upstream). */
-    val homeCardSize = int("home_card_size", 0, R_E, 0..5)
+    val homeCardSize = int("home_card_size", 3, R_E, 0..5)
 
     /** Fork: a detail page's More opens the description full screen instead of in place (upstream: in place). */
     val fullScreenDescriptions = bool("full_screen_descriptions", false, R_E)
 
     /** Fork: Search also lists Seerr's titles the servers don't have, to request (needs a Seerr account). */
-    val searchSeerr = bool("search_seerr", false, R_E)
+    val searchSeerr = bool("search_seerr", true, R_E)
 
     /** Fork: Explore offers a Requests screen with Seerr's requests and their download progress. */
     val seerrRequests = bool("seerr_requests", false, R_E)
@@ -202,16 +202,16 @@ object AppSettings {
     val collectionsOwnSection = bool("collections_own_section", true, R_E)
 
     /** Fork: the TV sidebar lists the libraries under Libraries, as 2.x's did (off upstream: Home's chips and the picker). */
-    val sidebarLibraries = bool("sidebar_libraries", false, R_E)
+    val sidebarLibraries = bool("sidebar_libraries", true, R_E)
 
     /** Fork: the libraries (global keys) the sidebar shortcuts to; empty for every visible one. All stay in Libraries. */
     val sidebarLibraryPins = setting("sidebar_library_pins", emptyList<String>(), stringList, R_E)
 
     /** Fork: shows the power-user rows (text sizes, sidebar layout) in Settings → Appearance (off upstream). */
-    val advancedSettings = bool("advanced_settings", false, R_E)
+    val advancedSettings = bool("advanced_settings", true, R_E)
 
     /** Fork: Android's "play <title> on Plezy" voice requests reach the app (off: as upstream, they don't). */
-    val voicePlay = bool("voice_play", false, R_E)
+    val voicePlay = bool("voice_play", true, R_E)
 
     /** Fork: the remote-control API (an agent, a script or Home Assistant drives Plezy over the LAN). Device-local. */
     val remoteControl = bool("remote_control", false, R)
@@ -220,13 +220,13 @@ object AppSettings {
     val remoteControlName = string("remote_control_name", "", R)
 
     /** Fork: where the TV sidebar's destinations sit (upstream: centred). */
-    val sidebarPosition = setting("sidebar_position", SidebarPosition.CENTER, SidebarPosition.serializer(), R_E)
+    val sidebarPosition = setting("sidebar_position", SidebarPosition.TOP, SidebarPosition.serializer(), R_E)
 
     /** Fork: text size of the sidebar, in percent of the theme's (100 upstream). */
-    val textScaleSidebar = int("text_scale_sidebar", 100, R_E, TEXT_SCALE_RANGE)
+    val textScaleSidebar = int("text_scale_sidebar", 110, R_E, TEXT_SCALE_RANGE)
 
     /** Fork: text size of descriptions (overviews, summaries, Home's focused-item panel), in percent (100 upstream). */
-    val textScaleDescriptions = int("text_scale_descriptions", 100, R_E, TEXT_SCALE_RANGE)
+    val textScaleDescriptions = int("text_scale_descriptions", 140, R_E, TEXT_SCALE_RANGE)
 
     /** Fork: text size of cards' titles and Home's row headings, in percent (100 upstream). */
     val textScaleCards = int("text_scale_cards", 100, R_E, TEXT_SCALE_RANGE)
@@ -260,7 +260,7 @@ object AppSettings {
         R_E,
     )
     val continueWatchingAction = setting("continue_watching_action", ContinueWatchingAction.PLAY, ContinueWatchingAction.serializer(), R_E)
-    val episodeAction = setting("episode_action", EpisodeAction.PLAY, EpisodeAction.serializer(), R_E)
+    val episodeAction = setting("episode_action", EpisodeAction.DETAILS, EpisodeAction.serializer(), R_E)
 
     /** D-pad navigation of the player's controls; null for the device's default ([videoPlayerNavigationOn]). */
     val videoPlayerNavigationEnabled = AppSetting<Boolean?>("video_player_navigation_enabled", null, Boolean.serializer().nullable, policy = R_E)

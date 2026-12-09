@@ -14,6 +14,19 @@ import kotlin.test.assertTrue
 
 /** Fork: Task navigation, inactive saved preferences, discovery and reset share the original settings stores. */
 class TaskSettingsPageTest {
+    /** Fork: Search Seerr defaults on without adding a fresh install setup badge; its inspector still explains setup. */
+    @Test
+    fun inertSeerrSearchHasNoFreshInstallWarningBadge(): Unit = runTest {
+        val fixture = settingsFixture(SettingsPlatform(os = "Android", isTv = true, formFactor = FormFactor.TV))
+        val hub = fixture.page(SettingsPageId.HUB)
+        val requests = fixture.page(SettingsPageId.GENERAL, "section/requests")
+        runCurrent()
+        fixture.checkFailures()
+        assertTrue(fixture.data.deviceSettings.value(AppSettings.searchSeerr))
+        assertNull(hub.rowOf<SettingLinkRow>("section/requests").subtitle)
+        assertEquals("seerr", requests.state.inspector.getValue("search_seerr").dependency)
+    }
+
     @Test
     fun inspectorReevaluatesDefaultsWhenOnlyDeviceFactsChange(): Unit = runTest {
         val fixture = settingsFixture(SettingsPlatform(os = "Android", formFactor = FormFactor.HANDHELD))
@@ -125,6 +138,7 @@ class TaskSettingsPageTest {
     @Test
     fun advancedFiltersKeepValuesAndSearchFindsThemBySymptoms(): Unit = runTest {
         val fixture = settingsFixture(SettingsPlatform(os = "Android", isTv = true, formFactor = FormFactor.TV))
+        fixture.data.deviceSettings.set(AppSettings.advancedSettings, false)
         fixture.data.deviceSettings.set(AppSettings.downmixCenterBoost, 4)
         val audio = fixture.page(SettingsPageId.GENERAL, "section/audio")
         runCurrent()

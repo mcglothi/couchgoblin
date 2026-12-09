@@ -72,6 +72,9 @@ data class SettingsEmptyState(val title: String, val body: String?, val icon: Se
  * show a message, open a link.
  */
 sealed interface SettingsEvent {
+    /** Fork: credentials shown only in a user opened pairing dialog, never logged. */
+    class PairRemote(val info: RemoteControlInfo) : SettingsEvent
+
     /** Push the settings page [page] (`Route.SettingsPage(page, arg)`). */
     data class Open(val page: SettingsPageId, val arg: String? = null) : SettingsEvent
 

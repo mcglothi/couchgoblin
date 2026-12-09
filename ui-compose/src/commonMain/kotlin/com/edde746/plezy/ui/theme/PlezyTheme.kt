@@ -22,6 +22,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -44,21 +45,27 @@ import com.edde746.plezy.ui.focus.FocusVisibleRipple
 @Immutable
 class PlezyColorSet(val palette: Palette, val tokens: Base16Tokens? = null) {
     /** Fork: Derived surfaces and semantic roles; old surface accessors remain aliases. */
-    val panel = Color(tokens?.panel ?: palette.surface)
-    val panel2 = tokens?.panel2?.let(::Color) ?: Color(palette.text).copy(alpha = 0.118f).compositeOver(Color(palette.bg))
-    val raise = tokens?.let { androidx.compose.ui.graphics.lerp(Color(it.raise), Color(it.text), .10f) } ?: Color(palette.text).copy(alpha = 0.177f).compositeOver(Color(palette.bg))
+    val panel = legibleFill(Color(tokens?.panel ?: palette.surface))
+    val panel2 = tokens?.panel2?.let { legibleFill(Color(it)) } ?: Color(palette.text).copy(alpha = 0.118f).compositeOver(Color(palette.bg))
+    val raise = tokens?.let { legibleFill(lerp(Color(it.raise), Color(it.text), .10f)) } ?: Color(palette.text).copy(alpha = 0.177f).compositeOver(Color(palette.bg))
     val line = Color(tokens?.line ?: palette.outline)
     val dim = tokens?.dim?.let(::Color) ?: Color(palette.text).copy(alpha = 0.38f)
-    val warning = Color(tokens?.warning ?: if (palette.isDark) 0xFFFFCC80 else 0xFF8A5000)
-    val success = Color(tokens?.success ?: if (palette.isDark) 0xFF7BD88F else 0xFF126B2D)
+    val warning: Color by lazy { semanticInk(Color(tokens?.warning ?: if (palette.isDark) 0xFFFFCC80 else 0xFF8A5000)) }
+    val success: Color by lazy { semanticInk(Color(tokens?.success ?: if (palette.isDark) 0xFF7BD88F else 0xFF126B2D)) }
     val hues = tokens?.hues?.map(::Color) ?: listOf(Color(palette.accent))
     val background = Color(palette.bg)
     val surface = panel
     val outline = line
     val text = Color(palette.text)
-    val textMuted = Color(tokens?.muted ?: palette.textMuted)
+    // Fork: secondary labels must survive compositing on every panel and tinted TV button.
+    val textMuted: Color by lazy {
+        if (tokens == null) Color(palette.textMuted) else readable(
+            Color(tokens.muted), listOf(background, panel, panel2, raise, focusRaise, accentRest, primaryRest))
+    }
     val accent = Color(palette.accent)
     val onAccent = Color(tokens?.onAccent ?: palette.onAccent)
+    /** Fork: accent labels need body text contrast; the original accent remains the focus ring and fill. */
+    val accentText: Color by lazy { semanticInk(accent) }
 
     /**
      * On TV, the rest of a text button: the text a little over whatever lies under it, see-through, so it shows as
@@ -80,7 +87,7 @@ class PlezyColorSet(val palette: Palette, val tokens: Base16Tokens? = null) {
      * focused control is raised above every resting one while its content keeps the text colour (never text on white).
      * The accent ring around it ([focusRing]) marks focus.
      */
-    val focusRaise = tokens?.let { androidx.compose.ui.graphics.lerp(Color(it.raise), Color(it.text), .10f) } ?: text.copy(alpha = 0.22f).compositeOver(background)
+    val focusRaise = tokens?.let { raise } ?: text.copy(alpha = 0.22f).compositeOver(background)
 
     /** Fork: the ring and halo of focus on TV: the accent (white over the video, where the accent is white). */
     val focusRing = accent
@@ -99,13 +106,17 @@ class PlezyColorSet(val palette: Palette, val tokens: Base16Tokens? = null) {
      * so it reads at least 4.5:1 on the background, surfaces and raised fills of every built-in theme and on a focused
      * control's fill.
      */
-    fun muted(content: Color): Color = content.copy(alpha = if (content == onAccent) 0.85f else 0.7f)
+    fun muted(content: Color): Color = when {
+        tokens != null && content == text -> textMuted
+        tokens != null && content == onAccent -> onAccent
+        else -> content.copy(alpha = if (content == onAccent) 0.85f else 0.7f)
+    }
 
     /**
      * On TV, the rest of a selected chip: the accent as a tint over the background, in [text], so only the focused
      * control is ever a solid [focusFill].
      */
-    val accentRest = accent.copy(alpha = 0.3f).compositeOver(background)
+    val accentRest = legibleFill(accent.copy(alpha = 0.3f).compositeOver(background))
 
     /**
      * On TV, the rest of a primary button: the accent as a solid tint over the background, stronger than [accentRest]
@@ -113,10 +124,34 @@ class PlezyColorSet(val palette: Palette, val tokens: Base16Tokens? = null) {
      * [surfaceHigh] (at least 1.5:1 between the fills in every built-in theme) with its label at least 4.5:1 on it,
      * while only the focused control is ever a solid [focusFill].
      */
-    val primaryRest = accent.copy(alpha = if (isDark) 0.4f else 0.5f).compositeOver(background)
+    val primaryRest: Color = run {
+        val alpha = if (isDark) 0.4f else 0.5f
+        if (tokens == null) accent.copy(alpha = alpha).compositeOver(background)
+        else (0..10).map { accent.copy(alpha = alpha * (1f - it / 10f)).compositeOver(background) }
+            .firstOrNull { contrast(text, it) >= 4.5 } ?: background
+    }
+
+    /** Fork: keep a scheme's secondary hue where possible, moving only as far toward its text as needed. */
+    private fun readable(candidate: Color, fills: List<Color>): Color = (0..20)
+        .map { lerp(candidate, text, it / 20f) }
+        .firstOrNull { ink -> fills.all { contrast(ink.compositeOver(it), it) >= 4.5 } } ?: text
+
+    private fun semanticInk(color: Color): Color = if (tokens == null) color else
+        readable(color, listOf(background, panel, panel2, raise, focusRaise, accentRest, primaryRest))
+
+    /** Fork: low contrast schemes need less raised tint, while retaining their own foreground and background. */
+    private fun legibleFill(fill: Color): Color {
+        if (tokens == null) return fill
+        val ink = Color(palette.text)
+        val bg = Color(palette.bg)
+        return (0..20).map { lerp(fill, bg, it / 20f) }.firstOrNull { contrast(ink, it) >= 4.5 } ?: bg
+    }
+
+    private fun contrast(ink: Color, fill: Color): Double = Palette.contrastRatio(
+        ink.toArgb().toLong() and 0xFFFFFFFF, fill.toArgb().toLong() and 0xFFFFFFFF)
 
     /** Errors: Apple's dark red on a dark theme; on a light one a deeper red that keeps 4.5:1 on its background. */
-    val error = tokens?.error?.let(::Color) ?: if (isDark) Color(0xFFFF453A) else Color(0xFFD70015)
+    val error: Color by lazy { semanticInk(tokens?.error?.let(::Color) ?: if (isDark) Color(0xFFFF453A) else Color(0xFFD70015)) }
 
     override fun equals(other: Any?): Boolean = other is PlezyColorSet && other.palette == palette && other.tokens == tokens
 
@@ -170,6 +205,8 @@ object PlezyColors {
      */
     val Primary: Color @Composable @ReadOnlyComposable get() = LocalPlezyColors.current.accent
     val OnPrimary: Color @Composable @ReadOnlyComposable get() = LocalPlezyColors.current.onAccent
+    /** Fork: accent text on panels, adjusted separately from accent fills and rings. */
+    val PrimaryText: Color @Composable @ReadOnlyComposable get() = LocalPlezyColors.current.accentText
 
     /** A selected chip's rest on TV ([PlezyColorSet.accentRest]), with [Text] on it. */
     val AccentRest: Color @Composable @ReadOnlyComposable get() = LocalPlezyColors.current.accentRest

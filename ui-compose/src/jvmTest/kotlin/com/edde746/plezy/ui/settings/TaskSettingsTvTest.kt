@@ -101,7 +101,7 @@ class TaskSettingsTvTest {
     private fun ComposeUiTest.open(app: AppSession, route: Route) {
         runBlocking(TestMain.dispatcher) { app.navigator.navigate(route) }
         waitForIdle()
-        waitUntil(timeoutMillis = 20_000) { onAllNodes(hasText(T.settingsSections.basic)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 20_000) { onAllNodes(hasText(T.settingsSections.advanced)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun television(test: ComposeUiTest.(AppSession, () -> ThemePreviewState) -> Unit): Unit = runComposeUiTest {
@@ -128,7 +128,7 @@ class TaskSettingsTvTest {
                 }
             }
             try {
-                waitUntil(timeoutMillis = 20_000) { onAllNodes(hasText(T.settingsSections.basic)).fetchSemanticsNodes().isNotEmpty() }
+                waitUntil(timeoutMillis = 20_000) { onAllNodes(hasText(T.settingsSections.advanced)).fetchSemanticsNodes().isNotEmpty() }
                 test(app) { preview }
             } finally {
                 runBlocking(TestMain.dispatcher) { app.close() }

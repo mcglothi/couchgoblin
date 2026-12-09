@@ -817,7 +817,7 @@ private fun SheetFrame(
                 val top = if (tv) 32.dp else 16.dp
                 // The header line can stand taller than the button (the music queue's icons): the button centres on it.
                 var headerHeight by remember { mutableStateOf(0.dp) }
-                Box(modifier.padding(if (tv) 16.dp else 0.dp).sidePanel().then(trap).background(PlezyColors.Surface, MaterialTheme.shapes.extraLarge).border(1.dp, PlezyColors.Hairline, MaterialTheme.shapes.extraLarge)) {
+                Box(modifier.padding(if (tv) 16.dp else 0.dp).sidePanel().then(trap).background(PlezyColors.Surface, if (tv) MaterialTheme.shapes.extraLarge else androidx.compose.ui.graphics.RectangleShape).border(1.dp, PlezyColors.Hairline, if (tv) MaterialTheme.shapes.extraLarge else androidx.compose.ui.graphics.RectangleShape)) {
                     Column(
                         Modifier.fillMaxSize().padding(start = start, end = end + after, top = top + above, bottom = (if (tv) TvSafeVertical else 16.dp) + below),
                         verticalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 8.dp),

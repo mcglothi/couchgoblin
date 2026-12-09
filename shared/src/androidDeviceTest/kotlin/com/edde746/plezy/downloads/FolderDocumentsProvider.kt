@@ -79,7 +79,7 @@ class FolderDocumentsProvider : DocumentsProvider() {
     }
 
     companion object {
-        const val AUTHORITY = "com.edde746.plezy.test.folderdocuments"
+        const val AUTHORITY = "net.timmcg.couchgoblin.test.folderdocuments"
         const val ROOT_ID = "tree"
 
         /** The folder the provider serves under [cacheDir]. */

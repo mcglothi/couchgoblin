@@ -50,7 +50,7 @@ done
 echo "== aapt2 compile + link"
 "$aapt2" compile --dir android/app/src/main/res -o "$work/res.zip"
 cat >"$work/AndroidManifest.xml" <<'EOF'
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.edde746.plezy">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="net.timmcg.couchgoblin">
     <application
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"

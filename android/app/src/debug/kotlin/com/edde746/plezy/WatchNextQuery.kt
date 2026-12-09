@@ -12,7 +12,7 @@ import org.json.JSONObject
 /**
  * The test builds' answer to "which Watch Next rows does this app have": the TV provider lists an app's rows of
  * Android TV's Watch Next table ([WatchNextPrograms]) to that app and the launchers only, so the shell's `content query`
- * sees none of them. `am broadcast -n com.edde746.plezy.dev/com.edde746.plezy.WatchNextQuery` (the shell holds
+ * sees none of them. `am broadcast -n net.timmcg.couchgoblin.dev/com.edde746.plezy.WatchNextQuery` (the shell holds
  * DUMP, which guards it) answers in the broadcast's result data with a JSON array of this app's rows, each [COLUMNS]
  * as its strings (null where the row has none); "[]" where it has none, or where the device has no TV provider or is
  * older than Android 8, which has no Watch Next table.

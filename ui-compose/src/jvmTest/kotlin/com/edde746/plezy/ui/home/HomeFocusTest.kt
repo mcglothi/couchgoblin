@@ -385,7 +385,7 @@ class HomeFocusTest {
      */
     private fun ComposeUiTest.home() = setContent {
         CompositionLocalProvider(LocalPlezyPlatform provides TestPlatform(FormFactor.TV)) {
-            TvFrame(onView = { onView }) {
+            TvFrame(settings = com.edde746.plezy.presentation.theme.AppearanceSettings(homeShortcuts = true, homeFocusInfo = false), onView = { onView }) {
                 val state = HomeUiState(
                     load = load,
                     continueWatching = continueWatching.takeIf { load == LoadState.CONTENT },

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -160,6 +161,12 @@ fun SearchScreen(app: AppSession, modifier: Modifier = Modifier) {
                         fieldModifier = Modifier.rememberFocus(memory, FIELD_KEY),
                         searching = state.searching,
                     )
+                    if (state.failedServers.isNotEmpty()) {
+                        Row(Modifier.padding(padding), verticalAlignment = Alignment.CenterVertically) {
+                            Text(T.search.failedServers(state.failedServers.joinToString(", ")), color = PlezyColors.TextMuted, modifier = Modifier.weight(1f))
+                            PlezyButton(T.nav.retry, store::refresh, Modifier.rememberFocus(memory, "retryPartial").layoutProbe("search.retryPartial"))
+                        }
+                    }
                     SearchFilters(state, store, memory, list, padding)
                 }
             },
@@ -214,6 +221,13 @@ private fun resultKey(result: SearchResultUi): String = "result/${result.key}"
 internal fun SearchBody(state: SearchUiState, store: SearchStore, memory: FocusMemory, list: LazyListState, signInAgain: () -> Unit, open: (Route) -> Unit) {
     val expired = state.sessionExpired
     when {
+        state.phase == SearchPhase.IDLE && state.recentSearches.isNotEmpty() -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(LocalPlezyDimens.current.screenPadding)) {
+            item { SectionTitle(T.search.recentSearches) }
+            items(state.recentSearches.size, key = { state.recentSearches[it] }) { index ->
+                val term = state.recentSearches[index]
+                PlezyButton(term, { store.setQuery(term); store.submit() }, Modifier.fillMaxWidth().rememberFocus(memory, "recent/$term").layoutProbe("search.recent.$index"), style = ButtonStyle.TEXT)
+            }
+        }
         state.phase == SearchPhase.IDLE -> EmptyState(T.search.enterTitleActorOrKeyword, title = T.search.searchYourMedia, icon = PlezyIcons.Search)
         state.phase == SearchPhase.FAILED && expired != null -> EmptyState(expired, title = T.search.sessionExpired, icon = PlezyIcons.Lock) {
             PlezyButton(T.connections.signInAgain, signInAgain, Modifier.layoutProbe("search.signInAgain"), style = ButtonStyle.PRIMARY)

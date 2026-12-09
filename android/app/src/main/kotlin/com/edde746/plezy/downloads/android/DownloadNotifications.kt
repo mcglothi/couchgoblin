@@ -136,8 +136,8 @@ internal class DownloadNotifications(private val context: Context) {
         private const val REQUEST_PAUSE = 1
         private const val REQUEST_CANCEL = 2
 
-        const val ACTION_PAUSE = "com.edde746.plezy.downloads.PAUSE"
-        const val ACTION_CANCEL = "com.edde746.plezy.downloads.CANCEL"
+        const val ACTION_PAUSE = "net.timmcg.couchgoblin.downloads.PAUSE"
+        const val ACTION_CANCEL = "net.timmcg.couchgoblin.downloads.CANCEL"
         const val EXTRA_TASK = "task"
     }
 }

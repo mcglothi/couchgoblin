@@ -42,7 +42,7 @@ prints every external action without performing any.
 
 Credentials come from .env at the repository root:
     SUPPLY_JSON_KEY_DATA / SUPPLY_JSON_KEY   Play service-account JSON (data or path)
-    SUPPLY_PACKAGE_NAME                      Android package name (com.edde746.plezy)
+    SUPPLY_PACKAGE_NAME                      Android package name (net.timmcg.couchgoblin)
     AMAZON_APPSTORE_CLIENT_ID / _CLIENT_SECRET / _PACKAGE_NAME
     AMAZON_APPSTORE_APP_ID                   Amazon App ID (amzn1.devportal.
                                              mobileapp...., from the console URL)
@@ -123,6 +123,7 @@ EXPORT_OPTIONS = SCRIPT_DIR / "ExportOptions.plist"
 
 REPO = "edde746/plezy"
 APPLE_TEAM_ID = "G88U5B5783"
+ANDROID_PACKAGE = "net.timmcg.couchgoblin"
 BUNDLE_ID = "com.edde746.plezy"
 TOP_SHELF_BUNDLE_ID = "com.edde746.plezy.TopShelfExtension"
 AMAZON_VERSION_CODE_OFFSET = 3000
@@ -756,8 +757,8 @@ def preflight_problems(ctx: Context) -> list[str]:
         check(bool(env.get("SUPPLY_JSON_KEY_DATA") or env.get("SUPPLY_JSON_KEY")),
               "play: set SUPPLY_JSON_KEY_DATA or SUPPLY_JSON_KEY in .env")
         need_env(["SUPPLY_PACKAGE_NAME"], "play")
-        check(env.get("SUPPLY_PACKAGE_NAME") in (None, "", BUNDLE_ID),
-              f"play: SUPPLY_PACKAGE_NAME must be {BUNDLE_ID}; got {env.get('SUPPLY_PACKAGE_NAME')!r}")
+        check(env.get("SUPPLY_PACKAGE_NAME") in (None, "", ANDROID_PACKAGE),
+              f"play: SUPPLY_PACKAGE_NAME must be {ANDROID_PACKAGE}; got {env.get('SUPPLY_PACKAGE_NAME')!r}")
     if "amazon" in pending:
         need_env(
             [
@@ -768,8 +769,8 @@ def preflight_problems(ctx: Context) -> list[str]:
             ],
             "amazon",
         )
-        check(env.get("AMAZON_APPSTORE_PACKAGE_NAME") in (None, "", "com.edde746.plezy3"),
-              "amazon: AMAZON_APPSTORE_PACKAGE_NAME must be com.edde746.plezy3; "
+        check(env.get("AMAZON_APPSTORE_PACKAGE_NAME") in (None, "", "net.timmcg.couchgoblin"),
+              "amazon: AMAZON_APPSTORE_PACKAGE_NAME must be net.timmcg.couchgoblin; "
               f"got {env.get('AMAZON_APPSTORE_PACKAGE_NAME')!r}")
         app_id = env.get("AMAZON_APPSTORE_APP_ID") or ""
         check(not app_id or app_id.startswith("amzn1.devportal.mobileapp."),
@@ -1155,7 +1156,7 @@ def _play_pending_edit(ctx: Context, edits, package: str) -> str | None:
 
 
 def phase_play(ctx: Context) -> None:
-    package = ctx.env.get("SUPPLY_PACKAGE_NAME", BUNDLE_ID)
+    package = ctx.env.get("SUPPLY_PACKAGE_NAME", ANDROID_PACKAGE)
     if dry_guard(
         ctx,
         *android_build_plan("play"),

@@ -32,7 +32,7 @@ data class AppearanceSettings(
     /** Null: never chosen, the device's default ([AppSettings.defaultGridSpacing]). */
     val gridSpacing: GridSpacing? = null,
     /** 1 most compact to 5 most comfortable. */
-    val libraryDensity: Int = 3,
+    val libraryDensity: Int = 1,
     val viewMode: ViewMode = ViewMode.GRID,
     val episodePosterMode: EpisodePosterMode = EpisodePosterMode.EPISODE_THUMBNAIL,
     val tvFullCardLayout: Boolean = false,
@@ -42,18 +42,18 @@ data class AppearanceSettings(
     /** Null: never chosen, the car's default ([AppSettings.automotiveUiScale]). */
     val automotiveUiScale: Double? = null,
     val homeBackdrop: Boolean = true,
-    val homeFocusInfo: Boolean = false,
-    val sidebarLibraries: Boolean = false,
-    val sidebarPosition: SidebarPosition = SidebarPosition.CENTER,
-    val textScaleSidebar: Int = 100,
-    val textScaleDescriptions: Int = 100,
+    val homeFocusInfo: Boolean = true,
+    val sidebarLibraries: Boolean = true,
+    val sidebarPosition: SidebarPosition = SidebarPosition.TOP,
+    val textScaleSidebar: Int = 110,
+    val textScaleDescriptions: Int = 140,
     val textScaleCards: Int = 100,
-    val homeFocusInfoSize: Int = 45,
+    val homeFocusInfoSize: Int = 55,
     val homeFocusInfoArtwork: Boolean = true,
-    val homeShortcuts: Boolean = true,
+    val homeShortcuts: Boolean = false,
     val fullScreenDescriptions: Boolean = false,
     val homeFocusInfoTitleSize: Int = 100,
-    val homeCardSize: Int = 0,
+    val homeCardSize: Int = 3,
     /** Fork: Stored Base16 selection and app frame decorations. */
     val base16Scheme: String = "plezy-amber",
     val base16Accent: String? = null,
@@ -148,24 +148,24 @@ data class Appearance(
      */
     val uiScale: Double,
     val homeBackdrop: Boolean = true,
-    val homeFocusInfo: Boolean = false,
-    val sidebarLibraries: Boolean = false,
+    val homeFocusInfo: Boolean = true,
+    val sidebarLibraries: Boolean = true,
     /** Fork: the TV sidebar's destinations start at the top instead of the middle. */
-    val sidebarAtTop: Boolean = false,
+    val sidebarAtTop: Boolean = true,
     /** Fork: the text sizes of the sidebar, descriptions and cards, as factors of the theme's (1 upstream). */
     val textScales: TextScales = TextScales(),
     /** Fork: the focused-item panel's share of Home's height (0.25 to 0.65). */
-    val homeFocusInfoSize: Float = 0.45f,
+    val homeFocusInfoSize: Float = 0.55f,
     /** Fork: the focused item's background picture, sharp, behind the panel. */
     val homeFocusInfoArtwork: Boolean = true,
     /** Fork: Home's shortcut chip row shows. */
-    val homeShortcuts: Boolean = true,
+    val homeShortcuts: Boolean = false,
     /** Fork: More opens a detail page's description full screen. */
     val fullScreenDescriptions: Boolean = false,
     /** Fork: the panel's logo or title size, as a factor (0.5 to 2). */
     val homeFocusInfoTitleSize: Float = 1f,
     /** Fork: the library density Home's rows size their cards by; null: [libraryDensity] (upstream). */
-    val homeCardDensity: Int? = null,
+    val homeCardDensity: Int? = 3,
     /** Fork: Decorations drawn once in the app frame. */
     val backgroundTexture: String = "none",
     val cornerGlow: Boolean = true,

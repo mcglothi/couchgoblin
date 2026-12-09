@@ -64,6 +64,19 @@ class SeerrCatalogSourceTest {
 
     private fun date(iso: String) = Instant.parse("${iso}T00:00:00Z")
 
+    /** Fork: partially available TV and permitted missing 4K copies remain discoverable for requests. */
+    @Test
+    fun requestSearchIncludesMissingSeasonsAndPermitted4kCopies(): Unit = runTest {
+        val source = source(publicSettings = """{"movie4kEnabled":true,"series4kEnabled":true}""") {
+            json(page(
+                """{"id":1,"mediaType":"tv","name":"Missing seasons","mediaInfo":{"status":4}}""",
+                """{"id":2,"mediaType":"movie","title":"Missing 4K","mediaInfo":{"status":5,"status4k":1}}""",
+                """{"id":3,"mediaType":"movie","title":"Complete","mediaInfo":{"status":5,"status4k":5}}""",
+            ))
+        }
+        assertEquals(listOf("Missing seasons", "Missing 4K"), source.searchRequestable("Missing", 12).map { it.title })
+    }
+
     @Test
     fun requestSearchAndVoiceFallbackIncludeBothMoviesAndShows(): Unit = runTest {
         for ((kind, titleKey, expected) in listOf(Triple("movie", "title", MediaKind.MOVIE), Triple("tv", "name", MediaKind.SHOW))) {

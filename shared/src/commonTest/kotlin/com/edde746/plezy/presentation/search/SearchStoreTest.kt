@@ -46,6 +46,7 @@ class SearchStoreTest {
     private val expired = MutableStateFlow(emptyList<String>())
     private var requestSearch: (suspend (String) -> List<CatalogItem>)? = null
     private val requested = mutableListOf<CatalogItem>()
+    private var history = emptyList<String>()
 
     private fun movie(id: String, title: String, kind: MediaKind = MediaKind.MOVIE, library: String = "1") =
         MediaItem(id = id, backend = BackendKind.JELLYFIN, kind = kind, title = title, serverId = "a", libraryId = library)
@@ -81,9 +82,51 @@ class SearchStoreTest {
             sessionExpired = expired,
             requestSearch = requestSearch,
             openRequest = { requested += it },
+            loadRecent = { history },
+            saveRecent = { history = it },
+            serverLabel = { "Server $it" },
         ),
         backgroundScope,
     )
+
+    /** Fork: partial failures stay visible through retry until that server answers successfully. */
+    @Test
+    fun serverFailureStatusSurvivesRetryUntilSuccess(): Unit = runTest {
+        val failed = ServerId("b")
+        answer = { ok(it, listOf(movie("1", "Dune")), failed = setOf(failed)) }
+        val store = store()
+        store.setQuery("Dune")
+        store.submit()
+        runCurrent()
+        assertEquals(listOf("Server $failed"), store.state.value.failedServers)
+        val retry = CompletableDeferred<SearchAggregationResult>()
+        answer = { retry.await() }
+        store.refresh()
+        runCurrent()
+        assertEquals(listOf("Server $failed"), store.state.value.failedServers)
+        retry.complete(ok("Dune", emptyList()).copy(succeededServerIds = setOf(server, failed)))
+        runCurrent()
+        assertTrue(store.state.value.failedServers.isEmpty())
+        store.close()
+    }
+
+    /** Fork: recent searches survive reopening the store and deduplicate case insensitive matches. */
+    @Test
+    fun recentSearchesPersistAndDeduplicate(): Unit = runTest {
+        history = listOf("Alien", "Dune")
+        val first = store()
+        runCurrent()
+        assertEquals(history, first.state.value.recentSearches)
+        first.setQuery("alien")
+        first.submit()
+        runCurrent()
+        assertEquals(listOf("alien", "Dune"), history)
+        first.close()
+        val next = store()
+        runCurrent()
+        assertEquals(history, next.state.value.recentSearches)
+        next.close()
+    }
 
     @Test
     fun `fork Seerr titles the servers lack follow theirs under All and open their page`() = runTest {

@@ -40,7 +40,7 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
  * ([DirectNavigationEventInput.backCompleted]).
  */
 @Composable
-internal fun TvFrame(back: DirectNavigationEventInput? = null, onView: () -> Boolean = { true }, content: @Composable () -> Unit) {
+internal fun TvFrame(back: DirectNavigationEventInput? = null, onView: () -> Boolean = { true }, settings: AppearanceSettings = AppearanceSettings(), content: @Composable () -> Unit) {
     val dispatcher = remember { NavigationEventDispatcher().also { dispatcher -> back?.let(dispatcher::addInput) } }
     val owner = remember {
         object : NavigationEventDispatcherOwner {
@@ -51,7 +51,7 @@ internal fun TvFrame(back: DirectNavigationEventInput? = null, onView: () -> Boo
         PlezyTheme {
             Box(Modifier.size(960.dp, 540.dp)) {
                 AdaptiveLayout(FormFactor.TV, Modifier.arrowKeyFocus()) {
-                    CompositionLocalProvider(LocalAppearance provides Appearance.of(AppearanceSettings(), FormFactor.TV, supporterUnlocked = false)) {
+                    CompositionLocalProvider(LocalAppearance provides Appearance.of(settings, FormFactor.TV, supporterUnlocked = false)) {
                         OverlayHostBox {
                             val screen = remember { ScreenFocus(onView) }
                             Row {

@@ -20,6 +20,7 @@ import com.edde746.plezy.ui.focus.rememberFocus
 import com.edde746.plezy.ui.focus.rememberFocusMemory
 import com.edde746.plezy.ui.focus.rememberKeyboardOnSelect
 import com.edde746.plezy.ui.probe.layoutProbe
+import com.edde746.plezy.ui.navigation.statusBarOverlap
 import com.edde746.plezy.ui.theme.LocalPlezyDimens
 import com.edde746.plezy.ui.theme.PlezyColors
 
@@ -32,16 +33,17 @@ fun ArrScreen(app: AppSession) {
     var calendar by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ArrService?>(null) }
     var disconnecting by remember { mutableStateOf<ArrService?>(null) }
+    var reading by remember { mutableStateOf<Pair<String, String>?>(null) }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     val memory = rememberFocusMemory()
     val dimens = LocalPlezyDimens.current
-    Column(Modifier.fillMaxSize().layoutProbe("arr", reportsFocus = false)) {
+    Column(Modifier.fillMaxSize().padding(top = statusBarOverlap).layoutProbe("arr", reportsFocus = false)) {
         ScreenHeader(T.arr.title, onBack = { app.navigator.back() }, contentTitle = true, scrolled = { list.canScrollBackward }) {
-            PlezyChip(T.common.refresh, false, { if (!state.loading) store.refresh() }, Modifier.layoutProbe("arr.refresh"))
+            PlezyChip(T.common.refresh, false, { if (!state.loading) store.refresh() }, Modifier.rememberFocus(memory, "refresh").layoutProbe("arr.refresh"))
         }
         FlowRow(Modifier.padding(horizontal = dimens.screenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PlezyChip(T.arr.queue, !calendar, { calendar = false }, Modifier.rememberFocus(memory, "queue").layoutProbe("arr.queue"))
-            PlezyChip(T.arr.calendar, calendar, { calendar = true }, Modifier.layoutProbe("arr.calendar"))
+            PlezyChip(T.arr.calendar, calendar, { calendar = true }, Modifier.rememberFocus(memory, "calendar").layoutProbe("arr.calendar"))
         }
         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
         LazyColumn(state = list, contentPadding = PaddingValues(dimens.screenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -52,8 +54,8 @@ fun ArrScreen(app: AppSession) {
                         Text(row.service.title, style = MaterialTheme.typography.titleLarge)
                         Text(if (row.connected) T.arr.configured else T.services.notConnected, color = PlezyColors.TextMuted)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PlezyButton(if (row.connected) T.arr.editConnection else T.arr.connect, { if (!state.loading) editing = row.service }, Modifier.layoutProbe("arr.${row.service.id}.connect"))
-                            if (row.connected) PlezyButton(T.arr.disconnect, { if (!state.loading) disconnecting = row.service }, style = ButtonStyle.TEXT)
+                            PlezyButton(if (row.connected) T.arr.editConnection else T.arr.connect, { editing = row.service }, Modifier.rememberFocus(memory, "${row.service.id}.connect").layoutProbe("arr.${row.service.id}.connect"))
+                            if (row.connected) PlezyButton(T.arr.disconnect, { disconnecting = row.service }, Modifier.rememberFocus(memory, "${row.service.id}.disconnect"), style = ButtonStyle.TEXT)
                         }
                         row.error?.let { Text(it, color = PlezyColors.Error) }
                         if (row.connected && row.error == null && !state.loading && (if (calendar) row.calendar.isEmpty() else row.queue.isEmpty())) Text(if (calendar) T.arr.calendarEmpty else T.arr.queueEmpty, color = PlezyColors.TextMuted)
@@ -65,12 +67,12 @@ fun ArrScreen(app: AppSession) {
                         ArrReadRow(entry.title, listOfNotNull(entry.episode, entry.dates.joinToString(" · ") { date ->
                             val label = when (date.substringBefore('|')) { "cinema" -> T.arr.cinema; "digital" -> T.arr.digital; "physical" -> T.arr.physical; else -> null }
                             listOfNotNull(label, date.substringAfter('|').take(10)).joinToString(": ")
-                        }).joinToString("\n"))
+                        }).joinToString("\n"), modifier = Modifier.rememberFocus(memory, "${row.service.id}/calendar/${entry.id}"), onRead = { title, caption -> reading = title to caption })
                     }
                 } else {
                     items(row.queue.size, key = { "${row.service.id}/queue/${row.queue[it].id}" }) { index ->
                         val entry = row.queue[index]
-                        ArrReadRow(entry.title, listOfNotNull(entry.status, entry.progress?.let { "${(it * 100).toInt()}%" }, entry.timeLeft?.let { T.arr.timeLeft(it) }).joinToString(" · "), entry.progress)
+                        ArrReadRow(entry.title, listOfNotNull(entry.status, entry.progress?.let { "${(it * 100).toInt()}%" }, entry.timeLeft?.let { T.arr.timeLeft(it) }).joinToString(" · "), entry.progress, Modifier.rememberFocus(memory, "${row.service.id}/queue/${entry.id}")) { title, caption -> reading = title to caption }
                     }
                 }
             }
@@ -79,6 +81,7 @@ fun ArrScreen(app: AppSession) {
     // Fork: the tabs exist during reloads; loading must not move focus back from a queue row.
     RestoreFocus(memory, ready = true, fallback = "queue")
     state.message?.let { ModalOverlay(T.arr.title, store::messageShown) { Text(it); PlezyButton(T.common.close, store::messageShown) } }
+    reading?.let { (title, caption) -> ModalOverlay(title, { reading = null }) { Text(caption); PlezyButton(T.common.close, { reading = null }) } }
     editing?.let { service -> ArrConnectDialog(service, { url, key -> store.connect(service, url, key); editing = null }, { editing = null }) }
     disconnecting?.let { service ->
         ConfirmDialog(T.arr.disconnect, T.arr.disconnectConfirm(service.title), confirmLabel = T.arr.disconnect, probe = "arr.disconnect", onConfirm = { store.disconnect(service); disconnecting = null }, onCancel = { disconnecting = null })
@@ -87,16 +90,14 @@ fun ArrScreen(app: AppSession) {
 
 /** Fork: a focusable reader keeps long queues and calendars navigable with a remote. */
 @Composable
-private fun ArrReadRow(title: String, caption: String, progress: Float? = null) {
-    var reading by remember { mutableStateOf(false) }
-    PlezySurface({ reading = true }, Modifier.fillMaxWidth(), grows = false, color = PlezyColors.SurfaceHigh) {
+private fun ArrReadRow(title: String, caption: String, progress: Float? = null, modifier: Modifier = Modifier, onRead: (String, String) -> Unit) {
+    PlezySurface({ onRead(title, caption) }, modifier.fillMaxWidth(), grows = false, color = PlezyColors.SurfaceHigh) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(caption, color = PlezyColors.MutedContent)
             progress?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth()) }
         }
     }
-    if (reading) ModalOverlay(title, { reading = false }) { Text(caption); PlezyButton(T.common.close, { reading = false }) }
 }
 
 /** Fork: a replacement connection collects its URL first, then a secure API key field that never reveals the saved key. */
@@ -114,7 +115,7 @@ internal fun ArrConnectDialog(service: ArrService, onSave: (String, String) -> U
     } else {
         val focus = remember { FocusRequester() }
         val keyboard = rememberKeyboardOnSelect()
-        ModalOverlay(service.title, onDismiss, initialFocus = focus) {
+        ModalOverlay(service.title, { urlDone = false }, initialFocus = focus) {
             Text(T.arr.apiKeyHelp)
             PasswordField(state = key, label = T.arr.apiKey, error = error, readOnly = keyboard.readOnly, modifier = Modifier.fillMaxWidth().focusRequester(focus).then(keyboard.modifier).layoutProbe("arr.apiKey"))
             OverlayActions {

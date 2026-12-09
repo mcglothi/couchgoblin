@@ -170,7 +170,7 @@ private fun MacrobenchmarkScope.leavePlayer() {
 }
 
 /**
- * The app under test: the harness build's application ID (com.edde746.plezy.dev, a test build's), which the
+ * The app under test: the harness build's application ID (net.timmcg.couchgoblin.dev, a test build's), which the
  * androidx.baselineprofile plugin passes as this instrumentation argument.
  */
 internal val PACKAGE: String =

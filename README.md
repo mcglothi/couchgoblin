@@ -20,12 +20,14 @@ Screenshots will be captured from the finished interface:
 
 The fork adds and develops:
 
-- Seerr requests from search, alongside media already in your libraries.
+- Seerr movie and TV requests from search, with season/4K selection and a confirmation summary. Recent searches are saved per profile; server failures stay visible with Retry.
 - A Ready to Watch shelf for requests that have arrived, with request progress and admin approval/decline controls.
-- A local remote-control HTTP API and an MCP bridge for playback, search, navigation and settings.
-- Optional per-device library shortcuts in the TV sidebar, collections in their own library section, and additional library sort options.
+- A local remote-control HTTP API and an MCP bridge for playback, search, navigation and settings, with QR pairing from the Connection row.
+- Per-device library shortcuts in the TV sidebar, collections in their own library section, additional sort options, and filter sheets with explicit Apply/Cancel.
 - An offline Base16 theme gallery, accent selection and optional background patterns/corner glows. **Plezy Amber** (`plezy-amber`) is the default theme.
-- A settings redesign with grouped sections, Basic/Advanced visibility and a focused-setting inspector.
+- Task-based settings sections, Basic/Advanced visibility (Advanced by default), and a focused-setting inspector.
+- Bedroom Shield defaults: focused Home information, medium Home cards, compact libraries, larger sidebar/description text, top-aligned library shortcuts, and episode details on selection.
+- Direct Sonarr/Radarr connections with queue progress and release calendars.
 - TV focus with a raised fill, accent ring and soft halo. Reduced effects disable expensive decoration; no blur or per-card shadows are needed.
 - Voice/play-by-name links and remote requests that resume the copy you were watching.
 
@@ -37,8 +39,9 @@ Build the harness APK below, then copy it to your own Android device using your 
 
 - Release launcher name: **CouchGoblin**.
 - Debug/harness launcher name: **CouchGoblin Dev**.
-- Android IDs remain `com.edde746.plezy` (release) and `com.edde746.plezy.dev` (debug/harness). These builds share an install identity with the corresponding Plezy builds; signature compatibility is required to update in place. Back up data first.
-- Changing the application ID would create a separate install and data sandbox. Kotlin packages also remain `com.edde746.plezy`.
+- Android application IDs: `net.timmcg.couchgoblin` (release) and `net.timmcg.couchgoblin.dev` (debug/harness).
+- CouchGoblin installs as a separate app with a fresh database. No migration from the old Plezy package is performed.
+- Kotlin source packages and namespace remain `com.edde746.plezy`.
 
 Keep development APKs separate from production playback setups until tested on the target hardware.
 
@@ -65,7 +68,7 @@ Desktop distributables use the display name CouchGoblin. Existing internal stora
 
 ## Remote-control API
 
-Enable **Settings → General → Remote Control** on the device and copy its token. The default port is **48650**; use the port shown in settings if it changes. Each request needs `Authorization: Bearer <token>`.
+Enable **Settings → Remote, Voice & Casting → Remote Control**, then select **Connection** to scan its QR code or copy the pairing JSON. **Revoke paired remotes** replaces the token. The default port is **48650**; use the port shown in settings if it changes. Each request needs `Authorization: Bearer <token>`.
 
 ```sh
 # Set these locally; never commit tokens.

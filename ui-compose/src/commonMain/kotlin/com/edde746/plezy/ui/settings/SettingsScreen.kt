@@ -413,7 +413,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
     val state by store.state.collectAsState()
     val tv = LocalWindowLayout.current.formFactor == FormFactor.TV
     val deviceSettings = app.graph.data.deviceSettings
-    val advanced by remember(deviceSettings) { deviceSettings.observe(AppSettings.advancedSettings) }.collectAsState(false)
+    val advanced by remember(deviceSettings) { deviceSettings.observe(AppSettings.advancedSettings) }.collectAsState(AppSettings.advancedSettings.default)
     val coroutine = rememberCoroutineScope()
     var focusedId by remember { mutableStateOf<String?>(null) }
     val focused = state.groups.flatMap { it.rows }.firstOrNull { it.id == focusedId }
@@ -567,6 +567,7 @@ internal class SettingsDialogs {
     var editText by mutableStateOf<SettingTextRow?>(null)
     var update by mutableStateOf<SettingsEvent.UpdateAvailable?>(null)
     var uploaded by mutableStateOf<String?>(null)
+    var pairing by mutableStateOf<com.edde746.plezy.presentation.settings.RemoteControlInfo?>(null)
     var row by mutableStateOf<SettingRow?>(null)
 }
 
@@ -598,6 +599,7 @@ internal fun SettingsEvents(
                     preparer?.invoke(route)
                     placer { app.navigator.navigate(route) }
                 }
+                is SettingsEvent.PairRemote -> dialogs.pairing = event.info
                 is SettingsEvent.OpenExternal -> openExternal(event.target, app, placer)
                 is SettingsEvent.Confirm -> dialogs.confirm = event
                 is SettingsEvent.EditText -> dialogs.editText = event.row
@@ -676,8 +678,22 @@ internal fun SettingsDialogsContent(dialogs: SettingsDialogs, app: AppSession, s
     }
     dialogs.update?.let { found -> UpdateDialog(found, app, onDismiss = { dialogs.update = null }) }
     dialogs.uploaded?.let { id -> UploadedDialog(id, onDismiss = { dialogs.uploaded = null }) }
+    dialogs.pairing?.let { info ->
+        com.edde746.plezy.ui.components.ModalOverlay(T.settings.remoteControlToken, { dialogs.pairing = null }) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                com.edde746.plezy.ui.components.QrCodeImage(info.pairingJson(), T.settings.remoteControlToken, com.edde746.plezy.ui.components.qrSize(), Modifier.layoutProbe("settings.remote.qr"))
+                Text(T.settings.remotePairHint(info.host), color = PlezyColors.TextMuted)
+                androidx.compose.foundation.text.selection.SelectionContainer { Text(info.pairingJson(), style = MaterialTheme.typography.bodySmall) }
+            }
+            PlezyButton(T.common.close, { dialogs.pairing = null })
+        }
+    }
     val row = dialogs.row
-    if (row != null && store != null) RowOverlay(row, store, close = { dialogs.row = null })
+    if (row != null && store != null) {
+        val page by store.state.collectAsState()
+        val current = page.groups.flatMap { it.rows }.firstOrNull { it.id == row.id } ?: row
+        RowOverlay(current, store, close = { dialogs.row = null })
+    }
 }
 
 /** The overlay a number, checklist, text or colour row opens, storing through [store]; [close] ends it. */
@@ -926,7 +942,7 @@ private fun SliderOverlay(row: SettingSliderRow, onChange: (Double) -> Unit, onD
     com.edde746.plezy.ui.components.ModalOverlay(row.title, onDismiss, initialFocus = sliderFocus) {
         PlezySlider(value, { value = it; onChange(it.toDouble()) }, row.min.toFloat()..row.max.toFloat(),
             steps = (row.steps - 1).coerceAtLeast(0), label = row.title, modifier = Modifier.focusRequester(sliderFocus))
-        Text(value.toString(), color = PlezyColors.MutedContent)
+        Text(row.valueLabel ?: value.toInt().toString(), color = PlezyColors.MutedContent)
         PlezyButton(T.common.close, onDismiss, style = ButtonStyle.TEXT)
     }
 }
@@ -951,7 +967,7 @@ private fun RowHeading(title: String, subtitle: String?, icon: androidx.compose.
 private fun FocusInspector(row: SettingRow, detail: SettingInspector, store: SettingsPageStore, app: AppSession, beforeSetup: () -> Unit, modifier: Modifier) {
     Column(modifier.verticalScroll(rememberScrollState()).background(PlezyColors.Surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(if (detail.profile) T.settingsSections.scopeProfile else T.settingsSections.scopeDevice, Modifier.background(PlezyColors.SurfaceHigh, MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 4.dp), color = PlezyColors.TextMuted, style = MaterialTheme.typography.labelMedium)
-        if (detail.advanced) Text(T.settingsSections.advanced, color = PlezyColors.Primary, style = MaterialTheme.typography.labelMedium)
+        if (detail.advanced) Text(T.settingsSections.advanced, color = PlezyColors.PrimaryText, style = MaterialTheme.typography.labelMedium)
         Text(row.title, style = MaterialTheme.typography.titleLarge)
         val description = detail.description ?: when (row) {
             is SettingToggleRow -> row.subtitle
@@ -972,7 +988,7 @@ private fun FocusInspector(row: SettingRow, detail: SettingInspector, store: Set
             }, style = ButtonStyle.TEXT)
         }
         if (detail.modified) {
-            Text("● " + T.settingsSections.modified, color = PlezyColors.Primary, style = MaterialTheme.typography.labelMedium)
+            Text("● " + T.settingsSections.modified, color = PlezyColors.PrimaryText, style = MaterialTheme.typography.labelMedium)
             PlezyButton(T.settings.resetToDefault, { beforeSetup(); store.activate("reset/${row.id}") }, style = ButtonStyle.TEXT)
         }
     }

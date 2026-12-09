@@ -135,9 +135,11 @@ fun SeerrRequestSheet(app: AppSession, route: Route.SeerrRequest, onNotice: (tex
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun SeerrRequestContent(state: SeerrRequestUiState, intents: SeerrRequestIntents, onDismiss: () -> Unit) {
+    var confirming by remember { mutableStateOf<SeerrRequestBody.Form?>(null) }
     val retry = remember { FocusRequester() }
     val submit = remember { FocusRequester() }
     val firstSeason = remember { FocusRequester() }
+    val variant = remember { FocusRequester() }
     val close = remember { FocusRequester() }
     val scroll = rememberScrollState()
     // The form's content and its focused control, to find that control's foot in the form.
@@ -174,15 +176,18 @@ fun SeerrRequestContent(state: SeerrRequestUiState, intents: SeerrRequestIntents
                 is SeerrRequestBody.Form -> {
                     body.seasons?.let { Seasons(it, enabled = !body.submitting, intents, firstSeason, body.submitJumpSeason, submit) }
                     body.request4k?.let { on ->
-                        PlezyToggleSurface(on, intents.set4k, Modifier.fillMaxWidth().layoutProbe("seerr.request.4k"), shape = MaterialTheme.shapes.large, enabled = !body.submitting) {
+                        PlezyToggleSurface(on, intents.set4k, Modifier.fillMaxWidth().focusRequester(variant).layoutProbe("seerr.request.4k"), shape = MaterialTheme.shapes.large, enabled = !body.submitting) {
                             RowLine(body.request4kLabel, null) { RowSwitch(on, enabled = !body.submitting) }
                         }
+                    }
+                    if (!body.canSubmit && body.request4k != null && body.seasons?.rows.orEmpty().none { it.enabled }) {
+                        Text(T.seerr.switchVariantHint, color = PlezyColors.TextMuted)
                     }
                     body.advanced?.let { Advanced(it, enabled = !body.submitting, intents) }
                     body.error?.let { InlineError(it) }
                     // The form arrives after the sheet has opened on its loading state: a remote starts on All
                     // seasons, else on Request.
-                    FocusInto(if (body.seasons != null) firstSeason else submit, Unit)
+                    FocusInto(if (body.seasons?.rows.orEmpty().any { it.enabled }) firstSeason else if (!body.canSubmit && body.request4k != null) variant else submit, Unit)
                 }
             }
         }
@@ -197,7 +202,7 @@ fun SeerrRequestContent(state: SeerrRequestUiState, intents: SeerrRequestIntents
             is SeerrRequestBody.Form -> OverlayActions(primary = submit) {
                 PlezyButton(
                     body.submitLabel,
-                    intents.submit,
+                    { if (body.canSubmit) confirming = body },
                     Modifier.focusRequester(submit).layoutProbe("seerr.request.submit"),
                     style = ButtonStyle.PRIMARY,
                     icon = PlezyIcons.Add,
@@ -208,6 +213,19 @@ fun SeerrRequestContent(state: SeerrRequestUiState, intents: SeerrRequestIntents
             else -> Unit
         }
     }
+    // Fork: review the selected quality, seasons and destination before creating a server request.
+    confirming?.takeIf { it == state.body && it.canSubmit }?.let { form ->
+        val summary = buildList {
+            add(T.seerr.requestSummary(state.title, if (form.request4k == true) T.seerr.fourKVariant else T.seerr.standardVariant))
+            form.seasons?.let { seasons -> add(if (seasons.allSelected) seasons.allLabel else seasons.rows.filter { it.checked && it.enabled }.joinToString { it.title }) }
+            form.advanced?.pickers?.filter { it.value.isNotBlank() }?.forEach { add("${it.label}: ${it.value}") }
+            form.advanced?.tags?.let { add("${it.label}: ${it.summary}") }
+        }.joinToString("\n")
+        com.edde746.plezy.ui.components.ConfirmDialog(T.seerr.confirmRequest, summary, T.common.confirm,
+            onConfirm = { confirming = null; intents.submit() }, onCancel = { confirming = null },
+            probe = "seerr.request.confirmation", destructive = false)
+    }
+    LaunchedEffect(state.body) { if (confirming != state.body) confirming = null }
     LaunchedEffect(state.refocus) {
         when (state.refocus?.target) {
             SeerrRequestFocusTarget.SUBMIT -> submit.requestFocus()

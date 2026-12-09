@@ -175,7 +175,7 @@ fun ExploreContent(state: ExploreUiState, intents: ExploreIntents, actions: Cata
             filters = { padding, _ ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Off TV with one source the row would be empty: the field names the source.
-                    if (appearance.tv || state.showsSwitcher) FilterRow(state, intents, memory, padding)
+                    FilterRow(state, intents, memory, padding)
                     if (!appearance.tv) {
                         SearchField(
                             state.searchText,
