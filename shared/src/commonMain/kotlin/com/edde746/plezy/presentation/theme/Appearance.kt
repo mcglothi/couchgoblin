@@ -47,6 +47,9 @@ data class AppearanceSettings(
     val textScaleSidebar: Int = 100,
     val textScaleDescriptions: Int = 100,
     val textScaleCards: Int = 100,
+    val homeFocusInfoSize: Int = 45,
+    val homeFocusInfoArtwork: Boolean = true,
+    val homeShortcuts: Boolean = true,
 ) {
     companion object {
         private val SETTINGS = listOf(
@@ -56,6 +59,7 @@ data class AppearanceSettings(
             AppSettings.focusGlow, AppSettings.showHeroSection, AppSettings.visualEffects, AppSettings.automotiveUiScale,
             AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries,
             AppSettings.sidebarPosition, AppSettings.textScaleSidebar, AppSettings.textScaleDescriptions, AppSettings.textScaleCards,
+            AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts,
         )
 
         /** The stored settings now and after every change. */
@@ -89,6 +93,9 @@ data class AppearanceSettings(
             textScaleSidebar = values[20] as Int,
             textScaleDescriptions = values[21] as Int,
             textScaleCards = values[22] as Int,
+            homeFocusInfoSize = values[23] as Int,
+            homeFocusInfoArtwork = values[24] as Boolean,
+            homeShortcuts = values[25] as Boolean,
         )
     }
 }
@@ -126,6 +133,12 @@ data class Appearance(
     val sidebarAtTop: Boolean = false,
     /** Fork: the text sizes of the sidebar, descriptions and cards, as factors of the theme's (1 upstream). */
     val textScales: TextScales = TextScales(),
+    /** Fork: the focused-item panel's share of Home's height (0.25 to 0.65). */
+    val homeFocusInfoSize: Float = 0.45f,
+    /** Fork: the focused item's background picture, sharp, behind the panel. */
+    val homeFocusInfoArtwork: Boolean = true,
+    /** Fork: Home's shortcut chip row shows. */
+    val homeShortcuts: Boolean = true,
 ) {
     val tv: Boolean get() = formFactor == FormFactor.TV
 
@@ -154,6 +167,9 @@ data class Appearance(
                 homeBackdrop = settings.homeBackdrop,
                 homeFocusInfo = settings.homeFocusInfo,
                 sidebarLibraries = settings.sidebarLibraries,
+                homeFocusInfoSize = settings.homeFocusInfoSize / 100f,
+                homeFocusInfoArtwork = settings.homeFocusInfoArtwork,
+                homeShortcuts = settings.homeShortcuts,
                 sidebarAtTop = settings.sidebarPosition == SidebarPosition.TOP,
                 textScales = TextScales(
                     sidebar = settings.textScaleSidebar / 100f,

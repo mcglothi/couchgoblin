@@ -398,7 +398,7 @@ private val APPEARANCE_KEYS: List<String> = listOf(
     AppSettings.themeMode, AppSettings.forceTvMode, AppSettings.showNavBarLabels, AppSettings.alwaysKeepSidebarOpen,
     AppSettings.showExploreTab, AppSettings.startupSection, AppSettings.gridSpacing, AppSettings.libraryDensity, AppSettings.viewMode,
     AppSettings.episodePosterMode, AppSettings.tvFullCardLayout, AppSettings.focusGlow,
-    AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries, AppSettings.advancedSettings,
+    AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries, AppSettings.advancedSettings, AppSettings.homeShortcuts,
     AppSettings.showHeroSection, AppSettings.showSeasonPostersOnTabs, AppSettings.showWatchedIndicators, AppSettings.hideSpoilers,
     AppSettings.continueWatchingAction, AppSettings.episodeAction, AppSettings.visualEffects,
 ).map { it.key }
@@ -437,6 +437,7 @@ private fun appearanceSetting(key: String, value: String, spec: String): DevSett
         AppSettings.homeFocusInfo.key -> flag(AppSettings.homeFocusInfo)
         AppSettings.sidebarLibraries.key -> flag(AppSettings.sidebarLibraries)
         AppSettings.advancedSettings.key -> flag(AppSettings.advancedSettings)
+        AppSettings.homeShortcuts.key -> flag(AppSettings.homeShortcuts)
         AppSettings.showSeasonPostersOnTabs.key -> flag(AppSettings.showSeasonPostersOnTabs)
         AppSettings.showWatchedIndicators.key -> flag(AppSettings.showWatchedIndicators)
         AppSettings.hideSpoilers.key -> flag(AppSettings.hideSpoilers)

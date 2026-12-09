@@ -1,5 +1,7 @@
 package com.edde746.plezy.ui.home
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import com.edde746.plezy.ui.theme.LocalAppearance
 import com.edde746.plezy.ui.theme.asDescription
 import androidx.compose.animation.AnimatedContent
@@ -41,8 +43,6 @@ import kotlinx.coroutines.flow.collectLatest
 /** How long focus rests on a card before the panel follows it: a held D-pad doesn't redraw it for every card passed. */
 private const val FOCUS_INFO_SETTLE_MS = 120L
 
-/** The panel's height on TV: about a third of a 1080p screen (960 × 540 dp), as 2.x's hero gave the focused item. */
-internal val FocusInfoHeight: Dp = 190.dp
 
 /**
  * Fork: the focused item's details above Home's rows ([com.edde746.plezy.settings.AppSettings.homeFocusInfo]): its clear
@@ -60,12 +60,10 @@ internal fun FocusInfo(card: () -> MediaCardUi?, modifier: Modifier = Modifier) 
         }
     }
     val dimens = LocalPlezyDimens.current
-    // A larger description text size grows the panel by its three lines' extra height (bodyLarge's 24 sp line each).
-    val descriptions = LocalAppearance.current.textScales.descriptions
+    // Its height is [modifier]'s (the user's share of Home); the description takes what the rest leaves.
     Box(
         modifier
             .fillMaxWidth()
-            .height(FocusInfoHeight + (72 * (descriptions - 1f)).coerceAtLeast(0f).dp)
             .padding(start = dimens.screenPadding, end = dimens.screenPadding, top = 20.dp, bottom = 4.dp)
             .testTag("home.focusInfo"),
         contentAlignment = Alignment.BottomStart,
@@ -73,6 +71,7 @@ internal fun FocusInfo(card: () -> MediaCardUi?, modifier: Modifier = Modifier) 
         AnimatedContent(
             targetState = shown,
             transitionSpec = { fadeIn() togetherWith fadeOut() },
+            modifier = Modifier.fillMaxSize(),
             contentKey = { it?.id },
             label = "focusInfo",
         ) { item ->
@@ -84,8 +83,8 @@ internal fun FocusInfo(card: () -> MediaCardUi?, modifier: Modifier = Modifier) 
 @Composable
 private fun FocusInfoContent(item: MediaCardUi) {
     Column(
-        Modifier.widthIn(max = 720.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier.widthIn(max = 760.dp).fillMaxHeight(),
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom),
     ) {
         val title = @Composable {
             Text(
@@ -124,7 +123,8 @@ private fun FocusInfoContent(item: MediaCardUi) {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = PlezyColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         item.summary?.let {
-            Text(it, style = MaterialTheme.typography.bodyLarge.asDescription(), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            // As many lines as the panel has room for, cut short with an ellipsis.
+            Text(it, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge.asDescription(), overflow = TextOverflow.Ellipsis)
         }
     }
 }

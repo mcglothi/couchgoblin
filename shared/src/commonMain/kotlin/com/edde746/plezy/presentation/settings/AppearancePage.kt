@@ -43,6 +43,7 @@ internal class AppearancePage(
                 AppSettings.alwaysKeepSidebarOpen, AppSettings.groupLibrariesByServer, AppSettings.showNavBarLabels,
                 AppSettings.showUnwatchedCount, AppSettings.liveTvDefaultFavorites,
                 AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries,
+                AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts,
                 AppSettings.advancedSettings, AppSettings.sidebarPosition, AppSettings.textScaleSidebar,
                 AppSettings.textScaleDescriptions, AppSettings.textScaleCards,
             ),
@@ -140,6 +141,24 @@ internal class AppearancePage(
             // Fork: Home's backdrop and focused-item panel, drawn on TV (and wide windows) by the Compose UI only.
             if (!facts.handheld && compose) rows.toggle(HOME_BACKDROP, AppSettings.homeBackdrop, T.settings.homeBackdrop, T.settings.homeBackdropDescription, SettingIcon.IMAGE) else null,
             if (!facts.handheld && compose) rows.toggle(HOME_FOCUS_INFO, AppSettings.homeFocusInfo, T.settings.homeFocusInfo, T.settings.homeFocusInfoDescription, SettingIcon.INFO) else null,
+            if (compose) rows.toggle(HOME_SHORTCUTS, AppSettings.homeShortcuts, T.settings.homeShortcuts, T.settings.homeShortcutsDescription, SettingIcon.VIDEO_LIBRARY) else null,
+            // Fork: the panel's size and artwork, while it shows.
+            if (!facts.handheld && compose && value(AppSettings.homeFocusInfo)) {
+                val size = value(AppSettings.homeFocusInfoSize)
+                val range = AppSettings.FOCUS_INFO_SIZE_RANGE
+                rows.slider(
+                    HOME_FOCUS_INFO_SIZE, T.settings.homeFocusInfoSize, size.toDouble(), range.first.toDouble(), range.last.toDouble(),
+                    steps = (range.last - range.first) / 5 - 1, valueLabel = "$size%",
+                    startLabel = T.settings.homeFocusInfoSizeSmaller, endLabel = T.settings.homeFocusInfoSizeLarger, icon = SettingIcon.ASPECT,
+                ) { write(AppSettings.homeFocusInfoSize, (kotlin.math.round(it / 5.0) * 5).toInt()) }
+            } else {
+                null
+            },
+            if (!facts.handheld && compose && value(AppSettings.homeFocusInfo)) {
+                rows.toggle(HOME_FOCUS_INFO_ARTWORK, AppSettings.homeFocusInfoArtwork, T.settings.homeFocusInfoArtwork, T.settings.homeFocusInfoArtworkDescription, SettingIcon.IMAGE)
+            } else {
+                null
+            },
         )
         val sideNavigation = !facts.handheld
         val navigation = listOfNotNull(
@@ -212,6 +231,9 @@ internal class AppearancePage(
         const val ALWAYS_KEEP_SIDEBAR_OPEN = "always_keep_sidebar_open"
         const val GROUP_LIBRARIES_BY_SERVER = "group_libraries_by_server"
         const val ADVANCED_SETTINGS = "advanced_settings"
+        const val HOME_SHORTCUTS = "home_shortcuts"
+        const val HOME_FOCUS_INFO_SIZE = "home_focus_info_size"
+        const val HOME_FOCUS_INFO_ARTWORK = "home_focus_info_artwork"
         const val SIDEBAR_POSITION = "sidebar_position"
         const val TEXT_SCALE_SIDEBAR = "text_scale_sidebar"
         const val TEXT_SCALE_DESCRIPTIONS = "text_scale_descriptions"

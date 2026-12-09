@@ -226,18 +226,24 @@ internal fun HomeContent(
                 false
             },
     ) {
-        if (showsBackdrop && appearance.homeBackdrop) Backdrop { backdropCard(currentShelves, focusedCard) }
-        // Fork: the focused item's details in a panel above the rows ([FocusInfo]).
+        // Fork: the focused item's details in a panel above the rows ([FocusInfo]), its background picture sharp behind
+        // it (2.x's hero) where the user keeps the panel's artwork, else the blurred backdrop where that is on.
         val focusInfo = showsBackdrop && appearance.homeFocusInfo
+        if (focusInfo && appearance.homeFocusInfoArtwork) {
+            Backdrop(heightFraction = (appearance.homeFocusInfoSize + 0.15f).coerceAtMost(1f), sharp = true) { backdropCard(currentShelves, focusedCard) }
+        } else if (showsBackdrop && appearance.homeBackdrop) {
+            Backdrop { backdropCard(currentShelves, focusedCard) }
+        }
+        val showsShortcuts = appearance.homeShortcuts
         val navigation = rememberShelfNavigation(list)
         val platformScroll = LocalBringIntoViewSpec.current
         // On TV a shelf counts as in view only above the overscan-safe band along the bottom edge.
         val safeBottom = with(LocalDensity.current) { (if (dimens.focusGrows) TvSafeVertical else 0.dp).toPx() }
         val stayInView = remember(platformScroll, safeBottom) { StayInViewSpec(platformScroll, after = safeBottom) }
-        val keys = remember(continueWatching, loading, hubs) {
+        val keys = remember(continueWatching, loading, hubs, showsShortcuts) {
             buildList {
                 if (continueWatching != null || loading) add(CONTINUE_WATCHING)
-                add(SHORTCUTS)
+                if (showsShortcuts) add(SHORTCUTS)
                 hubs.forEach { add(it.id) }
             }
         }
@@ -268,7 +274,7 @@ internal fun HomeContent(
         val cardText = rememberCardText()
         CompositionLocalProvider(LocalBringIntoViewSpec provides stayInView, LocalCardText provides cardText) {
           Column(Modifier.fillMaxSize()) {
-            if (focusInfo) FocusInfo({ backdropCard(currentShelves, focusedCard) })
+            if (focusInfo) FocusInfo({ backdropCard(currentShelves, focusedCard) }, Modifier.fillMaxHeight(appearance.homeFocusInfoSize))
             TouchPullToRefresh(refreshing, actions.refresh, Modifier.fillMaxWidth().weight(1f)) {
                 LazyColumn(
                     state = list,
@@ -280,7 +286,7 @@ internal fun HomeContent(
                         continueWatching != null -> item(key = CONTINUE_WATCHING, contentType = SHELF) { shelf(continueWatching, 0) }
                         loading -> item(key = CONTINUE_WATCHING, contentType = LOADING) { LoadingShelf(T.discover.continueWatching, shape = state.loadingShape) }
                     }
-                    item(key = SHORTCUTS, contentType = SHORTCUTS) {
+                    if (showsShortcuts) item(key = SHORTCUTS, contentType = SHORTCUTS) {
                         // Down from the row: the first hub's first card, not the card under the chip.
                         CompositionLocalProvider(LocalBringIntoViewSpec provides platformScroll) {
                             shortcuts(memory, hubs.firstOrNull()?.let(::firstKey), navigation.item(keys.indexOf(SHORTCUTS)))
@@ -384,7 +390,7 @@ private class FirstKey(var key: Any?, var card: String?)
  * `home.backdrop`, whose state is the key of the shown card's first picture.
  */
 @Composable
-internal fun Backdrop(card: () -> MediaCardUi?) {
+internal fun Backdrop(heightFraction: Float = 0.7f, sharp: Boolean = false, card: () -> MediaCardUi?) {
     var shown by remember { mutableStateOf<MediaCardUi?>(null) }
     LaunchedEffect(Unit) {
         snapshotFlow(card).collectLatest {
@@ -403,7 +409,7 @@ internal fun Backdrop(card: () -> MediaCardUi?) {
         Modifier
             .extendStart(navigationInset)
             .fillMaxWidth()
-            .fillMaxHeight(0.7f)
+            .fillMaxHeight(heightFraction)
             .onSizeChanged { area = it }
             .layoutProbe("home.backdrop", reportsFocus = false)
             .testTag("home.backdrop")
@@ -411,11 +417,12 @@ internal fun Backdrop(card: () -> MediaCardUi?) {
     ) {
         if (area != IntSize.Zero) {
             CyclingBackdrop(shown?.id, art, Modifier.fillMaxSize(), fill = Color.Transparent) { artwork, layer, onResult ->
-                val request = remember(artwork, area, background, rtl) {
+                val request = remember(artwork, area, background, rtl, sharp) {
                     ImageRequest.Builder(context)
                         .data(SizedArtwork(artwork, display, density))
-                        .size(area.width / BACKDROP_SCALE, area.height / BACKDROP_SCALE)
-                        .transformations(BackdropArtwork(background, rtl))
+                        // Fork: a sharp picture at the area's full resolution (a blurred one needs a quarter).
+                        .size(area.width / (if (sharp) 1 else BACKDROP_SCALE), area.height / (if (sharp) 1 else BACKDROP_SCALE))
+                        .transformations(BackdropArtwork(background, rtl, sharp))
                         .build()
                 }
                 AsyncImage(
@@ -442,21 +449,22 @@ private fun backdropArt(card: MediaCardUi): List<Artwork> =
  * at [BACKDROP_ALPHA] over [background], cropped to fill it from its top end (left in [rtl]), fading into [background]
  * towards the bottom (from 30 % of the height) and towards the start (across [BACKDROP_FADE] of the width).
  */
-private class BackdropArtwork(private val background: Color, private val rtl: Boolean) : Transformation() {
-    override val cacheKey = "backdrop(${background.toArgb()},$rtl)"
+private class BackdropArtwork(private val background: Color, private val rtl: Boolean, private val sharp: Boolean = false) : Transformation() {
+    override val cacheKey = "backdrop(${background.toArgb()},$rtl,$sharp)"
 
     override suspend fun transform(input: Bitmap, size: ImageSize): Bitmap {
         val width = size.width.pxOrElse { input.width }
         val height = size.height.pxOrElse { input.height }
-        val artwork = blurred(input.toComposeBitmap(), BACKDROP_BLUR)
+        // Fork: sharp (the details panel's hero) skips the blur and draws nearly opaque, clearing lower down.
+        val artwork = if (sharp) input.toComposeBitmap() else blurred(input.toComposeBitmap(), BACKDROP_BLUR)
         val baked = ImageBitmap(width, height, hasAlpha = false)
         val area = Size(width.toFloat(), height.toFloat())
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(baked), area) {
             drawRect(background)
             val scale = max(area.width / artwork.width, area.height / artwork.height)
             val drawn = IntSize((artwork.width * scale).roundToInt(), (artwork.height * scale).roundToInt())
-            drawImage(artwork, dstOffset = IntOffset(if (rtl) 0 else width - drawn.width, 0), dstSize = drawn, alpha = BACKDROP_ALPHA)
-            val fadeTop = area.height * 0.3f
+            drawImage(artwork, dstOffset = IntOffset(if (rtl) 0 else width - drawn.width, 0), dstSize = drawn, alpha = if (sharp) HERO_ALPHA else BACKDROP_ALPHA)
+            val fadeTop = area.height * (if (sharp) 0.55f else 0.3f)
             drawRect(
                 Brush.verticalGradient(*fadeStops(background, 1f, 0f, from = 1f), startY = fadeTop, endY = area.height),
                 topLeft = Offset(0f, fadeTop),
@@ -596,3 +604,6 @@ private const val BACKDROP_ALPHA = 0.3f
 
 /** How far across the backdrop, from its start edge, it takes to clear of the background. */
 private const val BACKDROP_FADE = 0.6f
+
+/** Fork: the details panel's sharp picture's opacity: bright, the text over its start side readable by the fade. */
+private const val HERO_ALPHA = 0.85f
