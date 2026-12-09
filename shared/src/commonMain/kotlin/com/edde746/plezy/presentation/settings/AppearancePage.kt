@@ -28,11 +28,13 @@ internal class AppearancePage(
 ) : RowPageStore(settings, parentScope, { T.settings.appearance }) {
     private var unlocked = false
     private var hasCatalog = false
+    private var libraryChoices: List<com.edde746.plezy.presentation.home.LibraryShortcutUi> = emptyList()
 
     init {
         follow(facts) {}
         follow(session.perks) { unlocked = it.unlocked }
         follow(session.hasCatalog) { hasCatalog = it }
+        follow(session.sidebarLibraryChoices) { libraryChoices = it }
         start(
             listOf(
                 AppSettings.themeMode, AppSettings.customThemePalette, AppSettings.visualEffects, AppSettings.viewMode,
@@ -42,7 +44,7 @@ internal class AppearancePage(
                 AppSettings.episodeAction, AppSettings.useGlobalHubs, AppSettings.showServerNameOnHubs, AppSettings.showExploreTab,
                 AppSettings.alwaysKeepSidebarOpen, AppSettings.groupLibrariesByServer, AppSettings.showNavBarLabels,
                 AppSettings.showUnwatchedCount, AppSettings.liveTvDefaultFavorites,
-                AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries,
+                AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries, AppSettings.sidebarLibraryPins,
                 AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions, AppSettings.searchSeerr, AppSettings.seerrRequests, AppSettings.homeReadyToWatch,
                 AppSettings.homeFocusInfoTitleSize, AppSettings.homeCardSize,
                 AppSettings.advancedSettings, AppSettings.voicePlay, AppSettings.sidebarPosition, AppSettings.textScaleSidebar,
@@ -193,6 +195,7 @@ internal class AppearancePage(
             if (facts.keepSidebarOpenSupported) rows.toggle(ALWAYS_KEEP_SIDEBAR_OPEN, AppSettings.alwaysKeepSidebarOpen, T.settings.alwaysKeepSidebarOpen, T.settings.alwaysKeepSidebarOpenDescription, SettingIcon.NAVIGATION) else null,
             // Fork: the libraries listed in the TV sidebar (Compose's TV column only).
             if (facts.tv && facts.android) rows.toggle(SIDEBAR_LIBRARIES, AppSettings.sidebarLibraries, T.settings.sidebarLibraries, T.settings.sidebarLibrariesDescription, SettingIcon.VIDEO_LIBRARY) else null,
+            if (facts.tv && facts.android && value(AppSettings.sidebarLibraries) && libraryChoices.isNotEmpty()) sidebarPinsRow(rows) else null,
             if (sideNavigation) rows.toggle(GROUP_LIBRARIES_BY_SERVER, AppSettings.groupLibrariesByServer, T.settings.groupLibrariesByServer, T.settings.groupLibrariesByServerDescription, SettingIcon.LAYERS) else null,
             if (facts.navBarLabelsSupported) rows.toggle(SHOW_NAV_BAR_LABELS, AppSettings.showNavBarLabels, T.settings.showNavBarLabels, T.settings.showNavBarLabelsDescription, SettingIcon.LABEL) else null,
             rows.toggle(SHOW_UNWATCHED_COUNT, AppSettings.showUnwatchedCount, T.settings.showUnwatchedCount, T.settings.showUnwatchedCountDescription, SettingIcon.NUMBERS),
@@ -235,6 +238,30 @@ internal class AppearancePage(
         )
     }
 
+    /**
+     * Fork: which libraries the sidebar shortcuts to: all checked means every visible one (nothing stored, so new
+     * libraries join); none checked turns the sidebar's libraries off. Every library stays in Libraries.
+     */
+    private fun sidebarPinsRow(rows: Rows): SettingChecklistRow {
+        val pins = value(AppSettings.sidebarLibraryPins).toSet()
+        val showsAll = pins.isEmpty() || libraryChoices.all { it.globalKey in pins }
+        val options = libraryChoices.map { library ->
+            SettingCheckOption(library.globalKey, library.title, checked = showsAll || library.globalKey in pins, subtitle = library.serverName)
+        }
+        val shown = options.filter { it.checked }
+        val label = if (showsAll) T.settings.sidebarLibraryPinsAll else shown.joinToString(", ") { it.label }
+        return rows.checklist(SIDEBAR_LIBRARY_PINS, T.settings.sidebarLibraryPins, label, T.settings.sidebarLibraryPinsDescription, options, SettingIcon.VIDEO_LIBRARY) { checked ->
+            when {
+                checked.isEmpty() -> {
+                    write(AppSettings.sidebarLibraryPins, emptyList())
+                    write(AppSettings.sidebarLibraries, false)
+                }
+                checked.size == libraryChoices.size -> write(AppSettings.sidebarLibraryPins, emptyList())
+                else -> write(AppSettings.sidebarLibraryPins, checked)
+            }
+        }
+    }
+
     companion object {
         const val THEME = "theme"
         const val APP_ICON = "app_icon"
@@ -255,6 +282,7 @@ internal class AppearancePage(
         const val HOME_BACKDROP = "home_backdrop"
         const val HOME_FOCUS_INFO = "home_focus_info"
         const val SIDEBAR_LIBRARIES = "sidebar_libraries"
+        const val SIDEBAR_LIBRARY_PINS = "sidebar_library_pins"
         const val SHOW_EXPLORE_TAB = "show_explore_tab"
         const val ALWAYS_KEEP_SIDEBAR_OPEN = "always_keep_sidebar_open"
         const val GROUP_LIBRARIES_BY_SERVER = "group_libraries_by_server"

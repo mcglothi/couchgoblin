@@ -185,6 +185,9 @@ object AppSettings {
     /** Fork: the TV sidebar lists the libraries under Libraries, as 2.x's did (off upstream: Home's chips and the picker). */
     val sidebarLibraries = bool("sidebar_libraries", false, R_E)
 
+    /** Fork: the libraries (global keys) the sidebar shortcuts to; empty for every visible one. All stay in Libraries. */
+    val sidebarLibraryPins = setting("sidebar_library_pins", emptyList<String>(), stringList, R_E)
+
     /** Fork: shows the power-user rows (text sizes, sidebar layout) in Settings → Appearance (off upstream). */
     val advancedSettings = bool("advanced_settings", false, R_E)
 
@@ -581,7 +584,7 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
             visualEffects, autoCheckUpdatesOnStartup, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, sidebarLibraryPins, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
             textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,

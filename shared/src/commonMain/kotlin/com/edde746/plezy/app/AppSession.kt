@@ -693,6 +693,13 @@ class AppSession(
      */
     /** Fork: the visible libraries, in their order, for the TV sidebar's rows ([AppSettings.sidebarLibraries]). */
     val sidebarLibraries: StateFlow<List<LibraryShortcutUi>> by lazy {
+        combine(sidebarLibraryChoices, graph.data.deviceSettings.observe(AppSettings.sidebarLibraryPins)) { all, pins ->
+            if (pins.isEmpty()) all else all.filter { it.globalKey in pins }
+        }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    }
+
+    /** Fork: every visible library, in order: what the sidebar may pin ([AppSettings.sidebarLibraryPins]). */
+    private val sidebarLibraryChoices: StateFlow<List<LibraryShortcutUi>> by lazy {
         combine(servers.libraries.state, servers.hiddenLibraries.state) { libraries, hidden ->
             libraryShortcuts(libraries.libraries, hidden.hiddenLibraryKeys)
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
@@ -1922,6 +1929,8 @@ class AppSession(
         override suspend fun forgetCastSender(id: String) = cast.senders.forget(id)
 
         override val remoteControl: Flow<com.edde746.plezy.presentation.settings.RemoteControlInfo?> get() = remoteControlInfo
+
+        override val sidebarLibraryChoices: Flow<List<LibraryShortcutUi>> get() = this@AppSession.sidebarLibraryChoices
 
         override suspend fun regenerateRemoteControlToken() {
             graph.secrets.put(CONTROL_TOKEN_KEY, newControlToken().encodeToByteArray())
