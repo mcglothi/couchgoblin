@@ -50,6 +50,51 @@ class NoActiveProfileException : SettingsBackupException("No profile is active")
  * settings, without the profile's scope, are in it; credentials, paths, history and other profiles' settings never are.
  */
 class SettingsBackup internal constructor(private val db: Db) {
+    /** The stored device entries used by settings sync. Profile settings deliberately do not sync. */
+    internal suspend fun deviceEntries(): Map<String, JsonObject> {
+        val device = db.read { deviceSettingQueries.selectAll().executeAsList().associate { it.setting_key to it.value_json } }
+        return buildDeviceEntries(device)
+    }
+
+    /** Whether [key] is one of the device settings a settings file is allowed to carry. */
+    internal fun isPortable(key: String): Boolean = key in portableSettings
+
+    /**
+     * Applies device-only entries from settings sync. This intentionally shares the normal import validation path:
+     * profile keys are rejected and all accepted writes/removals are one database transaction.
+     */
+    internal suspend fun applyEntries(writes: Map<String, JsonObject>, removes: Set<String>): ImportResult =
+        applyEntriesAccepted(writes, removes).result
+
+    /** Like [applyEntries], plus the keys whose values were actually accepted by the shared import validation. */
+    internal suspend fun applyEntriesAccepted(writes: Map<String, JsonObject>, removes: Set<String>): AppliedEntries {
+        val pending = mutableListOf<PendingWrite>()
+        var skipped = 0
+        for ((key, raw) in writes) {
+            val setting = portableSettings[key]
+            val type = (raw["type"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            val value = raw["value"] ?: JsonNull
+            if (setting == null || type == null || type != setting.entryType() || !value.isOfType(type) ||
+                (key == AppSettings.globalShaderPreset.key && !isBuiltInShaderPreset((value as? JsonPrimitive)?.content ?: ""))
+            ) {
+                skipped++
+                continue
+            }
+            val stored = acceptedValue(setting, type, value)
+            if (stored == null) skipped++ else pending += PendingWrite(key, stored, profile = false, obsoleteKey = legacyBySettingKey[key]?.legacyKey)
+        }
+        val removals = removes.filter(::isPortable).toSet()
+        skipped += removes.size - removals.size
+        db.write {
+            for (write in pending) {
+                q.deviceSettingQueries.upsert(Device_setting(write.key, write.value.toString()))
+                write.obsoleteKey?.let(q.deviceSettingQueries::delete)
+            }
+            removals.forEach(q.deviceSettingQueries::delete)
+        }
+        return AppliedEntries(ImportResult(pending.size + removals.size, skipped),
+            pending.mapTo(linkedSetOf()) { it.key } + removals)
+    }
     /**
      * The settings file of this device's exportable settings and the library settings of [profileScope] (none without
      * a profile). An earlier release's on/off choice not yet migrated goes out as the setting that replaced it; storage
@@ -63,13 +108,7 @@ class SettingsBackup internal constructor(private val db: Db) {
                 .orEmpty()
             device to profile
         }
-        val prefs = LinkedHashMap<String, JsonObject>()
-        for ((key, setting) in portableSettings) {
-            val json = device[key] ?: continue
-            val stored = parseOrNull(json) ?: continue
-            val value = if (key == AppSettings.globalShaderPreset.key) shaderExportValue(stored) else stored
-            exportEntry(setting, value)?.let { prefs[key] = it }
-        }
+        val prefs = LinkedHashMap<String, JsonObject>(buildDeviceEntries(device))
         for (row in profile.sortedBy { it.setting_key }) {
             if (!isProfileLibraryKey(row.setting_key)) continue
             val text = when (val stored = parseOrNull(row.value_json)) {
@@ -78,11 +117,6 @@ class SettingsBackup internal constructor(private val db: Db) {
                 null -> null
             } ?: continue
             prefs[row.setting_key] = entry(TYPE_STRING, JsonPrimitive(text))
-        }
-        for (legacy in AppSettings.legacyBoolEnums) {
-            if (legacy.setting.key in device) continue
-            val choice = device[legacy.legacyKey]?.let(::parseOrNull)?.boolean() ?: continue
-            prefs[legacy.setting.key] = entry(TYPE_STRING, JsonPrimitive(if (choice) legacy.whenTrue else legacy.whenFalse))
         }
         val file = buildJsonObject {
             put("formatVersion", FORMAT_VERSION)
@@ -278,6 +312,22 @@ class SettingsBackup internal constructor(private val db: Db) {
         private val legacyByKey by lazy { AppSettings.legacyBoolEnums.associateBy { it.legacyKey } }
         private val legacyBySettingKey by lazy { AppSettings.legacyBoolEnums.associateBy { it.setting.key } }
 
+        private fun buildDeviceEntries(device: Map<String, String>): Map<String, JsonObject> {
+            val prefs = LinkedHashMap<String, JsonObject>()
+            for ((key, setting) in portableSettings) {
+                val json = device[key] ?: continue
+                val stored = parseOrNull(json) ?: continue
+                val value = if (key == AppSettings.globalShaderPreset.key) shaderExportValue(stored) else stored
+                exportEntry(setting, value)?.let { prefs[key] = it }
+            }
+            for (legacy in AppSettings.legacyBoolEnums) {
+                if (legacy.setting.key in device) continue
+                val choice = device[legacy.legacyKey]?.let(::parseOrNull)?.boolean() ?: continue
+                prefs[legacy.setting.key] = entry(TYPE_STRING, JsonPrimitive(if (choice) legacy.whenTrue else legacy.whenFalse))
+            }
+            return prefs
+        }
+
         private fun isProfileLibraryKey(key: String) = key in PROFILE_LIBRARY_KEYS || PROFILE_LIBRARY_PATTERN.matches(key)
 
         /** The profile library settings stored as JSON rather than as text. */
@@ -391,3 +441,6 @@ class SettingsBackup internal constructor(private val db: Db) {
         }
     }
 }
+
+/** Internal sync result: rejected remote values must not advance its merge ledger. */
+internal data class AppliedEntries(val result: ImportResult, val keys: Set<String>)

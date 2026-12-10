@@ -90,7 +90,7 @@ class HubPageTest {
                 Hub.VIEW_LOGS,
                 Hub.CLEAR_IMAGE_CACHE, Hub.RESET_SETTINGS,
                 Hub.CHECK_FOR_UPDATES, Hub.AUTO_CHECK_UPDATES,
-                Hub.EXPORT_SETTINGS, Hub.IMPORT_SETTINGS,
+                Hub.EXPORT_SETTINGS, Hub.IMPORT_SETTINGS, Hub.SYNC,
                 Hub.ABOUT,
             ),
             hub.ids,
@@ -103,16 +103,20 @@ class HubPageTest {
     }
 
     @Test
-    fun appleTvHasNoDownloadsBackupOrUpdates() = runTest {
+    fun appleTvHasNoDownloadsOrUpdatesButOffersSync() = runTest {
         val fixture = settingsFixture(SettingsPlatform(os = "tvOS", isTv = true, formFactor = FormFactor.TV, appleTv = true, hasFileDialogs = false))
         val hub = fixture.legacyHub()
         runCurrent()
         val groups = hub.state.groups.map { it.id }
         assertFalse("downloads" in groups)
-        assertFalse("backup" in groups)
+        assertTrue("backup" in groups)
         assertFalse("updates" in groups)
         assertFalse(hub.has(Hub.MANAGE_LIBRARIES))
         assertFalse(hub.has(Hub.VIDEO_PLAYER_CONTROLS))
+        assertTrue(hub.has(Hub.SYNC))
+        assertFalse(hub.has(Hub.EXPORT_SETTINGS))
+        assertFalse(hub.has(Hub.IMPORT_SETTINGS))
+        assertEquals(listOf(Hub.SYNC), hub.state.groups.first { it.id == "backup" }.rows.map { it.id })
     }
 
     @Test
@@ -268,13 +272,14 @@ class HubPageTest {
     fun backupIsOfferedWhereFileDialogsWorkEvenInForceTvMode() = runTest {
         val androidTv = settingsFixture(SettingsPlatform(os = "Android", isTv = true, formFactor = FormFactor.TV, hasFileDialogs = false)).legacyHub()
         runCurrent()
-        assertFalse("backup" in androidTv.state.groups.map { it.id })
+        // Fork: no file dialogs on a TV, so the backup group holds only Sync, the TV's way to back up and restore.
+        assertEquals(listOf(Hub.SYNC), androidTv.state.groups.single { it.id == "backup" }.rows.map { it.id })
 
         val fixture = settingsFixture()
         fixture.data.deviceSettings.set(AppSettings.forceTvMode, true)
         val desktop = fixture.legacyHub()
         runCurrent()
-        assertEquals(listOf(Hub.EXPORT_SETTINGS, Hub.IMPORT_SETTINGS), desktop.state.groups.single { it.id == "backup" }.rows.map { it.id })
+        assertEquals(listOf(Hub.EXPORT_SETTINGS, Hub.IMPORT_SETTINGS, Hub.SYNC), desktop.state.groups.single { it.id == "backup" }.rows.map { it.id })
         assertEquals(SettingIcon.UPLOAD, desktop.rowOf<SettingLinkRow>(Hub.EXPORT_SETTINGS).icon)
         assertEquals(SettingIcon.DOWNLOAD, desktop.rowOf<SettingLinkRow>(Hub.IMPORT_SETTINGS).icon)
         assertTrue(desktop.rowOf<SettingToggleRow>(Hub.VIDEO_PLAYER_NAVIGATION).checked, "the TV layout navigates the player by arrows")

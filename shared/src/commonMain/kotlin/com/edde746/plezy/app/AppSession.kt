@@ -190,6 +190,10 @@ import com.edde746.plezy.servers.MediaBrowserServerClient
 import com.edde746.plezy.servers.OfflineWatchDownloads
 import com.edde746.plezy.settings.AppLocale
 import com.edde746.plezy.settings.AppSettings
+import com.edde746.plezy.settings.sync.LibraryLockSyncGates
+import com.edde746.plezy.settings.sync.SettingsSync
+import com.edde746.plezy.settings.sync.SyncDeviceClass
+import com.edde746.plezy.presentation.settings.SettingsSyncStore
 import com.edde746.plezy.strings.InterfaceLocale
 import com.edde746.plezy.trackers.TrackerHub
 import com.edde746.plezy.strings.Locales
@@ -242,6 +246,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import com.edde746.plezy.settings.PreferencesAccount
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.collect
 
 /**
  * The running app: its [navigator] over the shell's destinations, the navigation chrome's rules ([shell]), what the UIs
@@ -344,6 +349,16 @@ class AppSession(
         links::startupProfile,
         links::settleStartupProfile,
     )
+
+    /** Fork: one Git-backed settings synchronizer for this app session; it does no stamping while Sync is off. */
+    val settingsSync = SettingsSync(
+        graph.data.settingsBackup, graph.data.deviceSettings, graph.secrets, LibraryLockSyncGates(servers.libraryLocks),
+        SettingsSync.defaultProvider(graph.http), graph.clock, SyncDeviceClass.of(platform.formFactor),
+    )
+
+    init {
+        settingsSync.attach(scope)
+    }
 
     private val liveTvDefaultFavorites: StateFlow<Boolean> = graph.data.deviceSettings.observe(AppSettings.liveTvDefaultFavorites)
         .stateIn(scope, SharingStarted.Eagerly, AppSettings.liveTvDefaultFavorites.default)
@@ -1875,6 +1890,9 @@ class AppSession(
     /** A cast sender that isn't this device, casting with this session's server access: as [castPeerReceiver]. */
     fun castPeerSender(device: CastPeerInfo, discovery: CastDiscovery): CastSender = cast.peerSender(device, discovery)
 
+    /** The Git sync settings store is only made when its page opens. */
+    val settingsSyncStore by lazy { SettingsSyncStore(settingsSync, ::reloadLibraries, scope) }
+
     /** The settings pages' stores. */
     val settings: SettingsStores = SettingsStores(graph, platform, SessionSettings(), scope, externalPlayers = externalPlayers)
 
@@ -2170,6 +2188,12 @@ class AppSession(
         return navigator.retain(route, SEARCH, { SearchStore(deps, scope) }, SearchStore::close)
     }
 
+    /** Reload library metadata after an import or a settings sync pull. */
+    private suspend fun reloadLibraries() {
+        servers.hiddenLibraries.refresh()
+        scope.launch { servers.libraries.refresh() }
+    }
+
     /** What the settings pages read of this session: the libraries, the profiles and their accounts. */
     private inner class SessionSettings : SettingsSession {
         override val plexConnected: Flow<Boolean> get() = servers.manager.changes.map {
@@ -2208,8 +2232,7 @@ class AppSession(
         override suspend fun accountPreferenceAccounts(): List<AccountPreferenceAccount> = preferenceAccounts().first
 
         override suspend fun reloadLibraries() {
-            servers.hiddenLibraries.refresh()
-            scope.launch { servers.libraries.refresh() }
+            this@AppSession.reloadLibraries()
         }
 
         override suspend fun resetDownloadLocation() {
