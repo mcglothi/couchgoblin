@@ -63,7 +63,7 @@ internal fun SubtitlePreview(id: String?, option: String?, value: Float?, modifi
     val family = remember(s.font) { s.font?.let { previewFontFamily(it, context.fontFile(it)) } }
     BoxWithConstraints(
         modifier.widthIn(max = 420.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF9DB7CF), Color(0xFFC9B48A), Color(0xFF5E6B48), Color(0xFF2E3526)))),
+            .background(frameBrush()),
     ) {
         val px = maxHeight.value / 720f
         val style = TextStyle(
@@ -84,6 +84,19 @@ internal fun SubtitlePreview(id: String?, option: String?, value: Float?, modifi
             }
         }
     }
+}
+
+/** Fork: a stand-in picture in the theme's own colours: its accent glowing over its surfaces, light enough that a dark outline shows. */
+@Composable
+private fun frameBrush(): Brush {
+    val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    val high = com.edde746.plezy.ui.theme.PlezyColors.SurfaceHigh
+    val low = androidx.compose.material3.MaterialTheme.colorScheme.background
+    return Brush.verticalGradient(listOf(
+        androidx.compose.ui.graphics.lerp(high, accent, 0.55f),
+        androidx.compose.ui.graphics.lerp(high, accent, 0.25f),
+        androidx.compose.ui.graphics.lerp(low, accent, 0.08f),
+    ))
 }
 
 @Composable
