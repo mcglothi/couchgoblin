@@ -104,6 +104,7 @@ fun GroupRow(
     subtitleLines: Int = Int.MAX_VALUE,
     subtitleMonospace: Boolean = false,
     valueBeside: Boolean = false,
+    singleLineTitle: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
@@ -137,7 +138,7 @@ fun GroupRow(
                 TextAndTrailing(
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(title, style = titleStyle)
+                            Text(title, style = titleStyle, maxLines = if (singleLineTitle) 1 else Int.MAX_VALUE, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             if (shownSubtitle != null) {
                                 Text(
                                     shownSubtitle,

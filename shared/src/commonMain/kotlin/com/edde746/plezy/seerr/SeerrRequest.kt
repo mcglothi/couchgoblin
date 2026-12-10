@@ -147,7 +147,7 @@ data class SeerrRequestEntry(
                 requestedBy = json.obj("requestedBy")?.let { it.str("displayName") ?: it.str("username") ?: it.str("plexUsername") },
                 seasons = (json["seasons"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.int("seasonNumber") }.orEmpty(),
                 is4k = is4k,
-                availableAt = media?.str("updatedAt") ?: media?.str("mediaAddedAt"),
+                availableAt = if ((json.str("type") ?: media?.str("mediaType")) == "tv") media?.str("updatedAt") ?: media?.str("mediaAddedAt") else media?.str("mediaAddedAt"),
             )
         }
     }

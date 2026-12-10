@@ -136,6 +136,13 @@ class SeerrClient(
         parseMediaPage(request(HttpMethod.Get, path, query = query), mediaType)
     }
 
+    /** Fork: Seerr discovery by a TMDB genre, movie studio or TV network; paths are constrained by the caller. */
+    suspend fun discoverFiltered(movie: Boolean, filter: String, id: Int, page: Int = 1): SeerrPage<SeerrMedia> {
+        require(filter == "genre" || movie && filter == "studio" || !movie && filter == "network")
+        require(id > 0 && page > 0)
+        return mediaPage("/discover/${if (movie) "movies" else "tv"}/$filter/$id", page, if (movie) "movie" else "tv")
+    }
+
     /** Fills a missing `mediaType` with [mediaType] (single-type routes); entries that aren't a movie or show are left out. */
     private fun parseMediaPage(data: JsonElement?, mediaType: String?): SeerrPage<SeerrMedia> =
         SeerrPage.fromJson(requireObject(data, "a media page")) { item ->

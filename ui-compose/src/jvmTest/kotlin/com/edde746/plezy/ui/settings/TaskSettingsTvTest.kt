@@ -49,8 +49,8 @@ class TaskSettingsTvTest {
         row.requestFocus()
         val before = runBlocking(TestMain.dispatcher) { app.graph.data.deviceSettings.value(AppSettings.libraryDensity) }
         onRoot().performKeyInput { pressKey(Key.DirectionRight) }
-        // Fork: an inspector without actions cannot steal focus from the slider row.
-        row.assertIsFocused()
+        // Fork: Right reaches More info, which opens the second column only on demand.
+        onNodeWithContentDescription(T.settingsSections.moreInfoFor(T.settings.libraryDensity)).assertIsFocused()
         assertEquals(before, runBlocking(TestMain.dispatcher) { app.graph.data.deviceSettings.value(AppSettings.libraryDensity) })
         row.requestFocus()
         select()
@@ -66,6 +66,8 @@ class TaskSettingsTvTest {
         val row = onNode(hasText(T.settings.searchSeerr, substring = true) and isFocusable())
         row.requestFocus()
         waitForIdle()
+        onNode(hasText(T.settingsSections.setup("Seerr")) and hasClickAction()).assertDoesNotExist()
+        onNodeWithContentDescription(T.settingsSections.moreInfoFor(T.settings.searchSeerr)).performClick()
         onNode(hasText(T.settingsSections.setup("Seerr")) and hasClickAction()).assertExists()
         onNode(hasText(T.settingsSections.scopeDevice)).assertExists()
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", Files.createTempFile("couchgoblin-settings-tv-", ".png").toFile())
@@ -120,7 +122,7 @@ class TaskSettingsTvTest {
                     val stack by app.navigator.backStack.collectAsState()
                     val route = stack.last()
                     val holder = rememberSaveableStateHolder()
-                    NavigationScaffold(TopLevelDestination.entries, TopLevelDestination.SETTINGS, {}, showNavigation = true) {
+                    NavigationScaffold(TopLevelDestination.entries, TopLevelDestination.SETTINGS, {}, showNavigation = false) {
                         holder.SaveableStateProvider(route.toString()) {
                             if (route == Route.Settings || route is Route.SettingsPage) SettingsScreen(app, route) else Box(Modifier.size(960.dp, 540.dp))
                         }

@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import com.edde746.plezy.ui.navigation.LocalSidebarEntry
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -216,10 +218,22 @@ internal fun HomeContent(
     val shelves = remember(continueWatching, hubs) { listOfNotNull(continueWatching) + hubs }
     val currentShelves by rememberUpdatedState(shelves)
     val firstCard = shelves.firstOrNull()?.let(::firstKey)
+    val sidebarEntry = LocalSidebarEntry.current
+    val entryCard by rememberUpdatedState(firstCard)
+    DisposableEffect(sidebarEntry, memory) {
+        val enter = { entryCard?.let(memory::focus) == true }
+        sidebarEntry?.enter = enter
+        onDispose { if (sidebarEntry?.enter === enter) sidebarEntry.enter = null }
+    }
     val loading = state.load == LoadState.LOADING
     Box(
         modifier
             .fillMaxSize()
+            .focusProperties {
+                onEnter = {
+                    if (appearance.tv && requestedFocusDirection == FocusDirection.Right && firstCard != null) memory.focus(firstCard)
+                }
+            }.focusGroup()
             .perfMark(HOME_CONTENT_MARK, "", ready = state.load != LoadState.LOADING)
             .onPreviewKeyEvent {
                 keyed = true

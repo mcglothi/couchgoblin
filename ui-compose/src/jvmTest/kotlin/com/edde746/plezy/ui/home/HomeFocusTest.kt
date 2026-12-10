@@ -62,6 +62,7 @@ import kotlin.test.assertEquals
  */
 @OptIn(ExperimentalTestApi::class)
 class HomeFocusTest {
+    private var focusInfo = false
     private var load by mutableStateOf(LoadState.CONTENT)
     private var continueWatching by mutableStateOf<HubUi?>(null)
     private var recent by mutableStateOf(hub("recent", "Recently Added", "Alpha", "Bravo", "Charlie"))
@@ -82,6 +83,21 @@ class HomeFocusTest {
         load = LoadState.LOADING
         home()
         load = LoadState.CONTENT
+        onNode(card("Alpha")).assertIsFocused()
+    }
+
+    /** Fork: horizontal sidebar entry skips the hero even after deliberately reading it. */
+    @Test
+    fun sidebarEntryReturnsToTheFirstCardAndUpReachesTheDescription(): Unit = runComposeUiTest {
+        focusInfo = true
+        recent = recent.copy(items = recent.items.map { it.copy(summary = "Summary ${it.title}") })
+        home()
+        onNode(card("Alpha")).assertIsFocused()
+        key(Key.DirectionUp)
+        onNodeWithText("Summary Alpha").assertIsFocused()
+        key(Key.DirectionLeft)
+        onNodeWithText(NAVIGATION).assertIsFocused()
+        key(Key.DirectionRight)
         onNode(card("Alpha")).assertIsFocused()
     }
 
@@ -385,7 +401,7 @@ class HomeFocusTest {
      */
     private fun ComposeUiTest.home() = setContent {
         CompositionLocalProvider(LocalPlezyPlatform provides TestPlatform(FormFactor.TV)) {
-            TvFrame(settings = com.edde746.plezy.presentation.theme.AppearanceSettings(homeShortcuts = true, homeFocusInfo = false), onView = { onView }) {
+            TvFrame(settings = com.edde746.plezy.presentation.theme.AppearanceSettings(homeShortcuts = !focusInfo, homeFocusInfo = focusInfo), onView = { onView }) {
                 val state = HomeUiState(
                     load = load,
                     continueWatching = continueWatching.takeIf { load == LoadState.CONTENT },

@@ -278,6 +278,9 @@ internal class OverlayHost {
     private fun home(): Boolean = screens.firstOrNull { it.onView() }?.home() == true || contentFocus.requestFocus()
 }
 
+/** Fork: settings can host an editor inside its second column instead of opening another surface. */
+internal val LocalInlineOverlay = staticCompositionLocalOf { false }
+
 internal val LocalOverlayHost = staticCompositionLocalOf<OverlayHost?> { null }
 
 /**
@@ -501,6 +504,10 @@ fun ModalOverlay(
     padded: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalInlineOverlay.current) {
+        InlineOverlay(title, onDismiss, modifier, initialFocus, content)
+        return
+    }
     val host = LocalOverlayHost.current
     // Opening: the element that has focus now, before anything in the dialog takes it, is where it goes back to.
     val focus = remember { DialogFocus(host?.opener()) }
@@ -714,6 +721,10 @@ fun PlezySheet(
     dockInLandscape: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalInlineOverlay.current) {
+        if (visible) InlineOverlay(title, onBack, modifier, initialFocus, content)
+        return
+    }
     val shown = remember { MutableTransitionState(false) }
     val focus = remember { SheetFocus() }
     val host = LocalOverlayHost.current
@@ -1149,4 +1160,24 @@ internal fun WindowLayout.sheetSides(bottom: Boolean = false): Pair<Dp, Dp> = wh
     widthClass == WidthClass.COMPACT -> 16.dp to 16.dp
     formFactor == FormFactor.TV -> 32.dp to 32.dp
     else -> 24.dp to 24.dp
+}
+
+/** Fork: one settings editor fills the second pane; Left and Back return to its row. */
+@Composable
+private fun InlineOverlay(title: String?, onDismiss: () -> Unit, modifier: Modifier, initialFocus: FocusRequester?, content: @Composable ColumnScope.() -> Unit) {
+    val focus = remember { FocusRequester() }
+    SystemBackHandler(onBack = onDismiss)
+    Column(modifier.fillMaxSize().background(PlezyColors.Surface, MaterialTheme.shapes.large)
+        .onKeyEvent {
+            if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft) { onDismiss(); true } else false
+        }
+        .focusRequester(focus).focusProperties { onExit = { cancelFocusChange() } }.focusGroup().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (title != null) Text(title, style = MaterialTheme.typography.titleLarge)
+        content()
+    }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        if (initialFocus?.requestFocus() != true) focus.requestFocus()
+    }
 }

@@ -80,6 +80,13 @@ class SeerrCatalogSource(val client: SeerrClient) : CatalogSource {
         toPage(results.await(), origin.await())
     }
 
+    /** Fork: filtered Seerr discovery shares the catalog's artwork and request metadata. */
+    suspend fun discover(movie: Boolean, filter: String, id: Int, page: Int = 1): CatalogPage = coroutineScope {
+        val results = async { client.discoverFiltered(movie, filter, id, page) }
+        val origin = async { imageOrigin() }
+        toPage(results.await(), origin.await())
+    }
+
     override suspend fun search(query: String, limit: Int): List<CatalogItem> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
@@ -99,16 +106,18 @@ class SeerrCatalogSource(val client: SeerrClient) : CatalogSource {
         return coroutineScope {
             val results = async { client.search(trimmed) }
             val origin = async { imageOrigin() }
-            val settings = try { client.getPublicSettings() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            val settingsLoad = async { try { client.getPublicSettings() } catch (e: CancellationException) { throw e } catch (_: Exception) { null } }
             val product = client.session.product
             val found = results.await().items
+            val settings = settingsLoad.await()
             val missing = found.filter { media ->
                 val movie = media.mediaType == "movie"
                 val supports4k = (if (movie) settings?.movie4kEnabled else settings?.series4kEnabled) == true &&
                     SeerrPermission.has(client.session.permissions, SeerrPermission.REQUEST_4K,
                         if (movie) SeerrPermission.REQUEST_4K_MOVIE else SeerrPermission.REQUEST_4K_TV)
-                val missing4k = supports4k && media.mediaInfo?.status4k(product) !in setOf(SeerrMediaStatus.AVAILABLE, SeerrMediaStatus.BLOCKLISTED)
+                val missing4k = supports4k && media.mediaInfo?.status4k(product) !in setOf(SeerrMediaStatus.AVAILABLE, SeerrMediaStatus.BLOCKLISTED, SeerrMediaStatus.PENDING, SeerrMediaStatus.PROCESSING)
                 (movie || media.mediaType == "tv") && media.displayTitle.isNotEmpty() &&
+                    media.mediaInfo?.status(product) != SeerrMediaStatus.BLOCKLISTED &&
                     (media.mediaInfo?.status(product) != SeerrMediaStatus.AVAILABLE || missing4k)
             }
             val imageOrigin = origin.await()

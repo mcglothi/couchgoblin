@@ -268,6 +268,14 @@ class ExploreScreenTest {
         onNodeWithText(T.common.refresh).assertIsNotFocused()
     }
 
+    /** Fork: a fresh install still gives the D-pad a useful Arr target. */
+    @Test
+    fun noCatalogSourcesFocusesTheArrChip(): Unit = runComposeUiTest {
+        explore(FormFactor.TV) { uiState(ExploreBody.Loading).copy(sources = emptyList()) }
+        waitForIdle()
+        onNodeWithText(T.arr.title).assertIsFocused()
+    }
+
     private fun uiState(body: ExploreBody) = ExploreUiState(
         title = "Trakt",
         sources = SOURCES.map { ExploreSourceOption(it.id, it.name, it.selected) },
@@ -306,6 +314,7 @@ class ExploreScreenTest {
     }
 
     private fun intents() = ExploreIntents(
+        openArr = { calls += "arr" },
         selectSource = { calls += "select:${it.id}" },
         setSearchText = { calls += "text:$it" },
         submitSearch = { false },

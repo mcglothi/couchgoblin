@@ -98,7 +98,8 @@ class NavigationRailTest {
             waitForIdle()
             val top = { destination: TopLevelDestination -> checkNotNull(placed["nav.${destination.probeName}"]) { "$formFactor: no ${destination.label} item" }.top }
             assertTrue(top(TopLevelDestination.LIBRARIES) < top(TopLevelDestination.DOWNLOADS), "$formFactor: Downloads isn't under Libraries")
-            assertTrue(top(TopLevelDestination.DOWNLOADS) < top(TopLevelDestination.SEARCH), "$formFactor: Downloads isn't above Search")
+            if (formFactor == FormFactor.TV) assertTrue(top(TopLevelDestination.SEARCH) < top(TopLevelDestination.HOME), "TV: Search must be above Home")
+            else assertTrue(top(TopLevelDestination.DOWNLOADS) < top(TopLevelDestination.SEARCH), "Desktop: Downloads isn't above Search")
         }
     }
 

@@ -240,7 +240,7 @@ private fun BrowseOptionsSheet(browse: LibraryBrowseStore, onDismiss: () -> Unit
                 FiltersEditor(browse, state, staged, field, onStaged = { staged = it }, onField = { field = it })
             }
         }
-        OverlayActions {
+        if (field == null) OverlayActions {
             PlezyButton(T.common.cancel, onDismiss, Modifier.layoutProbe("libraries.filters.cancel"), style = ButtonStyle.TEXT)
             PlezyButton(T.common.apply, close, Modifier.layoutProbe("libraries.filters.apply"), style = ButtonStyle.PRIMARY)
         }
@@ -269,7 +269,7 @@ internal fun FiltersMenu(browse: LibraryBrowseStore, close: () -> Unit) {
             PlezyIconButton(PlezyIcons.Close, T.common.close, onClick = close, style = IconButtonStyle.PLAIN, modifier = Modifier.layoutProbe("libraries.sheet.close"))
         }
         FiltersEditor(browse, state, staged, field, onStaged = { staged = it }, onField = { field = it })
-        OverlayActions {
+        if (field == null) OverlayActions {
             PlezyButton(T.common.cancel, close, style = ButtonStyle.TEXT)
             PlezyButton(T.common.apply, { browse.applyFilters(staged, libraryKey); close() }, style = ButtonStyle.PRIMARY)
         }

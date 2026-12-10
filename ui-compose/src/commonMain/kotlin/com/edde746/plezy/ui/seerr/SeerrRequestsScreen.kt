@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,10 +71,27 @@ import com.edde746.plezy.ui.theme.contentDirection
  */
 @Composable
 fun SeerrRequestsScreen(app: AppSession, modifier: Modifier = Modifier) {
+    var browsing by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+    Column(modifier.fillMaxSize()) {
+        Row(Modifier.padding(horizontal = LocalPlezyDimens.current.screenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PlezyChip(T.seerrBrowse.browse, browsing, { browsing = true })
+            PlezyChip(T.seerr.requestsTitle, !browsing, { browsing = false })
+        }
+        Box(Modifier.weight(1f)) {
+            if (browsing) SeerrBrowseScreen(app) else SeerrRequestStatusScreen(app)
+        }
+    }
+}
+
+/** Fork: the request queue is shown on demand so its refresh timer runs only while visible. */
+@Composable
+private fun SeerrRequestStatusScreen(app: AppSession, modifier: Modifier = Modifier) {
     val store = remember(app) { app.seerrRequests(Route.SeerrRequests) } ?: return
     val state by store.state.collectAsState()
-    DisposableEffect(store) {
-        store.ensureFresh()
+    val foreground by app.graph.visible.collectAsState(true)
+    val covered by remember(app) { app.navigator.covered(Route.SeerrRequests) }.collectAsState(false)
+    DisposableEffect(store, foreground, covered) {
+        if (foreground && !covered) store.ensureFresh() else store.stopPolling()
         onDispose { store.stopPolling() }
     }
     val memory = rememberFocusMemory()
@@ -169,6 +187,6 @@ private fun RequestEntryRow(row: SeerrRequestRowUi, modifier: Modifier, onClick:
 private fun stageColor(stage: SeerrRequestStage): Color = when (stage) {
     SeerrRequestStage.AVAILABLE, SeerrRequestStage.PARTLY_AVAILABLE -> PlezyColors.Success
     SeerrRequestStage.DECLINED, SeerrRequestStage.FAILED -> PlezyColors.Error
-    SeerrRequestStage.DOWNLOADING, SeerrRequestStage.SEARCHING -> PlezyColors.Primary
+    SeerrRequestStage.DOWNLOADING, SeerrRequestStage.SEARCHING -> PlezyColors.PrimaryText
     SeerrRequestStage.WAITING -> PlezyColors.Warning
 }

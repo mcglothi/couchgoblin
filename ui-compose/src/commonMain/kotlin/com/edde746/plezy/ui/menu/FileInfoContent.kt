@@ -93,9 +93,9 @@ internal fun FileInfoContent(info: MediaFileInfo, title: String, probe: String, 
 private fun VersionBlock(version: FileInfoVersion, index: Int, probe: String, copy: (String) -> Unit) {
     version.heading?.let { heading ->
         Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(PlezyIcons.Layers, contentDescription = null, Modifier.size(18.dp), tint = PlezyColors.Primary)
+            Icon(PlezyIcons.Layers, contentDescription = null, Modifier.size(18.dp), tint = PlezyColors.PrimaryText)
             Spacer(Modifier.width(8.dp))
-            Text(heading, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = PlezyColors.Primary)
+            Text(heading, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = PlezyColors.PrimaryText)
             version.title?.let {
                 Spacer(Modifier.width(8.dp))
                 Text(it, style = MaterialTheme.typography.titleSmall, color = PlezyColors.MutedContent, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -130,7 +130,7 @@ private fun Card(card: FileInfoCard, pathProbe: String? = null, copy: (String) -
             .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(card.kind.icon, contentDescription = null, Modifier.size(18.dp), tint = PlezyColors.Primary)
+            Icon(card.kind.icon, contentDescription = null, Modifier.size(18.dp), tint = PlezyColors.PrimaryText)
             Spacer(Modifier.width(8.dp))
             Text(card.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             card.subtitle?.let {

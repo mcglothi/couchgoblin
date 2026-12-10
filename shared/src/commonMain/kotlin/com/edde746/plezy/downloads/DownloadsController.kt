@@ -635,6 +635,9 @@ class DownloadsController internal constructor(
     fun progressFlow(globalKey: String): Flow<DownloadProgress?> = _changes.map { getProgress(globalKey) }.distinctUntilChanged()
 
     /** Diagnostics' view of transfer activity, every profile's rows included. */
+    /** Fork: includes queued and failed rows, scoped to the active profile, without scanning transfer metadata. */
+    fun hasSidebarDownloads(): Boolean = ownedDownloadKeys.any { it in downloadsMap }
+
     fun downloadActivitySnapshot(): DownloadActivitySnapshot {
         var active = 0
         var completed = 0

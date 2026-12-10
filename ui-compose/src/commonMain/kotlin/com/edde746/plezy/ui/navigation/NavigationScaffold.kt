@@ -214,6 +214,7 @@ fun NavigationScaffold(
     footer: (@Composable (expanded: Boolean, selected: Boolean) -> Unit)? = null,
     barProfile: BarProfile? = null,
     sideLibraries: List<SideLibrary> = emptyList(),
+    requests: RailExtra? = null,
     content: @Composable () -> Unit,
 ) {
     // The content keeps one call site whatever the layout, so neither hiding the chrome (entering the player) nor a
@@ -296,7 +297,7 @@ fun NavigationScaffold(
         if (start > 0.dp) Box(Modifier.width(start).fillMaxHeight().background(PlezyColors.Background))
         Column(Modifier.fillMaxSize().padding(start = start)) {
             Box(Modifier.weight(1f).extendUp(statusBar).then(if (tv) Modifier.towardTvColumn(entry) else Modifier).screenGroup(nav).layoutProbe("nav.content", reportsFocus = false)) {
-                CompositionLocalProvider(LocalStatusBarOverlap provides overlap, LocalSideNavigation provides side) { content() }
+                CompositionLocalProvider(LocalStatusBarOverlap provides overlap, LocalSideNavigation provides side, LocalSidebarEntry provides nav.paneEntry) { content() }
             }
             bottomAccessory()
             // The keyboard covers the bar, as it does the screen's foot: the screen keeps the room above the keyboard.
@@ -306,14 +307,19 @@ fun NavigationScaffold(
             // Focus that sat on the navigation as an overlay opened goes to the screen as it closes.
             CompositionLocalProvider(LocalOverlayOpeners provides false) {
                 when (kind) {
-                    NavigationKind.RAIL -> Rail(destinations, selected, onSelect, railExtra, footer, nav, barLabels)
-                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, railExtra, footer, nav, sideLibraries)
+                    NavigationKind.RAIL -> Rail(destinations, selected, onSelect, railExtra, footer, nav, barLabels, requests)
+                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, railExtra, footer, nav, sideLibraries, requests)
                     NavigationKind.BAR -> Unit
                 }
             }
         }
     }
 }
+
+/** Fork: a screen may choose the deliberate Right entry target instead of its last geometric child. */
+internal class SidebarEntry { var enter: (() -> Boolean)? = null }
+
+internal val LocalSidebarEntry = staticCompositionLocalOf<SidebarEntry?> { null }
 
 /** The rail's or TV column's focus: whether it has it, its items, the one focused last, and Back's hold on the first. */
 @Stable
@@ -323,6 +329,7 @@ private class SideFocus {
 
     /** The screen's place: [screenGroup], left to the navigation and returned to from it. */
     val screen = FocusRequester()
+    val paneEntry = SidebarEntry()
     var refocus by mutableIntStateOf(0)
 
     /** Back showed the first destination with focus on its item: the screen's own first focus doesn't take it. */
@@ -634,6 +641,7 @@ private fun Rail(
     footer: (@Composable (expanded: Boolean, selected: Boolean) -> Unit)?,
     nav: SideFocus,
     labels: Boolean,
+    requests: RailExtra? = null,
 ) {
     val destinations = if (footer != null) all.filter { it != TopLevelDestination.SETTINGS } else all
     // While the keyboard is up the window is short (a fold's inner screen in landscape): the rail drops its footer and
@@ -641,7 +649,7 @@ private fun Rail(
     val keyboard = LocalKeyboardHeight.current() > 0
     val footerHeight = if (footer != null && !keyboard) FooterHeight else 0.dp
     val label = with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() }
-    val count = destinations.size + if (extra != null) 1 else 0
+    val count = destinations.size + (if (extra != null) 1 else 0) + (if (requests != null) 1 else 0)
     val window = LocalWindowSize.current
     val phone = LocalWindowLayout.current.formFactor == FormFactor.HANDHELD
     val labelled by remember(window, phone, labels, count, footerHeight) {
@@ -668,7 +676,7 @@ private fun Rail(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val entered = selected?.takeIf { it in destinations } ?: destinations.first()
-            val labelStyle = rememberLabelStyle(listOfNotNull(extra?.label) + destinations.map { it.label }, RailWidth, tightenAtFloor = true)
+            val labelStyle = rememberLabelStyle(listOfNotNull(extra?.label, requests?.label) + destinations.map { it.label }, RailWidth, tightenAtFloor = true)
             for ((index, destination) in destinations.withIndex()) {
                 if (index == 1 && extra != null) RailItem(extra.label, labelStyle, extra.probe, extra.icon, selected = false, spacing, labelled, Modifier, extra.onClick)
                 RailItem(
@@ -682,6 +690,7 @@ private fun Rail(
                     nav.itemModifier(destination, entered),
                 ) { onSelect(destination) }
             }
+            if (requests != null) RailItem(requests.label, labelStyle, requests.probe, requests.icon, false, spacing, labelled, Modifier, requests.onClick)
         }
         if (!keyboard) footer?.invoke(false, selected == TopLevelDestination.SETTINGS)
     }
@@ -792,17 +801,15 @@ private fun TvSideNavigation(
     footer: (@Composable (expanded: Boolean, selected: Boolean) -> Unit)?,
     nav: SideFocus,
     libraries: List<SideLibrary> = emptyList(),
+    requests: RailExtra? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     // Read while measuring: the widening re-lays the column out on each frame without composing it again.
     val width = animateDpAsState(if (open) TvExpandedWidth else TvCollapsedWidth, tween(effectMillis(180)), label = "tvNav")
     // Fork: The rounded panel stays visible while its labels expand.
     val background = PlezyColors.Surface
-    // Fork: cache the settled rail; avoid allocating a new full-height texture on each expansion frame.
-    val targetWidth = if (open) TvExpandedWidth else TvCollapsedWidth
-    Row(Modifier.fillMaxHeight().zIndex(1f).graphicsLayer {
-        compositingStrategy = if (width.value == targetWidth) CompositingStrategy.Offscreen else CompositingStrategy.Auto
-    }) {
+    // Fork: the sidebar needs no offscreen framebuffer on Tegra X1.
+    Row(Modifier.fillMaxHeight().zIndex(1f)) {
         Column(
             Modifier
                 .layout { measurable, constraints ->
@@ -822,15 +829,8 @@ private fun TvSideNavigation(
                 .focusEntry(nav.entry.takeIf { selected != null })
                 .backToScreen(nav),
         ) {
-            // Fork: A compact brand mark keeps its place as the remote expands the rail.
-            Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(28.dp).background(PlezyColors.Primary, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                        Text(T.app.mark, color = PlezyColors.OnPrimary, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-                if (open) Text(T.app.title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            }
+            // Fork: the profile avatar heads the TV sidebar beside the app title.
+            Box(Modifier.fillMaxWidth().padding(bottom = 16.dp)) { footer?.invoke(open, false) }
             // Fork: with the libraries listed the column can outgrow the screen, so it scrolls (focus brings rows into
             // view) and starts at the top instead of centring.
             val listed = libraries.isNotEmpty()
@@ -843,35 +843,26 @@ private fun TvSideNavigation(
                 verticalArrangement = if (atTop) Arrangement.spacedBy(if (listed) 4.dp else 8.dp) else Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             ) {
                 val entered = selected ?: destinations.first()
-                for ((index, destination) in destinations.withIndex()) {
-                    if (index == 1 && extra != null) TvItem(extra.label, extra.probe, extra.icon, selected = false, open, Modifier, extra.subtitle, extra.onClick)
-                    TvItem(
-                        destination.label,
-                        "nav.${destination.probeName}",
-                        { tint -> Icon(destination.icon(), contentDescription = null, Modifier.size(24.dp), tint = tint) },
-                        destination == selected,
-                        open,
-                        nav.itemModifier(destination, entered),
-                    ) { onSelect(destination) }
-                    if (destination == TopLevelDestination.LIBRARIES) {
-                        if (open && libraries.isNotEmpty()) Text(T.settings.sidebarLibraryPins, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.labelSmall, color = PlezyColors.TextMuted)
+                for ((index, destination) in destinations.sortedBy { if (it == TopLevelDestination.SEARCH) -1 else it.ordinal }.withIndex()) {
+                    if (destination == TopLevelDestination.LIBRARIES && extra != null) TvItem(extra.label, extra.probe, extra.icon, selected = false, open, Modifier, extra.subtitle, extra.onClick)
+                    if (destination == TopLevelDestination.SETTINGS && requests != null) TvItem(requests.label, requests.probe, requests.icon, false, open, Modifier, requests.subtitle, requests.onClick)
+                    if (destination == TopLevelDestination.LIBRARIES && libraries.isNotEmpty()) {
                         for (library in libraries) {
-                            TvItem(
-                                library.label,
-                                "nav.library.${library.key}",
+                            TvItem(library.label, "nav.library.${library.key}",
                                 { tint -> Icon(library.icon, contentDescription = null, Modifier.size(20.dp), tint = tint) },
-                                selected = false,
-                                open,
-                                Modifier.padding(start = if (open) 12.dp else 0.dp),
-                                library.subtitle,
-                                library.onClick,
-                            )
+                                library.key == "all" && destination == selected, open,
+                                if (library.key == "all") nav.itemModifier(destination, entered) else Modifier,
+                                library.subtitle, library.onClick)
                         }
-                    }
+                    } else TvItem(
+                        destination.label, "nav.${destination.probeName}",
+                        { tint -> Icon(destination.icon(), contentDescription = null, Modifier.size(24.dp), tint = tint) },
+                        destination == selected, open, nav.itemModifier(destination, entered),
+                    ) { onSelect(destination) }
                 }
             }
             }
-            footer?.invoke(open, false)
+
         }
         // The screen under the open column dims towards it, eased so the dim shows no edge.
         AnimatedVisibility(open, enter = fadeIn(tween(effectMillis(180))), exit = fadeOut(tween(effectMillis(180)))) {
@@ -893,7 +884,7 @@ private fun Modifier.backToScreen(nav: SideFocus): Modifier {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     return onPreviewKeyEvent { event ->
         event.type == KeyEventType.KeyDown && event.key == (if (rtl) Key.DirectionLeft else Key.DirectionRight) &&
-            (nav.screen.restoreFocusedChild() || nav.screen.requestFocus(FocusDirection.Enter))
+            (nav.paneEntry.enter?.invoke() == true || nav.screen.restoreFocusedChild() || nav.screen.requestFocus(FocusDirection.Enter))
     }
 }
 

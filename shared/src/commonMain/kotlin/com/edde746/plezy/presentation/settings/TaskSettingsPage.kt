@@ -267,6 +267,8 @@ internal fun settingModified(id: String, stored: Any?, default: Any?, facts: Set
         "audio_passthrough" -> AppSettings.audioPassthroughOn(stored as Boolean?, facts.tv) != AppSettings.audioPassthroughOn(null, facts.tv)
         "video_player_navigation" -> AppSettings.videoPlayerNavigationOn(stored as Boolean?, facts.tv) != AppSettings.videoPlayerNavigationOn(null, facts.tv)
         "auto_pip" -> AppSettings.autoPipOn(stored as Boolean?, facts.supportsPip, facts.macos) != AppSettings.autoPipOn(null, facts.supportsPip, facts.macos)
+        "text_scale_descriptions" -> AppSettings.descriptionScale(stored as Int?, facts.tv) != AppSettings.descriptionScale(null, facts.tv)
+        "downloads_in_sidebar" -> (stored as Boolean? ?: facts.tv) != facts.tv
         "grid_spacing" -> (stored ?: AppSettings.defaultGridSpacing(facts.tv)) != AppSettings.defaultGridSpacing(facts.tv)
         else -> stored != default
     }

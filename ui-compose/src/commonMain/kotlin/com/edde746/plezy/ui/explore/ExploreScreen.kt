@@ -197,7 +197,9 @@ fun ExploreContent(state: ExploreUiState, intents: ExploreIntents, actions: Cata
             modifier = Modifier.focusProperties {
                 onEnter = {
                     if (requestedFocusDirection == FocusDirection.Enter && state.search == null && inputModes.inputMode != InputMode.Touch) {
-                        if (first != null) memory.focus(first) else if (state.body == ExploreBody.Loading) cancelFocusChange()
+                        if (first != null) memory.focus(first)
+                        else if (state.sources.isEmpty() && intents.openArr != null) memory.focus("filter:arr")
+                        else if (state.body == ExploreBody.Loading) cancelFocusChange()
                     }
                 }
             }.focusGroup(),
@@ -244,10 +246,10 @@ fun ExploreContent(state: ExploreUiState, intents: ExploreIntents, actions: Cata
     val touch = LocalInputModeManager.current.inputMode == InputMode.Touch
     val search = state.search.takeIf { !appearance.tv }
     val firstResult = (search as? CatalogSearchBody.Results)?.items?.firstOrNull()?.let(::resultKey)
-    val fallback = if (search != null) firstResult ?: SEARCH_FIELD_KEY else first
+    val fallback = if (search != null) firstResult ?: SEARCH_FIELD_KEY else first ?: "filter:arr".takeIf { intents.openArr != null }
     RestoreFocus(
         memory,
-        ready = search != null || first != null,
+        ready = search != null || first != null || state.sources.isEmpty() && intents.openArr != null,
         fallback = fallback.takeIf { appearance.tv || !touch },
         // A search's results take focus on the first one, the field only while there are none; the shelves from memory.
         remembered = { if (search != null) firstResult == null else it != SEARCH_FIELD_KEY },

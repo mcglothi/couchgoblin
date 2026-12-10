@@ -341,6 +341,17 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
         publish(searching = mutableState.value.searching)
     }
 
+    /** Fork: clears local history without issuing a server query. */
+    fun clearRecent() {
+        recent = emptyList()
+        mutableState.value = mutableState.value.copy(recentSearches = recent)
+        val previous = historyWrite
+        historyWrite = scope.launch {
+            previous?.join()
+            try { deps.saveRecent(emptyList()) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+        }
+    }
+
     fun close() = scope.cancel()
 
     private fun cancelSearch() {
@@ -353,6 +364,7 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
         cancelSearch()
         val runGeneration = ++generation
         inFlightQuery = query
+        if (lastSearched != query) { failedIds = emptySet(); failures = emptyList() }
         publish(searching = true)
         if (requestable.isNotEmpty() && lastSearched != query) requestable = emptyList()
         searchJob = scope.launch {
@@ -393,7 +405,7 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
     }
 
     private fun land(query: String, answer: SearchAggregationResult) {
-        failedIds = (failedIds - answer.succeededServerIds) + answer.failedServerIds
+        failedIds = answer.failedServerIds.toSet()
         failures = failedIds.map(deps.serverLabel)
         mutableState.value = mutableState.value.copy(failedServers = failures)
         val succeeded = answer.succeededServerIds.isNotEmpty()

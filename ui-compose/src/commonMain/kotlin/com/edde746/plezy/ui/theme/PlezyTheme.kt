@@ -50,22 +50,22 @@ class PlezyColorSet(val palette: Palette, val tokens: Base16Tokens? = null) {
     val raise = tokens?.let { legibleFill(lerp(Color(it.raise), Color(it.text), .10f)) } ?: Color(palette.text).copy(alpha = 0.177f).compositeOver(Color(palette.bg))
     val line = Color(tokens?.line ?: palette.outline)
     val dim = tokens?.dim?.let(::Color) ?: Color(palette.text).copy(alpha = 0.38f)
-    val warning: Color by lazy { semanticInk(Color(tokens?.warning ?: if (palette.isDark) 0xFFFFCC80 else 0xFF8A5000)) }
-    val success: Color by lazy { semanticInk(Color(tokens?.success ?: if (palette.isDark) 0xFF7BD88F else 0xFF126B2D)) }
+    val warning: Color by lazy(LazyThreadSafetyMode.NONE) { semanticInk(Color(tokens?.warning ?: if (palette.isDark) 0xFFFFCC80 else 0xFF8A5000)) }
+    val success: Color by lazy(LazyThreadSafetyMode.NONE) { semanticInk(Color(tokens?.success ?: if (palette.isDark) 0xFF7BD88F else 0xFF126B2D)) }
     val hues = tokens?.hues?.map(::Color) ?: listOf(Color(palette.accent))
     val background = Color(palette.bg)
     val surface = panel
     val outline = line
     val text = Color(palette.text)
     // Fork: secondary labels must survive compositing on every panel and tinted TV button.
-    val textMuted: Color by lazy {
+    val textMuted: Color by lazy(LazyThreadSafetyMode.NONE) {
         if (tokens == null) Color(palette.textMuted) else readable(
             Color(tokens.muted), listOf(background, panel, panel2, raise, focusRaise, accentRest, primaryRest))
     }
     val accent = Color(palette.accent)
     val onAccent = Color(tokens?.onAccent ?: palette.onAccent)
     /** Fork: accent labels need body text contrast; the original accent remains the focus ring and fill. */
-    val accentText: Color by lazy { semanticInk(accent) }
+    val accentText: Color by lazy(LazyThreadSafetyMode.NONE) { semanticInk(accent) }
 
     /**
      * On TV, the rest of a text button: the text a little over whatever lies under it, see-through, so it shows as
@@ -127,12 +127,12 @@ class PlezyColorSet(val palette: Palette, val tokens: Base16Tokens? = null) {
     val primaryRest: Color = run {
         val alpha = if (isDark) 0.4f else 0.5f
         if (tokens == null) accent.copy(alpha = alpha).compositeOver(background)
-        else (0..10).map { accent.copy(alpha = alpha * (1f - it / 10f)).compositeOver(background) }
+        else (0..10).asSequence().map { accent.copy(alpha = alpha * (1f - it / 10f)).compositeOver(background) }
             .firstOrNull { contrast(text, it) >= 4.5 } ?: background
     }
 
     /** Fork: keep a scheme's secondary hue where possible, moving only as far toward its text as needed. */
-    private fun readable(candidate: Color, fills: List<Color>): Color = (0..20)
+    private fun readable(candidate: Color, fills: List<Color>): Color = (0..20).asSequence()
         .map { lerp(candidate, text, it / 20f) }
         .firstOrNull { ink -> fills.all { contrast(ink.compositeOver(it), it) >= 4.5 } } ?: text
 
@@ -144,14 +144,14 @@ class PlezyColorSet(val palette: Palette, val tokens: Base16Tokens? = null) {
         if (tokens == null) return fill
         val ink = Color(palette.text)
         val bg = Color(palette.bg)
-        return (0..20).map { lerp(fill, bg, it / 20f) }.firstOrNull { contrast(ink, it) >= 4.5 } ?: bg
+        return (0..20).asSequence().map { lerp(fill, bg, it / 20f) }.firstOrNull { contrast(ink, it) >= 4.5 } ?: bg
     }
 
     private fun contrast(ink: Color, fill: Color): Double = Palette.contrastRatio(
         ink.toArgb().toLong() and 0xFFFFFFFF, fill.toArgb().toLong() and 0xFFFFFFFF)
 
     /** Errors: Apple's dark red on a dark theme; on a light one a deeper red that keeps 4.5:1 on its background. */
-    val error: Color by lazy { semanticInk(tokens?.error?.let(::Color) ?: if (isDark) Color(0xFFFF453A) else Color(0xFFD70015)) }
+    val error: Color by lazy(LazyThreadSafetyMode.NONE) { semanticInk(tokens?.error?.let(::Color) ?: if (isDark) Color(0xFFFF453A) else Color(0xFFD70015)) }
 
     override fun equals(other: Any?): Boolean = other is PlezyColorSet && other.palette == palette && other.tokens == tokens
 

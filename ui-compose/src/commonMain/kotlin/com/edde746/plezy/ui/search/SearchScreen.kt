@@ -62,6 +62,9 @@ import com.edde746.plezy.ui.adaptive.LocalWindowLayout
 import com.edde746.plezy.ui.adaptive.largeFontScale
 import com.edde746.plezy.ui.components.ArtworkRow
 import com.edde746.plezy.ui.components.ButtonStyle
+import com.edde746.plezy.ui.explore.catalogResults
+import com.edde746.plezy.ui.catalog.catalogItemOf
+import com.edde746.plezy.ui.components.GroupRow
 import com.edde746.plezy.ui.components.EmptyState
 import com.edde746.plezy.ui.components.LoadingState
 import com.edde746.plezy.ui.components.HeaderScaffold
@@ -161,7 +164,7 @@ fun SearchScreen(app: AppSession, modifier: Modifier = Modifier) {
                         fieldModifier = Modifier.rememberFocus(memory, FIELD_KEY),
                         searching = state.searching,
                     )
-                    if (state.failedServers.isNotEmpty()) {
+                    if (state.failedServers.isNotEmpty() && state.phase != SearchPhase.FAILED) {
                         Row(Modifier.padding(padding), verticalAlignment = Alignment.CenterVertically) {
                             Text(T.search.failedServers(state.failedServers.joinToString(", ")), color = PlezyColors.TextMuted, modifier = Modifier.weight(1f))
                             PlezyButton(T.nav.retry, store::refresh, Modifier.rememberFocus(memory, "retryPartial").layoutProbe("search.retryPartial"))
@@ -171,7 +174,8 @@ fun SearchScreen(app: AppSession, modifier: Modifier = Modifier) {
                 }
             },
         ) {
-            SearchBody(state, store, memory, list, signInAgain = app::signInAgain) { app.navigator.navigate(it) }
+            if (state.phase == SearchPhase.IDLE) SearchLanding(app, state, store, memory, list)
+            else SearchBody(state, store, memory, list, signInAgain = app::signInAgain) { app.navigator.navigate(it) }
         }
         toast?.let { TimedToast(it, "search.toast", onShown = { toast = null }, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalPlezyDimens.current.sectionSpacing)) }
     }
@@ -221,8 +225,13 @@ private fun resultKey(result: SearchResultUi): String = "result/${result.key}"
 internal fun SearchBody(state: SearchUiState, store: SearchStore, memory: FocusMemory, list: LazyListState, signInAgain: () -> Unit, open: (Route) -> Unit) {
     val expired = state.sessionExpired
     when {
-        state.phase == SearchPhase.IDLE && state.recentSearches.isNotEmpty() -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(LocalPlezyDimens.current.screenPadding)) {
-            item { SectionTitle(T.search.recentSearches) }
+        state.phase == SearchPhase.IDLE && state.recentSearches.isNotEmpty() -> LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(LocalPlezyDimens.current.screenPadding)) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SectionTitle(T.search.recentSearches, Modifier.weight(1f))
+                    PlezyButton(T.common.clear, store::clearRecent, Modifier.rememberFocus(memory, "recent/clear"), style = ButtonStyle.TEXT)
+                }
+            }
             items(state.recentSearches.size, key = { state.recentSearches[it] }) { index ->
                 val term = state.recentSearches[index]
                 PlezyButton(term, { store.setQuery(term); store.submit() }, Modifier.fillMaxWidth().rememberFocus(memory, "recent/$term").layoutProbe("search.recent.$index"), style = ButtonStyle.TEXT)
@@ -365,6 +374,48 @@ private fun RequestRow(request: SearchResultUi.Request, modifier: Modifier, onCl
                 overflow = TextOverflow.Ellipsis,
             )
             request.caption?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = all ?: 1) }
+        }
+    }
+}
+
+/** Fork: local history first, then bounded library genres and a single Seerr trending page. */
+@Composable
+private fun SearchLanding(app: AppSession, state: SearchUiState, store: SearchStore, memory: FocusMemory, list: LazyListState) {
+    val client by app.seerr.client.collectAsState()
+    val profile by app.profileSession.collectAsState()
+    val suggestions by androidx.compose.runtime.produceState(com.edde746.plezy.presentation.search.SearchSuggestions(), app, client, profile) {
+        value = app.searchSuggestions()
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(LocalPlezyDimens.current.screenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.recentSearches.isNotEmpty()) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SectionTitle(T.search.recentSearches, Modifier.weight(1f))
+                    PlezyButton(T.common.clear, store::clearRecent, Modifier.rememberFocus(memory, "recent/clear"), style = ButtonStyle.TEXT)
+                }
+            }
+            items(state.recentSearches.size, key = { "recent/${state.recentSearches[it]}" }) { index ->
+                val term = state.recentSearches[index]
+                PlezyButton(term, { store.setQuery(term); store.submit() }, Modifier.fillMaxWidth().rememberFocus(memory, "recent/$term").layoutProbe("search.recent.$index"), style = ButtonStyle.TEXT)
+            }
+        }
+        if (suggestions.genres.isNotEmpty()) item {
+            ScrollRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(suggestions.genres.size) { index ->
+                    val genre = suggestions.genres[index]
+                    PlezyChip(genre.title, false, { app.openSearchGenre(genre) }, Modifier.rememberFocus(memory, "genre/${genre.title}"))
+                }
+            }
+        }
+        if (suggestions.trending.isNotEmpty()) {
+            item { SectionTitle(T.explore.rows.trending) }
+        }
+        catalogResults(suggestions.trending.map { it.toMediaItem() },
+            open = { items, id -> items.catalogItemOf(id)?.let { app.navigator.navigate(Route.CatalogDetail(it)) } },
+            openMenu = { _, _ -> },
+            result = { Modifier.rememberFocus(memory, "trending/${it.id}") })
+        if (state.recentSearches.isEmpty() && suggestions.genres.isEmpty() && suggestions.trending.isEmpty()) item {
+            Text(T.search.enterTitleActorOrKeyword, color = PlezyColors.TextMuted)
         }
     }
 }

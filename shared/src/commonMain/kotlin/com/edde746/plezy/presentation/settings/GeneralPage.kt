@@ -102,7 +102,12 @@ internal class GeneralPage(
                         },
                         remoteControl?.let {
                             rows.link("remote_control_revoke", T.settings.remoteRotateToken, null, SettingIcon.MANAGE_ACCOUNTS) {
-                                scope.launch { session.regenerateRemoteControlToken() }
+                                confirmFirst("remote_control_revoke", T.settings.remoteRotateToken, T.settingsSections.remoteRevokeConfirm, T.common.confirm, true) {
+                                    scope.launch {
+                                        session.regenerateRemoteControlToken()
+                                        emit(SettingsEvent.Message(T.settingsSections.remoteRevoked))
+                                    }
+                                }
                             }
                         },
                     ),

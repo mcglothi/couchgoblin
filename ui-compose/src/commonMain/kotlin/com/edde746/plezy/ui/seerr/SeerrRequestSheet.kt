@@ -187,7 +187,7 @@ fun SeerrRequestContent(state: SeerrRequestUiState, intents: SeerrRequestIntents
                     body.error?.let { InlineError(it) }
                     // The form arrives after the sheet has opened on its loading state: a remote starts on All
                     // seasons, else on Request.
-                    FocusInto(if (body.seasons?.rows.orEmpty().any { it.enabled }) firstSeason else if (!body.canSubmit && body.request4k != null) variant else submit, Unit)
+                    FocusInto(if (body.seasons?.rows.orEmpty().any { it.enabled }) firstSeason else if (!body.canSubmit && body.request4k != null) variant else if (body.canSubmit) submit else close, Unit)
                 }
             }
         }
@@ -199,7 +199,8 @@ fun SeerrRequestContent(state: SeerrRequestUiState, intents: SeerrRequestIntents
                 FocusInto(close, Unit)
             }
             // While it sends, Request keeps its label and focus, a spinner in its icon's place; the store ignores presses.
-            is SeerrRequestBody.Form -> OverlayActions(primary = submit) {
+            is SeerrRequestBody.Form -> OverlayActions(primary = if (body.canSubmit) submit else close) {
+                if (!body.canSubmit) PlezyButton(T.common.close, onDismiss, Modifier.focusRequester(close).layoutProbe("seerr.request.close"), style = ButtonStyle.TEXT)
                 PlezyButton(
                     body.submitLabel,
                     { if (body.canSubmit) confirming = body },

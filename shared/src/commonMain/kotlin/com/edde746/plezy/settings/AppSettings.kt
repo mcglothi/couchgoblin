@@ -202,6 +202,9 @@ object AppSettings {
     val collectionsOwnSection = bool("collections_own_section", true, R_E)
 
     /** Fork: the TV sidebar lists the libraries under Libraries, as 2.x's did (off upstream: Home's chips and the picker). */
+    /** Fork: null uses Hide when empty on TV and Always elsewhere. */
+    val downloadsInSidebar = setting<Boolean?>("downloads_in_sidebar", null, Boolean.serializer().nullable, R_E)
+
     val sidebarLibraries = bool("sidebar_libraries", true, R_E)
 
     /** Fork: the libraries (global keys) the sidebar shortcuts to; empty for every visible one. All stay in Libraries. */
@@ -226,7 +229,11 @@ object AppSettings {
     val textScaleSidebar = int("text_scale_sidebar", 110, R_E, TEXT_SCALE_RANGE)
 
     /** Fork: text size of descriptions (overviews, summaries, Home's focused-item panel), in percent (100 upstream). */
-    val textScaleDescriptions = int("text_scale_descriptions", 140, R_E, TEXT_SCALE_RANGE)
+    val textScaleDescriptions = AppSetting<Int?>("text_scale_descriptions", null, Int.serializer().nullable,
+        normalize = { it?.coerceIn(TEXT_SCALE_RANGE) }, policy = R_E)
+
+    /** Fork: large descriptions suit TV's viewing distance; handheld layouts retain their normal text size. */
+    fun descriptionScale(stored: Int?, tv: Boolean): Int = stored ?: if (tv) 140 else 100
 
     /** Fork: text size of cards' titles and Home's row headings, in percent (100 upstream). */
     val textScaleCards = int("text_scale_cards", 100, R_E, TEXT_SCALE_RANGE)
@@ -603,7 +610,7 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
             visualEffects, autoCheckUpdatesOnStartup, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, sidebarLibraryPins, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, sidebarLibraryPins, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
             textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,

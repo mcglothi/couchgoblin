@@ -57,7 +57,7 @@
         "mkdir -p /app/share/licenses/com.edde746.plezy/mpv-build && cp -a Plezy/lib/app/resources/mpv/licenses/. /app/share/licenses/com.edde746.plezy/mpv-build/",
         "mkdir -p /app/bin && ln -s ../plezy/bin/Plezy /app/bin/plezy",
         "install -Dm644 com.edde746.plezy.desktop /app/share/applications/com.edde746.plezy.desktop",
-        "desktop-file-edit --set-icon=com.edde746.plezy /app/share/applications/com.edde746.plezy.desktop",
+        "desktop-file-edit --set-icon=net.timmcg.couchgoblin /app/share/applications/com.edde746.plezy.desktop",
         "install -Dm644 com.edde746.plezy.metainfo.xml /app/share/metainfo/com.edde746.plezy.metainfo.xml",
         "mkdir -p /app/share/icons && cp -a hicolor /app/share/icons/"
       ],

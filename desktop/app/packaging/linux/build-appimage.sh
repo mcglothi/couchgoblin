@@ -65,7 +65,7 @@ python3 "$here/stage-image.py" --app "$app" --arch "$arch" --output "$work"
 appdir="$work/plezy"
 ln -s plezy.sh "$appdir/AppRun"
 cp "$here/com.edde746.plezy.desktop" "$appdir/"
-cp "$root/desktop/app/icons/hicolor/256x256/apps/com.edde746.plezy.png" "$appdir/plezy.png"
+cp "$root/desktop/app/icons/hicolor/256x256/apps/net.timmcg.couchgoblin.png" "$appdir/plezy.png"
 ln -s plezy.png "$appdir/.DirIcon"
 
 rm -f "$output/$name" "$output/$name.zsync"

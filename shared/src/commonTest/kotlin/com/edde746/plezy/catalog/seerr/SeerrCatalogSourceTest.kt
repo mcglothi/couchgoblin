@@ -72,6 +72,9 @@ class SeerrCatalogSourceTest {
                 """{"id":1,"mediaType":"tv","name":"Missing seasons","mediaInfo":{"status":4}}""",
                 """{"id":2,"mediaType":"movie","title":"Missing 4K","mediaInfo":{"status":5,"status4k":1}}""",
                 """{"id":3,"mediaType":"movie","title":"Complete","mediaInfo":{"status":5,"status4k":5}}""",
+                """{"id":4,"mediaType":"movie","title":"Already pending 4K","mediaInfo":{"status":5,"status4k":2}}""",
+                """{"id":5,"mediaType":"movie","title":"Already processing 4K","mediaInfo":{"status":5,"status4k":3}}""",
+                """{"id":6,"mediaType":"movie","title":"Blocklisted","mediaInfo":{"status":6,"status4k":1}}""",
             ))
         }
         assertEquals(listOf("Missing seasons", "Missing 4K"), source.searchRequestable("Missing", 12).map { it.title })

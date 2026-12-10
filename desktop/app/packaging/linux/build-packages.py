@@ -112,7 +112,7 @@ def file_mappings(tree: Path) -> list[str]:
         f"{tree}/plezy.sh=/usr/bin/plezy",
         f"{SCRIPT_DIR}/{APP_ID}.desktop=/usr/share/applications/{APP_ID}.desktop",
         f"{SCRIPT_DIR}/{APP_ID}.metainfo.xml=/usr/share/metainfo/{APP_ID}.metainfo.xml",
-        *(f"{ICONS}/{size}x{size}/apps/{APP_ID}.png=/usr/share/icons/hicolor/{size}x{size}/apps/plezy.png"
+        *(f"{ICONS}/{size}x{size}/apps/net.timmcg.couchgoblin.png=/usr/share/icons/hicolor/{size}x{size}/apps/plezy.png"
           for size in ICON_SIZES),
     ]
 

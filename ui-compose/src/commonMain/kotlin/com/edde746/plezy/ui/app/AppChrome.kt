@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -62,14 +63,17 @@ internal fun ProfileButton(app: AppSession, offline: Boolean, expanded: Boolean,
     val state by app.userMenu.state.collectAsState()
     var open by remember { mutableStateOf(false) }
     val active = state.active
+    val tv = LocalAppearance.current.tv
+    var focused by remember { mutableStateOf(false) }
     Box {
         PlezySurface(
             onClick = { open = true },
             enabled = !state.switching,
-            shape = CircleShape,
+            shape = if (tv) MaterialTheme.shapes.medium else CircleShape,
             color = if (selected) PlezyColors.Text.copy(alpha = 0.16f) else Color.Transparent,
             selected = selected,
             modifier = Modifier
+                .onFocusChanged { focused = it.hasFocus }
                 .layoutProbe("nav.profile")
                 .then(if (selected) Modifier.border(2.dp, PlezyColors.Text, CircleShape) else Modifier)
                 .semantics { contentDescription = T.screens.switchProfile },
@@ -85,7 +89,7 @@ internal fun ProfileButton(app: AppSession, offline: Boolean, expanded: Boolean,
                     Icon(PlezyIcons.Person, contentDescription = null, Modifier.size(AvatarSize))
                 }
                 if (expanded && active != null) {
-                    Text(active.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (tv && !focused) T.app.title else active.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

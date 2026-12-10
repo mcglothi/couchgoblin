@@ -222,6 +222,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
@@ -1861,6 +1862,58 @@ class AppSession(
         CollectionStore::close,
     )
 
+    /** Fork: one bounded empty-search load; no timers or per-card requests. Hidden libraries stay hidden. */
+    suspend fun searchSuggestions(): com.edde746.plezy.presentation.search.SearchSuggestions = kotlinx.coroutines.coroutineScope {
+        if (offline) return@coroutineScope com.edde746.plezy.presentation.search.SearchSuggestions()
+        val trending = async {
+            try {
+                kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                    (catalog.state.value.seerr as? SeerrCatalogSource)?.fetchRow(com.edde746.plezy.catalog.CatalogRowId.TRENDING, 1, 12)?.items?.take(12)
+                }.orEmpty()
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
+        }
+        servers.hiddenLibraries.ensureInitialized()
+        val visible = servers.libraries.state.value.libraries.filter {
+            it.globalKey !in servers.hiddenLibraries.hiddenLibraryKeys && (it.kind == MediaKind.MOVIE || it.kind == MediaKind.SHOW)
+        }.take(3)
+        val genres = visible.map { library -> async {
+            try {
+                val server = ServerId.tryParse(library.serverId) ?: return@async emptyList()
+                kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                    servers.manager.client(server)?.fetchLibraryGenres(library.id, library.kind)?.take(12)?.map {
+                        com.edde746.plezy.presentation.search.SearchGenre(it.title, library.globalKey, it.filterValue)
+                    }
+                }.orEmpty()
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
+        } }.flatMap { it.await() }.distinctBy { it.title.lowercase() }.take(12)
+        com.edde746.plezy.presentation.search.SearchSuggestions(genres, trending.await())
+    }
+
+    /** Fork: opens a suggestion in its own library's Browse view. */
+    fun openSearchGenre(genre: com.edde746.plezy.presentation.search.SearchGenre) {
+        pickLibrary(genre.libraryKey)
+        libraries()?.openGenre(genre.filterValue)
+    }
+
+    /** Fork: a Seerr-only discovery store, separate from Explore's selected catalog source. */
+    fun seerrBrowse(): com.edde746.plezy.presentation.seerr.SeerrBrowseStore? {
+        val source = catalog.state.value.seerr as? SeerrCatalogSource ?: return null
+        return navigator.retain(Route.SeerrRequests, "seerrBrowse:${source.hashCode()}", {
+            com.edde746.plezy.presentation.seerr.SeerrBrowseStore(
+                com.edde746.plezy.presentation.seerr.SeerrBrowseChoice("trending", T.explore.rows.trending),
+                { choice, page ->
+                    if (choice.filter != null) source.discover(choice.movie, choice.filter, choice.id, page)
+                    else source.fetchRow(when (choice.key) {
+                        "movies" -> com.edde746.plezy.catalog.CatalogRowId.POPULAR_MOVIES
+                        "tv" -> com.edde746.plezy.catalog.CatalogRowId.POPULAR_SHOWS
+                        "upcomingMovies" -> com.edde746.plezy.catalog.CatalogRowId.UPCOMING_MOVIES
+                        "upcomingTv" -> com.edde746.plezy.catalog.CatalogRowId.UPCOMING_SHOWS
+                        else -> com.edde746.plezy.catalog.CatalogRowId.TRENDING
+                    }, page, 20)
+                }, scope)
+        }, com.edde746.plezy.presentation.seerr.SeerrBrowseStore::close)
+    }
+
     /** The Search destination's store. */
     fun search(route: Route): SearchStore? {
         if (route != Route.Search) return null
@@ -1971,7 +2024,7 @@ class AppSession(
                 try {
                     val port = server.open()
                     controlServer = server
-                    remoteControlInfo.value = com.edde746.plezy.presentation.settings.RemoteControlInfo(port, controlToken(), com.edde746.plezy.control.controlPairingHost() ?: "127.0.0.1")
+                    remoteControlInfo.value = com.edde746.plezy.presentation.settings.RemoteControlInfo(port, controlToken(), kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.edde746.plezy.control.controlPairingHost() } ?: "127.0.0.1")
                     Log.i("RemoteControl") { "Remote control API listening on port $port" }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -1980,6 +2033,14 @@ class AppSession(
                 }
             }
         }
+    }
+
+    /** Fork: refreshes the pairing address on demand after DHCP or a network change. */
+    fun settingsRemoteInfo() = remoteControlInfo.value
+
+    suspend fun refreshPairingHost() {
+        val host = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.edde746.plezy.control.controlPairingHost() } ?: return
+        remoteControlInfo.value?.let { remoteControlInfo.value = it.copy(host = host) }
     }
 
     /** The remote-control token, made on first use and kept in the secret store. */

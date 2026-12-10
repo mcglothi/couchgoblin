@@ -44,7 +44,7 @@ internal class AppearancePage(
                 AppSettings.episodeAction, AppSettings.useGlobalHubs, AppSettings.showServerNameOnHubs, AppSettings.showExploreTab,
                 AppSettings.alwaysKeepSidebarOpen, AppSettings.groupLibrariesByServer, AppSettings.showNavBarLabels,
                 AppSettings.showUnwatchedCount, AppSettings.liveTvDefaultFavorites,
-                AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries, AppSettings.sidebarLibraryPins,
+                AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries, AppSettings.sidebarLibraryPins, AppSettings.downloadsInSidebar,
                 AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions, AppSettings.searchSeerr, AppSettings.seerrRequests, AppSettings.homeReadyToWatch,
                 AppSettings.homeFocusInfoTitleSize, AppSettings.homeCardSize,
                 AppSettings.advancedSettings, AppSettings.voicePlay, AppSettings.sidebarPosition, AppSettings.textScaleSidebar,
@@ -205,6 +205,9 @@ internal class AppearancePage(
         )
         val sideNavigation = !facts.handheld
         val navigation = listOfNotNull(
+            rows.choice("downloads_in_sidebar", AppSettings.downloadsInSidebar, T.settingsSections.downloadsInSidebar,
+                listOf(Choice<Boolean?>(false, "always", T.settingsSections.downloadsAlways), Choice<Boolean?>(true, "hideEmpty", T.settingsSections.downloadsHideEmpty)),
+                SettingIcon.DOWNLOAD, shown = value(AppSettings.downloadsInSidebar) ?: tv),
             if (compose || hasCatalog) rows.toggle(SHOW_EXPLORE_TAB, AppSettings.showExploreTab, T.settings.showExploreTab, T.settings.showExploreTabDescription, SettingIcon.EXPLORE) else null,
             if (facts.keepSidebarOpenSupported) rows.toggle(ALWAYS_KEEP_SIDEBAR_OPEN, AppSettings.alwaysKeepSidebarOpen, T.settings.alwaysKeepSidebarOpen, T.settings.alwaysKeepSidebarOpenDescription, SettingIcon.NAVIGATION) else null,
             // Fork: the libraries listed in the TV sidebar (Compose's TV column only).
@@ -229,7 +232,14 @@ internal class AppearancePage(
                     null
                 },
                 if (sideNavigation) textScale(rows, TEXT_SCALE_SIDEBAR, AppSettings.textScaleSidebar, T.settings.textScaleSidebar, SettingIcon.NAVIGATION) else null,
-                textScale(rows, TEXT_SCALE_DESCRIPTIONS, AppSettings.textScaleDescriptions, T.settings.textScaleDescriptions, SettingIcon.ARTICLE),
+                run {
+                    val current = AppSettings.descriptionScale(value(AppSettings.textScaleDescriptions), tv)
+                    val range = AppSettings.TEXT_SCALE_RANGE
+                    rows.slider(TEXT_SCALE_DESCRIPTIONS, T.settings.textScaleDescriptions, current.toDouble(), range.first.toDouble(), range.last.toDouble(),
+                        steps = (range.last - range.first) / 10 - 1, valueLabel = "$current%", startLabel = T.settings.textScaleSmaller, endLabel = T.settings.textScaleLarger, icon = SettingIcon.ARTICLE) {
+                        write(AppSettings.textScaleDescriptions, (kotlin.math.round(it / 10.0) * 10).toInt())
+                    }
+                },
                 textScale(rows, TEXT_SCALE_CARDS, AppSettings.textScaleCards, T.settings.textScaleCards, SettingIcon.FONT),
             )
         }

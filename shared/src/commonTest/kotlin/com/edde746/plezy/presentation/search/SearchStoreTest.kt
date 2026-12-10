@@ -128,6 +128,36 @@ class SearchStoreTest {
         next.close()
     }
 
+    /** Fork: failures from removed servers belong to the previous query, not future searches. */
+    @Test
+    fun aNewQueryDropsFailuresFromServersNoLongerSearched(): Unit = runTest {
+        answer = { ok(it, listOf(movie("1", "Dune")), failed = setOf(ServerId("removed"))) }
+        val store = store()
+        store.setQuery("Dune")
+        store.submit()
+        runCurrent()
+        assertTrue(store.state.value.failedServers.isNotEmpty())
+        answer = { ok(it, listOf(movie("2", "Alien"))) }
+        store.setQuery("Alien")
+        store.submit()
+        runCurrent()
+        assertTrue(store.state.value.failedServers.isEmpty())
+        store.close()
+    }
+
+    /** Fork: clearing history changes the current screen and the next store's persisted history. */
+    @Test
+    fun clearingRecentSearchesPersistsAnEmptyHistory(): Unit = runTest {
+        history = listOf("Alien", "Dune")
+        val store = store()
+        runCurrent()
+        store.clearRecent()
+        runCurrent()
+        assertTrue(store.state.value.recentSearches.isEmpty())
+        assertTrue(history.isEmpty())
+        store.close()
+    }
+
     @Test
     fun `fork Seerr titles the servers lack follow theirs under All and open their page`() = runTest {
         answer = { ok(it, listOf(movie("1", "Dune"))) }

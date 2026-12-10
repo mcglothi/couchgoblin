@@ -1,5 +1,8 @@
 package com.edde746.plezy.ui.app
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -378,22 +381,30 @@ private fun ChromeContent(app: AppSession) {
     val libraryRows by app.sidebarLibraries.collectAsState()
     val sideLibraries = remember(libraryRows, appearance.sidebarLibraries, tv) {
         if (!tv || !appearance.sidebarLibraries) emptyList()
-        else listOf(SideLibrary("all", T.libraries.allLibraries, null, PlezyIcons.VideoLibrary) {
+        else libraryRows.distinctBy { it.globalKey }.map { SideLibrary(it.globalKey, it.title, it.serverName, libraryIcon(it.kind)) { app.pickLibrary(it.globalKey) } } + listOf(SideLibrary("all", T.libraries.allLibraries, null, PlezyIcons.VideoLibrary) {
             app.shell.openAtRoot(TopLevelDestination.LIBRARIES)
             app.libraries()?.showLibraryPicker(true)
-        }) + libraryRows.map { SideLibrary(it.globalKey, it.title, it.serverName, libraryIcon(it.kind)) { app.pickLibrary(it.globalKey) } }
+        })
     }
+    val seerrClient by app.seerr.client.collectAsState()
+    val seerrConnected = seerrClient != null
+    val hideEmptyDownloads by remember(app) { app.graph.data.deviceSettings.observe(com.edde746.plezy.settings.AppSettings.downloadsInSidebar) }.collectAsState(null)
+    val downloadController = app.downloads?.controller
+    val hasDownloads by remember(downloadController) {
+        downloadController?.changes?.map { downloadController.hasSidebarDownloads() }?.distinctUntilChanged() ?: kotlinx.coroutines.flow.flowOf(false)
+    }.collectAsState(false)
+    val sidebarDestinations = shell.destinations.filter { it != TopLevelDestination.DOWNLOADS || !(hideEmptyDownloads ?: tv) || hasDownloads || shell.offline || highlighted == TopLevelDestination.DOWNLOADS }
     Box(Modifier.fillMaxSize().trackMenuAnchor(menuAnchor).then(backKeys).desktopShortcuts(app)) {
         // The navigation container hands Back on only at a stack's root.
         SystemBackHandler(enabled = backStack.size == 1) {
             if (app.shell.back() == ShellBack.EXIT) platform.exit()
         }
         NavigationScaffold(
-            destinations = shell.destinations,
+            destinations = sidebarDestinations,
             selected = highlighted,
             onSelect = app.shell::select,
             // Phones keep the bar to top-level screens; wider windows keep the rail beside every screen.
-            showNavigation = screen != Route.Player && screen != Route.NowPlaying && TopLevelDestination.of(backStack.first()) != null &&
+            showNavigation = !(tv && (backStack.firstOrNull() == Route.Settings || TopLevelDestination.owner(screen) == TopLevelDestination.SETTINGS)) && screen != Route.Player && screen != Route.NowPlaying && TopLevelDestination.of(backStack.first()) != null &&
                 (!compact || TopLevelDestination.of(screen) != null),
             barLabels = appearance.showNavBarLabels,
             railExtra = musicRailItem,
@@ -407,6 +418,7 @@ private fun ChromeContent(app: AppSession) {
             atRoot = backStack.size == 1,
             footer = { expanded, selected -> ProfileButton(app, shell.offline, expanded, selected) },
             sideLibraries = sideLibraries,
+            requests = if (seerrConnected && !shell.offline) com.edde746.plezy.ui.navigation.RailExtra(T.seerr.requestsTitle, "nav.requests", { tint -> Icon(PlezyIcons.Download, null, Modifier.size(24.dp), tint = tint) }, onClick = { app.navigator.navigate(Route.SeerrRequests) }) else null,
             barProfile = BarProfile(
                 name = profile?.name ?: T.profiles.sectionTitle,
                 avatar = { size ->
