@@ -1,5 +1,6 @@
 package com.edde746.plezy.ui.settings
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
@@ -562,7 +563,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
                                 ProfileCard(app, card, Modifier.padding(bottom = 4.dp))
                             }
                         }
-                        if (id == SettingsPageId.SUBTITLE_STYLING) item(key = "subtitle.preview") { SubtitlePreviewHeader(Modifier.padding(bottom = 4.dp)) }
+                        if (id == SettingsPageId.SUBTITLE_STYLING && !tv) item(key = "subtitle.preview") { SubtitlePreviewHeader(Modifier.padding(bottom = 4.dp)) }
                         state.header?.let { header -> item(key = "header") { if (id == SettingsPageId.ABOUT) AboutHeader(header) else SettingsNote(header) } }
                         for ((group, rows) in shown) {
                             settingsGroup(
@@ -571,7 +572,9 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
                                 rows.map { row ->
                                     SettingsItem(row.id) { shape ->
                                         Column {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                            // Fork: the More info mark shows on the focused row only; Right still reaches it on every row.
+                                            var rowFocused by remember { mutableStateOf(false) }
+                                            Row(Modifier.onFocusChanged { rowFocused = it.hasFocus }, verticalAlignment = Alignment.CenterVertically) {
                                             Box(Modifier.weight(1f)) {
                                             SettingRowItem(
                                                 if (tv) tvFlagged(row, state.inspector[row.id]) else inspectorRow(row, state.inspector[row.id]), store, shape, memory, onOpen = { dialogs.row = it; if (tv) windowInfo?.value = row.id },
@@ -583,7 +586,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
                                             if (tv && state.inspector[row.id] != null) {
                                                 PlezyIconButton(PlezyIcons.Info, T.settingsSections.moreInfoFor(row.title), {
                                                     windowInfo?.value = row.id
-                                                }, Modifier.rememberFocus(memory, "info/${row.id}").layoutProbe("settings.info.${row.id}"), style = IconButtonStyle.PLAIN)
+                                                }, Modifier.alpha(if (rowFocused) 1f else 0f).rememberFocus(memory, "info/${row.id}").layoutProbe("settings.info.${row.id}"), style = IconButtonStyle.PLAIN)
                                             }
                                             }
                                             val info = state.inspector[row.id]
@@ -603,6 +606,12 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
                             )
                         }
                     }
+                }
+            }
+            if (tv && id == SettingsPageId.SUBTITLE_STYLING && infoRow == null) {
+                // Fork: on a TV the live picture stays beside the list, so every row's change shows while it is focused.
+                Box(Modifier.weight(0.85f).fillMaxHeight().padding(top = 16.dp, end = LocalPlezyDimens.current.screenPadding)) {
+                    SubtitlePreviewHeader()
                 }
             }
             if (tv && dialogs.row != null && infoRow != null) {

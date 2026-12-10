@@ -161,7 +161,7 @@ fun taskSections(): List<Pair<String, String>> = listOf(
 
 /** Fork: Classifies every legacy row; new unclassified rows remain available in System. */
 internal fun taskSection(id: String, group: String): String = when {
-    group == "sizes" -> "appearance"
+    group.startsWith("sizes") -> "appearance"
     // Fork: every external connection in one place; what uses a connection stays with the behaviour it changes.
     id in setOf("add_connection", "account_preferences", "services", "server_health") -> "connections"
     group == "integrations" -> "playback"

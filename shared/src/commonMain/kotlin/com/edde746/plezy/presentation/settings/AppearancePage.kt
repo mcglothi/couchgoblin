@@ -230,7 +230,8 @@ internal class AppearancePage(
             for ((surface, title) in surfaces) for ((shape, label) in listOf("poster" to T.sizes.posters, "landscape" to T.sizes.landscape)) {
                 val key = "$surface.$shape"
                 val current = stored[key] ?: 100
-                add(rows.slider("size/$key", T.sizes.surface(title, label), current.toDouble(), 75.0, 150.0,
+                // Fork: Home's and Library's rows sit under their own subheader, so the label alone names them.
+                add(rows.slider("size/$key", if (surface == "home" || surface == "library") label else T.sizes.surface(title, label), current.toDouble(), 75.0, 150.0,
                     steps = 14, valueLabel = "$current%", startLabel = T.settings.textScaleSmaller, endLabel = T.settings.textScaleLarger, icon = SettingIcon.GRID) {
                     val next = (kotlin.math.round(it / 5.0) * 5).toInt().coerceIn(75, 150)
                     write(AppSettings.surfaceCardSizes, value(AppSettings.surfaceCardSizes) + (key to next))
@@ -265,8 +266,10 @@ internal class AppearancePage(
             SettingsGroup("display", T.settings.display, display),
             // Fork: every size control, Home's included, sits in Sizes with its live preview.
             // Fork: Home's sizes together first, then the rest of the cards, then text.
-            SettingsGroup("sizes", T.sizes.title, sizes.filter { it.id.startsWith("size/home.") } + home.filter { it.id in HOME_SIZE_ROWS } +
-                sizes.filterNot { it.id.startsWith("size/home.") } + textAndLayout.filter { it.id.startsWith("text_scale_") }),
+            SettingsGroup("sizes", T.sizes.homeHeader, sizes.filter { it.id.startsWith("size/home.") } + home.filter { it.id in HOME_SIZE_ROWS }),
+            SettingsGroup("sizes_library", T.sizes.libraryHeader, sizes.filter { it.id.startsWith("size/library.") || it.id == "size/grid.gap" }),
+            SettingsGroup("sizes_other", T.sizes.otherHeader, sizes.filter { it.id.startsWith("size/explore.") || it.id.startsWith("size/seerr.") || it.id.startsWith("size/search.") }),
+            SettingsGroup("sizes_text", T.sizes.textHeader, textAndLayout.filter { it.id.startsWith("text_scale_") }),
             SettingsGroup("library", T.settings.libraryAndCards, library),
             SettingsGroup("home", T.settings.homeScreen, home.filterNot { it.id in HOME_SIZE_ROWS }),
             SettingsGroup("navigation", T.settings.navigation, navigation),

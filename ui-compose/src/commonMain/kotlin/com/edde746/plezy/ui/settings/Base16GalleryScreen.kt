@@ -1,5 +1,6 @@
 package com.edde746.plezy.ui.settings
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import com.edde746.plezy.ui.icons.PlezyIcons
 import androidx.compose.material3.Icon
@@ -102,16 +103,27 @@ internal fun Base16GalleryScreen(app: AppSession, onBuiltIn: () -> Unit) {
                     PlezySurface(onClick = { focusedScheme = scheme; preview.scheme = scheme; preview.accent = savedAccent.takeIf { selected == scheme.id }?.removePrefix("base0")?.toIntOrNull(16)?.let { scheme.palette[it] }; editing = true }, color = Color(scheme.palette[0]), contentColor = Color(tokens.text), modifier = Modifier.fillMaxWidth().rememberFocus(memory, scheme.id).layoutProbe("settings.base16.${scheme.id}").onFocusChanged {
                         if (it.isFocused && (focusedScheme != null || scheme.id != selected)) focusedScheme = scheme
                     }, shape = MaterialTheme.shapes.large) {
-                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(Modifier.background(Color(scheme.palette[0]), MaterialTheme.shapes.small).padding(6.dp)) { Text("Aa", style = MaterialTheme.typography.displaySmall, color = Color(tokens.accent)) }
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                scheme.palette.subList(8, 16).forEach { Box(Modifier.size(16.dp).background(Color(it), MaterialTheme.shapes.small)) }
+                        // Fork: every card the same height: the badge sits in the corner, the metadata on one line.
+                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val badge = if (selected == scheme.id && (mode == null || mode == ThemeMode.BASE16)) T.themeGallery.inUse
+                                else if (installed.any { it.id == scheme.id }) T.themeGallery.added else null
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                                Text("Aa", style = MaterialTheme.typography.displaySmall, color = Color(tokens.accent), modifier = Modifier.weight(1f))
+                                if (badge != null) Text(
+                                    badge, style = MaterialTheme.typography.labelMedium, color = Color(scheme.palette[0]),
+                                    modifier = Modifier.background(Color(tokens.accent), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
                             }
-                            Text(scheme.name, style = MaterialTheme.typography.titleMedium)
-                            Text(scheme.author, style = MaterialTheme.typography.bodySmall)
-                            Text(if (scheme.isLight) T.themeGallery.light else T.themeGallery.dark, style = MaterialTheme.typography.bodySmall)
-                            if (selected == scheme.id && (mode == null || mode == ThemeMode.BASE16)) Text(T.themeGallery.inUse, color = Color(tokens.accent))
-                            else if (installed.any { it.id == scheme.id }) Text(T.themeGallery.added, color = Color(tokens.accent))
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                scheme.palette.subList(8, 16).forEach { Box(Modifier.size(16.dp).background(Color(it), CircleShape)) }
+                            }
+                            Text(scheme.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            val variant = if (scheme.isLight) T.themeGallery.light else T.themeGallery.dark
+                            Text(
+                                listOfNotNull(cleanAuthor(scheme.author).takeIf { it.isNotBlank() && !scheme.name.startsWith(it) }, variant).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                color = Color(tokens.text).copy(alpha = 0.7f),
+                            )
                         }
                     }
             }
@@ -170,3 +182,8 @@ internal fun Base16GalleryScreen(app: AppSession, onBuiltIn: () -> Unit) {
     RestoreFocus(memory, ready = shown.isNotEmpty(), fallback = selected.takeIf { id -> shown.any { it.id == id } } ?: shown.firstOrNull()?.id)
 
 }
+
+/** Fork: a scheme's author as a name: no e-mail addresses, links or bracketed handles. */
+internal fun cleanAuthor(author: String): String = author
+    .replace(Regex("""\([^)]*\)|<[^>]*>|https?://\S+|\S+@\S+"""), "")
+    .split(',').first().trim().trimEnd(',', '-', '·').trim()

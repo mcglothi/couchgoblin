@@ -23,7 +23,10 @@ class AppearancePageTest {
         assertEquals(
             listOf(
                 "display" to T.settings.display,
-                "sizes" to T.sizes.title,
+                "sizes" to T.sizes.homeHeader,
+                "sizes_library" to T.sizes.libraryHeader,
+                "sizes_other" to T.sizes.otherHeader,
+                "sizes_text" to T.sizes.textHeader,
                 "library" to T.settings.libraryAndCards,
                 "home" to T.settings.homeScreen,
                 "navigation" to T.settings.navigation,
