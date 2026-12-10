@@ -83,6 +83,12 @@ interface GitContents {
 
     /** Writes [bytes] to [path] and returns the resulting content SHA. */
     suspend fun put(path: String, bytes: ByteArray, sha: String?, message: String): String
+
+    /**
+     * Checks the repository and branch are there and the token reaches them: [SyncError.NotFound] when not (the hosts
+     * answer 404 for a private repository the token can't see too), [SyncError.Auth] for a refused token.
+     */
+    suspend fun checkAccess()
 }
 
 /** Signals a remote file update race that should be retried. */

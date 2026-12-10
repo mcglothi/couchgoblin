@@ -82,7 +82,10 @@ class SettingsSync(
 
     /** Checks that the configured Git provider can be reached. */
     suspend fun testConnection() {
-        provider().get(sharedPath())
+        val git = provider()
+        git.checkAccess()
+        // The settings file may not exist yet; one that does must be one this build reads.
+        git.get(sharedPath())?.let { RemoteDoc.decode(it.bytes) }
     }
 
     /** Fetches and merges settings without applying the resulting plan. */

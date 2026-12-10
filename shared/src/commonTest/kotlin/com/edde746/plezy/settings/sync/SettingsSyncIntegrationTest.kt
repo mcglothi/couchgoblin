@@ -115,6 +115,19 @@ class SettingsSyncIntegrationTest {
     }
 
     @Test
+    fun testConnectionReportsAMissingRepository() = runTest {
+        val host = host()
+        val a = device(SyncDeviceClass.TV, host)
+        a.configure()
+        a.sync.testConnection()
+        host.repoExists = false
+        assertFailsWith<SyncError.NotFound> { a.sync.testConnection() }
+        val f = device(SyncDeviceClass.TV, host)
+        f.configure(provider = "forgejo")
+        assertFailsWith<SyncError.NotFound> { f.sync.testConnection() }
+    }
+
+    @Test
     fun pushDoesNotRevertRemoteChangeItHasNotPulled() = runTest {
         val host = host()
         val a = device(SyncDeviceClass.TV, host)
@@ -580,6 +593,7 @@ class SettingsSyncIntegrationTest {
         var failNextPutWith: HttpStatusCode? = null
         var status: HttpStatusCode? = null
         var transportFailure: Throwable? = null
+        var repoExists = true
 
         val client = HttpClient(MockEngine { request ->
             requests += request
@@ -588,7 +602,12 @@ class SettingsSyncIntegrationTest {
             status?.let { return@MockEngine respond("{}", it, jsonHeaders) }
             val forgejo = request.url.host == "forgejo.example.test"
             assertEquals(if (forgejo) "forgejo.example.test" else "github.example.test", request.url.host)
-            val prefix = if (forgejo) "/api/v1/repos/o/r/contents/" else "/repos/o/r/contents/"
+            val repoPath = if (forgejo) "/api/v1/repos/o/r" else "/repos/o/r"
+            if (request.method == HttpMethod.Get && request.url.encodedPath.startsWith("$repoPath/branches/")) {
+                val known = request.url.encodedPath == "$repoPath/branches/main" && request.url.encodedPath.startsWith("/") && repoExists
+                return@MockEngine respond("{}", if (known) HttpStatusCode.OK else HttpStatusCode.NotFound, jsonHeaders)
+            }
+            val prefix = "$repoPath/contents/"
             assertTrue(request.url.encodedPath.startsWith(prefix), request.url.toString())
             val path = request.url.encodedPath.removePrefix(prefix)
             val existing = files[path]

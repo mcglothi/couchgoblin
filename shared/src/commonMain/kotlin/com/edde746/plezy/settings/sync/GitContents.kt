@@ -79,6 +79,15 @@ class GitHubContents(
         return responseSha(response.bodyAsText(), "GitHub")
     }
 
+    override suspend fun checkAccess() {
+        val response = network {
+            http.get("${apiBase.trimEnd('/')}/repos/${owner.encodeURLPathPart()}/${repo.encodeURLPathPart()}/branches/${branch.encodedPath()}") {
+                headers()
+            }
+        }
+        check(response)
+    }
+
     private fun url(path: String, query: String = "") =
         "${apiBase.trimEnd('/')}/repos/${owner.encodeURLPathPart()}/${repo.encodeURLPathPart()}/contents/${path.encodedPath()}" +
             if (query.isEmpty()) "" else "?$query"
@@ -151,6 +160,15 @@ class ForgejoContents(
         }
         check(response)
         return responseSha(response.bodyAsText(), "Forgejo")
+    }
+
+    override suspend fun checkAccess() {
+        val response = network {
+            http.get("${baseUrl.trimEnd('/')}/api/v1/repos/${owner.encodeURLPathPart()}/${repo.encodeURLPathPart()}/branches/${branch.encodedPath()}") {
+                header("Authorization", "token $token")
+            }
+        }
+        check(response)
     }
 
     private fun url(path: String, query: String = "") =
