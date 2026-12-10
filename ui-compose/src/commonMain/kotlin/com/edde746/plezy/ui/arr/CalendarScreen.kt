@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.edde746.plezy.app.AppSession
@@ -39,6 +40,7 @@ import com.edde746.plezy.presentation.arr.CalendarUiState
 import com.edde746.plezy.presentation.arr.filterCalendarEvents
 import com.edde746.plezy.presentation.arr.visibleCalendarRange
 import com.edde746.plezy.presentation.navigation.Route
+import com.edde746.plezy.presentation.navigation.SidebarShortcut
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.ui.components.PlezyButton
 import com.edde746.plezy.ui.components.PlezyChip
@@ -73,7 +75,8 @@ fun CalendarScreen(app: AppSession) {
     val upcoming = visible.filter { it.date >= today && it.date < today.plus(14, DateTimeUnit.DAY) }
     Column(Modifier.fillMaxSize().padding(top = statusBarOverlap).layoutProbe("calendar", reportsFocus = false)) {
         ScreenHeader(T.arr.calendarTitle, onBack = app.navigator::back, contentTitle = true) {
-            CalendarHeaderActions(memory, store::changeMonth, store::today)
+            val pinned by app.sidebarShortcutIds.collectAsState()
+            CalendarHeaderActions(memory, SidebarShortcut.CALENDAR.name in pinned, app::toggleSidebarShortcut, store::changeMonth, store::today)
         }
         CalendarFilters(state, memory, store::toggle, store::toggleMissingOnly, dimens.screenPadding)
         if (state.loading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
@@ -85,7 +88,7 @@ fun CalendarScreen(app: AppSession) {
                     CalendarGrid(state.month, state.selectedDay, today, visible, memory, store::selectDay, modifier)
                 }
                 val list: @Composable (Modifier) -> Unit = { modifier ->
-                    CalendarEventList(selected, upcoming, memory, modifier)
+                    CalendarEventList(state.selectedDay, today, selected, upcoming, memory, modifier)
                 }
                 if (maxWidth >= 720.dp) {
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(dimens.gutter)) {
@@ -107,10 +110,11 @@ fun CalendarScreen(app: AppSession) {
 
 /** Fork: month navigation remains in the screen header, before the day grid in D-pad order. */
 @Composable
-private fun RowScope.CalendarHeaderActions(memory: com.edde746.plezy.ui.focus.FocusMemory, changeMonth: (Int) -> Unit, today: () -> Unit) {
+private fun RowScope.CalendarHeaderActions(memory: com.edde746.plezy.ui.focus.FocusMemory, calendarPinned: Boolean, toggleShortcut: (SidebarShortcut) -> Unit, changeMonth: (Int) -> Unit, today: () -> Unit) {
     PlezyChip(T.arr.previousMonth, false, { changeMonth(-1) }, Modifier.rememberFocus(memory, "calendar.previous").layoutProbe("calendar.previous"))
     PlezyChip(T.arr.today, false, today, Modifier.rememberFocus(memory, "calendar.today").layoutProbe("calendar.today"))
     PlezyChip(T.arr.nextMonth, false, { changeMonth(1) }, Modifier.rememberFocus(memory, "calendar.next").layoutProbe("calendar.next"))
+    PlezyChip(T.arr.pinCalendarSidebar, calendarPinned, { toggleShortcut(SidebarShortcut.CALENDAR) }, Modifier.rememberFocus(memory, "calendar.pinSidebar").layoutProbe("calendar.pinSidebar"))
 }
 
 /** Fork: filters group events as the TV-facing labels describe, while the store keeps the underlying kinds typed. */
@@ -173,8 +177,9 @@ private fun CalendarDay(day: LocalDate, month: LocalDate, selected: LocalDate, t
         day == today -> PlezyColors.SurfaceHighest
         else -> PlezyColors.SurfaceHigh
     }
-    PlezySurface({ onSelect(day) }, modifier.onFocusChanged { if (it.isFocused) onSelect(day) }.heightIn(min = 52.dp).rememberFocus(memory, "calendar.day.$day").layoutProbe("calendar.day.$day"), color = color, grows = false) {
-        Column(Modifier.padding(horizontal = 6.dp, vertical = 5.dp).then(if (currentMonth) Modifier else Modifier.alpha(0.5f)), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    PlezySurface({ onSelect(day) }, modifier.onFocusChanged { if (it.isFocused) onSelect(day) }.heightIn(min = 44.dp).rememberFocus(memory, "calendar.day.$day").layoutProbe("calendar.day.$day"), color = color, grows = false) {
+        // Fork: number and dots share one line so six weeks plus the legend fit a TV screen.
+        Row(Modifier.padding(horizontal = 6.dp, vertical = 5.dp).then(if (currentMonth) Modifier else Modifier.alpha(0.5f)), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(day.day.toString(), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                 events.map { it.kind }.distinct().take(3).forEach { kind -> Box(Modifier.size(6.dp).background(kindColor(kind), CircleShape)) }
@@ -199,10 +204,10 @@ private fun CalendarLegend() {
 
 /** Fork: selected-day details and the next fortnight share one focusable, poster-free event row treatment. */
 @Composable
-private fun CalendarEventList(selected: List<CalendarEvent>, upcoming: List<CalendarEvent>, memory: com.edde746.plezy.ui.focus.FocusMemory, modifier: Modifier) {
+private fun CalendarEventList(selectedDay: LocalDate, today: LocalDate, selected: List<CalendarEvent>, upcoming: List<CalendarEvent>, memory: com.edde746.plezy.ui.focus.FocusMemory, modifier: Modifier) {
     val list = rememberLazyListState()
     LazyColumn(modifier = modifier.layoutProbe("calendar.events", reportsFocus = false), state = list, contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item("selected.title") { Text(T.arr.selectedDay, style = MaterialTheme.typography.titleLarge) }
+        item("selected.title") { Text(selectedDateLabel(selectedDay, today), style = MaterialTheme.typography.titleLarge) }
         if (selected.isEmpty()) item("selected.empty") { Text(T.arr.noEvents, color = PlezyColors.TextMuted) }
         items(selected, key = { "selected.${eventKey(it)}" }) { CalendarEventRow(it, memory, "selected") }
         item("upcoming.title") { Text(T.arr.upcoming, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp)) }
@@ -226,16 +231,25 @@ private fun CalendarEventRow(event: CalendarEvent, memory: com.edde746.plezy.ui.
     }
 }
 
-/** Fork: one colour per typed kind gives the compact grid and legend a stable visual vocabulary. */
-@Composable
-private fun kindColor(kind: CalendarEventKind) = when (kind) {
-    CalendarEventKind.EPISODE -> PlezyColors.AccentRest
-    CalendarEventKind.SEASON_PREMIERE -> PlezyColors.Success
-    CalendarEventKind.SEASON_FINALE -> PlezyColors.Warning
-    CalendarEventKind.SERIES_FINALE -> PlezyColors.Error
-    CalendarEventKind.CINEMA -> MaterialTheme.colorScheme.tertiary
-    CalendarEventKind.DIGITAL -> MaterialTheme.colorScheme.secondary
-    CalendarEventKind.PHYSICAL -> PlezyColors.TextMuted
+/** Fork: high-contrast, colorblind-friendly calendar colours shared by the grid, legend and list rows. */
+private object CalendarColors {
+    val Episode = Color(0xFF5B9BF0)
+    val SeasonPremiere = Color(0xFF4CC38A)
+    val SeasonFinale = Color(0xFFF0B429)
+    val SeriesFinale = Color(0xFFF0605B)
+    val Cinema = Color(0xFFB07CF0)
+    val Digital = Color(0xFF3CC8C8)
+    val Physical = Color(0xFFE879B9)
+}
+
+private fun kindColor(kind: CalendarEventKind): Color = when (kind) {
+    CalendarEventKind.EPISODE -> CalendarColors.Episode
+    CalendarEventKind.SEASON_PREMIERE -> CalendarColors.SeasonPremiere
+    CalendarEventKind.SEASON_FINALE -> CalendarColors.SeasonFinale
+    CalendarEventKind.SERIES_FINALE -> CalendarColors.SeriesFinale
+    CalendarEventKind.CINEMA -> CalendarColors.Cinema
+    CalendarEventKind.DIGITAL -> CalendarColors.Digital
+    CalendarEventKind.PHYSICAL -> CalendarColors.Physical
 }
 
 /** Fork: labels originate in T rather than leaking Arr's raw event values into the UI. */
@@ -265,5 +279,18 @@ private val sundayFirstDays = listOf(DayOfWeek.SUNDAY, DayOfWeek.MONDAY, DayOfWe
 
 /** Fork: this numeric fallback stays compact on TV while month navigation is otherwise labeled accessibly. */
 private fun monthLabel(month: LocalDate): String = "${month.month.name.lowercase().replaceFirstChar { it.titlecase() }} ${month.year}"
+private fun selectedDateLabel(date: LocalDate, today: LocalDate): String {
+    val dateLabel = "${longDayLabel(date.dayOfWeek)}, ${date.month.name.lowercase().replaceFirstChar { it.titlecase() }} ${date.day}"
+    return if (date == today) "${T.arr.today} · $dateLabel" else dateLabel
+}
+private fun longDayLabel(day: DayOfWeek): String = when (day) {
+    DayOfWeek.SUNDAY -> T.arr.sundayLong
+    DayOfWeek.MONDAY -> T.arr.mondayLong
+    DayOfWeek.TUESDAY -> T.arr.tuesdayLong
+    DayOfWeek.WEDNESDAY -> T.arr.wednesdayLong
+    DayOfWeek.THURSDAY -> T.arr.thursdayLong
+    DayOfWeek.FRIDAY -> T.arr.fridayLong
+    DayOfWeek.SATURDAY -> T.arr.saturdayLong
+}
 private fun timeLabel(time: kotlinx.datetime.LocalTime): String = "${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}"
 private fun eventKey(event: CalendarEvent): String = "${event.service.id}.${event.id}.${event.kind}.${event.date}"

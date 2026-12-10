@@ -55,6 +55,8 @@ class AppearancePageTest {
                 "library" to T.settings.libraryAndCards,
                 "home" to T.settings.homeScreen,
                 "navigation" to T.settings.navigation,
+                // Fork: pinnable sidebar shortcuts.
+                "sidebar" to T.settings.sidebar,
                 "live_tv" to T.settings.liveTv,
                 // Fork: the Advanced Settings switch.
                 "advanced" to T.settings.advanced,

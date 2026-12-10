@@ -214,6 +214,8 @@ fun NavigationScaffold(
     footer: (@Composable (expanded: Boolean, selected: Boolean) -> Unit)? = null,
     barProfile: BarProfile? = null,
     sideLibraries: List<SideLibrary> = emptyList(),
+    /** Fork: user-pinned service routes placed below the primary destinations. */
+    shortcuts: List<RailExtra> = emptyList(),
     requests: RailExtra? = null,
     manager: RailExtra? = null,
     /** Fork: the app lock's icon (lock now, or unlock with the PIN). */
@@ -304,14 +306,14 @@ fun NavigationScaffold(
             }
             bottomAccessory()
             // The keyboard covers the bar, as it does the screen's foot: the screen keeps the room above the keyboard.
-            if (show && kind == NavigationKind.BAR && LocalKeyboardHeight.current() == 0) BottomBar(destinations, selected, onSelect, barLabels, barProfile, Modifier)
+            if (show && kind == NavigationKind.BAR && LocalKeyboardHeight.current() == 0) BottomBar(destinations, selected, onSelect, barLabels, barProfile, shortcuts, Modifier)
         }
         if (side != null) {
             // Focus that sat on the navigation as an overlay opened goes to the screen as it closes.
             CompositionLocalProvider(LocalOverlayOpeners provides false) {
                 when (kind) {
-                    NavigationKind.RAIL -> Rail(destinations, selected, onSelect, railExtra, footer, nav, barLabels, requests, manager, lock)
-                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, railExtra, footer, nav, sideLibraries, requests, manager, lock)
+                    NavigationKind.RAIL -> Rail(destinations, selected, onSelect, railExtra, footer, nav, barLabels, shortcuts, requests, manager, lock)
+                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, railExtra, footer, nav, sideLibraries, shortcuts, requests, manager, lock)
                     NavigationKind.BAR -> Unit
                 }
             }
@@ -533,6 +535,7 @@ private fun BottomBar(
     onSelect: (TopLevelDestination) -> Unit,
     labels: Boolean,
     profile: BarProfile?,
+    shortcuts: List<RailExtra>,
     modifier: Modifier,
 ) {
     val insets = ShortNavigationBarDefaults.windowInsets
@@ -544,7 +547,8 @@ private fun BottomBar(
         val held = if (profile != null) NavigationTabs.profileMenuHeld(destinations) else emptyList()
         val shown = destinations - held.toSet()
         // The profile's name doesn't size the set: a long one is cut short rather than shrinking every label.
-        val labelSize = rememberLabelStyle(shown.map { it.label }, (maxWidth - sides) / (shown.size + if (profile != null) 1 else 0), tightenAtFloor = false).fontSize
+        val shownShortcuts = shortcuts.take(1)
+        val labelSize = rememberLabelStyle(shown.map { it.label } + shownShortcuts.map { it.label }, (maxWidth - sides) / (shown.size + shownShortcuts.size + if (profile != null) 1 else 0), tightenAtFloor = false).fontSize
         Column {
             HorizontalDivider(color = PlezyColors.Hairline)
             ShortNavigationBar(
@@ -564,6 +568,9 @@ private fun BottomBar(
                     BarItem(destination.label, { Icon(destination.icon(), contentDescription = null) }, destination == selected, "nav.${destination.probeName}", labels, labelSize, colors) {
                         onSelect(destination)
                     }
+                }
+                for (shortcut in shownShortcuts) {
+                    BarItem(shortcut.label, { shortcut.icon(PlezyColors.TextMuted) }, shortcut.selected, shortcut.probe, labels, labelSize, colors, onClick = shortcut.onClick)
                 }
                 if (profile != null) {
                     var menuOpen by remember { mutableStateOf(false) }
@@ -645,6 +652,7 @@ private fun Rail(
     footer: (@Composable (expanded: Boolean, selected: Boolean) -> Unit)?,
     nav: SideFocus,
     labels: Boolean,
+    shortcuts: List<RailExtra> = emptyList(),
     requests: RailExtra? = null,
     manager: RailExtra? = null,
     /** Fork: the app lock's icon (lock now, or unlock with the PIN). */
@@ -656,7 +664,7 @@ private fun Rail(
     val keyboard = LocalKeyboardHeight.current() > 0
     val footerHeight = if (footer != null && !keyboard) FooterHeight else 0.dp
     val label = with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() }
-    val count = destinations.size + (if (extra != null) 1 else 0) + (if (requests != null) 1 else 0)
+    val count = destinations.size + (if (extra != null) 1 else 0) + shortcuts.size + (if (requests != null) 1 else 0)
     val window = LocalWindowSize.current
     val phone = LocalWindowLayout.current.formFactor == FormFactor.HANDHELD
     val labelled by remember(window, phone, labels, count, footerHeight) {
@@ -683,7 +691,7 @@ private fun Rail(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val entered = selected?.takeIf { it in destinations } ?: destinations.first()
-            val labelStyle = rememberLabelStyle(listOfNotNull(extra?.label, requests?.label) + destinations.map { it.label }, RailWidth, tightenAtFloor = true)
+            val labelStyle = rememberLabelStyle(listOfNotNull(extra?.label, requests?.label) + shortcuts.map { it.label } + destinations.map { it.label }, RailWidth, tightenAtFloor = true)
             for ((index, destination) in destinations.withIndex()) {
                 if (index == 1 && extra != null) RailItem(extra.label, labelStyle, extra.probe, extra.icon, selected = false, spacing, labelled, Modifier, extra.onClick)
                 RailItem(
@@ -697,6 +705,8 @@ private fun Rail(
                     nav.itemModifier(destination, entered),
                 ) { onSelect(destination) }
             }
+            // Fork: optional shortcuts follow the primary destination list in saved order.
+            for (shortcut in shortcuts) RailItem(shortcut.label, labelStyle, shortcut.probe, shortcut.icon, shortcut.selected, spacing, labelled, Modifier, shortcut.onClick)
             if (manager != null) RailItem(manager.label, labelStyle, manager.probe, manager.icon, manager.selected, spacing, labelled, Modifier, manager.onClick)
             if (lock != null) RailItem(lock.label, labelStyle, lock.probe, lock.icon, lock.selected, spacing, labelled, Modifier, lock.onClick)
             if (requests != null) RailItem(requests.label, labelStyle, requests.probe, requests.icon, requests.selected, spacing, labelled, Modifier, requests.onClick)
@@ -810,6 +820,7 @@ private fun TvSideNavigation(
     footer: (@Composable (expanded: Boolean, selected: Boolean) -> Unit)?,
     nav: SideFocus,
     libraries: List<SideLibrary> = emptyList(),
+    shortcuts: List<RailExtra> = emptyList(),
     requests: RailExtra? = null,
     manager: RailExtra? = null,
     /** Fork: the app lock's icon (lock now, or unlock with the PIN). */
@@ -875,6 +886,8 @@ private fun TvSideNavigation(
                         destination == selected, open, nav.itemModifier(destination, entered),
                     ) { onSelect(destination) }
                 }
+                // Fork: optional shortcuts follow the primary destination list in saved order.
+                for (shortcut in shortcuts) TvItem(shortcut.label, shortcut.probe, shortcut.icon, shortcut.selected, open, Modifier, shortcut.subtitle, shortcut.onClick)
             }
             }
 
