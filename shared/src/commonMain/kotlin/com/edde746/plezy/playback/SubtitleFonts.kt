@@ -31,6 +31,9 @@ interface SubtitleFonts {
      */
     suspend fun systemFamilies(): List<String>
 
+    /** Fork: a file of [family]'s regular face, for drawing its name in it; null where the platform finds it by name. */
+    fun previewFile(family: String): String? = null
+
     /** The fonts the viewer imported; null where fonts can't be imported (TVs: no file picker). */
     val imported: ImportedSubtitleFonts?
 }

@@ -135,6 +135,7 @@ import coil3.compose.LocalPlatformContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import com.edde746.plezy.log.Log
@@ -426,7 +427,15 @@ internal fun SettingsPageFrame(
 private fun RowsPage(app: AppSession, route: Route, id: SettingsPageId, arg: String?, beside: Boolean = false, restore: Boolean = true) {
     val prepared = preparedPages(app)
     val store = retainedStore(app, route, "settings.page", { prepared.take(route) ?: app.settings.page(id, arg) }, SettingsPageStore::release) ?: return
-    RowsPageContent(app, route, id, store, beside, restore = restore)
+    if (id == SettingsPageId.SUBTITLE_STYLING || id == SettingsPageId.SUBTITLE_FONT) {
+        // Fork: the Subtitle pages preview the style as it is saved, and each change before it is.
+        val settings = app.graph.data.deviceSettings
+        val subtitles by remember(settings) { settings.observe().map<com.edde746.plezy.data.settings.DeviceSettings, com.edde746.plezy.data.settings.SubtitleAppearance?> { it.subtitles } }.collectAsState(null)
+        val context = subtitles?.let { s -> remember(s) { SubtitlePreviewContext(s, app::subtitleFontFile) } }
+        CompositionLocalProvider(LocalSubtitlePreview provides context) { RowsPageContent(app, route, id, store, beside, restore = restore) }
+    } else {
+        RowsPageContent(app, route, id, store, beside, restore = restore)
+    }
 }
 
 /**
@@ -553,6 +562,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
                                 ProfileCard(app, card, Modifier.padding(bottom = 4.dp))
                             }
                         }
+                        if (id == SettingsPageId.SUBTITLE_STYLING) item(key = "subtitle.preview") { SubtitlePreviewHeader(Modifier.padding(bottom = 4.dp)) }
                         state.header?.let { header -> item(key = "header") { if (id == SettingsPageId.ABOUT) AboutHeader(header) else SettingsNote(header) } }
                         for ((group, rows) in shown) {
                             settingsGroup(
@@ -1010,8 +1020,10 @@ private fun SectionNavItem(row: SettingLinkRow, selected: Boolean, modifier: Mod
 @Composable
 private fun OptionItem(row: SettingOptionRow, onPick: () -> Unit, onRemove: () -> Unit, shape: Shape, modifier: Modifier, probe: String) {
     val remove = row.removeLabel
+    val family = row.previewFamily?.let { f -> remember(f, row.previewFile) { previewFontFamily(f, row.previewFile) } }
     GroupRow(
         row.title,
+        textFont = family,
         onClick = onPick,
         modifier = modifier.semantics { selected = row.selected },
         shape = shape,

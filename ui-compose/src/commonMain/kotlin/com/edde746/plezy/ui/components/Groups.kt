@@ -105,6 +105,7 @@ fun GroupRow(
     subtitleMonospace: Boolean = false,
     valueBeside: Boolean = false,
     singleLineTitle: Boolean = false,
+    textFont: FontFamily? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
@@ -125,7 +126,7 @@ fun GroupRow(
             // leads the subtitle, as a long value does.
             BoxWithConstraints(Modifier.weight(1f)) {
                 val measurer = rememberTextMeasurer()
-                val titleStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
+                val titleStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium).let { if (textFont != null) it.copy(fontFamily = textFont, fontSize = it.fontSize * 1.15f) else it }
                 val valueStyle = MaterialTheme.typography.bodyMedium
                 val beside = value == null || valueBeside || !constraints.hasBoundedWidth || with(LocalDensity.current) {
                     val titleWidth = measurer.measure(title, titleStyle, maxLines = 1).size.width
@@ -142,7 +143,7 @@ fun GroupRow(
                             if (shownSubtitle != null) {
                                 Text(
                                     shownSubtitle,
-                                    style = MaterialTheme.typography.bodySmall.let { if (subtitleMonospace) it.copy(fontFamily = FontFamily.Monospace) else it },
+                                    style = MaterialTheme.typography.bodySmall.let { if (subtitleMonospace) it.copy(fontFamily = FontFamily.Monospace) else if (textFont != null) it.copy(fontFamily = textFont) else it },
                                     color = PlezyColors.MutedContent,
                                     maxLines = subtitleLines,
                                     overflow = TextOverflow.Ellipsis,

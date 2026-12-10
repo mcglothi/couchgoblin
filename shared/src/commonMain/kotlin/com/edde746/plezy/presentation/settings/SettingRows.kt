@@ -152,6 +152,9 @@ data class SettingOptionRow(
     val selected: Boolean,
     val removeLabel: String? = null,
     override val icon: SettingIcon? = null,
+    /** Fork: a font family the title is drawn in (a subtitle font's own name in its face), with its file if known. */
+    val previewFamily: String? = null,
+    val previewFile: String? = null,
 ) : SettingRow
 
 /**

@@ -44,12 +44,13 @@ internal object SettingPreviews {
     )
     private val choices = setOf("view_mode", "grid_spacing", "episode_poster_mode", "sidebar_position")
 
-    fun has(id: String): Boolean = id in sliders || id in choices || id.startsWith("size/") || id.startsWith("text_scale_")
+    fun has(id: String): Boolean = id in SUBTITLE_PREVIEW_IDS || id in sliders || id in choices || id.startsWith("size/") || id.startsWith("text_scale_")
 
     /** The value [row] holds now, as [Preview] takes it. */
     fun current(row: SettingRow): Pair<String?, Float?> = when (row) {
         is SettingSliderRow -> null to row.value.toFloat()
         is SettingChoiceRow -> row.options.firstOrNull { it.selected }?.id to null
+        is com.edde746.plezy.presentation.settings.SettingColorRow -> row.hex to null
         else -> null to null
     }
 }
@@ -86,6 +87,7 @@ internal fun SettingPreview(id: String, option: String?, value: Float?, modifier
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(T.sizes.previewLabel, style = MaterialTheme.typography.labelMedium, color = PlezyColors.MutedContent)
         when {
+            id in SUBTITLE_PREVIEW_IDS -> SubtitlePreview(id, option, value)
             id in MOCK_HOME || id.startsWith("size/home.") -> MockHome(id, value)
             id == "size/library.density" -> Screen {
                 val columns = (5 * (value ?: 100f) / 100f).roundToInt().coerceIn(2, 12)

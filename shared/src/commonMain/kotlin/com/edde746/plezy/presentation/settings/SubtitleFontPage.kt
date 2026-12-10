@@ -62,7 +62,9 @@ internal class SubtitleFontPage(
             }
         }
         val system = lists.system.filter { it !in importedFamilies }.map { family ->
-            rows.option(SYSTEM + family, family, null, chosen == family) { pick(family) }
+            // Fork: each family's name in its own face, so it can be judged before it is picked.
+            rows.option(SYSTEM + family, family, T.subtitlingStyling.fontSample, chosen == family) { pick(family) }
+                .copy(previewFamily = family, previewFile = fonts.previewFile(family))
         }
         return listOfNotNull(
             SettingsGroup("default", null, default, footer = T.subtitlingStyling.fontFootnote),

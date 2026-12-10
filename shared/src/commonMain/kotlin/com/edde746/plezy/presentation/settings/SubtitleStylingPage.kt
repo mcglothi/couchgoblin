@@ -57,22 +57,20 @@ internal class SubtitleStylingPage(
             } else {
                 null
             },
-            rows.number(FONT_SIZE, AppSettings.subtitleFontSize, T.subtitlingStyling.fontSize, { it.toString() }, T.subtitlingStyling.fontSize, "", SettingIcon.FONT),
+            // Fork: sliders with a live picture above them, in words the viewer reads (not mpv's units).
+            slider(rows, FONT_SIZE, AppSettings.subtitleFontSize, T.subtitlingStyling.fontSize, 10, 80, 2, { "${(it * 100 + 19) / 38}%" }, T.subtitlingStyling.smaller, T.subtitlingStyling.larger, SettingIcon.FONT),
             rows.color(TEXT_COLOR, AppSettings.subtitleTextColor, T.subtitlingStyling.textColor, SettingIcon.COLOR),
-            rows.number(POSITION, AppSettings.subtitlePosition, T.subtitlingStyling.position, ::positionLabel, T.subtitlingStyling.position, "%", SettingIcon.POSITION),
+            slider(rows, POSITION, AppSettings.subtitlePosition, T.subtitlingStyling.position, 0, 150, 5, ::positionLabel, T.subtitlingStyling.positionTop, T.subtitlingStyling.positionLower, SettingIcon.POSITION),
             rows.toggle(USE_MARGINS, AppSettings.subtitleUseMargins, T.subtitlingStyling.useMargins, T.subtitlingStyling.useMarginsDescription, SettingIcon.POSITION),
             rows.toggle(BOLD, AppSettings.subtitleBold, T.subtitlingStyling.bold, null, SettingIcon.BOLD),
             rows.toggle(ITALIC, AppSettings.subtitleItalic, T.subtitlingStyling.italic, null, SettingIcon.ITALIC),
         )
         val border = listOf(
-            rows.number(BORDER_SIZE, AppSettings.subtitleBorderSize, T.subtitlingStyling.borderSize, { it.toString() }, T.subtitlingStyling.borderSize, "", SettingIcon.BORDER),
+            slider(rows, BORDER_SIZE, AppSettings.subtitleBorderSize, T.subtitlingStyling.borderSize, 0, 5, 1, { if (it == 0) T.subtitlingStyling.borderNone else T.subtitlingStyling.borderPx(it.toString()) }, T.subtitlingStyling.borderNone, T.subtitlingStyling.thicker, SettingIcon.BORDER),
             rows.color(BORDER_COLOR, AppSettings.subtitleBorderColor, T.subtitlingStyling.borderColor, SettingIcon.COLOR),
         )
         val background = listOf(
-            rows.number(
-                BACKGROUND_OPACITY, AppSettings.subtitleBackgroundOpacity, T.subtitlingStyling.backgroundOpacity, { "$it%" },
-                T.subtitlingStyling.backgroundOpacity, "%", SettingIcon.OPACITY,
-            ),
+            slider(rows, BACKGROUND_OPACITY, AppSettings.subtitleBackgroundOpacity, T.subtitlingStyling.backgroundOpacity, 0, 100, 5, { if (it == 0) T.subtitlingStyling.backgroundOff else "$it%" }, T.subtitlingStyling.backgroundOff, T.subtitlingStyling.solid, SettingIcon.OPACITY),
             rows.color(BACKGROUND_COLOR, AppSettings.subtitleBackgroundColor, T.subtitlingStyling.backgroundColor, SettingIcon.COLOR),
         )
         return listOf(
@@ -80,6 +78,13 @@ internal class SubtitleStylingPage(
             SettingsGroup("border", T.subtitlingStyling.border, border),
             SettingsGroup("background", T.subtitlingStyling.background, background),
         )
+    }
+
+    private fun slider(rows: Rows, id: String, setting: com.edde746.plezy.data.settings.DeviceSetting<Int>, title: String, min: Int, max: Int, step: Int, label: (Int) -> String, start: String, end: String, icon: SettingIcon): SettingRow {
+        val now = value(setting)
+        return rows.slider(id, title, now.toDouble(), min.toDouble(), max.toDouble(), (max - min) / step - 1, label(now), start, end, icon) {
+            write(setting, (kotlin.math.round((it - min) / step) * step + min).toInt().coerceIn(min, max))
+        }
     }
 
     companion object {
@@ -115,10 +120,13 @@ internal class SubtitleStylingPage(
         }
 
         /** 0 "Top", 100 "Bottom", else "{n}%". */
-        private fun positionLabel(value: Int) = when (value) {
-            0 -> T.subtitlingStyling.positionTop
-            100 -> T.subtitlingStyling.positionBottom
-            else -> "$value%"
+        /** Fork: mpv's sub-pos in words: 100 the bottom, 0 the top, above 100 lower than the bottom margin. */
+        internal fun positionLabel(value: Int) = when {
+            value == 0 -> T.subtitlingStyling.positionTop
+            value == 100 -> T.subtitlingStyling.positionBottom
+            value > 100 -> T.subtitlingStyling.positionBelow
+            value <= 50 -> T.subtitlingStyling.positionUpper
+            else -> T.subtitlingStyling.positionRaised
         }
     }
 }

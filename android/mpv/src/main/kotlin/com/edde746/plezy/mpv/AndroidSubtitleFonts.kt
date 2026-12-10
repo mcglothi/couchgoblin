@@ -97,6 +97,11 @@ class AndroidSubtitleFonts(context: Context, importing: Boolean) : SubtitleFonts
         }
     }
 
+    override fun previewFile(family: String): String? {
+        val files = system[family].orEmpty()
+        return (files.firstOrNull { f -> listOf("bold", "italic", "light", "thin", "black", "medium").none { it in f.name.lowercase() } } ?: files.firstOrNull())?.path
+    }
+
     private fun readSystemFonts(): Map<String, List<File>> {
         val files = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             SystemFonts.getAvailableFonts().mapNotNull { it.file }.distinct()

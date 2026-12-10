@@ -309,6 +309,8 @@ class AppSession(
     /** The trackers of every profile on this device ([AppGraph.trackers]); they follow the active profile. */
     val trackers: TrackerHub get() = graph.trackers
 
+    /** Fork: where a subtitle font family's file is, for its preview; null without subtitle fonts. */
+    fun subtitleFontFile(family: String): String? = platform.subtitleFonts?.previewFile(family)
     private val platformDownloads = platform.downloads
 
     /**
