@@ -22,6 +22,17 @@ class AppSettingsTest {
     @AfterTest
     fun close() = data.close()
 
+    /** Fork: previews are opt-in and accept only the three dwell choices through remote/import writes too. */
+    @Test
+    fun trailerPreviewDefaultsAndDelayValidation(): Unit = runTest {
+        assertFalse(settings.value(AppSettings.homeTrailerPreviews))
+        assertEquals(3, settings.value(AppSettings.homePreviewDelay))
+        assertTrue(AppSettings.homeTrailerPreviews in AppSettings.all)
+        assertTrue(AppSettings.homePreviewDelay in AppSettings.all)
+        for (delay in listOf(2, 3, 5)) AppSettings.validate(AppSettings.homePreviewDelay, delay)
+        assertFailsWith<IllegalArgumentException> { AppSettings.validate(AppSettings.homePreviewDelay, 4) }
+    }
+
     /** Fork: Tim's bedroom Shield choices are the fresh install defaults. */
     @Test
     fun bedroomDefaultsAreUsedOnFreshInstalls(): Unit = runTest {

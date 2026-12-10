@@ -265,6 +265,27 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
         }
     }
 
+    // Fork: a silent, small-cache Home engine. Disabling audio at the core prevents even an opening-frame sound.
+    override var homePreviewResumed by mutableStateOf(false)
+
+    override fun createHomePreview(): PlayerEngine = MpvPlayerEngine(
+        context, mpvOptions + mapOf("ao" to "null", "audio" to "no", "mute" to "yes", "sid" to "no"),
+        mpvEvents, DeviceSettings.DEFAULT, isTelevision, subtitleFonts,
+    )
+
+    override suspend fun awaitHomePreviewReleased(engine: PlayerEngine) = (engine as MpvPlayerEngine).awaitReleased()
+
+    @Composable
+    override fun HomePreviewSurface(engine: PlayerEngine, modifier: Modifier) {
+        key(engine) {
+            AndroidView(
+                factory = { MpvVideoView(it).apply { setEngine(engine as MpvPlayerEngine) } },
+                modifier = modifier,
+                update = { it.keepScreenOn = false },
+            )
+        }
+    }
+
     /** The music player; a debug launch's mpv options ([mpvOptions], a test run's `ao=null`) apply to it too. */
     override fun createMusicAudioPlayer(): AudioPlayer = androidAudioPlayer(context, mpvOptions)
 

@@ -23,6 +23,13 @@ interface PlezyPlatform : AppPlatform {
     @Composable
     fun VideoSurface(engine: PlayerEngine, modifier: Modifier)
 
+    // Fork: previews use an embedded surface without fullscreen, PiP, OS controls or display matching.
+    val homePreviewResumed: Boolean get() = true
+    fun createHomePreview(): PlayerEngine? = null
+    suspend fun awaitHomePreviewReleased(engine: PlayerEngine) {}
+    @Composable
+    fun HomePreviewSurface(engine: PlayerEngine, modifier: Modifier) {}
+
     /** The app shows in a picture-in-picture window (Android): the player shows only its video. Compose state. */
     val inPictureInPicture: Boolean get() = false
 

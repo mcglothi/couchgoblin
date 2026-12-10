@@ -1,5 +1,6 @@
 package com.edde746.plezy.ui.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.focusGroup
@@ -152,6 +153,8 @@ fun HomeScreen(app: AppSession, modifier: Modifier = Modifier) {
     val store = remember(app) { app.home(Route.Home) } ?: return
     val state by store.state.collectAsState()
     val refreshing by store.refreshing.collectAsState()
+    // Fork: keep preview lifetime separate from full playback and from the sticky hero artwork.
+    val preview = rememberHomeTrailerPreview(app)
     val actions = remember(app, store) {
         HomeActions(
             open = { hub, card -> store.open(hub.id, card.id) },
@@ -170,7 +173,7 @@ fun HomeScreen(app: AppSession, modifier: Modifier = Modifier) {
             refresh
         },
     ) {
-        HomeContent(state, actions, refreshing = refreshing) { memory, below, shortcutsModifier ->
+        HomeContent(state, actions, refreshing = refreshing, preview = preview) { memory, below, shortcutsModifier ->
             HomeShortcuts(app, state.libraries, state.shortcutsSettled, actions, memory, below, shortcutsModifier)
         }
         CopyPickerSheet(app)
@@ -205,6 +208,7 @@ internal fun HomeContent(
     actions: HomeActions,
     modifier: Modifier = Modifier,
     refreshing: Boolean = false,
+    preview: HomeTrailerPreview? = null,
     shortcuts: @Composable (memory: FocusMemory, below: String?, modifier: Modifier) -> Unit = { _, _, _ -> },
 ) {
     val appearance = LocalAppearance.current
@@ -263,7 +267,20 @@ internal fun HomeContent(
         // it (2.x's hero) where the user keeps the panel's artwork, else the blurred backdrop where that is on.
         val focusInfo = showsBackdrop && appearance.homeFocusInfo
         if (focusInfo && appearance.homeFocusInfoArtwork) {
-            Backdrop(heightFraction = (0.4f + 0.4f * appearance.homeFocusInfoSize).coerceAtMost(1f), sharp = true) { backdropCard(currentShelves, focusedCard) }
+            Box(Modifier.fillMaxWidth().fillMaxHeight((0.4f + 0.4f * appearance.homeFocusInfoSize).coerceAtMost(1f))) {
+                // Fork: the trailer replaces the hero's picture, retaining its text and normal Select actions.
+                HomeTrailerPreviewBackdrop(preview) {
+                    Backdrop(heightFraction = 1f, sharp = true) { backdropCard(currentShelves, focusedCard) }
+                }
+            }
+        } else if (focusInfo) {
+            Box(Modifier.fillMaxWidth().fillMaxHeight((0.4f + 0.4f * appearance.homeFocusInfoSize).coerceAtMost(1f))) {
+                HomeTrailerPreviewBackdrop(preview) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        if (appearance.homeBackdrop) Backdrop(heightFraction = 1f) { backdropCard(currentShelves, focusedCard) }
+                    }
+                }
+            }
         } else if (showsBackdrop && appearance.homeBackdrop) {
             Backdrop { backdropCard(currentShelves, focusedCard) }
         }
@@ -284,7 +301,14 @@ internal fun HomeContent(
         val cardModifier = @Composable { hub: HubUi, card: MediaCardUi ->
             Modifier
                 .rememberFocus(memory, cardKey(hub, card))
-                .onFocusChanged { if (it.hasFocus) focusedCard = card.id }
+                .onFocusChanged {
+                    if (it.hasFocus) {
+                        focusedCard = card.id
+                        preview?.focus(cardKey(hub, card), card.id)
+                    } else {
+                        preview?.blur(cardKey(hub, card))
+                    }
+                }
                 .then(if (hub.continueWatching) Modifier.playKey { actions.open(hub, card) } else Modifier)
         }
         val shelf = @Composable { hub: HubUi, index: Int ->

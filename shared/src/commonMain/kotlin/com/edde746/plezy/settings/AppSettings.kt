@@ -183,6 +183,10 @@ object AppSettings {
     /** Fork: Home's blurred backdrop of the focused card on TV and wide windows (upstream always draws it). */
     val homeBackdrop = bool("home_backdrop", true, R_E)
 
+    // Fork: opt-in native trailers on Home; a discrete delay avoids accidental starts while browsing.
+    val homeTrailerPreviews = bool("home_trailer_previews", false, R_E)
+    val homePreviewDelay = AppSetting("home_preview_delay", 3, Int.serializer(), { it.takeIf { seconds -> seconds in listOf(2, 3, 5) } ?: 3 }, R_E)
+
     /** Fork: a panel above Home's rows with the focused item's title, details and description (off upstream). */
     val homeFocusInfo = bool("home_focus_info", true, R_E)
 
@@ -637,7 +641,7 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
             visualEffects, autoCheckUpdatesOnStartup, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, sidebarLibraryPins, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homePreviewDelay, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, sidebarLibraryPins, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
             surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, downloadClientsEnabled, tautulliActivityEnabled, mediaManagerSidebar, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,
@@ -704,6 +708,7 @@ object AppSettings {
         "default_playback_speed" -> PLAYBACK_SPEED_RANGE
         "default_box_fit_mode" -> 0.0..2.0
         "default_video_zoom" -> VIDEO_ZOOM_RANGE
+        "home_preview_delay" -> 2.0..5.0
         "home_card_size" -> 0.0..5.0
         "home_focus_info_title_size" -> FOCUS_INFO_TITLE_SIZE_RANGE.first.toDouble()..FOCUS_INFO_TITLE_SIZE_RANGE.last.toDouble()
         "home_focus_info_size" -> FOCUS_INFO_SIZE_RANGE.first.toDouble()..FOCUS_INFO_SIZE_RANGE.last.toDouble()
@@ -732,6 +737,8 @@ object AppSettings {
      * repeated entries, keyboard shortcuts that aren't well formed or put two actions on one shortcut ([Hotkeys.validate]).
      */
     fun validate(setting: DeviceSetting<*>, value: Any?) {
+        // Fork: previews offer discrete dwell values, including through settings imports and automation.
+        if (setting === homePreviewDelay) require(value in listOf(2, 3, 5)) { "home_preview_delay: expected 2, 3 or 5 seconds" }
         if (value is Number) {
             val number = value.toDouble()
             val bounds = numericBounds(setting)

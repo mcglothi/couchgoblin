@@ -16,6 +16,31 @@ import kotlin.test.assertTrue
 
 /** Settings → Appearance. */
 class AppearancePageTest {
+    /** Fork: opt-in and discrete delays are offered only where the embedded native surface is implemented. */
+    @Test
+    fun trailerPreviewSettingsDefaultOffAndDelayFollowsOptIn() = runTest {
+        val fixture = settingsFixture(SettingsPlatform(os = "Android", isTv = true, formFactor = FormFactor.TV))
+        val home = fixture.page(SettingsPageId.GENERAL, "section/home")
+        runCurrent()
+        assertFalse(home.rowOf<SettingToggleRow>("home_trailer_previews").checked)
+        assertFalse(home.has("home_preview_delay"))
+        home.store.toggle("home_trailer_previews", true)
+        runCurrent()
+        val delay = home.rowOf<SettingChoiceRow>("home_preview_delay")
+        assertEquals(listOf("2", "3", "5"), delay.options.map { it.id })
+        assertEquals("3", delay.options.single { it.selected }.id)
+        home.store.choose("home_preview_delay", "5")
+        runCurrent()
+        assertEquals(5, fixture.data.deviceSettings.value(AppSettings.homePreviewDelay))
+        home.store.toggle("home_trailer_previews", false)
+        runCurrent()
+        assertFalse(home.has("home_preview_delay"))
+        fixture.checkFailures()
+        val desktop = settingsFixture().page(SettingsPageId.APPEARANCE)
+        runCurrent()
+        assertFalse(desktop.has("home_trailer_previews"))
+    }
+
     @Test
     fun rendersEveryGroupAndNothingThatMovedAway() = runTest {
         val page = settingsFixture().page(SettingsPageId.APPEARANCE)

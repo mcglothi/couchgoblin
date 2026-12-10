@@ -293,6 +293,9 @@ class MpvPlayerEngine(
      * mpv is gone.
      */
     private val hostSurfacesReleased = CountDownLatch(1)
+    // Fork: Home preview handoffs wait for native decoder teardown before real playback can create its engine.
+    private val terminated = CompletableDeferred<Unit>()
+    suspend fun awaitReleased() = terminated.await()
 
     // Published by the main thread, read on the executor.
     @Volatile private var videoSurface: Surface? = null
@@ -1107,6 +1110,7 @@ class MpvPlayerEngine(
             executor.execute(::teardown)
         } catch (e: RejectedExecutionException) {
             hostSurfacesReleased.countDown()
+            terminated.complete(Unit)
         }
         executor.shutdown()
     }
@@ -1349,6 +1353,7 @@ class MpvPlayerEngine(
             Log.w(TAG, "mpv close failed", e)
         } finally {
             hostSurfacesReleased.countDown()
+            terminated.complete(Unit)
         }
     }
 

@@ -63,6 +63,8 @@ import com.edde746.plezy.cast.CastPlayback
 import com.edde746.plezy.playback.source.fileUrl
 import com.edde746.plezy.playback.source.playbackServers
 import com.edde746.plezy.format.localToday
+import com.edde746.plezy.plex.PlexClient
+import com.edde746.plezy.plex.getVideoPlaybackData
 import com.edde746.plezy.plex.tv.PlexDiscoverClient
 import com.edde746.plezy.plex.tv.PlexDiscoverSession
 import com.edde746.plezy.plex.tv.PlexAccountConnection
@@ -975,6 +977,22 @@ class AppSession(
     /** The playback [Route.Player] shows, or null: none, or between its route going and the next play. */
     val player: StateFlow<ActivePlayback?> get() = playbacks.active
 
+    // Fork: read synchronously immediately before a preview loads, as well as observing playback in Compose.
+    val homePreviewIdle: Boolean get() = player.value == null && !playbacks.openingPlayback && music.state.value.currentTrack == null
+
+    /** Fork: resolve only server-owned Plex trailers; provider watch URLs require an external app. */
+    suspend fun homePreviewSource(globalKey: String): com.edde746.plezy.presentation.home.TrailerPreviewSource? {
+        val (server, id) = com.edde746.plezy.model.parseGlobalKey(globalKey) ?: return null
+        val client = servers.manager.client(server) as? PlexClient ?: return null
+        val trailer = com.edde746.plezy.presentation.home.selectPreviewTrailer(client.fetchExtras(id)) ?: return null
+        val data = client.getVideoPlaybackData(trailer.id)
+        val url = data.videoUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return null
+        // A previous Home instance may still be retiring its native core after pause/navigation.
+        graph.playbackCoordinator.awaitHomePreviewReleased()
+        return com.edde746.plezy.presentation.home.TrailerPreviewSource(url, trailer.durationMs
+            ?: data.availableVersions.getOrNull(data.selectedMediaIndex)?.parts?.firstOrNull()?.durationMs)
+    }
+
     /** The global key (`serverId:itemId`) of the server item playing now; null while none is (or a URL's video plays). */
     val playingKey: StateFlow<String?> get() = playbacks.playingKey
 
@@ -984,6 +1002,8 @@ class AppSession(
      * While this device casts, the cast target plays it instead ([castSender]).
      */
     fun play(request: PlayRequest) {
+        // Fork: casting/external handoffs also cancel Home previews.
+        graph.playbackCoordinator.beforePlayback()
         if (cast.takes(request)) return
         playbacks.play(watch.roomOwned(request))
     }

@@ -57,7 +57,7 @@ internal class TaskSettingsPage(
                 val info = grouped.flatMap { (task, entries) -> entries.map { (row, _) ->
                     val key = settingKey(row.id)
                     val setting = observed.firstOrNull { it.key == key }
-                    val prerequisite = settingBlocker(row.id, stored, connected.first, connected.second, connected.third, currentFacts?.tv == true)
+                    val prerequisite = settingBlocker(row.id, stored, connected.first, connected.second, connected.third, tv = currentFacts?.tv == true, lowEndHardware = currentFacts?.lowEndHardware ?: false)
                         ?: if (row.id == "sidebar_library_pins" && row is SettingChecklistRow && row.options.isEmpty()) {
                             Triple(T.settingsSections.libraryBlock, "server", T.connections.addConnection)
                         } else null
@@ -199,9 +199,16 @@ fun settingKey(id: String): String = if (id.startsWith("size/")) AppSettings.sur
 }
 
 /** Fork: Resolvable prerequisites explain inactive values without rewriting them or hiding the row. */
-internal fun settingBlocker(id: String, values: Map<String, Any?>, seerr: Boolean, liveTv: Boolean, trackers: Set<String> = emptySet(), tv: Boolean = false): Triple<String, String, String>? {
+internal fun settingBlocker(id: String, values: Map<String, Any?>, seerr: Boolean, liveTv: Boolean, trackers: Set<String> = emptySet(), tv: Boolean = false, lowEndHardware: Boolean = false): Triple<String, String, String>? {
     fun need(reason: String, target: String, title: String) = Triple(reason, target, title)
     return when {
+        // Fork: saved opt-in remains visible but cannot run under the effective reduced artwork tier.
+        id in setOf("home_trailer_previews", "home_preview_delay") &&
+            (values[AppSettings.visualEffects.key] == com.edde746.plezy.settings.VisualEffects.REDUCED ||
+                lowEndHardware && values[AppSettings.visualEffects.key] != com.edde746.plezy.settings.VisualEffects.FULL) ->
+            need(T.settings.homePreviewReducedBlock, "appearance#visual_effects", T.settings.visualEffects)
+        id in setOf("home_trailer_previews", "home_preview_delay") && values[AppSettings.homeFocusInfo.key] != true ->
+            need(T.settings.homePreviewPanelBlock, "home#home_focus_info", T.settings.homeFocusInfo)
         id == AppSettings.enableTraktWatchedSync.key && "trakt" !in trackers -> need(T.settingsSections.traktBlock, "tracker", "Trakt")
         id.startsWith("enable_") && id.endsWith("_scrobble") && id.removePrefix("enable_").removeSuffix("_scrobble") !in trackers -> need(T.settingsSections.trackerBlock, "tracker", T.settings.services)
         id in setOf("search_seerr", "seerr_requests", "home_ready_to_watch") && !seerr -> need(T.settingsSections.seerrBlock, "seerr", "Seerr")
@@ -269,6 +276,8 @@ private fun settingDescription(id: String): String? = when (id) {
     "library_density" -> T.settingsSections.densityDescription
     "grid_spacing" -> T.settingsSections.spacingDescription
     "text_scale_sidebar", "text_scale_cards", "text_scale_descriptions" -> T.settingsSections.textDescription
+    "home_trailer_previews" -> T.settings.homeTrailerPreviewsDescription
+    "home_preview_delay" -> T.settings.homePreviewDelayDescription
     "home_focus_info_size" -> T.settingsSections.panelSizeDescription
     "home_focus_info_title_size" -> T.settingsSections.panelTitleDescription
     "display_switch_delay" -> T.settingsSections.displayDelayDescription
