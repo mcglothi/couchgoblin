@@ -493,6 +493,7 @@ class AppSessionPlayTest {
         val ITEM = PlayRequest.Item(ServerId("server-1"), "42")
 
         /** The queries one device setting's write may rerun while a video plays: one per group of settings observed. */
-        const val MAX_SETTINGS_READS = 24
+        // Fork: +1 for the observed merge_duplicate_copies setting.
+        const val MAX_SETTINGS_READS = 25
     }
 }

@@ -106,7 +106,6 @@ fun HubDetailScreen(app: AppSession, route: Route.HubDetail, modifier: Modifier 
             }
         }
     }
-    CopyPickerSheet(app)
 }
 
 /**

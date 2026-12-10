@@ -136,6 +136,7 @@ data class LibraryLookupResult(
  */
 class DataAggregationService(
     private val servers: OnlineServers,
+    private val mergeDuplicates: suspend () -> Boolean = { true },
     private val localLastPlayed: suspend () -> Map<String, Long>,
 ) {
     /**
@@ -229,7 +230,7 @@ class DataAggregationService(
      * one). Rows without identity keys are never merged.
      */
     private suspend fun deduplicateContinueWatching(items: List<MediaItem>): ContinueWatchingRows {
-        if (items.size < 2) return ContinueWatchingRows(items, emptyMap())
+        if (!mergeDuplicates() || items.size < 2) return ContinueWatchingRows(items, emptyMap())
 
         val buckets = items.map(::titleBucket)
         val duplicateBuckets = buckets.filterNotNull().groupingBy { it }.eachCount().filterValues { it > 1 }.keys

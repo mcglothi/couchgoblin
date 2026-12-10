@@ -132,6 +132,7 @@ class LibraryBrowseStore(
 
     private val backend = context.library.backend
     private val pages = PagedItems(scope, { start, size -> fetchPage(start, size) }, ::publish)
+    private val duplicateSlots = DuplicateGridSlots()
     private val madeCards = PagedCards<MediaItem>()
     private var loading: Job? = null
     private var cachedValues: Map<String, List<MediaFilterValue>> = emptyMap()
@@ -206,6 +207,7 @@ class LibraryBrowseStore(
         val epoch = snapshotEpoch()
         loading?.cancel()
         rangeJob?.cancel()
+        duplicateSlots.clear()
         pages.reset()
         folderTree?.close()
         folderTree = null
@@ -261,6 +263,7 @@ class LibraryBrowseStore(
     /** The items again from the top, with the current grouping, filters, sort and prefix. */
     private suspend fun loadItems(load: Int, epoch: Int) {
         mutableState.value = mutableState.value.copy(load = LoadState.LOADING, error = null, total = 0, cards = emptyMap())
+        duplicateSlots.clear()
         pages.reset()
         try {
             val alphaJob = scope.async { loadFirstCharacters(load) }
@@ -374,7 +377,7 @@ class LibraryBrowseStore(
         if (backend == BackendKind.PLEX) {
             val index = alpha.indexFor(letter) ?: return null
             mutableState.value = mutableState.value.copy(currentLetter = letter)
-            return index
+            return duplicateSlots.displayPosition(index)
         }
         alphaPrefix = if (alphaPrefix == letter) null else letter
         reloadItems()
@@ -396,23 +399,24 @@ class LibraryBrowseStore(
      * bar's letter; 200 ms after the last call it backfills the visible range.
      */
     fun visibleRange(first: Int, count: Int) {
-        firstVisible = first
+        val sourceFirst = duplicateSlots.sourceIndex(first)
+        firstVisible = sourceFirst
         val fetch = browseFetchSize(backend)
-        pages.prefetchAhead(first, count, fetch)
+        pages.prefetchAhead(sourceFirst, count, fetch)
         if (backend == BackendKind.PLEX && alpha.letters.isNotEmpty()) {
-            val letter = alpha.letterAt(first + maxOf(columns, 1) - 1)
+            val letter = alpha.letterAt(sourceFirst + maxOf(columns, 1) - 1)
             if (letter != mutableState.value.currentLetter) mutableState.value = mutableState.value.copy(currentLetter = letter)
         }
         rangeJob?.cancel()
         rangeJob = scope.launch {
             delay(SETTLE)
-            pages.ensureRangeLoaded(first, count, buffer = fetch / 2)
-            pages.evictDistant(first)
+            pages.ensureRangeLoaded(sourceFirst, count, buffer = fetch / 2)
+            pages.evictDistant(sourceFirst)
         }
     }
 
     /** A skeleton at [index] showed: loads its page. */
-    fun ensureIndexLoaded(index: Int) = pages.ensureIndexLoaded(index, browseFetchSize(backend))
+    fun ensureIndexLoaded(index: Int) = pages.ensureIndexLoaded(duplicateSlots.sourceIndex(index), browseFetchSize(backend))
 
     /** Groups by [grouping], saved for the library; sorts reload first when the grouping sorts as another type. */
     fun setGrouping(grouping: BrowseGrouping) {
@@ -507,12 +511,13 @@ class LibraryBrowseStore(
         mutableState.value = mutableState.value.copy(load = if (pages.total == 0) LoadState.EMPTY else LoadState.CONTENT)
         val old = anchor.oldIndex
         val new = anchor.newIndex
-        if (old != null && new != null && old != new && !scrolling && scrollStarts == starts) mutableJumps.tryEmit(new)
+        if (old != null && new != null && old != new && !scrolling && scrollStarts == starts) mutableJumps.tryEmit(duplicateSlots.displayPosition(new))
         loadFirstCharacters(generation)
     }
 
     private fun onDeleted(itemId: String, parentChain: List<String>, leafCount: Int) {
         folderTree?.onDeleted(itemId)
+        duplicateSlots.clear()
         pages.items.entries.firstOrNull { it.value.id == itemId }?.let { pages.removeAndShift(it.key) }
         for (parentId in parentChain) {
             val (index, parent) = pages.items.entries.firstOrNull { it.value.id == parentId }?.toPair() ?: continue
@@ -526,8 +531,12 @@ class LibraryBrowseStore(
         val options = context.cardOptions()
         val shape = gridShape(state.grouping, options.episodePosterMode)
         val client = context.client
-        val cards = madeCards.cards(pages.items, Triple(client, options, shape)) { it.toCardUi(client, options).copy(shape = shape) }
-        val total = pages.total
+        // Fork: retain raw paging indices, compact only the displayed slots.
+        context.cardOptions().duplicateCopies?.merge(pages.items.values.toList(), options.mergeDuplicateCopies)
+        duplicateSlots.observe(pages.items, options.mergeDuplicateCopies)
+        val displayItems = pages.items.mapNotNull { (index, item) -> duplicateSlots.displayIndex(index)?.let { it to item } }.toMap()
+        val cards = madeCards.cards(displayItems, Triple(client, options, shape)) { it.toCardUi(client, options).copy(shape = shape) }
+        val total = duplicateSlots.total(pages.total)
         var next = state.copy(
             total = total,
             cards = cards,
@@ -571,6 +580,7 @@ class LibraryBrowseStore(
 
     override fun close() {
         folderTree?.close()
+        duplicateSlots.clear()
         pages.reset()
         super.close()
     }

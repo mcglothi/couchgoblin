@@ -176,7 +176,6 @@ fun HomeScreen(app: AppSession, modifier: Modifier = Modifier) {
         HomeContent(state, actions, refreshing = refreshing, preview = preview) { memory, below, shortcutsModifier ->
             HomeShortcuts(app, state.libraries, state.shortcutsSettled, actions, memory, below, shortcutsModifier)
         }
-        CopyPickerSheet(app)
         UserMenuOverlays(app)
     }
 }
@@ -663,7 +662,7 @@ internal fun CopyPickerSheet(app: AppSession) {
     val shown = picker.takeIf { it.shown } ?: return
     PlezySheet(onDismiss = app.mediaActions::dismiss, title = shown.title, probe = "copyPicker") {
         shown.options.forEachIndexed { index, label ->
-            SheetOption(label, onClick = { app.mediaActions.pick(index) }, Modifier.layoutProbe("copyPicker.option.$index"), choice = false)
+            SheetOption(label, onClick = { app.mediaActions.pick(index) }, Modifier.layoutProbe("copyPicker.option.$index"), choice = shown.selected == index)
         }
     }
 }

@@ -12,6 +12,7 @@ import com.edde746.plezy.presentation.browse.LoadState
 import com.edde746.plezy.presentation.browse.MediaActions
 import com.edde746.plezy.presentation.layout.CardShape
 import com.edde746.plezy.presentation.browse.isMixedHub
+import com.edde746.plezy.presentation.browse.mergeCopies
 import com.edde746.plezy.presentation.browse.toCardUi
 import com.edde746.plezy.presentation.browse.toHubUi
 import com.edde746.plezy.presentation.layout.hubShape
@@ -90,6 +91,8 @@ class HomeStore(
     private val readyToWatch: StateFlow<List<MediaItem>> = MutableStateFlow(emptyList()),
     /** Fork: asks [readyToWatch] to reload (Home shown again). */
     private val refreshReadyToWatch: () -> Unit = {},
+    /** Fork: unsupported, disabled and non-Plex sessions supply an empty list. */
+    private val friendsActivity: StateFlow<List<com.edde746.plezy.plex.tv.PlexFriendActivity>> = MutableStateFlow(emptyList()),
 ) {
     private val data: Flow<DiscoverState> = discover.flatMapLatest { store ->
         store.state.flatMapLatest { state ->
@@ -111,9 +114,9 @@ class HomeStore(
         cardOptions,
         showServerName,
         mutableMessage,
-        combine(libraries, shortcutsSettled, readyToWatch, ::Triple),
+        combine(libraries, shortcutsSettled, combine(readyToWatch, friendsActivity, ::Pair), ::Triple),
     ) { data, options, serverName, message, (shortcuts, settled, ready) ->
-        uiState(data, options, serverName, ready).copy(message = message, libraries = shortcuts, shortcutsSettled = settled)
+        uiState(data, options, serverName, ready.first, ready.second).copy(message = message, libraries = shortcuts, shortcutsSettled = settled)
     }.stateIn(scope, SharingStarted.Eagerly, uiState(DiscoverState(), cardOptions.value, showServerName.value).copy(shortcutsSettled = false))
 
     init {
@@ -128,6 +131,7 @@ class HomeStore(
     fun item(cardId: String): MediaItem? {
         val current = discover.value.state.value
         return current.onDeck.firstOrNull { it.globalKey == cardId } ?: current.hubs.firstNotNullOfOrNull { hub -> hub.items.firstOrNull { it.globalKey == cardId } }
+            ?: friendsActivity.value.firstOrNull { it.item.globalKey == cardId }?.item
             ?: readyToWatch.value.firstOrNull { it.globalKey == cardId }
     }
 
@@ -139,7 +143,7 @@ class HomeStore(
 
     /** Opens the row [hubId]'s View all. */
     fun openHub(hubId: String) {
-        if (hubId == READY_TO_WATCH_ID) return
+        if (hubId == READY_TO_WATCH_ID || hubId == FRIENDS_ACTIVITY_ID) return
         val hub = state.value.rows.firstOrNull { it.id == hubId } ?: return
         navigator.navigate(Route.HubDetail(hubId, hub.title))
     }
@@ -163,6 +167,7 @@ class HomeStore(
 
     /** The toolbar's Refresh: everything again; a pass that reached no server says so ([message]). */
     fun refresh() {
+        refreshReadyToWatch()
         val ticket = ++refreshes
         mutableRefreshing.value = true
         scope.launch {
@@ -180,10 +185,10 @@ class HomeStore(
         mutableMessage.value = null
     }
 
-    private fun uiState(data: DiscoverState, options: CardOptions, showServerName: Boolean, ready: List<MediaItem> = emptyList()): HomeUiState {
+    private fun uiState(data: DiscoverState, options: CardOptions, showServerName: Boolean, ready: List<MediaItem> = emptyList(), friends: List<com.edde746.plezy.plex.tv.PlexFriendActivity> = emptyList()): HomeUiState {
         val continueWatching = continueWatchingRow(data.onDeck, data.hasMoreContinueWatching, options)
         val spansServers = data.hubs.mapNotNull { it.serverId }.toSet().size > 1
-        val hubs = listOfNotNull(readyToWatchRow(ready, options)) + data.hubs.map { hub ->
+        val hubs = listOfNotNull(friendsActivityRow(friends, options), readyToWatchRow(ready, options)) + data.hubs.map { hub ->
             val ui = hub.toHubUi(hub.serverId?.let { ServerId.tryParse(it) }?.let(clients), options)
             if ((showServerName || spansServers) && hub.serverName != null) ui.copy(serverName = hub.serverName) else ui
         }.filter { it.items.isNotEmpty() }
@@ -207,7 +212,9 @@ class HomeStore(
     private fun continueWatchingRow(onDeck: List<MediaItem>, more: Boolean, options: CardOptions): HubUi? {
         if (onDeck.isEmpty()) return null
         val mixed = options.copy(mixedHub = isMixedHub(onDeck, options.episodePosterMode))
-        val cards = onDeck.map { it.toCardUi(client(it), mixed) }
+        val allCopies = onDeck.flatMap { discover.value.continueWatchingCopiesOf(it).ifEmpty { listOf(it) } }
+        options.duplicateCopies?.merge(allCopies, options.mergeDuplicateCopies)
+        val cards = options.mergeCopies(if (options.mergeDuplicateCopies) onDeck else allCopies).map { it.toCardUi(client(it), mixed) }
         return HubUi(
             id = CONTINUE_WATCHING_ID,
             title = T.discover.continueWatching,
@@ -221,8 +228,16 @@ class HomeStore(
     /** Fork: the "Ready to watch" row over [ready], null while empty. */
     private fun readyToWatchRow(ready: List<MediaItem>, options: CardOptions): HubUi? {
         if (ready.isEmpty()) return null
-        val cards = ready.map { it.toCardUi(client(it), options) }
+        val cards = options.mergeCopies(ready).map { it.toCardUi(client(it), options) }
         return HubUi(id = READY_TO_WATCH_ID, title = T.seerr.readyToWatch, items = cards, shape = hubShape(cards.map { it.shape }, false), more = false)
+    }
+
+    /** Fork: the feed adapter supplies accessible Plex media, friend names caption the normal D-pad cards. */
+    private fun friendsActivityRow(activity: List<com.edde746.plezy.plex.tv.PlexFriendActivity>, options: CardOptions): HubUi? {
+        if (activity.isEmpty()) return null
+        val names = activity.groupBy { it.item.globalKey }.mapValues { (_, entries) -> entries.map { it.friendName }.distinct().joinToString(", ") }
+        val cards = options.mergeCopies(activity.map { it.item }).map { it.toCardUi(client(it), options).copy(caption = names[it.globalKey]) }
+        return HubUi(id = FRIENDS_ACTIVITY_ID, title = T.settings.friendsActivity, items = cards, shape = hubShape(cards.map { it.shape }, false), more = false)
     }
 
     private fun client(item: MediaItem): MediaBackend? = ServerId.tryParse(item.serverId)?.let(clients)
@@ -232,6 +247,7 @@ class HomeStore(
         const val CONTINUE_WATCHING_ID = "continue_watching"
 
         /** Fork: the "Ready to watch" row's id. */
+        const val FRIENDS_ACTIVITY_ID = "friends_activity"
         const val READY_TO_WATCH_ID = "ready_to_watch"
 
         private const val TAG = "Home"

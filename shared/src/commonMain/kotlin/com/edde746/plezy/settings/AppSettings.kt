@@ -120,6 +120,11 @@ object AppSettings {
     /** Checking for a new release as the app opens (desktop builds that update themselves). */
     val autoCheckUpdatesOnStartup = bool("auto_check_updates_on_startup", true, R_E)
 
+    /** Fork: one catalog card with a choice of playable copies. */
+    val mergeDuplicateCopies = bool("merge_duplicate_copies", true, R_E)
+    /** Fork: Plex social Home shelf, opt-in and hidden without a verified feed implementation. */
+    val friendsActivity = bool("friends_activity", false, R_E)
+
     /** Opening in fullscreen (desktop). */
     val startInFullscreen = bool("start_in_fullscreen", false, E)
 
@@ -423,6 +428,8 @@ object AppSettings {
     val customShaderPresets = setting("custom_shader_presets", emptyList(), ListSerializer(CustomShader.serializer()), R)
 
     /** The version picked per title: `{serverId}:{id}` → `{id?, sig?, idx, at?}` (a bare index in earlier releases). */
+    /** Fork: per-profile, per-catalog-title server/version choices, bounded when written. */
+    val duplicateVersionChoices = setting("duplicate_version_choices", JsonObject(emptyMap()), JsonObject.serializer(), R)
     val mediaVersionPreferences = setting("media_version_preferences", JsonObject(emptyMap()), JsonObject.serializer(), R)
 
     /** When items last played on this device: global key → epoch ms. */
@@ -639,7 +646,7 @@ object AppSettings {
     val all: List<AppSetting<*>> by lazy {
         listOf(
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
-            visualEffects, autoCheckUpdatesOnStartup, startInFullscreen, enableDiscordRpc, allowCasting,
+            visualEffects, autoCheckUpdatesOnStartup, mergeDuplicateCopies, friendsActivity, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
             gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homePreviewDelay, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, sidebarLibraryPins, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
             surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, downloadClientsEnabled, tautulliActivityEnabled, mediaManagerSidebar, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
@@ -659,7 +666,7 @@ object AppSettings {
             gestureVolumeSwipe, gesturePinchToZoom, rememberBrightnessLevel, rememberedBrightnessLevel, deinterlaceMode,
             playerAlwaysOnTop, specialsOrdering, useExternalPlayer, selectedExternalPlayer, customExternalPlayers,
             autoPip, exitFullscreenOnPlayerClose, ambientLighting, mpvConfigText, mpvConfigPresets, globalShaderPreset,
-            customShaderPresets, mediaVersionPreferences, localLastPlayedAt, defaultPlaybackSpeed, defaultBoxFitMode,
+            customShaderPresets, duplicateVersionChoices, mediaVersionPreferences, localLastPlayedAt, defaultPlaybackSpeed, defaultBoxFitMode,
             defaultVideoZoom, playbackSpeedScope, shaderPresetScope, boxFitScope, videoZoomScope, syncOffsetScope,
             scopedPlayerPrefValues, playerScopeGlobalsReset, audioPassthrough, audioNormalization, nightMode, downmixStyle, ambientScreensaverMinutes, audioChannelLimit,
             audioDownmixNormalize, audioOutputDevice, maxVolume, downmixCenterBoost, musicQualityPreset, musicVolume,

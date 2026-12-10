@@ -37,6 +37,9 @@ data class CardOptions(
     val showUnwatchedCount: Boolean = true,
     val mixedHub: Boolean = false,
     val showTitleImplied: Boolean = false,
+    /** Fork: merge catalog duplicates without adding requests to scrolling. */
+    val mergeDuplicateCopies: Boolean = true,
+    val duplicateCopies: com.edde746.plezy.model.DuplicateCopies? = null,
 )
 
 /**
@@ -146,7 +149,7 @@ fun MediaItem.listSubtitle(showEpisodeNumber: Boolean): String? {
  */
 fun MediaHub.toHubUi(client: MediaBackend?, options: CardOptions = CardOptions(), continueWatching: Boolean = false): HubUi {
     val cardOptions = options.copy(mixedHub = isMixedHub(items, options.episodePosterMode))
-    val cards = items.map { it.toCardUi(client, cardOptions) }
+    val cards = options.mergeCopies(items).map { it.toCardUi(client, cardOptions) }
     return HubUi(
         id = hubKey(serverId, id),
         title = title,

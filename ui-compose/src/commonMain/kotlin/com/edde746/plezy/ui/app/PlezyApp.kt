@@ -524,6 +524,8 @@ private fun ChromeContent(app: AppSession) {
         }
         val notice by app.notice.collectAsState()
         notice?.let { TimedToast(it.text, "app.notice", app::noticeShown, Modifier.align(Alignment.BottomCenter).padding(16.dp).padding(bottom = 72.dp), isError = it.isError) }
+        // Fork: playback version choices can open from search, libraries, detail or Home.
+        com.edde746.plezy.ui.home.CopyPickerSheet(app)
         MediaMenuHost(app.mediaActions.menu, menuAnchor, Modifier.fillMaxSize())
         // The rating sheet an item menu's Rate opened.
         app.ratingSheet.collectAsState().value?.let { RatingSheet(it.store, it.backend, onDismiss = app::closeRatingSheet) }

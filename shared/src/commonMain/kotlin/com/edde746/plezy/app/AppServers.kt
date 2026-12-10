@@ -238,7 +238,7 @@ class AppServers internal constructor(
             clock = graph.clock,
         )
         offlineMode = OfflineModeStore(manager, store, connectivity, profiles.bindState.map { it.binding }, scope)
-        aggregation = DataAggregationService(manager) { playbackHistory.snapshot() }
+        aggregation = DataAggregationService(manager, mergeDuplicates = { data.deviceSettings.value(com.edde746.plezy.settings.AppSettings.mergeDuplicateCopies) }) { playbackHistory.snapshot() }
         libraryEvents = LibraryEventService(manager, libraryContent, deletions, scope)
         hiddenLibraries = HiddenLibrariesStore(data.libraryPrefs, scope = scope)
         offlineWatchSync = OfflineWatchSyncService(

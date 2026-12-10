@@ -34,6 +34,7 @@ import com.edde746.plezy.links.PlayLinkResolution
 import com.edde746.plezy.links.PlayLinkResolver
 import com.edde746.plezy.model.LibraryChangeEvent
 import com.edde746.plezy.model.MediaHub
+import com.edde746.plezy.model.copyIdentityKeys
 import com.edde746.plezy.model.MediaItem
 import com.edde746.plezy.model.MediaKind
 import com.edde746.plezy.model.AccountRef
@@ -266,8 +267,11 @@ class AppSession(
     supporterPlatform: SupporterPlatform = platform.supporter,
     supporterCached: Boolean = false,
     serverTaskServers: ServerTaskServers? = null,
+    /** Fork: production stays unavailable until a reliable Plex friends feed is established. */
+    private val friendsFeed: com.edde746.plezy.plex.tv.PlexFriendsActivityFeed = com.edde746.plezy.plex.tv.UnavailablePlexFriendsActivityFeed,
 ) {
     private val scope = graph.scope.childScope()
+    private val duplicateCopies = com.edde746.plezy.model.DuplicateCopies()
     private val storedAppearance: StateFlow<AppearanceSettings> =
         AppearanceSettings.observe(graph.data.deviceSettings).stateIn(scope, SharingStarted.Eagerly, initialSettings)
 
@@ -693,6 +697,7 @@ class AppSession(
             },
             notify = mediaActions.menu::show,
             parentScope = scope,
+            duplicateCopies = duplicateCopies,
         )
     }, LibrariesScreenStore::close)
 
@@ -1001,11 +1006,72 @@ class AppSession(
      * only shows the player ([PlaybackController]). A Watch Together host's play opens paused, for the room to start.
      * While this device casts, the cast target plays it instead ([castSender]).
      */
+    private var copyPlayJob: kotlinx.coroutines.Job? = null
+
+    // Fork: all normal play entry points share a version picker; explicit version/room/offline plays keep their selection.
     fun play(request: PlayRequest) {
         // Fork: casting/external handoffs also cancel Home previews.
         graph.playbackCoordinator.beforePlayback()
-        if (cast.takes(request)) return
-        playbacks.play(watch.roomOwned(request))
+        copyPlayJob?.cancel()
+        copyPlayJob = scope.launch {
+            val selected = if (request is PlayRequest.Item && !request.offline && !request.roomStart && !request.strictMediaSelection &&
+                graph.data.deviceSettings.value(AppSettings.mergeDuplicateCopies)) {
+                try { chooseCopy(request) ?: return@launch }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { Log.w("DuplicateCopies", e) { "Optional version resolution failed" }; request }
+            } else request
+            if (cast.takes(selected)) return@launch
+            playbacks.play(watch.roomOwned(selected))
+        }
+    }
+
+    private suspend fun chooseCopy(request: PlayRequest.Item): PlayRequest.Item? {
+        val profileId = profiles.active.value?.id ?: return request
+        val client = servers.manager.client(request.serverId) ?: return request
+        val original = request.item ?: client.fetchItem(request.itemId) ?: return request
+        if (!original.isMovie && !original.isEpisode) return request
+        var target = original
+        target = client.fetchItem(target.id)?.let {
+            com.edde746.plezy.model.mergeFetchedMediaItem(it, request.serverId, original)
+        } ?: target
+        val known = duplicateCopies.copiesOf(target).toMutableList()
+        // The existing reverse lookup verifies IDs. Avoid TitleQuery's permissive title-only fallback.
+        try {
+            if (target.isMovie && target.copyIdentityKeys().isNotEmpty()) {
+                val ids = client.fetchExternalIds(target.id) ?: com.edde746.plezy.model.ExternalIds()
+                known += servers.aggregation.findByExternalIdsAcrossServers(ids, target.kind,
+                    servers.manager.visibleOnlineClients.keys, plexGuid = target.guid?.takeIf { it.startsWith("plex://") }).items
+            } else if (target.isEpisode && target.copyIdentityKeys().isNotEmpty() && target.parentIndex != null && target.index != null) {
+                val showIds = target.grandparentId?.let { client.fetchExternalIds(it) } ?: com.edde746.plezy.model.ExternalIds()
+                known += servers.aggregation.findTitleCopiesAcrossServers(com.edde746.plezy.model.TitleQuery.episode(
+                    target.grandparentTitle.orEmpty(), target.parentIndex, target.index, showIds = showIds)).items
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { /* Fork: optional discovery cannot prevent playing the known copy. */ }
+        val candidates = known.filter { item ->
+            ServerId.tryParse(item.serverId) in servers.manager.visibleOnlineClients.keys &&
+                item.libraryGlobalKey !in servers.hiddenLibraries.state.value.hiddenLibraryKeys
+        }.map { item ->
+            if (item.globalKey == target.globalKey) target else ServerId.tryParse(item.serverId)?.let(servers.manager::client)?.fetchItem(item.id)?.let {
+                com.edde746.plezy.model.mergeFetchedMediaItem(it, requireNotNull(ServerId.tryParse(item.serverId)), item)
+            } ?: item
+        }
+        val options = com.edde746.plezy.presentation.browse.copyPlaybackOptions(target, candidates)
+        if (options.size < 2) return options.firstOrNull()?.request(request) ?: request
+        val keys = target.copyIdentityKeys().sorted().map { "$profileId/$it" }.ifEmpty { listOf("$profileId/${target.globalKey}") }
+        val choices = graph.data.deviceSettings.value(AppSettings.duplicateVersionChoices)
+        val saved = keys.firstNotNullOfOrNull { (choices[it] as? kotlinx.serialization.json.JsonPrimitive)?.content }
+        val selected = options.indexOfFirst { it.key == saved }.takeIf { it >= 0 }
+        val pick = mediaActions.chooseVersion(options.map { it.label }, selected) ?: return null
+        val option = options.getOrNull(pick) ?: return null
+        graph.data.deviceSettings.update(AppSettings.duplicateVersionChoices) { old ->
+            val updated = LinkedHashMap(old)
+            keys.forEach { updated.remove(it); updated[it] = kotlinx.serialization.json.JsonPrimitive(option.key) }
+            while (updated.size > 500) updated.remove(updated.keys.first())
+            kotlinx.serialization.json.JsonObject(updated)
+        }
+        versionPreferences.save(option.item, com.edde746.plezy.model.MediaVersionPreference.forVersion(option.version, option.mediaIndex))
+        return option.request(request)
     }
 
     private val watch = AppWatchTogether(graph, platform, servers, playbacks.active, playbacks::play, navigator, scope, playbacks.heldForProfile) {
@@ -1109,10 +1175,10 @@ class AppSession(
     val cardOptions: StateFlow<CardOptions> = combine(
         storedAppearance,
         graph.data.deviceSettings.observe(
-            listOf(AppSettings.hideSpoilers, AppSettings.showEpisodeNumberOnCards, AppSettings.showWatchedIndicators, AppSettings.showUnwatchedCount),
+            listOf(AppSettings.hideSpoilers, AppSettings.showEpisodeNumberOnCards, AppSettings.showWatchedIndicators, AppSettings.showUnwatchedCount, AppSettings.mergeDuplicateCopies),
         ),
     ) { appearance, values ->
-        CardOptions(appearance.episodePosterMode, values[1] as Boolean, values[0] as Boolean, values[2] as Boolean, values[3] as Boolean)
+        CardOptions(appearance.episodePosterMode, values[1] as Boolean, values[0] as Boolean, values[2] as Boolean, values[3] as Boolean, mergeDuplicateCopies = values[4] as Boolean, duplicateCopies = duplicateCopies)
     }.stateIn(scope, SharingStarted.Eagerly, CardOptions())
 
     private val useGlobalHubs = setting(AppSettings.useGlobalHubs)
@@ -1150,7 +1216,7 @@ class AppSession(
         navigator,
         setting(AppSettings.continueWatchingAction),
         setting(AppSettings.episodeAction),
-        copiesOf = { mutableDiscover.value.continueWatchingCopiesOf(it) },
+        copiesOf = { emptyList() },
         play = { item -> ServerId.tryParse(item.serverId)?.let { play(PlayRequest.Item(it, item.id, item = item)) } },
         playTrack = { musicScreens.open(it) },
         openLibrary = { key ->
@@ -1307,6 +1373,9 @@ class AppSession(
         scope.launch {
             profiles.active.map { it?.id }.distinctUntilChanged().drop(1).collect { id ->
                 val previous = mutableDiscover.value
+                copyPlayJob?.cancel()
+                duplicateCopies.clear()
+                mediaActions.dismiss()
                 mutableDiscover.value = newDiscover(id)
                 previous.close()
                 // Another profile's search starts empty.
@@ -1381,6 +1450,16 @@ class AppSession(
         }
     }
 
+    private val friendsRefresh = MutableStateFlow(0)
+    private val friendsActivity = combine(profiles.active.map { it?.id }.distinctUntilChanged(), setting(AppSettings.friendsActivity), friendsRefresh) { id, enabled, _ -> id to enabled }
+        .flatMapLatest { (id, enabled) -> kotlinx.coroutines.flow.flow {
+            emit(emptyList<com.edde746.plezy.plex.tv.PlexFriendActivity>())
+            if (id != null && enabled && friendsFeed.available) {
+                awaitAccounts(id)
+                emit(com.edde746.plezy.plex.tv.loadPlexFriendsActivity(true, friendsFeed, ::plexDiscoverSession))
+            }
+        } }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
     /** Home's store, kept while its route is on a stack; null for another route. */
     fun home(route: Route): HomeStore? {
         if (route != Route.Home) return null
@@ -1401,7 +1480,8 @@ class AppSession(
                 selectLibrary = ::pickLibrary,
                 scope = scope,
                 readyToWatch = readyToWatch,
-                refreshReadyToWatch = ::refreshReadyToWatch,
+                refreshReadyToWatch = { refreshReadyToWatch(); friendsRefresh.value++ },
+                friendsActivity = friendsActivity,
             )
         }, { })
     }
@@ -2033,6 +2113,9 @@ class AppSession(
 
     /** What the settings pages read of this session: the libraries, the profiles and their accounts. */
     private inner class SessionSettings : SettingsSession {
+        override val plexConnected: Flow<Boolean> get() = servers.manager.changes.map {
+            servers.manager.visibleOnlineClients.values.any { it.backend == com.edde746.plezy.model.BackendKind.PLEX }
+        }
         override val connectedTrackers: Flow<Set<String>> get() = this@AppSession.profiles.active.flatMapLatest { profile ->
             profile?.let { graph.trackers.accounts.observe(it.id).map { accounts -> accounts.map { it.service.id }.toSet() } } ?: flowOf(emptySet())
         }

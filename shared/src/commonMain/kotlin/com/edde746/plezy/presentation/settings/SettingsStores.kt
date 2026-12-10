@@ -115,6 +115,8 @@ internal fun manageLibrariesShown(libraries: LibrariesState, profileActive: Bool
 
 /** What the settings stores take from the running session (AppSession), beside the graph and the platform. */
 internal interface SettingsSession {
+    /** Fork: Plex-only settings follow the active profile's connected backends. */
+    val plexConnected: Flow<Boolean> get() = flowOf(false)
     /** Fork: Live prerequisites for settings explanations. */
     val seerrConnected: Flow<Boolean> get() = flowOf(false)
     val connectedTrackers: Flow<Set<String>> get() = flowOf(emptySet())
