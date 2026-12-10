@@ -1058,10 +1058,14 @@ class AppSession(
         }
         val options = com.edde746.plezy.presentation.browse.copyPlaybackOptions(target, candidates)
         if (options.size < 2) return options.firstOrNull()?.request(request) ?: request
+        // Fork: one item's own versions keep upstream's automatic version preference; ask only for real copies.
+        if (options.map { it.item.globalKey }.distinct().size < 2) return request
         val keys = target.copyIdentityKeys().sorted().map { "$profileId/$it" }.ifEmpty { listOf("$profileId/${target.globalKey}") }
         val choices = graph.data.deviceSettings.value(AppSettings.duplicateVersionChoices)
         val saved = keys.firstNotNullOfOrNull { (choices[it] as? kotlinx.serialization.json.JsonPrimitive)?.content }
         val selected = options.indexOfFirst { it.key == saved }.takeIf { it >= 0 }
+        // Fork: a remembered choice plays straight away (Continue Watching, remote and voice plays stay hands-free).
+        if (selected != null) return options[selected].request(request)
         val pick = mediaActions.chooseVersion(options.map { it.label }, selected) ?: return null
         val option = options.getOrNull(pick) ?: return null
         graph.data.deviceSettings.update(AppSettings.duplicateVersionChoices) { old ->

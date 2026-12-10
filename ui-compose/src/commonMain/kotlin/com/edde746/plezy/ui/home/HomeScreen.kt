@@ -346,7 +346,9 @@ internal fun HomeContent(
                 val titleSize = appearance.homeFocusInfoTitleSize * appearance.textScales.titles
                 val title = maxOf(MaterialTheme.typography.displaySmall.lineHeight.toDp() * titleSize, FOCUS_LOGO_HEIGHT * titleSize)
                 val description = MaterialTheme.typography.bodyLarge.lineHeight.toDp() * appearance.textScales.descriptions + 16.dp
-                title + MaterialTheme.typography.titleLarge.lineHeight.toDp() + 28.dp * appearance.textScales.metadata + description + FOCUS_INFO_CHROME + statusBarOverlap
+                // Fork: the original-language line (one 6 dp gap and a bodySmall line) when it is shown.
+                val original = if (appearance.showOriginalTitles) MaterialTheme.typography.bodySmall.lineHeight.toDp() + 6.dp else 0.dp
+                title + original + MaterialTheme.typography.titleLarge.lineHeight.toDp() + 28.dp * appearance.textScales.metadata + description + FOCUS_INFO_CHROME + statusBarOverlap
             }
             // Fork: the setting spans the room there is: 0% the smallest panel, 100% the largest leaving one row.
             val smallest = minOf(minHero, maxHeight * 0.7f)
