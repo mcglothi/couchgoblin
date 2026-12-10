@@ -35,6 +35,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * - `POST /player {"command", "seconds"?, "percent"?}`: pause, play, toggle, stop, next, previous, seek_to, seek_by,
  *   volume.
  * - `POST /navigate {"to"}`: home, libraries, live_tv, downloads, explore, search, settings, requests, back.
+ * - `GET /connections`: service, URL and configured flag only; never credentials.
+ * - `POST /connections {"service", "url", "apiKey"}`: configures Sonarr, Radarr or Seerr for the active profile.
  * - `GET /settings`: every setting a settings file carries, with its value and default.
  * - `POST /settings {"key", "value"}`: sets one of those.
  */
@@ -50,10 +52,52 @@ internal class AppControl(private val app: AppSession) {
             "POST" to "/search" -> search(body)
             "POST" to "/player" -> player(body)
             "POST" to "/navigate" -> navigate(body)
+            "GET" to "/connections" -> secureConnectionOperation { connections() }
+            "POST" to "/connections" -> secureConnectionOperation { setConnection(body) }
             "GET" to "/settings" -> ok(settings())
             "POST" to "/settings" -> setSetting(body)
             else -> ControlResponse.error(404, "No endpoint ${request.method} ${request.path}")
         }
+    }
+
+    /** Fork: secure-store failures must not echo serialized connection data through the generic API error handler. */
+    private suspend fun secureConnectionOperation(block: suspend () -> ControlResponse): ControlResponse = try {
+        block()
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+    catch (_: Exception) { ControlResponse.error(500, "Could not access secure connection storage") }
+
+    /** Fork: connection credentials stay in the profile's secure store and never enter response JSON. */
+    private suspend fun connections(): ControlResponse {
+        val profile = app.profiles.active.value?.id ?: return ControlResponse.error(409, "No active profile")
+        val arr = com.edde746.plezy.arr.ArrConnections(app.graph.secrets, profile)
+        val entries = com.edde746.plezy.arr.ArrService.entries.map { service ->
+            val connection = arr.get(service)
+            obj("service" to service.id, "url" to connection?.url, "configured" to (connection != null))
+        } + app.seerr.session.value.let { session ->
+            obj("service" to "seerr", "url" to session?.baseUrl, "configured" to (session != null))
+        }
+        return ok(obj("connections" to JsonArray(entries)))
+    }
+
+    private suspend fun setConnection(body: JsonObject?): ControlResponse {
+        val profile = app.profiles.active.value?.id ?: return ControlResponse.error(409, "No active profile")
+        val service = body?.string("service") ?: return ControlResponse.error(400, "service is required")
+        if (service !in listOf("sonarr", "radarr", "seerr")) return ControlResponse.error(400, "Unknown service")
+        val url = body.string("url") ?: return ControlResponse.error(400, "url is required")
+        val key = body.string("apiKey") ?: return ControlResponse.error(400, "apiKey is required")
+        val connection = try { com.edde746.plezy.arr.ArrConnection(url, key) }
+        catch (_: IllegalArgumentException) { return ControlResponse.error(400, "Invalid URL or API key") }
+        if (service == "seerr") {
+            val session = try { app.seerr.auth.signInWithApiKey(connection.url, connection.apiKey) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { return ControlResponse.error(400, "Could not authenticate Seerr connection") }
+            if (app.profiles.active.value?.id != profile) return ControlResponse.error(409, "Active profile changed")
+            app.seerr.adoptSession(session)
+        } else {
+            val kind = com.edde746.plezy.arr.ArrService.entries.first { it.id == service }
+            com.edde746.plezy.arr.ArrConnections(app.graph.secrets, profile).put(kind, connection)
+        }
+        return ok(obj("service" to service, "url" to connection.url, "configured" to true))
     }
 
     /** The device's name as Settings gives it; null while unset. */

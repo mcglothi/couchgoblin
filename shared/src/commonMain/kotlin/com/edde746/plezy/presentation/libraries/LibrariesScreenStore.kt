@@ -249,7 +249,7 @@ class LibrariesScreenStore(
      * last one, the selection is saved, and the library's saved tab restored; a library with none saved opens on
      * Browse, else its first tab. Showing the library already shown keeps its tab.
      */
-    fun selectLibrary(globalKey: String) {
+    fun selectLibrary(globalKey: String, restoreTab: Boolean = true) {
         val state = mutableState.value
         // The store's list may not have reached this state yet (a rail pick as the screen first shows).
         val library = (state.libraries.ifEmpty { libraries.libraries }).firstOrNull { it.globalKey == globalKey } ?: return
@@ -270,6 +270,7 @@ class LibrariesScreenStore(
         scope.launch {
             prefs.setSelectedLibraryKey(globalKey)
             if (mutableState.value.selected?.globalKey != globalKey) return@launch
+            if (!restoreTab) return@launch
             val saved = LibraryTab.of(prefs.tab(globalKey))
             val current = mutableState.value
             if (current.selected?.globalKey != globalKey) return@launch

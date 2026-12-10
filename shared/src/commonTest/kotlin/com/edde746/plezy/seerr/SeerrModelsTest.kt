@@ -71,7 +71,7 @@ class SeerrModelsTest {
 
     @Test
     fun aStoredSessionWithAnUnknownMethodOrNoUserDoesNotDecode() {
-        assertFailsWith<IllegalArgumentException> { SeerrSession.fromJson(JsonObject(session().toJson() + ("method" to JsonPrimitive("apiKey")))) }
+        assertFailsWith<IllegalArgumentException> { SeerrSession.fromJson(JsonObject(session().toJson() + ("method" to JsonPrimitive("unknownAuth")))) }
         assertFailsWith<IllegalArgumentException> { SeerrSession.fromJson(JsonObject(session().toJson() - "user_id")) }
         assertFailsWith<IllegalArgumentException> { SeerrSession.decode("not json") }
         // Optional fields default as the earlier releases wrote them.

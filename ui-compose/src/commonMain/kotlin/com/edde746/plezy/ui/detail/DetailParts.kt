@@ -39,6 +39,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.edde746.plezy.ui.theme.scaledBy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Icon
@@ -136,7 +137,7 @@ internal fun TitleArt(hero: DetailHeroUi, centred: Boolean, box: DpSize, titleMo
         LocalAppearance.current.tv -> MaterialTheme.typography.headlineLarge
         layout.widthClass == WidthClass.COMPACT -> MaterialTheme.typography.headlineMedium
         else -> MaterialTheme.typography.displaySmall
-    }.copy(textAlign = if (centred) TextAlign.Center else TextAlign.Start).contentDirection()
+    }.scaledBy(LocalAppearance.current.textScales.titles).copy(textAlign = if (centred) TextAlign.Center else TextAlign.Start).contentDirection()
     val alignment = if (centred) Alignment.BottomCenter else Alignment.BottomStart
     val name = @Composable { Text(hero.title, style = style) }
     Column(horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {

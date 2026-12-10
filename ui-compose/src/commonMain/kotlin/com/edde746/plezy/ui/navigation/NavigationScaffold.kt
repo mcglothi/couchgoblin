@@ -215,6 +215,7 @@ fun NavigationScaffold(
     barProfile: BarProfile? = null,
     sideLibraries: List<SideLibrary> = emptyList(),
     requests: RailExtra? = null,
+    manager: RailExtra? = null,
     content: @Composable () -> Unit,
 ) {
     // The content keeps one call site whatever the layout, so neither hiding the chrome (entering the player) nor a
@@ -307,8 +308,8 @@ fun NavigationScaffold(
             // Focus that sat on the navigation as an overlay opened goes to the screen as it closes.
             CompositionLocalProvider(LocalOverlayOpeners provides false) {
                 when (kind) {
-                    NavigationKind.RAIL -> Rail(destinations, selected, onSelect, railExtra, footer, nav, barLabels, requests)
-                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, railExtra, footer, nav, sideLibraries, requests)
+                    NavigationKind.RAIL -> Rail(destinations, selected, onSelect, railExtra, footer, nav, barLabels, requests, manager)
+                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, railExtra, footer, nav, sideLibraries, requests, manager)
                     NavigationKind.BAR -> Unit
                 }
             }
@@ -358,7 +359,7 @@ private class SideFocus {
 /** Fork: a library row in the TV sidebar, under Libraries ([com.edde746.plezy.settings.AppSettings.sidebarLibraries]). */
 class SideLibrary(val key: String, val label: String, val subtitle: String?, val icon: ImageVector, val onClick: () -> Unit)
 
-class RailExtra(val label: String, val probe: String, val icon: @Composable (tint: Color) -> Unit, val onClick: () -> Unit, val subtitle: String? = null)
+class RailExtra(val label: String, val probe: String, val icon: @Composable (tint: Color) -> Unit, val onClick: () -> Unit, val subtitle: String? = null, val selected: Boolean = false)
 
 /** How far the top of a phone's top-level screen lies under the status bar. */
 class StatusBarOverlap internal constructor(val height: Dp)
@@ -642,6 +643,7 @@ private fun Rail(
     nav: SideFocus,
     labels: Boolean,
     requests: RailExtra? = null,
+    manager: RailExtra? = null,
 ) {
     val destinations = if (footer != null) all.filter { it != TopLevelDestination.SETTINGS } else all
     // While the keyboard is up the window is short (a fold's inner screen in landscape): the rail drops its footer and
@@ -690,7 +692,8 @@ private fun Rail(
                     nav.itemModifier(destination, entered),
                 ) { onSelect(destination) }
             }
-            if (requests != null) RailItem(requests.label, labelStyle, requests.probe, requests.icon, false, spacing, labelled, Modifier, requests.onClick)
+            if (manager != null) RailItem(manager.label, labelStyle, manager.probe, manager.icon, manager.selected, spacing, labelled, Modifier, manager.onClick)
+            if (requests != null) RailItem(requests.label, labelStyle, requests.probe, requests.icon, requests.selected, spacing, labelled, Modifier, requests.onClick)
         }
         if (!keyboard) footer?.invoke(false, selected == TopLevelDestination.SETTINGS)
     }
@@ -802,6 +805,7 @@ private fun TvSideNavigation(
     nav: SideFocus,
     libraries: List<SideLibrary> = emptyList(),
     requests: RailExtra? = null,
+    manager: RailExtra? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     // Read while measuring: the widening re-lays the column out on each frame without composing it again.
@@ -845,7 +849,8 @@ private fun TvSideNavigation(
                 val entered = selected ?: destinations.first()
                 for ((index, destination) in destinations.sortedBy { if (it == TopLevelDestination.SEARCH) -1 else it.ordinal }.withIndex()) {
                     if (destination == TopLevelDestination.LIBRARIES && extra != null) TvItem(extra.label, extra.probe, extra.icon, selected = false, open, Modifier, extra.subtitle, extra.onClick)
-                    if (destination == TopLevelDestination.SETTINGS && requests != null) TvItem(requests.label, requests.probe, requests.icon, false, open, Modifier, requests.subtitle, requests.onClick)
+                    if (destination == TopLevelDestination.SETTINGS && manager != null) TvItem(manager.label, manager.probe, manager.icon, manager.selected, open, Modifier, manager.subtitle, manager.onClick)
+                    if (destination == TopLevelDestination.SETTINGS && requests != null) TvItem(requests.label, requests.probe, requests.icon, requests.selected, open, Modifier, requests.subtitle, requests.onClick)
                     if (destination == TopLevelDestination.LIBRARIES && libraries.isNotEmpty()) {
                         for (library in libraries) {
                             TvItem(library.label, "nav.library.${library.key}",

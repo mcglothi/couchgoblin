@@ -94,7 +94,7 @@ class ExploreScreenTest {
     fun aSingleSourceShowsNoSourceChipOnAPhone() = runComposeUiTest {
         explore(FormFactor.HANDHELD) { uiState(body = ExploreBody.Rows(listOf(shelf()))).copy(sources = SOURCES.take(1)) }
         onNodeWithText(T.explore.searchHint("Trakt"), useUnmergedTree = true).assertExists()
-        onNodeWithText("Trakt").assertDoesNotExist()
+        onNodeWithText("Trakt").assertExists()
         onNodeWithContentDescription(T.explore.selectSource, substring = true).assertDoesNotExist()
     }
 
@@ -103,7 +103,7 @@ class ExploreScreenTest {
     fun aSingleSourceShowsNoSourceChipOnTv() = runComposeUiTest {
         explore(FormFactor.TV) { uiState(body = ExploreBody.Rows(listOf(shelf()))).copy(sources = SOURCES.take(1)) }
         onNodeWithText(T.common.search).assertExists()
-        onNodeWithText("Trakt").assertDoesNotExist()
+        onNodeWithText("Trakt").assertExists()
         onNodeWithContentDescription(T.explore.selectSource, substring = true).assertDoesNotExist()
     }
 
@@ -180,6 +180,8 @@ class ExploreScreenTest {
     fun withoutASearchFocusGoesToTheFirstShelfAndUpToTheField() = runComposeUiTest {
         exploreOnView { uiState(body = ExploreBody.Rows(listOf(shelf()))) }
         onNodeWithContentDescription("Shelf Movie").assertIsFocused()
+        key(Key.DirectionUp)
+        onNodeWithContentDescription(T.settingsSections.moreInfoFor("Trending Movies")).assertIsFocused()
         key(Key.DirectionUp)
         onNode(hasSetTextAction()).assertIsFocused()
 

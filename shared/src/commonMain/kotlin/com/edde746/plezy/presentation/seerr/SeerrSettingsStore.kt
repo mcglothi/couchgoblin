@@ -115,6 +115,7 @@ class SeerrSettingsStore internal constructor(private val accounts: SeerrAccount
     }
 
     private fun methodLabel(method: SeerrAuthMethod): String = when (method) {
+        SeerrAuthMethod.API_KEY -> T.arr.apiKey
         SeerrAuthMethod.PLEX -> "Plex"
         SeerrAuthMethod.JELLYFIN -> "Jellyfin"
         SeerrAuthMethod.EMBY -> "Emby"

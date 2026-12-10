@@ -20,6 +20,7 @@ import com.edde746.plezy.trackers.TrackerService
 import com.edde746.plezy.watch.WatchPartyRelays
 import com.edde746.plezy.presentation.theme.base16.Base16Scheme
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
@@ -69,6 +70,19 @@ object AppSettings {
 
     /** Fork: the text sizes' range, in percent ([textScaleSidebar] and the others). */
     val TEXT_SCALE_RANGE: IntRange = 70..200
+
+    val CARD_SIZE_KEYS = listOf("home", "library", "explore", "seerr", "search").flatMap { listOf("$it.poster", "$it.landscape") }
+
+    /** Fork: independent poster and landscape sizes per surface, relative to the current TV defaults. */
+    val surfaceCardSizes = AppSetting("surface_card_sizes", emptyMap<String, Int>(), MapSerializer(String.serializer(), Int.serializer()),
+        { values -> values.filterKeys { it in CARD_SIZE_KEYS }.mapValues { it.value.coerceIn(75, 150) } }, R_E)
+
+    /** Fork: independent text roles; existing card, description and sidebar choices remain in effect. */
+    val textScaleTitles = int("text_scale_titles", 100, R_E, TEXT_SCALE_RANGE)
+    val textScaleHeaders = int("text_scale_headers", 100, R_E, TEXT_SCALE_RANGE)
+    val textScaleMetadata = int("text_scale_metadata", 100, R_E, TEXT_SCALE_RANGE)
+    val textScaleSettings = int("text_scale_settings", 100, R_E, TEXT_SCALE_RANGE)
+
 
     /** Fork: the focused-item panel's share of Home's height, in percent ([homeFocusInfoSize]). */
     val FOCUS_INFO_SIZE_RANGE: IntRange = 25..65
@@ -226,6 +240,9 @@ object AppSettings {
     val sidebarPosition = setting("sidebar_position", SidebarPosition.TOP, SidebarPosition.serializer(), R_E)
 
     /** Fork: text size of the sidebar, in percent of the theme's (100 upstream). */
+    /** Fork: shows the configured media managers beside Requests in the sidebar. */
+    val mediaManagerSidebar = bool("media_manager_sidebar", true, R_E)
+
     val textScaleSidebar = int("text_scale_sidebar", 110, R_E, TEXT_SCALE_RANGE)
 
     /** Fork: text size of descriptions (overviews, summaries, Home's focused-item panel), in percent (100 upstream). */
@@ -611,7 +628,7 @@ object AppSettings {
             visualEffects, autoCheckUpdatesOnStartup, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
             gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, sidebarLibraryPins, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
-            textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
+            surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, mediaManagerSidebar, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,
             showSeasonPostersOnTabs, hideSpoilers, showNavBarLabels, tvCornerSpotlightBackdrop, liveTvDefaultFavorites,

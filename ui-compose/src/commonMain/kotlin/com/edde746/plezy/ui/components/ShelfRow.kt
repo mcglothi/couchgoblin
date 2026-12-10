@@ -345,7 +345,7 @@ fun sectionTitleStyle(): TextStyle {
     val size = LocalPlezyDimens.current.sectionTitleSize
     // Fork: at the user's card and row title text size.
     return MaterialTheme.typography.titleLarge.copy(fontSize = size, lineHeight = size * 1.3f, fontWeight = FontWeight.SemiBold)
-        .scaledBy(LocalAppearance.current.textScales.cards)
+        .scaledBy(LocalAppearance.current.textScales.headers)
 }
 
 /** The room under a shelf's cards for a focused card's growth (TV); nothing elsewhere. */

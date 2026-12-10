@@ -5,6 +5,10 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.draw.clipToBounds
+import com.edde746.plezy.ui.components.rowCardWidth
+import com.edde746.plezy.ui.components.sectionTitleStyle
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -31,6 +35,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -220,8 +226,21 @@ internal fun HomeContent(
     val firstCard = shelves.firstOrNull()?.let(::firstKey)
     val sidebarEntry = LocalSidebarEntry.current
     val entryCard by rememberUpdatedState(firstCard)
+    val entryScope = rememberCoroutineScope()
     DisposableEffect(sidebarEntry, memory) {
-        val enter = { entryCard?.let(memory::focus) == true }
+        // Fork: consume entry while the lazy first shelf attaches; geometry would otherwise choose the hero.
+        val enter = {
+            if (entryCard == null) false else {
+                entryScope.launch {
+                    list.scrollToItem(0)
+                    repeat(30) {
+                        androidx.compose.runtime.withFrameNanos { }
+                        if (entryCard?.let(memory::focus) == true) return@launch
+                    }
+                }
+                true
+            }
+        }
         sidebarEntry?.enter = enter
         onDispose { if (sidebarEntry?.enter === enter) sidebarEntry.enter = null }
     }
@@ -289,8 +308,19 @@ internal fun HomeContent(
         // Fork: Home's rows at their own card size where the user picked one.
         val rowsAppearance = remember(appearance) { appearance.homeCardDensity?.let { appearance.copy(libraryDensity = it) } ?: appearance }
         CompositionLocalProvider(LocalBringIntoViewSpec provides stayInView, LocalCardText provides cardText, LocalAppearance provides rowsAppearance) {
+          BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Fork: reserve a complete shelf before giving the hero its preferred share. Larger cards and text
+            // reduce the description's space, never the shelf heading's; nothing paints outside the hero's bounds.
+            val shapes = remember(shelves) { shelves.map { it.shape }.distinct() }
+            val cardHeight = shapes.map { rowCardWidth(it) / it.aspect.toFloat() }.maxOrNull() ?: 160.dp
+            val textRoom = with(LocalDensity.current) {
+                sectionTitleStyle().lineHeight.toDp() + MaterialTheme.typography.titleMedium.lineHeight.toDp() * (2f * appearance.textScales.cards)
+            }
+            val reserve = cardHeight + textRoom + 64.dp + statusBarOverlap
+            val heroHeight = if (appearance.tv) (maxHeight - reserve).coerceAtLeast(0.dp).coerceAtMost(maxHeight * appearance.homeFocusInfoSize)
+                else maxHeight * appearance.homeFocusInfoSize
           Column(Modifier.fillMaxSize()) {
-            if (focusInfo) FocusInfo({ backdropCard(currentShelves, focusedCard) }, Modifier.fillMaxHeight(appearance.homeFocusInfoSize))
+            if (focusInfo) FocusInfo({ backdropCard(currentShelves, focusedCard) }, Modifier.height(heroHeight).clipToBounds())
             TouchPullToRefresh(refreshing, actions.refresh, Modifier.fillMaxWidth().weight(1f)) {
                 LazyColumn(
                     state = list,
@@ -325,6 +355,7 @@ internal fun HomeContent(
                 }
             }
           }
+          }
         }
         // The screens' scroll edge behind the status bar, on a phone, where Home reaches up under it.
         if (statusBarOverlap > 0.dp) ScrollEdgeScrim({ list.canScrollBackward }, statusBarOverlap)
@@ -334,7 +365,7 @@ internal fun HomeContent(
     // touches the screen; a key press leaves touch mode and focus comes to the first card.
     val touch = LocalInputModeManager.current.inputMode == InputMode.Touch
     val fallback = firstCard?.takeIf { appearance.tv || !touch }
-    RestoreFocus(memory, ready = fallback != null, fallback = fallback, remembered = { !appearance.tv || keyed })
+    RestoreFocus(memory, ready = fallback != null, fallback = fallback, remembered = { !appearance.tv || keyed }, sidebarEntry = false)
 }
 
 /** What Home's cards, rows and shortcuts do. */

@@ -60,6 +60,7 @@ import com.edde746.plezy.ui.theme.PlezyDimens
 import coil3.request.Disposable
 import com.edde746.plezy.ui.adaptive.LocalWindowSize
 import com.edde746.plezy.ui.navigation.navigationInset
+import com.edde746.plezy.ui.theme.cardSizeFactor
 import androidx.compose.runtime.derivedStateOf
 
 /**
@@ -201,7 +202,7 @@ fun MoreFooter(error: String?, onRetry: () -> Unit, modifier: Modifier = Modifie
 
 /** A media grid's columns at the density setting ([PlezyDimens.gridColumns]). */
 @Composable
-fun mediaGridCells(shape: CardShape, appearance: Appearance): GridCells = MediaGridCells(LocalPlezyDimens.current, shape, appearance.libraryDensity)
+fun mediaGridCells(shape: CardShape, appearance: Appearance): GridCells = MediaGridCells(LocalPlezyDimens.current, shape, appearance.libraryDensity, cardSizeFactor(shape, appearance))
 
 /**
  * The width of a card of [shape] in a row (a shelf, a page's row of cards): the card of a grid across the screen's
@@ -216,13 +217,13 @@ fun rowCardWidth(shape: CardShape): Dp {
     val beside = navigationInset + dimens.screenPadding * 2
     // Read through a derived state: the window's height changing (the keyboard's slide) doesn't recompose the card.
     val width by remember(dimens, density, window, beside, shape) { derivedStateOf { dimens.cardWidth(shape, density, window.value.width - beside) } }
-    return width
+    return width * cardSizeFactor(shape)
 }
 
 /** [PlezyDimens.gridColumns]' columns, the gap between them; the pixels a whole division leaves go to the first. */
-private data class MediaGridCells(val dimens: PlezyDimens, val shape: CardShape, val libraryDensity: Int) : GridCells {
+private data class MediaGridCells(val dimens: PlezyDimens, val shape: CardShape, val libraryDensity: Int, val sizeFactor: Float) : GridCells {
     override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
-        val count = dimens.gridColumns(shape, libraryDensity, availableSize.toDp())
+        val count = dimens.gridColumns(shape, libraryDensity, availableSize.toDp() / sizeFactor)
         val cells = (availableSize - spacing * (count - 1)).coerceAtLeast(0)
         return List(count) { cells / count + if (it < cells % count) 1 else 0 }
     }

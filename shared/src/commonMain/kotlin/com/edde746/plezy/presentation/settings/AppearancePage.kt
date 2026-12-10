@@ -48,7 +48,8 @@ internal class AppearancePage(
                 AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions, AppSettings.searchSeerr, AppSettings.seerrRequests, AppSettings.homeReadyToWatch,
                 AppSettings.homeFocusInfoTitleSize, AppSettings.homeCardSize,
                 AppSettings.advancedSettings, AppSettings.voicePlay, AppSettings.sidebarPosition, AppSettings.textScaleSidebar,
-                AppSettings.textScaleDescriptions, AppSettings.textScaleCards,
+                AppSettings.textScaleDescriptions, AppSettings.textScaleCards, AppSettings.mediaManagerSidebar, AppSettings.surfaceCardSizes,
+                AppSettings.textScaleTitles, AppSettings.textScaleHeaders, AppSettings.textScaleMetadata, AppSettings.textScaleSettings,
             ),
         )
     }
@@ -205,6 +206,7 @@ internal class AppearancePage(
         )
         val sideNavigation = !facts.handheld
         val navigation = listOfNotNull(
+            if (compose) rows.toggle("media_manager_sidebar", AppSettings.mediaManagerSidebar, T.arr.sidebar, T.arr.sidebarDescription, SettingIcon.DOWNLOAD) else null,
             rows.choice("downloads_in_sidebar", AppSettings.downloadsInSidebar, T.settingsSections.downloadsInSidebar,
                 listOf(Choice<Boolean?>(false, "always", T.settingsSections.downloadsAlways), Choice<Boolean?>(true, "hideEmpty", T.settingsSections.downloadsHideEmpty)),
                 SettingIcon.DOWNLOAD, shown = value(AppSettings.downloadsInSidebar) ?: tv),
@@ -243,6 +245,24 @@ internal class AppearancePage(
                 textScale(rows, TEXT_SCALE_CARDS, AppSettings.textScaleCards, T.settings.textScaleCards, SettingIcon.FONT),
             )
         }
+        val sizes = if (!compose) emptyList() else buildList {
+            val stored = value(AppSettings.surfaceCardSizes)
+            val surfaces = listOf("home" to T.settings.homeScreen, "library" to T.settings.libraryAndCards,
+                "explore" to T.explore.title, "seerr" to T.arr.mediaManager, "search" to T.common.search)
+            for ((surface, title) in surfaces) for ((shape, label) in listOf("poster" to T.sizes.posters, "landscape" to T.sizes.landscape)) {
+                val key = "$surface.$shape"
+                val current = stored[key] ?: 100
+                add(rows.slider("size/$key", T.sizes.surface(title, label), current.toDouble(), 75.0, 150.0,
+                    steps = 14, valueLabel = "$current%", startLabel = T.settings.textScaleSmaller, endLabel = T.settings.textScaleLarger, icon = SettingIcon.GRID) {
+                    val next = (kotlin.math.round(it / 5.0) * 5).toInt().coerceIn(75, 150)
+                    write(AppSettings.surfaceCardSizes, value(AppSettings.surfaceCardSizes) + (key to next))
+                })
+            }
+            add(textScale(rows, "text_scale_titles", AppSettings.textScaleTitles, T.sizes.titles, SettingIcon.FONT))
+            add(textScale(rows, "text_scale_headers", AppSettings.textScaleHeaders, T.sizes.headers, SettingIcon.FONT))
+            add(textScale(rows, "text_scale_metadata", AppSettings.textScaleMetadata, T.sizes.metadata, SettingIcon.FONT))
+            add(textScale(rows, "text_scale_settings", AppSettings.textScaleSettings, T.sizes.settings, SettingIcon.FONT))
+        }
         val advancedRows = listOfNotNull(
             if (compose) rows.toggle(ADVANCED_SETTINGS, AppSettings.advancedSettings, T.settings.advancedSettings, T.settings.advancedSettingsDescription, SettingIcon.TUNE) else null,
             if (facts.android) rows.toggle(VOICE_PLAY, AppSettings.voicePlay, T.settings.voicePlay, T.settings.voicePlayDescription, SettingIcon.VOICE) else null,
@@ -252,11 +272,12 @@ internal class AppearancePage(
         )
         return listOf(
             SettingsGroup("display", T.settings.display, display),
+            SettingsGroup("sizes", T.sizes.title, sizes + textAndLayout.filter { it.id.startsWith("text_scale_") }),
             SettingsGroup("library", T.settings.libraryAndCards, library),
             SettingsGroup("home", T.settings.homeScreen, home),
             SettingsGroup("navigation", T.settings.navigation, navigation),
             SettingsGroup("live_tv", T.settings.liveTv, liveTv),
-            SettingsGroup("text_layout", T.settings.textAndLayout, textAndLayout),
+            SettingsGroup("text_layout", T.settings.textAndLayout, textAndLayout.filterNot { it.id.startsWith("text_scale_") }),
             SettingsGroup("advanced", T.settings.advanced, advancedRows),
         )
     }

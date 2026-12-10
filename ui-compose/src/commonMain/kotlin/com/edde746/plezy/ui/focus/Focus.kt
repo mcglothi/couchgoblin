@@ -13,6 +13,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import com.edde746.plezy.ui.navigation.LocalSidebarEntry
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -437,7 +439,7 @@ private class FocusKeyNode(private var memory: FocusMemory, private var key: Str
  * the keyboard over them).
  */
 @Composable
-fun RestoreFocus(memory: FocusMemory, ready: Boolean, fallback: String?, remembered: (String) -> Boolean = { true }) {
+fun RestoreFocus(memory: FocusMemory, ready: Boolean, fallback: String?, remembered: (String) -> Boolean = { true }, sidebarEntry: Boolean = true) {
     val currentFallback by rememberUpdatedState(fallback)
     SideEffect {
         memory.fallback = fallback
@@ -448,6 +450,22 @@ fun RestoreFocus(memory: FocusMemory, ready: Boolean, fallback: String?, remembe
     val onView by remember(screen) { derivedStateOf { screen?.onView?.invoke() != false } }
     // The keys that had taken focus out of the screen when it came on view.
     val exitsOnView = remember(screen, onView) { screen?.keyExits }
+    val entry = LocalSidebarEntry.current
+    val entryScope = rememberCoroutineScope()
+    DisposableEffect(entry, memory, ready, onView, sidebarEntry) {
+        // Fork: Right follows the same focus memory and fallback as opening this screen with Select.
+        val enter: () -> Boolean = {
+            entryScope.launch {
+                repeat(FOCUS_RETRY_FRAMES) {
+                    withFrameNanos { }
+                    if (memory.restore(currentFallback)) return@launch
+                }
+            }
+            true
+        }
+        if (sidebarEntry && ready && onView) entry?.enter = enter
+        onDispose { if (entry?.enter === enter) entry.enter = null }
+    }
     val host = LocalOverlayHost.current
     // A screen pushed over the one that has focus (a result opened with the remote) takes it at once, holding it itself
     // while its content is on its way: else the covered screen's element leaving drops it, and Android hands it to the

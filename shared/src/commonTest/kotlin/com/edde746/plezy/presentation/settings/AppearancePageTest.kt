@@ -23,11 +23,11 @@ class AppearancePageTest {
         assertEquals(
             listOf(
                 "display" to T.settings.display,
+                "sizes" to T.sizes.title,
                 "library" to T.settings.libraryAndCards,
                 "home" to T.settings.homeScreen,
                 "navigation" to T.settings.navigation,
                 "live_tv" to T.settings.liveTv,
-                "text_layout" to T.settings.textAndLayout,
                 // Fork: the Advanced Settings switch.
                 "advanced" to T.settings.advanced,
             ),

@@ -272,6 +272,19 @@ class LibrariesScreenStoreTest {
         assertEquals("4", screen.browse()!!.state.value.cards[0]?.unwatchedLabel)
     }
 
+    /** Fork: a search shortcut overrides the saved tab even before the initial selection coroutine runs. */
+    @Test
+    fun explicitGenreSelectionDoesNotRestoreTheSavedTab(): Unit = runTest {
+        val h = Harness(this, listOf(shows)).start()
+        h.prefs.setTab(shows.globalKey, "recommended")
+        val screen = h.screen()
+        screen.selectLibrary(shows.globalKey, restoreTab = false)
+        screen.openGenre("42")
+        settle()
+        assertEquals(LibraryTab.BROWSE, screen.state.value.tab)
+        assertEquals(listOf(LibraryFilter("genre", listOf("42"))), screen.browse()!!.state.value.selectedFilters)
+    }
+
     @Test
     fun openingAGenreShowsBrowseFilteredToThatGenreAlone() = runTest {
         val h = Harness(this, listOf(shows)).start()

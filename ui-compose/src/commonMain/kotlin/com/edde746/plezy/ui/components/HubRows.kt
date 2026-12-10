@@ -10,6 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -69,7 +72,13 @@ fun HubRow(
     onCardClick: ((MediaCardUi) -> Unit)? = null,
     onCardLongClick: ((MediaCardUi) -> Unit)? = null,
     onViewAll: (() -> Unit)? = null,
+    sourceExplanation: String? = null,
 ) {
+    var explaining by remember(hub.id) { mutableStateOf(false) }
+    if (explaining && sourceExplanation != null) ModalOverlay(hub.serverName, { explaining = false }) {
+        Text(sourceExplanation)
+        PlezyButton(T.common.close, { explaining = false })
+    }
     val listState = state ?: rememberLazyListState()
     val open = onViewAll?.takeIf { hub.more || listState.canScrollForward || listState.canScrollBackward }
     val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
@@ -81,6 +90,8 @@ fun HubRow(
         state = listState,
         action = {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (sourceExplanation != null) PlezyIconButton(PlezyIcons.Info, T.settingsSections.moreInfoFor(hub.title), { explaining = true },
+                    Modifier.layoutProbe("hub.${hub.id}.sourceInfo"), style = IconButtonStyle.PLAIN)
                 // The provider's total ("347 results").
                 hub.totalResults?.let {
                     Text(

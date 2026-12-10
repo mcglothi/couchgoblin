@@ -57,6 +57,14 @@ class ControlServerTest {
         Unit
     }
 
+    /** Fork: provisioning has exactly the same bearer-token gate as playback and navigation. */
+    @Test
+    fun `connection provisioning without a token never reaches the handler`(): Unit = withServer { port, seen, _ ->
+        assertEquals(401, call(port, "GET", "/connections", null).first)
+        assertEquals(401, call(port, "POST", "/connections", "wrong", "{}" ).first)
+        assertTrue(seen.isEmpty())
+    }
+
     @Test
     fun `an authorized request reaches the handler with its body`() = withServer { port, seen, _ ->
         val (status, text) = call(port, "POST", "/echo", "good-token", """{"query":"parks"}""")

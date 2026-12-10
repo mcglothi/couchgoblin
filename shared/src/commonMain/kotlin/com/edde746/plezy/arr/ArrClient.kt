@@ -40,6 +40,11 @@ fun normalizeArrUrl(text: String): String {
 /** Fork: URL and API key are stored together, scoped to the profile, outside database exports. */
 class ArrConnections(private val secrets: SecretStore, private val profileId: String) {
     private fun key(service: ArrService) = "arr.$profileId.${service.id}"
+    companion object {
+        /** Fork: a process-local invalidation counter; no credentials or polling. */
+        private val revision = kotlinx.coroutines.flow.MutableStateFlow(0L)
+        val changes: kotlinx.coroutines.flow.StateFlow<Long> = revision
+    }
     /** Fork: reads a connection without publishing its API key in UI state. */
     suspend fun get(service: ArrService): ArrConnection? = secrets.get(key(service))?.let { bytes ->
         val value = Json.parseToJsonElement(bytes.decodeToString()).jsonObject
@@ -49,9 +54,13 @@ class ArrConnections(private val secrets: SecretStore, private val profileId: St
     suspend fun put(service: ArrService, connection: ArrConnection) {
         val value = buildJsonObject { put("url", connection.url); put("apiKey", connection.apiKey) }
         secrets.put(key(service), value.toString().encodeToByteArray())
+        revision.value++
     }
     /** Fork: disconnects just this profile and service. */
-    suspend fun delete(service: ArrService) = secrets.delete(key(service))
+    suspend fun delete(service: ArrService) {
+        secrets.delete(key(service))
+        revision.value++
+    }
 }
 
 /** Fork: one download, with byte weighted progress and the service's remaining time. */

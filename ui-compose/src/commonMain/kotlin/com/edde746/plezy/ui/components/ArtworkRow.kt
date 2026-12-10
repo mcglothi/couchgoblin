@@ -15,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.edde746.plezy.ui.theme.cardSizeFactor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -180,11 +181,11 @@ fun MediaRow(
 fun rowArtworkWidth(shape: CardShape): Dp {
     val layout = LocalWindowLayout.current
     val poster = shape != CardShape.WIDE
-    return when {
+    return (when {
         layout.formFactor == FormFactor.TV -> if (poster) 64.dp else 176.dp
         layout.widthClass == WidthClass.COMPACT -> if (poster) 48.dp else 112.dp
         else -> if (poster) 56.dp else 144.dp
-    }
+    }) * cardSizeFactor(shape)
 }
 
 /** Where an item lives ("Server • Library") after its [backend]'s mark, in the muted colour. */

@@ -46,6 +46,18 @@ class AppSettingsTest {
         assertEquals("plezy-amber", settings.value(AppSettings.base16Scheme))
     }
 
+    /** Fork: malformed remote settings cannot create unbounded cards or spill one surface's choice into another. */
+    @Test
+    fun surfaceSizesAreBoundedIndependentAndPreserveCurrentDefaults(): Unit = runTest {
+        assertTrue(settings.value(AppSettings.surfaceCardSizes).isEmpty())
+        settings.set(AppSettings.surfaceCardSizes, mapOf("home.poster" to 200, "search.landscape" to 20, "unknown.poster" to 100))
+        assertEquals(mapOf("home.poster" to 150, "search.landscape" to 75), settings.value(AppSettings.surfaceCardSizes))
+        assertEquals(100, settings.value(AppSettings.textScaleHeaders))
+        settings.set(AppSettings.textScaleHeaders, 140)
+        assertEquals(140, settings.value(AppSettings.textScaleHeaders))
+        assertEquals(100, settings.value(AppSettings.textScaleCards))
+    }
+
     // ---- Typed values and their stored form ---------------------------------------------------------------------
 
     @Test

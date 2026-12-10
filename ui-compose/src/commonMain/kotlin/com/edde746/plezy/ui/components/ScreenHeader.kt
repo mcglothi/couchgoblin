@@ -1,5 +1,8 @@
 package com.edde746.plezy.ui.components
 
+import com.edde746.plezy.ui.theme.scaledBy
+import com.edde746.plezy.ui.theme.LocalAppearance
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,7 +100,7 @@ fun ScreenHeader(
             PlezyIconButton(PlezyIcons.ArrowBack, T.nav.back, onBack, Modifier.layoutProbe("header.back"))
         }
         Column(Modifier.weight(1f)) {
-            val titleStyle = MaterialTheme.typography.titleLarge
+            val titleStyle = MaterialTheme.typography.titleLarge.scaledBy(LocalAppearance.current.textScales.titles)
             Text(
                 title,
                 style = if (contentTitle) titleStyle.contentDirection() else titleStyle,

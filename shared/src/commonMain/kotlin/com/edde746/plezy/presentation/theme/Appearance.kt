@@ -60,6 +60,11 @@ data class AppearanceSettings(
     val base16Installed: List<Base16Scheme> = emptyList(),
     val backgroundTexture: String? = null,
     val cornerGlow: Boolean = true,
+    val surfaceCardSizes: Map<String, Int> = emptyMap(),
+    val textScaleTitles: Int = 100,
+    val textScaleHeaders: Int = 100,
+    val textScaleMetadata: Int = 100,
+    val textScaleSettings: Int = 100,
 ) {
     companion object {
         private val SETTINGS = listOf(
@@ -72,7 +77,8 @@ data class AppearanceSettings(
             AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts,
             AppSettings.fullScreenDescriptions, AppSettings.homeFocusInfoTitleSize,
             AppSettings.homeCardSize, AppSettings.base16Scheme, AppSettings.base16Accent, AppSettings.base16Installed,
-            AppSettings.backgroundTexture, AppSettings.cornerGlow,
+            AppSettings.backgroundTexture, AppSettings.cornerGlow, AppSettings.surfaceCardSizes,
+            AppSettings.textScaleTitles, AppSettings.textScaleHeaders, AppSettings.textScaleMetadata, AppSettings.textScaleSettings,
         )
 
         /** The stored settings now and after every change. */
@@ -117,6 +123,11 @@ data class AppearanceSettings(
             base16Installed = values[31] as List<Base16Scheme>,
             backgroundTexture = values[32] as String?,
             cornerGlow = values[33] as Boolean,
+            surfaceCardSizes = values[34] as Map<String, Int>,
+            textScaleTitles = values[35] as Int,
+            textScaleHeaders = values[36] as Int,
+            textScaleMetadata = values[37] as Int,
+            textScaleSettings = values[38] as Int,
         )
     }
 }
@@ -171,6 +182,7 @@ data class Appearance(
     val cornerGlow: Boolean = true,
     /** Fork: Null lets transient scheme previews choose their own default texture. */
     val backgroundTextureOverride: String? = null,
+    val surfaceCardSizes: Map<String, Int> = emptyMap(),
 ) {
     val tv: Boolean get() = formFactor == FormFactor.TV
 
@@ -215,7 +227,10 @@ data class Appearance(
                 homeFocusInfoTitleSize = settings.homeFocusInfoTitleSize / 100f,
                 homeCardDensity = settings.homeCardSize.takeIf { it in 1..5 },
                 sidebarAtTop = settings.sidebarPosition == SidebarPosition.TOP,
+                surfaceCardSizes = settings.surfaceCardSizes,
                 textScales = TextScales(
+                    titles = settings.textScaleTitles / 100f, headers = settings.textScaleHeaders / 100f,
+                    metadata = settings.textScaleMetadata / 100f, settings = settings.textScaleSettings / 100f,
                     sidebar = settings.textScaleSidebar / 100f,
                     descriptions = AppSettings.descriptionScale(settings.textScaleDescriptions, tv) / 100f,
                     cards = settings.textScaleCards / 100f,
@@ -227,4 +242,4 @@ data class Appearance(
 }
 
 /** Fork: the text sizes of parts of the interface, as factors of the theme's ([Appearance.textScales]). */
-data class TextScales(val sidebar: Float = 1f, val descriptions: Float = 1f, val cards: Float = 1f)
+data class TextScales(val sidebar: Float = 1f, val descriptions: Float = 1f, val cards: Float = 1f, val titles: Float = 1f, val headers: Float = 1f, val metadata: Float = 1f, val settings: Float = 1f)

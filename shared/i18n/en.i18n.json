@@ -22,7 +22,10 @@
     "invalidConnection": "Enter a valid HTTP or HTTPS URL without embedded credentials, a query or fragment, and a nonempty API key.",
     "storageFailed": "Could not access secure storage. Try again.",
     "queueFailed": "Could not load the queue. Check the connection and API key, then refresh.",
-    "calendarFailed": "Could not load the calendar. Check the connection and API key, then refresh."
+    "calendarFailed": "Could not load the calendar. Check the connection and API key, then refresh.",
+    "mediaManager": "Media Manager",
+    "sidebar": "Media Manager in sidebar",
+    "sidebarDescription": "Show Media Manager when Sonarr or Radarr is configured. Opens the download queue and release calendar."
   },
   "app": {
     "title": "CouchGoblin",
@@ -1649,7 +1652,8 @@
     "totalResults": {
       "one": "${n} result",
       "other": "${n} results"
-    }
+    },
+    "sourceExplanation": "This row is supplied by ${source}. Its titles, ranking and availability come from that provider. Streaming availability depends on your region and provider preferences; it does not mean the title is in your libraries."
   },
   "liveTv": {
     "title": "Live TV",
@@ -2923,5 +2927,16 @@
     "panelTitleDescription": "Home focus panel: scales the focused title’s text without changing poster size.",
     "displayDelayDescription": "Video start: waits after switching the display mode so your TV can finish the change before playback begins.",
     "centerBoostDescription": "Stereo downmix: boosts the centre channel to make dialogue easier to hear. Needs the stereo channel limit."
+  },
+  "sizes": {
+    "title": "Sizes",
+    "posters": "Posters",
+    "landscape": "Landscape",
+    "surface": "${surface} · ${shape}",
+    "titles": "Titles",
+    "headers": "Row and section headers",
+    "metadata": "Metadata",
+    "settings": "Settings text",
+    "preview": "Live size preview"
   }
 }

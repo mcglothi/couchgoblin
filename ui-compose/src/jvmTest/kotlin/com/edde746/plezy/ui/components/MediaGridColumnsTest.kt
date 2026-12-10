@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.runtime.CompositionLocalProvider
+import com.edde746.plezy.ui.theme.LocalCardSurface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -69,18 +71,29 @@ class MediaGridColumnsTest {
         assertEquals(3, columns(FormFactor.DESKTOP, 1280.dp, 1232.dp, CardShape.WIDE))
     }
 
+    /** Fork: a larger poster affects its own surface without changing thumbnails or another destination. */
+    @Test
+    fun surfacePosterSizeLeavesLandscapeAndOtherSurfacesAlone(): Unit {
+        val sizes = mapOf("library.poster" to 150)
+        assertEquals(5, columns(FormFactor.TV, 960.dp, 826.dp, CardShape.POSTER, sizes = sizes))
+        assertEquals(4, columns(FormFactor.TV, 960.dp, 826.dp, CardShape.WIDE, sizes = sizes))
+        assertEquals(7, columns(FormFactor.TV, 960.dp, 826.dp, CardShape.POSTER, sizes = sizes, surface = "search"))
+    }
+
     /** The columns of a grid [gridWidth] wide of [shape] cards at [density], in a [formFactor] window [windowWidth] wide. */
-    private fun columns(formFactor: FormFactor, windowWidth: Dp, gridWidth: Dp, shape: CardShape, density: Int = 3): Int {
+    private fun columns(formFactor: FormFactor, windowWidth: Dp, gridWidth: Dp, shape: CardShape, density: Int = 3, sizes: Map<String, Int> = emptyMap(), surface: String = "library"): Int {
         val state = LazyGridState()
         runComposeUiTest {
-            val appearance = Appearance.of(AppearanceSettings(libraryDensity = density), formFactor, supporterUnlocked = false)
+            val appearance = Appearance.of(AppearanceSettings(libraryDensity = density, surfaceCardSizes = sizes), formFactor, supporterUnlocked = false)
             val items = (0 until 12).map { MediaCardUi(id = "$it", title = "$it", caption = null, shape = shape, placeholder = PlaceholderKind.MOVIE, artwork = null) }
             setContent {
                 PlezyTheme {
                     Box(Modifier.requiredSize(windowWidth, 720.dp)) {
                         AdaptiveLayout(formFactor) {
                             Box(Modifier.requiredSize(gridWidth, 700.dp)) {
-                                MediaGrid(items.size, items::getOrNull, shape, PaddingValues(0.dp), onClick = {}, state = state, appearance = appearance)
+                                CompositionLocalProvider(LocalCardSurface provides surface) {
+                                    MediaGrid(items.size, items::getOrNull, shape, PaddingValues(0.dp), onClick = {}, state = state, appearance = appearance)
+                                }
                             }
                         }
                     }

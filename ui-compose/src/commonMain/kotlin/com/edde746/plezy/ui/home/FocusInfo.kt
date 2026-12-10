@@ -16,6 +16,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -98,7 +100,7 @@ private fun FocusInfoContent(item: MediaCardUi, onRead: () -> Unit) {
         Modifier.widthIn(max = 760.dp).fillMaxHeight(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        val titleSize = LocalAppearance.current.homeFocusInfoTitleSize
+        val titleSize = LocalAppearance.current.homeFocusInfoTitleSize * LocalAppearance.current.textScales.titles
         val title = @Composable {
             Text(
                 item.title,
@@ -149,7 +151,12 @@ private fun FocusInfoContent(item: MediaCardUi, onRead: () -> Unit) {
                 color = Color.Transparent,
                 grows = false,
             ) {
-                Text(it, Modifier.padding(8.dp), style = MaterialTheme.typography.bodyLarge.asDescription(), overflow = TextOverflow.Ellipsis)
+                BoxWithConstraints {
+                    val style = MaterialTheme.typography.bodyLarge.asDescription()
+                    val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
+                    val lines = ((maxHeight - 16.dp) / lineHeight).toInt().coerceAtLeast(1)
+                    Text(it, Modifier.padding(8.dp), style = style, maxLines = lines, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

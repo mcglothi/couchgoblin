@@ -72,10 +72,11 @@ import com.edde746.plezy.ui.theme.contentDirection
 @Composable
 fun SeerrRequestsScreen(app: AppSession, modifier: Modifier = Modifier) {
     var browsing by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
-    Column(modifier.fillMaxSize()) {
+    val tabs = rememberFocusMemory()
+    Column(modifier.fillMaxSize().padding(top = statusBarOverlap)) {
         Row(Modifier.padding(horizontal = LocalPlezyDimens.current.screenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlezyChip(T.seerrBrowse.browse, browsing, { browsing = true })
-            PlezyChip(T.seerr.requestsTitle, !browsing, { browsing = false })
+            PlezyChip(T.seerrBrowse.browse, browsing, { browsing = true }, Modifier.rememberFocus(tabs, "browse"))
+            PlezyChip(T.seerr.requestsTitle, !browsing, { browsing = false }, Modifier.rememberFocus(tabs, "requests"))
         }
         Box(Modifier.weight(1f)) {
             if (browsing) SeerrBrowseScreen(app) else SeerrRequestStatusScreen(app)

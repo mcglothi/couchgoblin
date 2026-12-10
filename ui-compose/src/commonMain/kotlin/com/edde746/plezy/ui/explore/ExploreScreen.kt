@@ -148,7 +148,7 @@ fun ExploreContent(state: ExploreUiState, intents: ExploreIntents, actions: Cata
     val backdropPx = with(density) { LocalWindowSize.current.value.width.roundToPx() }
     val now = remember(state) { Clock.System.now() }
     val rows = (state.body as? ExploreBody.Rows)?.rows.orEmpty()
-    val hubs = remember(rows, posterPx, backdropPx) { rows.map { it.toHubUi(now, posterPx, backdropPx) } }
+    val hubs = remember(rows, posterPx, backdropPx, state.title) { rows.map { it.toHubUi(now, posterPx, backdropPx).copy(serverName = state.title) } }
     val shelfItems = remember(rows) { rows.flatMap { it.hub.items } }
     val open = { items: List<MediaItem>, id: String -> items.catalogItemOf(id)?.let(actions.open) }
     val openMenu = { items: List<MediaItem>, id: String -> items.catalogItemOf(id)?.let { menu.open(it, id) } }
@@ -231,6 +231,7 @@ fun ExploreContent(state: ExploreUiState, intents: ExploreIntents, actions: Cata
                                 onCardClick = { open(shelfItems, it.id) },
                                 onCardLongClick = { openMenu(shelfItems, it.id) },
                                 onViewAll = { rows.firstOrNull { it.hub.id == hub.id }?.let(intents.openViewAll) },
+                                sourceExplanation = T.explore.sourceExplanation(state.title),
                             )
                         }
                     }

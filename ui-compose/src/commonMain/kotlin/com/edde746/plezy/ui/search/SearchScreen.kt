@@ -381,9 +381,9 @@ private fun RequestRow(request: SearchResultUi.Request, modifier: Modifier, onCl
 /** Fork: local history first, then bounded library genres and a single Seerr trending page. */
 @Composable
 private fun SearchLanding(app: AppSession, state: SearchUiState, store: SearchStore, memory: FocusMemory, list: LazyListState) {
-    val client by app.seerr.client.collectAsState()
+    val sources by app.catalogSources.collectAsState()
     val profile by app.profileSession.collectAsState()
-    val suggestions by androidx.compose.runtime.produceState(com.edde746.plezy.presentation.search.SearchSuggestions(), app, client, profile) {
+    val suggestions by androidx.compose.runtime.produceState(com.edde746.plezy.presentation.search.SearchSuggestions(), app, sources.seerr, profile) {
         value = app.searchSuggestions()
     }
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(LocalPlezyDimens.current.screenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {

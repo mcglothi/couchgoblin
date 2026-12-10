@@ -394,7 +394,7 @@ fun SectionedItemMenu(
                 var index = 0
                 page.sections.forEachIndexed { sectionIndex, section ->
                     if (sectionIndex > 0) HorizontalDivider(Modifier.padding(vertical = 4.dp), color = PlezyColors.Hairline)
-                    section.title?.let { GroupHeader(it) }
+                    section.title?.let { MenuSectionTitle(it) }
                     for (entry in section.entries) {
                         val at = index
                         SheetOption(
@@ -538,8 +538,8 @@ internal fun MenuSectionTitle(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).semantics { heading() },
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp).semantics { heading() },
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )

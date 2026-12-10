@@ -386,14 +386,14 @@ private fun ChromeContent(app: AppSession) {
             app.libraries()?.showLibraryPicker(true)
         })
     }
-    val seerrClient by app.seerr.client.collectAsState()
-    val seerrConnected = seerrClient != null
+    val seerrConnected by app.seerrRequestsShown.collectAsState()
+    val managerShown by app.mediaManagerShown.collectAsState()
     val hideEmptyDownloads by remember(app) { app.graph.data.deviceSettings.observe(com.edde746.plezy.settings.AppSettings.downloadsInSidebar) }.collectAsState(null)
     val downloadController = app.downloads?.controller
     val hasDownloads by remember(downloadController) {
         downloadController?.changes?.map { downloadController.hasSidebarDownloads() }?.distinctUntilChanged() ?: kotlinx.coroutines.flow.flowOf(false)
     }.collectAsState(false)
-    val sidebarDestinations = shell.destinations.filter { it != TopLevelDestination.DOWNLOADS || !(hideEmptyDownloads ?: tv) || hasDownloads || shell.offline || highlighted == TopLevelDestination.DOWNLOADS }
+    val sidebarDestinations = remember(shell.destinations, hideEmptyDownloads, tv, hasDownloads, shell.offline, highlighted) { shell.destinations.filter { it != TopLevelDestination.DOWNLOADS || !(hideEmptyDownloads ?: tv) || hasDownloads || shell.offline || highlighted == TopLevelDestination.DOWNLOADS } }
     Box(Modifier.fillMaxSize().trackMenuAnchor(menuAnchor).then(backKeys).desktopShortcuts(app)) {
         // The navigation container hands Back on only at a stack's root.
         SystemBackHandler(enabled = backStack.size == 1) {
@@ -418,7 +418,10 @@ private fun ChromeContent(app: AppSession) {
             atRoot = backStack.size == 1,
             footer = { expanded, selected -> ProfileButton(app, shell.offline, expanded, selected) },
             sideLibraries = sideLibraries,
-            requests = if (seerrConnected && !shell.offline) com.edde746.plezy.ui.navigation.RailExtra(T.seerr.requestsTitle, "nav.requests", { tint -> Icon(PlezyIcons.Download, null, Modifier.size(24.dp), tint = tint) }, onClick = { app.navigator.navigate(Route.SeerrRequests) }) else null,
+            requests = if (seerrConnected && !shell.offline) com.edde746.plezy.ui.navigation.RailExtra(T.seerr.requestsTitle, "nav.requests", { tint -> Icon(PlezyIcons.PlaylistAdd, null, Modifier.size(24.dp), tint = tint) }, onClick = { if (app.navigator.current != Route.SeerrRequests) app.navigator.navigate(Route.SeerrRequests) }, selected = screen == Route.SeerrRequests) else null,
+            manager = if (managerShown && !shell.offline) com.edde746.plezy.ui.navigation.RailExtra(T.arr.mediaManager, "nav.manager",
+                { tint -> Icon(PlezyIcons.Download, null, Modifier.size(24.dp), tint = tint) },
+                onClick = { if (app.navigator.current != Route.Arr) app.navigator.navigate(Route.Arr) }, selected = screen == Route.Arr) else null,
             barProfile = BarProfile(
                 name = profile?.name ?: T.profiles.sectionTitle,
                 avatar = { size ->
@@ -596,6 +599,16 @@ private fun screenKey(route: Route): String = route.toString()
 /** The screen of [route] in [app]; the player shows the app's current playback ([PlayerRoute]). */
 @Composable
 private fun RouteContent(app: AppSession, route: Route) {
+    val surface = when (route) {
+        Route.Home -> "home"
+        Route.Explore, is Route.ExploreRow, is Route.CatalogSearch -> "explore"
+        Route.SeerrRequests, Route.Arr, is Route.SeerrPerson -> "seerr"
+        Route.Search -> "search"
+        else -> "library"
+    }
+    val text = if (route == Route.Settings || route is Route.SettingsPage) LocalAppearance.current.textScales.settings else 1f
+    CompositionLocalProvider(com.edde746.plezy.ui.theme.LocalCardSurface provides surface) {
+    com.edde746.plezy.ui.theme.ScaledText(text) {
     when (route) {
         Route.Home -> HomeScreen(app)
         Route.Libraries -> LibrariesDestination(app)
@@ -639,6 +652,8 @@ private fun RouteContent(app: AppSession, route: Route) {
         Route.WatchTogether -> WatchTogetherRoute(app)
     }
 }
+    }
+    }
 
 /**
  * The sheet of [route] over the screen below it; a sheet's parting message goes to [onNotice]. Alone on a stack (a

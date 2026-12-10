@@ -24,7 +24,10 @@ enum class SeerrAuthMethod(val wire: String) {
      * `POST /auth/jellyfin/quickconnect/authenticate` (Seerr 3.4+). Stores no secret: approving again needs the user
      * in front of Jellyfin, so an expired cookie unlinks the session and the user connects again.
      */
-    QUICK_CONNECT("quickConnect");
+    QUICK_CONNECT("quickConnect"),
+
+    /** Fork: an administrator supplied API key, kept in [SeerrSession.secret], without a cookie. */
+    API_KEY("apiKey");
 
     companion object {
         fun fromWire(wire: String?): SeerrAuthMethod? = entries.firstOrNull { it.wire == wire }
@@ -110,7 +113,11 @@ data class SeerrSession(
             instanceLabel = json.str("instance_label").orEmpty(),
             product = SeerrProduct.fromWire(json.str("product")),
             createdAt = json.long("created_at") ?: 0,
-        )
+        ).also { session ->
+            if (session.method == SeerrAuthMethod.API_KEY) require(session.secret.isNotBlank() && session.secret.length <= 512 && session.secret.none(Char::isISOControl)) {
+                "Seerr API key session without a valid key"
+            }
+        }
 
         /** @throws IllegalArgumentException when [raw] isn't a session's JSON (SerializationException included). */
         fun decode(raw: String): SeerrSession = fromJson(Json.parseToJsonElement(raw).jsonObject)

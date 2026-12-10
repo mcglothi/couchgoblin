@@ -1162,15 +1162,12 @@ internal fun WindowLayout.sheetSides(bottom: Boolean = false): Pair<Dp, Dp> = wh
     else -> 24.dp to 24.dp
 }
 
-/** Fork: one settings editor fills the second pane; Left and Back return to its row. */
+/** Fork: one settings editor fills the second pane; Back returns to its row while arrows traverse its controls. */
 @Composable
 private fun InlineOverlay(title: String?, onDismiss: () -> Unit, modifier: Modifier, initialFocus: FocusRequester?, content: @Composable ColumnScope.() -> Unit) {
     val focus = remember { FocusRequester() }
     SystemBackHandler(onBack = onDismiss)
     Column(modifier.fillMaxSize().background(PlezyColors.Surface, MaterialTheme.shapes.large)
-        .onKeyEvent {
-            if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft) { onDismiss(); true } else false
-        }
         .focusRequester(focus).focusProperties { onExit = { cancelFocusChange() } }.focusGroup().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (title != null) Text(title, style = MaterialTheme.typography.titleLarge)

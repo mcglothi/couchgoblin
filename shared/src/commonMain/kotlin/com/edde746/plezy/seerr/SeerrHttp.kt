@@ -70,7 +70,7 @@ enum class SeerrRejection {
  *
  * @param http a client that doesn't follow redirects ([SeerrAuthService.http]).
  */
-class SeerrHttp(baseUrl: String, private val http: HttpClient, cookie: String? = null) {
+class SeerrHttp(baseUrl: String, private val http: HttpClient, cookie: String? = null, private val apiKey: String? = null) {
     /** The instance's canonical URL ([normalizeBaseUrl]): what sessions and requests agree on. */
     val baseUrl: String = normalizeBaseUrl(baseUrl)
 
@@ -82,6 +82,7 @@ class SeerrHttp(baseUrl: String, private val http: HttpClient, cookie: String? =
         }
 
     init {
+        apiKey?.let(LogRedaction::registerCustomValue)
         this.cookie = cookie
     }
 
@@ -129,6 +130,7 @@ class SeerrHttp(baseUrl: String, private val http: HttpClient, cookie: String? =
                 this.method = method
                 expectSuccess = false
                 header(HttpHeaders.Accept, ContentType.Application.Json.toString())
+                if (authenticated && apiKey != null) header("X-Api-Key", apiKey)
                 if (sentCookie != null) header(HttpHeaders.Cookie, "${SeerrConstants.SESSION_COOKIE_NAME}=$sentCookie")
                 if (body != null) setBody(TextContent(body.toString(), ContentType.Application.Json))
             }.execute { answer ->

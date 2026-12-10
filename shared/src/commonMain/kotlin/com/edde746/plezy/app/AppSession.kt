@@ -1,5 +1,7 @@
 package com.edde746.plezy.app
 
+import kotlinx.coroutines.sync.withLock
+
 import com.edde746.plezy.links.PlayLinkFailure
 import com.edde746.plezy.links.PlayTarget
 import kotlin.time.Duration.Companion.days
@@ -824,6 +826,20 @@ class AppSession(
         return navigator.retain(route, "arr.$profileId", {
             com.edde746.plezy.presentation.arr.ArrStore(com.edde746.plezy.arr.ArrConnections(graph.secrets, profileId), graph.http, scope)
         }, com.edde746.plezy.presentation.arr.ArrStore::close)
+    }
+
+    /** Fork: configured Sonarr or Radarr, updated only on profile, settings or secure connection writes. */
+    val mediaManagerShown: StateFlow<Boolean> by lazy {
+        combine(profiles.active, setting(AppSettings.mediaManagerSidebar), com.edde746.plezy.arr.ArrConnections.changes) { profile, on, _ ->
+            if (!on || profile == null) false else {
+                val connections = com.edde746.plezy.arr.ArrConnections(graph.secrets, profile.id)
+                com.edde746.plezy.arr.ArrService.entries.any { service ->
+                    try { connections.get(service) != null }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { false }
+                }
+            }
+        }.stateIn(scope, SharingStarted.Eagerly, false)
     }
 
     /** Fork: whether Explore offers the Requests screen: Seerr is connected and the setting is on. */
@@ -1862,8 +1878,27 @@ class AppSession(
         CollectionStore::close,
     )
 
-    /** Fork: one bounded empty-search load; no timers or per-card requests. Hidden libraries stay hidden. */
-    suspend fun searchSuggestions(): com.edde746.plezy.presentation.search.SearchSuggestions = kotlinx.coroutines.coroutineScope {
+    private val suggestionsLock = kotlinx.coroutines.sync.Mutex()
+    private var suggestionsKey: List<Any?>? = null
+    private var suggestionsAt = 0L
+    private var suggestionsCache = com.edde746.plezy.presentation.search.SearchSuggestions()
+
+    /** Fork: one cached landing load per profile, source and visible library set, refreshed lazily after five minutes. */
+    suspend fun searchSuggestions(): com.edde746.plezy.presentation.search.SearchSuggestions = suggestionsLock.withLock {
+        servers.hiddenLibraries.ensureInitialized()
+        val key = listOf(profiles.active.value?.id, catalog.state.value.seerr, servers.libraries.state.value.libraries,
+            servers.hiddenLibraries.hiddenLibraryKeys.toSet(), offline)
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        if (key == suggestionsKey && now - suggestionsAt in 0..300_000) return@withLock suggestionsCache
+        loadSearchSuggestions().also {
+            suggestionsCache = it
+            suggestionsKey = key
+            suggestionsAt = now
+        }
+    }
+
+    /** Fork: a bounded cache fill; no timers or per-card requests. Hidden libraries stay hidden. */
+    private suspend fun loadSearchSuggestions(): com.edde746.plezy.presentation.search.SearchSuggestions = kotlinx.coroutines.coroutineScope {
         if (offline) return@coroutineScope com.edde746.plezy.presentation.search.SearchSuggestions()
         val trending = async {
             try {
@@ -1892,7 +1927,10 @@ class AppSession(
     /** Fork: opens a suggestion in its own library's Browse view. */
     fun openSearchGenre(genre: com.edde746.plezy.presentation.search.SearchGenre) {
         pickLibrary(genre.libraryKey)
-        libraries()?.openGenre(genre.filterValue)
+        libraries()?.let { store ->
+            store.selectLibrary(genre.libraryKey, restoreTab = false)
+            store.openGenre(genre.filterValue)
+        }
     }
 
     /** Fork: a Seerr-only discovery store, separate from Explore's selected catalog source. */

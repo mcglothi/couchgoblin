@@ -41,7 +41,7 @@ class SeerrClient(
     private val onSessionUpdated: (SeerrSession) -> Unit,
     private val onSessionInvalidated: () -> Unit,
 ) {
-    private val http = SeerrHttp(session.baseUrl, auth.http, session.cookie)
+    private val http = SeerrHttp(session.baseUrl, auth.http, session.cookie, session.secret.takeIf { session.method == SeerrAuthMethod.API_KEY })
     private val reauth = SerialCoalescer<Unit>()
     private val settingsLoad = SerialCoalescer<SeerrPublicSettings>()
     private var settingsCache: SeerrPublicSettings? = null

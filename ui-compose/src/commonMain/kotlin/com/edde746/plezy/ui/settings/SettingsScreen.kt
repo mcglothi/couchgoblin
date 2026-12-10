@@ -1,5 +1,7 @@
 package com.edde746.plezy.ui.settings
 
+import com.edde746.plezy.ui.theme.scaledBy
+
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -9,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.rememberCoroutineScope
 import com.edde746.plezy.settings.AppSettings
@@ -20,6 +23,9 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.ui.input.key.*
 import com.edde746.plezy.ui.components.SystemBackHandler
 import androidx.compose.foundation.focusable
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -168,6 +174,14 @@ fun SettingsScreen(app: AppSession, route: Route, modifier: Modifier = Modifier)
 /** Fork: the two adjacent settings levels visible on TV. */
 private val LocalSettingsInfo = staticCompositionLocalOf<MutableState<String?>?> { null }
 
+/** Fork: Back from the default General pane returns to the still mounted sections column. */
+private class SettingsHubFocus {
+    val requester = FocusRequester()
+    var focused by mutableStateOf(false)
+}
+private val LocalSettingsHubFocus = staticCompositionLocalOf<SettingsHubFocus?> { null }
+
+
 /**
  * Fork: a settings screen of [route] ([content]): alone on phones and medium windows; on TV and windows at least 840 dp wide (a
  * desktop, a tablet in landscape), with the hub's list kept at the start beside it while the Settings stack shows,
@@ -183,7 +197,8 @@ internal fun SettingsSplit(app: AppSession, route: Route, content: @Composable (
     val tv = LocalWindowLayout.current.formFactor == FormFactor.TV
     val stack = drawnStack(app, route)
     val info = remember(route) { mutableStateOf<String?>(null) }
-    CompositionLocalProvider(LocalSettingsInfo provides info) {
+    val hubFocus = remember { SettingsHubFocus() }
+    CompositionLocalProvider(LocalSettingsInfo provides info, LocalSettingsHubFocus provides hubFocus) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val beside = listBeside(maxWidth, tv) && stack.firstOrNull() == Route.Settings && (!tv || stack.size <= 2)
         if (beside) {
@@ -191,7 +206,7 @@ internal fun SettingsSplit(app: AppSession, route: Route, content: @Composable (
             val listWidth = if (tv) 280.dp else (maxWidth * 0.32f).coerceIn(340.dp, 400.dp)
             Row(Modifier.fillMaxSize()) {
                 // Focus comes to the list on the hub alone, to the section once one is open.
-                if (!tv || info.value == null) Box(Modifier.width(listWidth).fillMaxHeight()) { RowsPage(app, Route.Settings, SettingsPageId.HUB, null, beside = true, restore = route == Route.Settings) }
+                Box(Modifier.width(if (tv && info.value != null) 0.dp else listWidth).fillMaxHeight().clipToBounds().focusRequester(hubFocus.requester).onFocusChanged { hubFocus.focused = it.hasFocus }.focusGroup()) { RowsPage(app, Route.Settings, SettingsPageId.HUB, null, beside = true, restore = route == Route.Settings) }
                 Box(Modifier.weight(1f).fillMaxHeight().layoutProbe("settings.pane", reportsFocus = false)) {
                     CompositionLocalProvider(LocalPaneRoot provides (route == Route.Settings || stack.getOrNull(1) == route)) {
                         if (route == Route.Settings) DefaultPane(app) else content()
@@ -447,10 +462,15 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
         coroutine.launch {
             repeat(3) {
                 androidx.compose.runtime.withFrameNanos { }
+                if (changedOnly && changedFocus.requestFocus()) return@launch
                 if (key != null && memory.focus(key)) return@launch
             }
         }
         Unit
+    }
+    val hubFocus = LocalSettingsHubFocus.current
+    SystemBackHandler(enabled = tv && route == Route.Settings && id != SettingsPageId.HUB && infoId == null && hubFocus?.focused == false) {
+        hubFocus?.requester?.requestFocus()
     }
     SystemBackHandler(enabled = tv && infoId != null, onBack = closeInfo)
     val selection = if (beside) retainedStore(app, Route.Settings, "settings.selection", ::HubSelection) {} else null
@@ -590,7 +610,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
             }
         }
     }
-    if (restore) RestoreFocus(memory, ready = !state.loading && targetReady && infoId == null, fallback = target ?: if (id == SettingsPageId.HUB && beside) HubGeneral else firstFocusRow(shown.map { (_, rows) -> rows }))
+    if (restore) RestoreFocus(memory, ready = !state.loading && targetReady && (id == SettingsPageId.HUB || infoId == null), fallback = target ?: if (id == SettingsPageId.HUB && beside) HubGeneral else firstFocusRow(shown.map { (_, rows) -> rows }))
     SettingsDialogsContent(dialogs, app, store, inlineRows = tv)
 }
 
@@ -845,7 +865,7 @@ internal fun SettingRowItem(
 ) {
     val probe = "settings.row.${row.id}"
     val focus = Modifier.rememberFocus(memory, row.id)
-    if (com.edde746.plezy.ui.theme.LocalAppearance.current.tv && row !is SettingSlotRow) {
+    if (com.edde746.plezy.ui.theme.LocalAppearance.current.tv && row !is SettingSlotRow && row !is SettingOptionRow && row !is SettingLinkRow) {
         CompactTvRow(row, store, shape, focus.layoutProbe(probe), onOpen, onActivated)
         return
     }
@@ -1003,6 +1023,18 @@ private fun SliderOverlay(row: SettingSliderRow, onChange: (Double) -> Unit, onD
         PlezySlider(value, { value = it; onChange(it.toDouble()) }, row.min.toFloat()..row.max.toFloat(),
             steps = (row.steps - 1).coerceAtLeast(0), label = row.title, modifier = Modifier.focusRequester(sliderFocus))
         Text(row.valueLabel ?: value.toInt().toString(), color = PlezyColors.MutedContent)
+        if (row.id.startsWith("size/")) {
+            val factor = value / 100f
+            val landscape = row.id.endsWith(".landscape")
+            Box(Modifier.width((if (landscape) 160.dp else 72.dp) * factor)
+                .height((if (landscape) 90.dp else 108.dp) * factor)
+                .background(PlezyColors.SurfaceHigh, MaterialTheme.shapes.medium)
+                .border(2.dp, PlezyColors.PrimaryText, MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) {
+                Text(T.sizes.preview, Modifier.padding(8.dp), style = MaterialTheme.typography.labelSmall)
+            }
+        } else if (row.id.startsWith("text_scale_")) {
+            Text(T.sizes.preview, style = MaterialTheme.typography.bodyLarge.scaledBy(value / 100f))
+        }
         PlezyButton(T.common.close, onDismiss, style = ButtonStyle.TEXT)
     }
 }

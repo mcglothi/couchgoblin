@@ -10,6 +10,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.edde746.plezy.ui.theme.LocalAppearance
+import com.edde746.plezy.ui.theme.scaledBy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -127,7 +129,8 @@ private val BadgeIcon.vector: ImageVector
 @Composable
 private fun badgeStyle(): TextStyle {
     val base = MaterialTheme.typography.labelSmall
-    return remember(base) { base.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium) }
+    val scale = LocalAppearance.current.textScales.metadata
+    return remember(base, scale) { base.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium).scaledBy(scale) }
 }
 
 /** A badge's fill and content colour. */

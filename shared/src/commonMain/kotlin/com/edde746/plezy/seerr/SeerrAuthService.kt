@@ -232,6 +232,17 @@ class SeerrAuthService(http: HttpClient, private val clock: Clock = Clock.System
         return if ((res.data as? JsonObject)?.bool("authenticated") == true) QuickConnectPoll.APPROVED else QuickConnectPoll.WAITING
     }
 
+    /** Fork: validates an API key against the authenticated user before keeping it in the profile's SecretStore. */
+    suspend fun signInWithApiKey(baseUrl: String, apiKey: String): SeerrSession {
+        val key = apiKey.trim()
+        require(key.isNotEmpty() && key.length <= 512 && key.none(Char::isISOControl))
+        val client = SeerrHttp(baseUrl, http, apiKey = key)
+        val settings = probe(client.baseUrl)
+        val user = fetchUser(client)
+        return SeerrSession(client.baseUrl, SeerrAuthMethod.API_KEY, "", key, "", user.id, user.permissions,
+            user.displayName.orEmpty(), settings.instanceLabel, settings.product, clock.now().epochSeconds)
+    }
+
     /**
      * Signs in again with what [session] keeps ([plexToken] for a Plex session) and returns it with the new cookie,
      * permissions and display name.
@@ -243,6 +254,7 @@ class SeerrAuthService(http: HttpClient, private val clock: Clock = Clock.System
      */
     suspend fun reauth(session: SeerrSession, plexToken: String? = null): SeerrSession {
         val fresh = when {
+            session.method == SeerrAuthMethod.API_KEY -> signInWithApiKey(session.baseUrl, session.secret)
             session.method == SeerrAuthMethod.PLEX && !plexToken.isNullOrEmpty() -> signInWithPlex(session.baseUrl, plexToken)
             session.method == SeerrAuthMethod.PLEX ->
                 throw SeerrException.ReauthUnavailable("No Plex token available for silent re-auth", T.seerr.noPlexTokenForReauth)
@@ -261,6 +273,7 @@ class SeerrAuthService(http: HttpClient, private val clock: Clock = Clock.System
 
     /** Best-effort `POST /auth/logout`; a failure is only logged. */
     suspend fun signOut(session: SeerrSession) {
+        if (session.method == SeerrAuthMethod.API_KEY) return
         try {
             SeerrHttp(session.baseUrl, http, session.cookie).send(HttpMethod.Post, "/auth/logout", timeout = SeerrConstants.AUTH_TIMEOUT)
         } catch (e: CancellationException) {

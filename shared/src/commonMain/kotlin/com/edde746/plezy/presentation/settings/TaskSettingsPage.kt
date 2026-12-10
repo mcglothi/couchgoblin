@@ -110,7 +110,10 @@ internal class TaskSettingsPage(
             val row = id.removePrefix("reset/")
             write {
                 if (row == "theme") listOf(AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Accent).forEach { settings.reset(it) }
-                else {
+                else if (row.startsWith("size/")) {
+                    val current = settings.value(AppSettings.surfaceCardSizes)
+                    settings.set(AppSettings.surfaceCardSizes, current - row.removePrefix("size/"))
+                } else {
                     val scoped = listOf(AppSettings.playbackSpeedScope, AppSettings.shaderPresetScope, AppSettings.boxFitScope, AppSettings.videoZoomScope, AppSettings.syncOffsetScope).firstOrNull { it.key == row }
                     if (scoped != null) com.edde746.plezy.settings.ScopedPlayerPrefs.setScope(settings, scoped, scoped.default)
                     else observed.firstOrNull { it.key == settingKey(row) }?.let { settings.reset(it) }
@@ -154,8 +157,9 @@ fun taskSections(): List<Pair<String, String>> = listOf(
 
 /** Fork: Classifies every legacy row; new unclassified rows remain available in System. */
 internal fun taskSection(id: String, group: String): String = when {
+    group == "sizes" -> "appearance"
     group == "integrations" -> "requests"
-    id in setOf("search_seerr", "seerr_requests", "home_ready_to_watch", "services", "show_explore_tab") -> "requests"
+    id in setOf("media_manager_sidebar", "search_seerr", "seerr_requests", "home_ready_to_watch", "services", "show_explore_tab") -> "requests"
     id in setOf("theme", "base16_accent", "background_texture", "corner_glow", "focus_glow", "app_icon", "visual_effects", "library_density", "grid_spacing", "home_card_size", "home_focus_info_title_size", "text_scale_sidebar", "text_scale_descriptions", "text_scale_cards") -> "appearance"
     id.startsWith("remote_control") || id == "voice_play" || group in setOf("controls", "casting", "remoteControl") -> "remote"
     id == "require_profile_selection_on_open" || group in setOf("connections", "logout", "downloads") -> "profiles"
@@ -177,7 +181,7 @@ fun advancedSetting(id: String): Boolean = id in setOf(
 ) || id.endsWith("_scope")
 
 /** Fork: Row aliases retain their historic focus IDs while looking up the actual stored default. */
-fun settingKey(id: String): String = when (id) {
+fun settingKey(id: String): String = if (id.startsWith("size/")) AppSettings.surfaceCardSizes.key else when (id) {
     "language" -> "app_locale"
     "cast_allow" -> "allow_casting"
     "watch_together_relay" -> "watch_party_relay_url"
@@ -194,7 +198,7 @@ internal fun settingBlocker(id: String, values: Map<String, Any?>, seerr: Boolea
     return when {
         id == AppSettings.enableTraktWatchedSync.key && "trakt" !in trackers -> need(T.settingsSections.traktBlock, "tracker", "Trakt")
         id.startsWith("enable_") && id.endsWith("_scrobble") && id.removePrefix("enable_").removeSuffix("_scrobble") !in trackers -> need(T.settingsSections.trackerBlock, "tracker", T.settings.services)
-        id in setOf("search_seerr", "seerr_requests", "home_ready_to_watch") && !seerr -> need(T.settingsSections.seerrBlock, "seerr", "Seerr")
+        id in setOf("media_manager_sidebar", "search_seerr", "seerr_requests", "home_ready_to_watch") && !seerr -> need(T.settingsSections.seerrBlock, "seerr", "Seerr")
         id == "seerr_requests" && values[AppSettings.showExploreTab.key] != true -> need(T.settingsSections.exploreBlock, "requests#show_explore_tab", T.settings.showExploreTab)
         id == "audio_passthrough" && values[AppSettings.audioNormalization.key] == true -> need(T.settingsSections.normalizationBlock, "audio#audio_normalization", T.videoSettings.audioNormalization)
         id == "audio_passthrough" && values[AppSettings.audioChannelLimit.key] != com.edde746.plezy.playback.AudioChannels.ORIGINAL -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
@@ -262,6 +266,7 @@ private fun settingDescription(id: String): String? = when (id) {
 
 /** Fork: Nullable settings compare their resolved device defaults, including explicitly saved TV defaults. */
 internal fun settingModified(id: String, stored: Any?, default: Any?, facts: SettingsFacts?): Boolean {
+    if (id.startsWith("size/")) return (stored as? Map<*, *>)?.get(id.removePrefix("size/"))?.let { it != 100 } ?: false
     if (facts == null) return stored != default
     return when (id) {
         "audio_passthrough" -> AppSettings.audioPassthroughOn(stored as Boolean?, facts.tv) != AppSettings.audioPassthroughOn(null, facts.tv)

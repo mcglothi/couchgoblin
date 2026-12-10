@@ -88,8 +88,8 @@ internal fun ProfileButton(app: AppSession, offline: Boolean, expanded: Boolean,
                 } else {
                     Icon(PlezyIcons.Person, contentDescription = null, Modifier.size(AvatarSize))
                 }
-                if (expanded && active != null) {
-                    Text(if (tv && !focused) T.app.title else active.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (expanded) {
+                    Text(if (tv && !focused) T.app.title else active?.name ?: T.app.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -150,7 +150,15 @@ internal fun ProfileMenu(
         ) { app.userMenu.switchTo(profile.id) }
     }
     // One list without dividers in the store's order (Settings, the profiles, Manage profiles, Log out): the menu is short.
-    val entries = destinations + state.leadingActions.map(::action) + profiles + state.trailingActions.map(::action)
+    val requestsShown by app.seerrRequestsShown.collectAsState()
+    val requests = if (requestsShown) listOf(ItemMenuEntry(T.seerr.requestsTitle, probe = "requests", icon = PlezyIcons.PlaylistAdd) {
+        if (app.navigator.current != com.edde746.plezy.presentation.navigation.Route.SeerrRequests) app.navigator.navigate(com.edde746.plezy.presentation.navigation.Route.SeerrRequests)
+    }) else emptyList()
+    val managerShown by app.mediaManagerShown.collectAsState()
+    val manager = if (managerShown) listOf(ItemMenuEntry(T.arr.mediaManager, probe = "manager", icon = PlezyIcons.Download) {
+        if (app.navigator.current != com.edde746.plezy.presentation.navigation.Route.Arr) app.navigator.navigate(com.edde746.plezy.presentation.navigation.Route.Arr)
+    }) else emptyList()
+    val entries = destinations + requests + manager + state.leadingActions.map(::action) + profiles + state.trailingActions.map(::action)
     SectionedItemMenu(open, onDismiss, listOf(ItemMenuSection(null, entries)), "nav.profile.menu", title = state.active?.name, contentTitle = state.active != null)
     UserMenuNotices(app)
 }

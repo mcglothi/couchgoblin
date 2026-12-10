@@ -55,6 +55,9 @@ class TaskSettingsTvTest {
         row.requestFocus()
         select()
         onNode(hasText(T.common.close) and hasClickAction()).assertExists()
+        // Fork: Left traverses the editor instead of dismissing and losing the pending value.
+        onRoot().performKeyInput { pressKey(Key.DirectionLeft) }
+        onNode(hasText(T.common.close) and hasClickAction()).assertExists()
         onNode(hasText(T.common.close) and hasClickAction()).performClick()
         row.assertIsFocused()
     }

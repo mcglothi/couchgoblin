@@ -18,8 +18,8 @@ import com.edde746.plezy.ui.theme.LocalPlezyDimens
 /** Fork: Seerr discovery, one paged feed at a time; a card opens the existing detail and request flow. */
 @Composable
 internal fun SeerrBrowseScreen(app: AppSession) {
-    val client by app.seerr.client.collectAsState()
-    val store = remember(app, client) { app.seerrBrowse() }
+    val sources by app.catalogSources.collectAsState()
+    val store = remember(app, sources.seerr) { app.seerrBrowse() }
     if (store == null) {
         EmptyState(T.settings.searchSeerrDescription)
         return
@@ -58,18 +58,20 @@ internal fun SeerrBrowseScreen(app: AppSession) {
         }
         TextHeader(state.choice.title)
         val error = state.error
-        if (error != null) ErrorState(error, onRetry = store::more)
+        if (error != null && state.items.isEmpty()) ErrorState(error, onRetry = store::more)
         else if (state.loading && state.items.isEmpty()) LoadingState()
         else if (state.items.isEmpty()) EmptyState(T.messages.noResultsFound)
         else {
+            val itemsById = remember(state.items) { state.items.associateBy { it.toMediaItem().id } }
             val cards = remember(state.items) { state.items.mapNotNull { it.toMediaItem().toCatalogCard(300, 0) } }
             Box(Modifier.weight(1f)) {
                 MediaGrid(cards.size, cards::getOrNull, CardShape.POSTER,
                     PaddingValues(horizontal = LocalPlezyDimens.current.screenPadding, vertical = 12.dp), state = list,
-                    onClick = { card -> state.items.firstOrNull { it.toMediaItem().id == card.id }?.let { app.navigator.navigate(Route.CatalogDetail(it)) } },
+                    onClick = { card -> itemsById[card.id]?.let { app.navigator.navigate(Route.CatalogDetail(it)) } },
                     cardModifier = { _, card -> Modifier.rememberFocus(memory, card.id) })
             }
-            if (state.hasMore) PlezyButton(if (state.loading) T.common.loading else T.seerrBrowse.loadMore, store::more, enabled = !state.loading)
+            if (error != null) TextHeader(error)
+            if (state.hasMore) PlezyButton(if (state.loading) T.common.loading else if (error != null) T.common.retry else T.seerrBrowse.loadMore, store::more, Modifier.rememberFocus(memory, "loadMore"))
         }
     }
     menu?.let { options ->

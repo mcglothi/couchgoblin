@@ -198,6 +198,38 @@ class SeerrAuthServiceTest {
         assertEquals(session().copy(instanceLabel = "Requests", product = SeerrProduct.JELLYSEERR), kept)
     }
 
+    /** Fork: API keys authenticate requests without forging an Express cookie or leaking into public probes. */
+    @Test
+    fun apiKeySignInValidatesUserWithoutASessionCookie(): Unit = runTest {
+        val server = MockServer(this) { request ->
+            assertNull(request.headers[HttpHeaders.Cookie])
+            if (request.url.encodedPath.endsWith("/settings/public")) {
+                assertNull(request.headers["X-Api-Key"])
+                json("""{"initialized":true,"mediaServerType":2}""")
+            } else {
+                assertEquals("test-api-secret", request.headers["X-Api-Key"])
+                json(user())
+            }
+        }
+        val auth = authService(server)
+        val session = auth.signInWithApiKey(BASE_URL, "test-api-secret")
+        assertEquals(SeerrAuthMethod.API_KEY, session.method)
+        assertEquals(7, session.userId)
+        assertEquals("", session.cookie)
+        assertTrue(!session.toString().contains("test-api-secret"))
+        auth.signOut(session)
+        assertEquals(2, server.requests.size, "disconnect must not log an administrator out of the web UI")
+    }
+
+    @Test
+    fun apiKeySignInRejectsInvalidKeysWithoutCreatingASession(): Unit = runTest {
+        val server = MockServer(this) { request ->
+            if (request.url.encodedPath.endsWith("/settings/public")) json("""{"initialized":true}""")
+            else json("""{"status":403,"error":"Forbidden"}""", 403)
+        }
+        assertFailsWith<SeerrException.Auth> { authService(server).signInWithApiKey(BASE_URL, "bad-key") }
+    }
+
     // ---- Sign-in ----
 
     @Test
