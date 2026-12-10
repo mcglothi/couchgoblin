@@ -1,5 +1,6 @@
 package com.edde746.plezy.presentation.navigation
 
+import com.edde746.plezy.playback.session.PlayRequest
 import com.edde746.plezy.presentation.settings.SettingsPageId
 import com.edde746.plezy.servers.LibraryLockState
 import com.edde746.plezy.servers.LockGate
@@ -44,4 +45,17 @@ fun LibraryLockState.blocksRoute(route: Route): Boolean = when (val lock = route
     null -> false
     is RouteLock.Settings -> blocksSettings(lock.section)
     is RouteLock.Feature -> blocks(lock.gate)
+}
+
+/**
+ * Fork: whether the video [playing] must close as the lock closes: it's from a "Requires PIN" library now out of sight,
+ * or, with any library out of sight, from a library it doesn't name (a played item without its library is not kept). Live
+ * TV and plain URLs belong to no library.
+ */
+fun LibraryLockState.closesPlayback(playing: PlayRequest?): Boolean {
+    val item = playing as? PlayRequest.Item ?: return false
+    val out = lockedOutKeys
+    if (out.isEmpty()) return false
+    val library = item.item?.libraryGlobalKey ?: return true
+    return library in out
 }

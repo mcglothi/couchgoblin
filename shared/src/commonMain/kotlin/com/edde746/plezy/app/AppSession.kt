@@ -136,6 +136,7 @@ import com.edde746.plezy.presentation.navigation.ShellAvailability
 import com.edde746.plezy.presentation.navigation.ShellStore
 import com.edde746.plezy.presentation.navigation.TopLevelDestination
 import com.edde746.plezy.presentation.navigation.blocksRoute
+import com.edde746.plezy.presentation.navigation.closesPlayback
 import com.edde746.plezy.presentation.onboarding.AddConnectionOption
 import com.edde746.plezy.presentation.onboarding.AddMediaBrowserStore
 import com.edde746.plezy.presentation.onboarding.AddPlexAccountStore
@@ -1585,7 +1586,12 @@ class AppSession(
                 val relocked = wasOpen && lock.isLocked
                 wasOpen = lock.unlocked
                 if (!relocked) return@collect
-                navigator.restart { route -> keptOnRelock(route) && !lock.blocksRoute(route) }
+                // A paused title from a "Requires PIN" library doesn't wait in the player for whoever comes back.
+                val closePlayer = lock.closesPlayback(player.value?.request)
+                if (closePlayer) stopVideo()
+                navigator.restart { route ->
+                    keptOnRelock(route) && !lock.blocksRoute(route) && !(closePlayer && route == Route.Player)
+                }
                 if (lock.blocksRoute(navigator.stacks.value.current.first())) navigator.pick(com.edde746.plezy.presentation.navigation.TopLevelDestination.HOME)
             }
         }

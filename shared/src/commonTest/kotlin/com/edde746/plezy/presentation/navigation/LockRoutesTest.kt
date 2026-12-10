@@ -113,4 +113,26 @@ class LockRoutesTest {
         navigator.navigate(Route.Search)
         assertEquals(TopLevelDestination.SEARCH, navigator.stacks.value.shown)
     }
+
+    @Test
+    fun aRelockClosesOnlyAVideoFromALibraryOutOfSight() {
+        val locked = LibraryLockState(
+            config = LibraryLockConfig(lockedKeys = setOf("s1:9"), ownerProfileId = "owner"),
+            activeProfileId = "owner",
+            eligibility = LibraryLockEligibility.PROFILE_PIN,
+            isInitialized = true,
+        )
+        fun play(library: String?) = com.edde746.plezy.playback.session.PlayRequest.Item(
+            com.edde746.plezy.model.ServerId("s1"), "42",
+            item = com.edde746.plezy.model.MediaItem(id = "42", backend = com.edde746.plezy.model.BackendKind.PLEX, kind = com.edde746.plezy.model.MediaKind.MOVIE, title = "T", serverId = "s1", libraryId = library),
+        )
+        assertTrue(locked.closesPlayback(play("9")))
+        assertFalse(locked.closesPlayback(play("3")))
+        // Without its library, with something locked: closed rather than kept.
+        assertTrue(locked.closesPlayback(com.edde746.plezy.playback.session.PlayRequest.Item(com.edde746.plezy.model.ServerId("s1"), "42")))
+        assertFalse(locked.closesPlayback(null))
+        // Open, or nothing marked: playback stays.
+        assertFalse(locked.copy(unlockedBy = "owner").closesPlayback(play("9")))
+        assertFalse(locked.copy(config = locked.config.copy(lockedKeys = emptySet())).closesPlayback(play("9")))
+    }
 }
