@@ -1027,6 +1027,31 @@ class MediaMenuTest {
         assertNull(menu.prompt.value)
     }
 
+    /** Fork: the app lock's "Deleting media" gate: refused, nothing is asked or deleted; opened, the delete goes on. */
+    @Test
+    fun theAppLockGatesDeletingFromTheServer() = runTest {
+        val server = plex()
+        admins += server.serverId
+        server.files("ep-2" to listOf("/tv/bb/S01E02.mkv"))
+        var open = false
+        var asked = 0
+        val menu = menu(authorizeDelete = { asked++; open })
+        menu.opened(episode)
+        menu.select(DELETE_MEDIA)
+        advanceUntilIdle()
+        assertEquals(1, asked)
+        assertNull(menu.prompt.value)
+        assertTrue(server.deleted.isEmpty())
+
+        open = true
+        menu.opened(episode)
+        menu.select(DELETE_MEDIA)
+        advanceUntilIdle()
+        menu.confirm(true)
+        advanceUntilIdle()
+        assertEquals(listOf("ep-2"), server.deleted)
+    }
+
     @Test
     fun confirmingDeletesExactlyTheFocusedEpisode() = runTest {
         val server = plex()
@@ -1781,6 +1806,7 @@ class MediaMenuTest {
         playExternal: (suspend (MediaItem) -> String?)? = null,
         savedVersion: (suspend (MediaItem) -> Int?)? = null,
         currentQuality: (suspend () -> TranscodeQualityPreset)? = null,
+        authorizeDelete: suspend () -> Boolean = { true },
     ): MediaMenu {
         val notifier = WatchStateNotifier()
         val trackers = RecordingTrackers()
@@ -1821,6 +1847,7 @@ class MediaMenuTest {
             playExternal = playExternal,
             savedVersion = savedVersion,
             currentQuality = currentQuality,
+            authorizeDelete = authorizeDelete,
         )
     }
 

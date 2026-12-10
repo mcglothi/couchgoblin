@@ -257,7 +257,11 @@ object AppSettings {
      */
     val libraryLocks = AppSetting("library_locks", emptyList<String>(), ListSerializer(String.serializer()))
     val libraryLockOwner = AppSetting<String?>("library_lock_owner", null, String.serializer().nullable)
-    val libraryLockRelockMinutes = AppSetting("library_lock_relock_minutes", 0, Int.serializer(), { it.coerceAtLeast(0) })
+    val libraryLockAppPin = AppSetting("library_lock_app_pin", false, Boolean.serializer())
+    val libraryLockIdleMinutes = AppSetting("library_lock_idle_minutes", 0, Int.serializer(), { it.coerceAtLeast(0) })
+
+    /** Fork: the app lock's gate choices, `GATE=on|off` ([com.edde746.plezy.servers.LockGate]); absent: the gate's default. */
+    val libraryLockGates = AppSetting("library_lock_gates", emptyList<String>(), ListSerializer(String.serializer()))
 
     /** Fork: Android's "play <title> on Plezy" voice requests reach the app (off: as upstream, they don't). */
     val voicePlay = bool("voice_play", true, R_E)

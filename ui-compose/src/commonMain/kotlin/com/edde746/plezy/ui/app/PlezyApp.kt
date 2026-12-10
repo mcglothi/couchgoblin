@@ -1,5 +1,6 @@
 package com.edde746.plezy.ui.app
 
+import com.edde746.plezy.servers.LibraryLockEligibility
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -392,6 +393,7 @@ private fun ChromeContent(app: AppSession) {
         })
     }
     val seerrConnected by app.seerrRequestsShown.collectAsState()
+    val lockState by app.libraryLocks.state.collectAsState()
     val managerShown by app.mediaManagerShown.collectAsState()
     val hideEmptyDownloads by remember(app) { app.graph.data.deviceSettings.observe(com.edde746.plezy.settings.AppSettings.downloadsInSidebar) }.collectAsState(null)
     val downloadController = app.downloads?.controller
@@ -427,6 +429,12 @@ private fun ChromeContent(app: AppSession) {
             manager = if (managerShown && !shell.offline) com.edde746.plezy.ui.navigation.RailExtra(T.arr.mediaManager, "nav.manager",
                 { tint -> Icon(PlezyIcons.Download, null, Modifier.size(24.dp), tint = tint) },
                 onClick = { if (app.navigator.current != Route.Arr) app.navigator.navigate(Route.Arr) }, selected = screen == Route.Arr) else null,
+            // Fork: the app lock's icon, once the lock is set up. One press locks; when locked, it asks for the PIN.
+            lock = if (lockState.config.isSetUp && lockState.eligibility != LibraryLockEligibility.NOT_ADMIN) com.edde746.plezy.ui.navigation.RailExtra(
+                if (lockState.unlocked) T.libraries.locks.lockIcon else T.libraries.locks.unlockIcon, "nav.lock",
+                { tint -> Icon(if (lockState.unlocked) PlezyIcons.LockOpen else PlezyIcons.Lock, null, Modifier.size(24.dp), tint = tint) },
+                onClick = app::toggleAppLock,
+            ) else null,
             barProfile = BarProfile(
                 name = profile?.name ?: T.profiles.sectionTitle,
                 avatar = { size ->

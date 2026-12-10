@@ -77,6 +77,7 @@ class PlezyNavigator(start: NavigationStacks) {
      * time: [route] on another's leaves it, with the screens over it, and opens anew, its kept objects made again.
      */
     fun navigate(route: Route) {
+        if (!allowed(route)) return
         TopLevelDestination.of(route)?.let { return show(it) }
         val stacks = state.value
         val current = stacks.current
@@ -116,7 +117,18 @@ class PlezyNavigator(start: NavigationStacks) {
     }
 
     /** Replaces the shown stack's top screen with [route]; with [route] under it, the stack pops back to it ([navigate]). */
-    fun replace(route: Route) = change(shownStack.value.dropLast(1).opened(route))
+    fun replace(route: Route) {
+        if (!allowed(route)) return
+        change(shownStack.value.dropLast(1).opened(route))
+    }
+
+    /**
+     * Fork: the app lock's say on opening a screen: false keeps it closed (the guard asks for the PIN and opens it
+     * itself once unlocked). Unset, every screen opens.
+     */
+    var guard: ((Route) -> Boolean)? = null
+
+    private fun allowed(route: Route): Boolean = guard?.invoke(route) ?: true
 
     /**
      * Replaces the shown stack with [routes] (not empty): the sign-in and the required profile picker take the whole
@@ -163,8 +175,10 @@ class PlezyNavigator(start: NavigationStacks) {
      * Shows [destination] at its root: its stack popped to the destination's route, with [screen] over it in the same
      * change. A link or another screen opening a destination does this; the chrome [pick]s.
      */
-    fun select(destination: TopLevelDestination, screen: Route? = null) =
+    fun select(destination: TopLevelDestination, screen: Route? = null) {
+        if (!allowed(destination.route) || (screen != null && !allowed(screen))) return
         show(destination, listOf(destination.route) + listOfNotNull(screen))
+    }
 
     /**
      * The user picked [destination] in the app's navigation (the tab bar, the sidebar, the rail, the Mac's and iPad's
@@ -172,6 +186,7 @@ class PlezyNavigator(start: NavigationStacks) {
      * one at its root already is [reselected].
      */
     fun pick(destination: TopLevelDestination) {
+        if (!allowed(destination.route)) return
         val shown = state.value
         if (destination != shown.shown) return show(destination)
         if (shown.current == listOf(destination.route)) mutableReselected.tryEmit(destination) else show(destination, listOf(destination.route))

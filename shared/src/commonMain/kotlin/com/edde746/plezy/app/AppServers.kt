@@ -189,8 +189,21 @@ class AppServers internal constructor(
     /** The active profile's hidden libraries; fork: the locked ones not unlocked count as hidden. */
     val hiddenLibraries: HiddenLibrariesStore
 
-    /** Fork: the device's library locks. */
+    /** Fork: the device's app lock. */
     val libraryLocks: com.edde746.plezy.servers.LibraryLockStore
+
+    /** Fork: the app lock's PIN dialogs; the session hands it the PIN pad ([lockPinPad]). */
+    var lockPinPad: com.edde746.plezy.presentation.onboarding.PinPrompter? = null
+
+    private val lockPins = object : com.edde746.plezy.servers.LockPinPad {
+        override suspend fun checkProfilePin(profile: com.edde746.plezy.profiles.Profile) =
+            profiles.checkOwnPin(profile, profiles.pinPrompt ?: { _, _ -> null })
+
+        override suspend fun askAppPin(incorrect: Boolean): String? =
+            lockPinPad?.ask(com.edde746.plezy.strings.T.libraries.locks.pinTitle, if (incorrect) com.edde746.plezy.strings.T.profiles.incorrectPinTryAgain else null)
+
+        override suspend fun askNewAppPin(): String? = lockPinPad?.askNew {}
+    }
 
     val offlineWatchSync: OfflineWatchSyncService
     val offlineWatch: OfflineWatchProvider
@@ -244,10 +257,10 @@ class AppServers internal constructor(
         aggregation = DataAggregationService(manager, mergeDuplicates = { data.deviceSettings.value(com.edde746.plezy.settings.AppSettings.mergeDuplicateCopies) }) { playbackHistory.snapshot() }
         libraryEvents = LibraryEventService(manager, libraryContent, deletions, scope)
         libraryLocks = com.edde746.plezy.servers.LibraryLockStore(
-            storage = com.edde746.plezy.servers.DeviceLibraryLockStorage(data.deviceSettings),
+            storage = com.edde746.plezy.servers.DeviceLibraryLockStorage(data.deviceSettings, graph.secrets),
             activeProfile = profiles.active,
             profiles = profiles.profiles,
-            verifyPin = { profile -> profiles.checkOwnPin(profile, profiles.pinPrompt ?: { _, _ -> null }) },
+            pins = lockPins,
             foreground = graph.foreground,
             nowMillis = { graph.clock.now().toEpochMilliseconds() },
             scope = scope,

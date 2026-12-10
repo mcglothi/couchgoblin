@@ -6,8 +6,14 @@ import com.edde746.plezy.profiles.Profile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 
-class FakeLibraryLockStorage(var config: LibraryLockConfig = LibraryLockConfig()) : LibraryLockStorage {
+class FakeLibraryLockStorage(var config: LibraryLockConfig = LibraryLockConfig(), var pinHash: String? = null) : LibraryLockStorage {
     var saves = 0
+
+    override suspend fun appPinHash(): String? = pinHash
+
+    override suspend fun setAppPinHash(hash: String?) {
+        pinHash = hash
+    }
 
     override suspend fun load(): LibraryLockConfig = config
 
@@ -45,33 +51,54 @@ val kidProfile = PlexHomeProfile(
 val openLocalProfile = LocalProfile(id = "local-open", displayName = "Guest", createdAt = 0)
 
 /**
- * A [LibraryLockStore] over fakes: [active] profile, [foreground], a clock in [now], and a PIN check that answers
- * [pinAnswer] and records whose PIN was asked for in [pinAskedFor].
+ * A [LibraryLockStore] over fakes: [active] profile, [foreground], a clock in [now], and a PIN pad. The profile PIN check
+ * answers [pinAnswer] and records whose PIN was asked for in [pinAskedFor]; the app PIN pad answers [appPins] in turn
+ * (null: cancel) and records each ask's "incorrect" flag in [appPinAsks]; a new app PIN is [newAppPin].
  */
 class LockHarness(
     scope: CoroutineScope,
     config: LibraryLockConfig = LibraryLockConfig(),
     activeProfile: Profile? = parentProfile,
     allProfiles: List<Profile> = listOf(parentProfile, kidProfile),
+    appPinHash: String? = null,
 ) {
-    val storage = FakeLibraryLockStorage(config)
+    val storage = FakeLibraryLockStorage(config, appPinHash)
     val active = MutableStateFlow(activeProfile)
     val profiles = MutableStateFlow(allProfiles)
     val foreground = MutableStateFlow(true)
     var now = 0L
+
+    /** The store's clock; [now] unless a test points it at the scheduler's virtual time. */
+    var clock: () -> Long = { now }
     var pinAnswer = LockPinResult.VERIFIED
     val pinAskedFor = mutableListOf<String>()
+    val appPins = ArrayDeque<String?>()
+    val appPinAsks = mutableListOf<Boolean>()
+    var newAppPin: String? = null
+    var onProfilePin: () -> Unit = {}
+
+    val pins = object : LockPinPad {
+        override suspend fun checkProfilePin(profile: Profile): LockPinResult {
+            pinAskedFor += profile.id
+            onProfilePin()
+            return pinAnswer
+        }
+
+        override suspend fun askAppPin(incorrect: Boolean): String? {
+            appPinAsks += incorrect
+            return appPins.removeFirstOrNull()
+        }
+
+        override suspend fun askNewAppPin(): String? = newAppPin
+    }
 
     val store = LibraryLockStore(
         storage = storage,
         activeProfile = active,
         profiles = profiles,
-        verifyPin = { profile ->
-            pinAskedFor += profile.id
-            pinAnswer
-        },
+        pins = pins,
         foreground = foreground,
-        nowMillis = { now },
+        nowMillis = { clock() },
         scope = scope,
     )
 }

@@ -19,31 +19,67 @@ import kotlin.test.assertTrue
 class LibraryLockStoreTest {
     private val adult = "server_1:2"
     private val locked = LibraryLockConfig(lockedKeys = setOf(adult), ownerProfileId = parentProfile.id)
+    private val appLocked = LibraryLockConfig(lockedKeys = setOf(adult), appPin = true)
+    private val appHash = computePinHash("4321")
 
-    private fun TestScope.harness(config: LibraryLockConfig = locked, active: com.edde746.plezy.profiles.Profile? = parentProfile) =
-        LockHarness(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)), config, active)
+    private fun TestScope.harness(
+        config: LibraryLockConfig = locked,
+        active: com.edde746.plezy.profiles.Profile? = parentProfile,
+        appPinHash: String? = null,
+    ) = LockHarness(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)), config, active, appPinHash = appPinHash)
 
     @Test
-    fun onlyAPinProtectedAdminOrLocalProfileWithAPinMayOwnLocks() {
-        assertEquals(LibraryLockEligibility.ELIGIBLE, libraryLockEligibility(parentProfile))
+    fun eligibilityComesFromTheProfileAndANonAdminHomeUserNeverQualifies() {
+        assertEquals(LibraryLockEligibility.PROFILE_PIN, libraryLockEligibility(parentProfile))
+        assertEquals(LibraryLockEligibility.APP_PIN, libraryLockEligibility(parentProfile.copy(plexProtected = false)))
         assertEquals(LibraryLockEligibility.NOT_ADMIN, libraryLockEligibility(kidProfile))
         // A kid's Home user stays NOT_ADMIN however it is flagged otherwise: restricted or not, PIN or not.
         assertEquals(LibraryLockEligibility.NOT_ADMIN, libraryLockEligibility(kidProfile.copy(plexRestricted = true, plexProtected = false)))
-        assertEquals(LibraryLockEligibility.NEEDS_PIN, libraryLockEligibility(parentProfile.copy(plexProtected = false)))
-        assertEquals(LibraryLockEligibility.NEEDS_PIN, libraryLockEligibility(openLocalProfile))
-        assertEquals(LibraryLockEligibility.ELIGIBLE, libraryLockEligibility(openLocalProfile.copy(pinHash = computePinHash("1234"))))
+        assertEquals(LibraryLockEligibility.APP_PIN, libraryLockEligibility(openLocalProfile))
+        assertEquals(LibraryLockEligibility.PROFILE_PIN, libraryLockEligibility(openLocalProfile.copy(pinHash = computePinHash("1234"))))
         assertEquals(LibraryLockEligibility.NO_PROFILE, libraryLockEligibility(null))
     }
 
     @Test
+    fun offByDefaultNothingIsGatedAndNoPinIsAsked() = runTest {
+        // Libraries marked before (or a stray stored key) do nothing while the lock is off.
+        val h = harness(LibraryLockConfig(lockedKeys = setOf(adult)), active = kidProfile)
+        h.store.ensureInitialized()
+
+        assertFalse(h.store.snapshot().config.isSetUp)
+        assertEquals(emptySet(), h.store.snapshot().lockedOutKeys)
+        LockGate.entries.forEach { assertFalse(h.store.blocks(it), "$it") }
+        LockGate.entries.forEach { assertTrue(h.store.authorize(it), "$it") }
+        assertTrue(h.pinAskedFor.isEmpty())
+        assertTrue(h.appPinAsks.isEmpty())
+    }
+
+    @Test
+    fun theDefaultGatesMatchThePlan() {
+        val on = LockGate.entries.filter { LibraryLockConfig().gateOn(it) }.toSet()
+        assertEquals(
+            setOf(
+                LockGate.LIBRARIES, LockGate.SETTINGS, LockGate.SETTINGS_CONNECTIONS, LockGate.SETTINGS_PROFILES_AND_LOCK,
+                LockGate.SEERR_MANAGE, LockGate.MEDIA_MANAGER, LockGate.DELETE_MEDIA,
+            ),
+            on,
+        )
+        assertEquals(setOf(LockGate.LIBRARIES, LockGate.SETTINGS_PROFILES_AND_LOCK), LockGate.entries.filter { it.alwaysOn }.toSet())
+        // An always-on gate stays on even if storage says otherwise.
+        assertTrue(LibraryLockConfig(gates = mapOf(LockGate.SETTINGS_PROFILES_AND_LOCK to false)).gateOn(LockGate.SETTINGS_PROFILES_AND_LOCK))
+    }
+
+    @Test
     fun aNonOwnerProfileAlwaysGetsEveryLockedLibrary() {
-        // Even a (forged) unlock recorded for the kid opens nothing: only the owner's own unlock does.
-        assertEquals(setOf(adult), lockedOutLibraryKeys(locked, kidProfile.id, unlockedBy = kidProfile.id))
-        assertEquals(setOf(adult), lockedOutLibraryKeys(locked, kidProfile.id, unlockedBy = parentProfile.id))
-        assertEquals(setOf(adult), lockedOutLibraryKeys(locked, parentProfile.id, unlockedBy = null))
-        assertEquals(emptySet(), lockedOutLibraryKeys(locked, parentProfile.id, unlockedBy = parentProfile.id))
-        // No owner: nothing unlocks a stray locked key.
-        assertEquals(setOf(adult), lockedOutLibraryKeys(locked.copy(ownerProfileId = null), parentProfile.id, parentProfile.id))
+        fun state(active: String, by: String?, eligibility: LibraryLockEligibility = LibraryLockEligibility.PROFILE_PIN) =
+            LibraryLockState(locked, active, by, eligibility, isInitialized = true)
+        // Even a (forged) unlock recorded for the kid opens nothing: a non-admin is never unlocked.
+        assertEquals(setOf(adult), state(kidProfile.id, kidProfile.id, LibraryLockEligibility.NOT_ADMIN).lockedOutKeys)
+        assertEquals(setOf(adult), state(kidProfile.id, parentProfile.id, LibraryLockEligibility.NOT_ADMIN).lockedOutKeys)
+        assertEquals(setOf(adult), state(parentProfile.id, null).lockedOutKeys)
+        assertEquals(emptySet(), state(parentProfile.id, parentProfile.id).lockedOutKeys)
+        // Not set up: nothing is gated, and a stray locked key stays shown.
+        assertEquals(emptySet(), LibraryLockState(LibraryLockConfig(lockedKeys = setOf(adult)), parentProfile.id, null, isInitialized = true).lockedOutKeys)
     }
 
     @Test
@@ -54,11 +90,27 @@ class LibraryLockStoreTest {
 
         assertEquals(setOf(adult), h.store.snapshot().lockedOutKeys)
         assertEquals(LibraryUnlockResult.NOT_ELIGIBLE, h.store.unlock())
+        assertEquals(LibraryUnlockResult.NOT_ELIGIBLE, h.store.toggle())
+        assertFalse(h.store.authorize(LockGate.SEERR_MANAGE))
         assertTrue(h.pinAskedFor.isEmpty())
+        assertTrue(h.appPinAsks.isEmpty())
         assertFalse(h.store.setLocked(adult, false))
-        assertFalse(h.store.setRelockMinutes(60))
+        assertFalse(h.store.setIdleMinutes(60))
+        assertFalse(h.store.setGate(LockGate.SETTINGS, false))
+        assertFalse(h.store.turnOff())
         assertEquals(locked, h.storage.config)
         assertEquals(setOf(adult), h.store.lockedOutKeys.value)
+    }
+
+    @Test
+    fun theKidsProfileCannotUnlockEvenKnowingTheAppPin() = runTest {
+        val h = harness(appLocked, active = kidProfile, appPinHash = appHash)
+        h.appPins += "4321"
+        h.store.ensureInitialized()
+
+        assertEquals(LibraryUnlockResult.NOT_ELIGIBLE, h.store.unlock())
+        assertTrue(h.appPinAsks.isEmpty())
+        assertEquals(setOf(adult), h.store.snapshot().lockedOutKeys)
     }
 
     @Test
@@ -74,7 +126,7 @@ class LibraryLockStoreTest {
     }
 
     @Test
-    fun theOwnersPinOpensTheLocksForTheOwnerOnly() = runTest {
+    fun theOwnersPinOpensTheLockForTheOwnerOnly() = runTest {
         val h = harness()
         h.store.ensureInitialized()
         assertEquals(setOf(adult), h.store.snapshot().lockedOutKeys)
@@ -85,7 +137,7 @@ class LibraryLockStoreTest {
         runCurrent()
         assertEquals(emptySet(), h.store.lockedOutKeys.value)
 
-        // Handing the device to the kid closes the locks; coming back doesn't reopen them.
+        // Any change of profile closes it; coming back doesn't reopen it.
         h.active.value = kidProfile
         runCurrent()
         assertEquals(setOf(adult), h.store.snapshot().lockedOutKeys)
@@ -96,7 +148,7 @@ class LibraryLockStoreTest {
     }
 
     @Test
-    fun aWrongCancelledOrUncheckablePinKeepsTheLocksClosed() = runTest {
+    fun aWrongCancelledOrUncheckablePinKeepsTheLockClosed() = runTest {
         val h = harness()
         h.store.ensureInitialized()
 
@@ -112,74 +164,185 @@ class LibraryLockStoreTest {
     fun aPinAcceptedAfterTheProfileChangedOpensNothing() = runTest {
         val h = harness()
         h.store.ensureInitialized()
-        var verify: suspend () -> Unit = {}
-        val store = LibraryLockStore(
-            h.storage, h.active, h.profiles,
-            verifyPin = {
-                verify()
-                LockPinResult.VERIFIED
-            },
-            h.foreground, { 0L }, CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
-        )
-        verify = { h.active.value = kidProfile }
+        h.onProfilePin = { h.active.value = kidProfile }
 
-        assertEquals(LibraryUnlockResult.CANCELLED, store.unlock())
-        assertEquals(setOf(adult), store.snapshot().lockedOutKeys)
-    }
-
-    @Test
-    fun relockingWhenTheAppClosesIsTheDefault() = runTest {
-        val h = harness()
-        h.store.unlock()
-
-        h.foreground.value = false
-        runCurrent()
-
+        assertEquals(LibraryUnlockResult.CANCELLED, h.store.unlock())
         assertEquals(setOf(adult), h.store.snapshot().lockedOutKeys)
     }
 
     @Test
-    fun aTimedUnlockSurvivesTheBackgroundUntilItRunsOut() = runTest {
-        val h = harness(locked.copy(relockMinutes = 15))
-        h.store.unlock()
+    fun theAppPinUnlocksAndAWrongOneAsksAgain() = runTest {
+        val h = harness(appLocked, active = openLocalProfile, appPinHash = appHash)
+        h.store.ensureInitialized()
 
-        h.foreground.value = false
-        runCurrent()
+        h.appPins += listOf("0000", "4321")
+        assertEquals(LibraryUnlockResult.UNLOCKED, h.store.unlock())
+        assertEquals(listOf(false, true), h.appPinAsks)
         assertEquals(emptySet(), h.store.snapshot().lockedOutKeys)
 
-        // Back after 16 minutes of wall clock: relocked on return.
-        h.now = 16 * 60_000L
-        h.foreground.value = true
-        runCurrent()
-        assertEquals(setOf(adult), h.store.snapshot().lockedOutKeys)
-
-        // In the foreground the timer relocks.
-        h.store.unlock()
-        advanceTimeBy(14 * 60_000L)
-        assertEquals(emptySet(), h.store.snapshot().lockedOutKeys)
-        advanceTimeBy(2 * 60_000L)
+        h.store.relock()
+        h.appPins += listOf("9999", null)
+        assertEquals(LibraryUnlockResult.CANCELLED, h.store.unlock())
         assertEquals(setOf(adult), h.store.snapshot().lockedOutKeys)
     }
 
     @Test
-    fun theFirstLockMakesItsProfileTheOwnerAndTheLastFreesIt() = runTest {
+    fun aMissingAppPinHashFailsClosed() = runTest {
+        val h = harness(appLocked, active = openLocalProfile, appPinHash = null)
+        h.store.ensureInitialized()
+        h.appPins += "4321"
+
+        assertEquals(LibraryUnlockResult.FAILED, h.store.unlock())
+        assertTrue(h.appPinAsks.isEmpty())
+        assertEquals(setOf(adult), h.store.snapshot().lockedOutKeys)
+    }
+
+    @Test
+    fun settingUpUsesTheProfilesOwnPinWhenItHasOne() = runTest {
         val h = harness(LibraryLockConfig())
         h.store.ensureInitialized()
+        assertFalse(h.store.snapshot().config.isSetUp)
+
+        assertEquals(LibraryUnlockResult.UNLOCKED, h.store.toggle())
+        assertEquals(listOf(parentProfile.id), h.pinAskedFor)
+        assertEquals(parentProfile.id, h.storage.config.ownerProfileId)
+        assertFalse(h.storage.config.appPin)
+        assertNull(h.storage.pinHash)
+        assertTrue(h.store.snapshot().unlocked)
+    }
+
+    @Test
+    fun settingUpWithoutAProfilePinStoresAnAppPinHash() = runTest {
+        val h = harness(LibraryLockConfig(), active = openLocalProfile)
+        h.store.ensureInitialized()
+
+        h.newAppPin = null
+        assertEquals(LibraryUnlockResult.CANCELLED, h.store.setUp())
+        assertFalse(h.storage.config.isSetUp)
+
+        h.newAppPin = "4321"
+        assertEquals(LibraryUnlockResult.UNLOCKED, h.store.setUp())
+        assertTrue(h.storage.config.appPin)
+        assertNull(h.storage.config.ownerProfileId)
+        assertEquals(appHash, h.storage.pinHash)
+        assertTrue(h.pinAskedFor.isEmpty())
+
+        // The icon closes it, and the app PIN opens it again.
+        assertEquals(LibraryUnlockResult.CANCELLED, h.store.toggle())
+        assertFalse(h.store.snapshot().unlocked)
+        h.appPins += "4321"
+        assertEquals(LibraryUnlockResult.UNLOCKED, h.store.toggle())
+    }
+
+    @Test
+    fun aNonAdminCannotSetTheLockUp() = runTest {
+        val h = harness(LibraryLockConfig(), active = kidProfile)
+        h.newAppPin = "4321"
+        h.store.ensureInitialized()
+
+        assertEquals(LibraryUnlockResult.NOT_ELIGIBLE, h.store.setUp())
+        assertFalse(h.storage.config.isSetUp)
+        assertNull(h.storage.pinHash)
+    }
+
+    @Test
+    fun leavingTheForegroundAlwaysRelocks() = runTest {
+        val h = harness(locked.copy(idleMinutes = 60))
+        h.store.unlock()
+
+        h.foreground.value = false
+        runCurrent()
+
+        assertEquals(setOf(adult), h.store.snapshot().lockedOutKeys)
+    }
+
+    @Test
+    fun itRelocksAfterTheIdleTimeAndInputPostponesIt() = runTest {
+        val h = harness(locked.copy(idleMinutes = 15))
+        h.clock = { testScheduler.currentTime }
+        h.store.unlock()
+
+        advanceTimeBy(10 * 60_000L)
+        h.store.noteActivity()
+        advanceTimeBy(10 * 60_000L)
+        assertEquals(emptySet(), h.store.snapshot().lockedOutKeys)
+        advanceTimeBy(6 * 60_000L)
+        assertEquals(setOf(adult), h.store.snapshot().lockedOutKeys)
+    }
+
+    @Test
+    fun noIdleTimeKeepsItOpenUntilClosed() = runTest {
+        val h = harness(locked.copy(idleMinutes = 0))
+        h.clock = { testScheduler.currentTime }
+        h.store.unlock()
+
+        advanceTimeBy(24 * 60 * 60_000L)
+        assertEquals(emptySet(), h.store.snapshot().lockedOutKeys)
+    }
+
+    @Test
+    fun libraryGateAndIdleChangesNeedTheLockOpen() = runTest {
+        val h = harness(LibraryLockConfig(ownerProfileId = parentProfile.id))
+        h.store.ensureInitialized()
         assertFalse(h.store.setLocked(adult, true))
+        assertFalse(h.store.setGate(LockGate.SEERR_REQUEST, true))
+        assertFalse(h.store.setIdleMinutes(5))
 
         assertEquals(LibraryUnlockResult.UNLOCKED, h.store.unlock())
         assertTrue(h.store.setLocked(adult, true))
-        assertEquals(LibraryLockConfig(setOf(adult), parentProfile.id), h.storage.config)
-        // Unlocked: the owner still sees it.
+        assertTrue(h.store.setGate(LockGate.SEERR_REQUEST, true))
+        assertTrue(h.store.setIdleMinutes(5))
+        assertEquals(LibraryLockConfig(setOf(adult), parentProfile.id, idleMinutes = 5, gates = mapOf(LockGate.SEERR_REQUEST to true)), h.storage.config)
+        // Open: the owner still sees it.
         assertEquals(emptySet(), h.store.snapshot().lockedOutKeys)
 
         h.store.relock()
         assertEquals(setOf(adult), h.store.snapshot().lockedOutKeys)
-        assertFalse(h.store.setLocked(adult, false))
+        assertTrue(h.store.blocks(LockGate.SEERR_REQUEST))
+    }
 
+    @Test
+    fun alwaysOnGatesCannotBeTurnedOff() = runTest {
+        val h = harness()
         h.store.unlock()
-        assertTrue(h.store.setLocked(adult, false))
+
+        assertFalse(h.store.setGate(LockGate.LIBRARIES, false))
+        assertFalse(h.store.setGate(LockGate.SETTINGS_PROFILES_AND_LOCK, false))
+        assertEquals(emptyMap(), h.storage.config.gates)
+    }
+
+    @Test
+    fun turningOffRemovesEverythingIncludingTheAppPin() = runTest {
+        val h = harness(appLocked.copy(idleMinutes = 5, gates = mapOf(LockGate.SETTINGS to false)), active = openLocalProfile, appPinHash = appHash)
+        h.store.ensureInitialized()
+        assertFalse(h.store.turnOff())
+
+        h.appPins += "4321"
+        h.store.unlock()
+        assertTrue(h.store.turnOff())
         assertEquals(LibraryLockConfig(), h.storage.config)
+        assertNull(h.storage.pinHash)
+        assertFalse(h.store.blocks(LockGate.SETTINGS))
+        assertEquals(emptySet(), h.store.snapshot().lockedOutKeys)
+    }
+
+    @Test
+    fun authorizeAsksForThePinOnlyWhenTheGateIsClosed() = runTest {
+        val h = harness()
+        h.store.ensureInitialized()
+
+        // SEERR_REQUEST is off by default: no PIN.
+        assertTrue(h.store.authorize(LockGate.SEERR_REQUEST))
+        assertTrue(h.pinAskedFor.isEmpty())
+
+        h.pinAnswer = LockPinResult.CANCELLED
+        assertFalse(h.store.authorize(LockGate.DELETE_MEDIA))
+        h.pinAnswer = LockPinResult.VERIFIED
+        assertTrue(h.store.authorize(LockGate.DELETE_MEDIA))
+        assertEquals(2, h.pinAskedFor.size)
+        // Open now: no more asking.
+        assertTrue(h.store.authorize(LockGate.SEERR_MANAGE))
+        assertEquals(2, h.pinAskedFor.size)
     }
 
     @Test
@@ -192,7 +355,7 @@ class LibraryLockStoreTest {
         runCurrent()
 
         assertTrue(h.store.snapshot().ownerMissing)
-        // A local profile with a PIN (anyone can make one) doesn't take the locks over.
+        // A local profile with a PIN (anyone can make one) doesn't take the lock over.
         assertEquals(LibraryUnlockResult.NOT_OWNER, h.store.unlock())
         h.active.value = kidProfile
         assertEquals(LibraryUnlockResult.NOT_ELIGIBLE, h.store.unlock())

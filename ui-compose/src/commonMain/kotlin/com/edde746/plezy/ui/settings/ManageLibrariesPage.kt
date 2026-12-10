@@ -11,7 +11,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,11 +26,6 @@ import com.edde746.plezy.presentation.libraries.LibraryAdminAction
 import com.edde746.plezy.presentation.settings.SettingChoiceOption
 import com.edde746.plezy.presentation.settings.SettingChoiceRow
 import com.edde746.plezy.presentation.settings.SettingsEvent
-import com.edde746.plezy.servers.LibraryLockEligibility
-import com.edde746.plezy.servers.LibraryLockState
-import com.edde746.plezy.servers.LibraryLockStore
-import com.edde746.plezy.servers.LibraryUnlockResult
-import kotlinx.coroutines.launch
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.strings.isolate
 import com.edde746.plezy.ui.adaptive.LocalWindowLayout
@@ -61,68 +55,11 @@ internal fun ManageLibrariesPage(app: AppSession) {
     val state by store.state.collectAsState()
     val toasts = remember { SettingsToasts() }
     val list = rememberLazyListState()
-    // Fork: the library lock, over the device's lock store.
-    val locks = app.libraryLocks
-    val lockState by locks.state.collectAsState()
-    val scope = rememberCoroutineScope()
-    val lock = LibraryLockUi(
-        state = lockState,
-        onStatus = {
-            scope.launch {
-                if (locks.snapshot().canManage) {
-                    locks.relock()
-                } else {
-                    lockMessage(locks.unlock())?.let { toasts.show(SettingsEvent.Message(it, error = true)) }
-                }
-            }
-        },
-        onRelockMinutes = { minutes -> scope.launch { locks.setRelockMinutes(minutes) } },
-        onLocked = { key, locked -> scope.launch { locks.setLocked(key, locked) } },
-    )
+    // Fork: the PIN lock's per-library checkboxes, the same stored value as the PIN Lock page's.
+    val lock = rememberLockUi(app, toasts)
     SettingsPageFrame(T.libraries.manageLibraries, app, hub = false, toasts, scrolled = { list.canScrollBackward }) {
         ManageLibrariesPane(state, store::adminActions, store::runAdminAction, store::moveLibrary, store::setHidden, list, store::setCollectionsOwnSection, lock)
     }
-}
-
-/** Fork: what the library lock rows show and do ([ManageLibrariesPane]). */
-internal class LibraryLockUi(
-    val state: LibraryLockState,
-    /** The status row: unlock with the PIN, or lock now. */
-    val onStatus: () -> Unit,
-    val onRelockMinutes: (Int) -> Unit,
-    val onLocked: (globalKey: String, locked: Boolean) -> Unit,
-)
-
-/** Fork: why an unlock didn't happen, or null when there's nothing to say (it worked, or the user cancelled). */
-private fun lockMessage(result: LibraryUnlockResult): String? = when (result) {
-    LibraryUnlockResult.UNLOCKED, LibraryUnlockResult.CANCELLED -> null
-    LibraryUnlockResult.FAILED -> T.libraries.locks.unlockFailed
-    LibraryUnlockResult.NOT_OWNER -> T.libraries.locks.notOwner
-    LibraryUnlockResult.NOT_ELIGIBLE -> T.libraries.locks.notAdmin
-}
-
-/** Fork: the status row's text, and its subtitle (why it can't be used here), from [state]. */
-internal fun lockStatusText(state: LibraryLockState): Pair<String, String?> {
-    val why = when {
-        state.canManage -> null
-        state.config.ownerProfileId != null && state.config.ownerProfileId != state.activeProfileId && !state.ownerMissing -> T.libraries.locks.notOwner
-        state.eligibility == LibraryLockEligibility.NOT_ADMIN -> T.libraries.locks.notAdmin
-        state.eligibility == LibraryLockEligibility.NEEDS_PIN -> T.libraries.locks.needsPin
-        else -> null
-    }
-    val title = when {
-        state.canManage -> T.libraries.locks.statusUnlocked
-        state.hasLocks -> T.libraries.locks.statusLocked(state.config.lockedKeys.size.toString())
-        state.eligibility == LibraryLockEligibility.ELIGIBLE -> T.libraries.locks.statusSetUp
-        else -> T.libraries.locks.statusNone
-    }
-    return title to why
-}
-
-private fun relockLabel(minutes: Int): String = when {
-    minutes <= 0 -> T.libraries.locks.relockOnClose
-    minutes % 60 == 0 -> T.libraries.locks.relockHours((minutes / 60).toString())
-    else -> T.libraries.locks.relockMinutes(minutes.toString())
 }
 
 /**
@@ -145,7 +82,7 @@ internal fun ManageLibrariesPane(
     onHidden: (globalKey: String, hide: Boolean) -> Unit,
     list: LazyListState = rememberLazyListState(),
     onCollectionsOwnSection: (Boolean) -> Unit = {},
-    lock: LibraryLockUi? = null,
+    lock: PinLockUi? = null,
 ) {
     val libraries = state.libraries
     if (libraries.isEmpty()) return EmptyState(T.libraries.noLibrariesFound, icon = PlezyIcons.VideoLibrary)
@@ -167,35 +104,18 @@ internal fun ManageLibrariesPane(
                 { onCollectionsOwnSection(it == "own") }, "settings.libraries.collections", shape,
             )
         }))
-        // Fork: the library lock. A client-side lock; the note says where the real enforcement is.
+        // Fork: the PIN lock's "Requires PIN" checkboxes (while it is on and open), else a way to its page.
         if (lock != null) {
-            val (status, why) = lockStatusText(lock.state)
-            val manage = lock.state.canManage
-            settingsGroup(
-                "libraryLock",
-                T.libraries.locks.title,
-                listOf(
-                    SettingsItem("libraryLock.status") { shape ->
-                        SettingsLinkRow(
-                            status, why, null, lock.onStatus, shape,
-                            Modifier.layoutProbe("settings.libraries.lock.status"),
-                            icon = PlezyIcons.Lock,
-                        )
-                    },
-                    if (!manage || !lock.state.hasLocks) null else SettingsItem("libraryLock.relock") { shape ->
-                        SettingChoiceItem(
-                            SettingChoiceRow(
-                                "relock", T.libraries.locks.relock, null,
-                                LibraryLockStore.RELOCK_CHOICES.map { minutes ->
-                                    SettingChoiceOption(minutes.toString(), relockLabel(minutes), minutes == lock.state.config.relockMinutes)
-                                },
-                            ),
-                            { lock.onRelockMinutes(it.toInt()) }, "settings.libraries.lock.relock", shape,
-                        )
-                    },
-                ),
-                footer = T.libraries.locks.note,
-            )
+            if (lock.state.unlocked) {
+                protectedLibrariesGroup("libraryLock.libraries", T.libraries.locks.requiresPin, lock, libraries, multiple, footer = null)
+            }
+            settingsGroup("libraryLock", null, listOf(SettingsItem("libraryLock.open") { shape ->
+                SettingsLinkRow(
+                    T.libraries.locks.title, pinLockSummary(lock.state), null, lock.onOpenPage, shape,
+                    Modifier.layoutProbe("settings.libraries.lock.open"),
+                    icon = if (lock.state.unlocked || !lock.state.config.isSetUp) PlezyIcons.LockOpen else PlezyIcons.Lock,
+                )
+            }))
         }
         // Keyed by library, so focus stays on a moved row and it can be moved again at once.
         settingsGroup(
@@ -217,8 +137,6 @@ internal fun ManageLibrariesPane(
                         onMove = onMove,
                         onHidden = onHidden,
                         onAsk = { action -> asking = library to action },
-                        locked = lock?.state?.config?.lockedKeys?.contains(library.globalKey) == true,
-                        onLocked = lock?.takeIf { it.state.canManage }?.onLocked,
                     )
                 }
             },
@@ -257,8 +175,6 @@ private fun LibraryRow(
     onMove: (String, Int) -> Unit,
     onHidden: (String, Boolean) -> Unit,
     onAsk: (LibraryAdminAction) -> Unit,
-    locked: Boolean = false,
-    onLocked: ((String, Boolean) -> Unit)? = null,
 ) {
     val probe = "settings.libraries.row.$index"
     val key = library.globalKey
@@ -270,16 +186,7 @@ private fun LibraryRow(
         moveDownName = T.libraries.moveDownNamed(name),
         canMoveUp = index > 0,
         canMoveDown = index < count - 1,
-        more = listOfNotNull(
-            // Fork: only while the owner has the locks open.
-            onLocked?.let { set ->
-                if (locked) {
-                    ItemMenuEntry(T.libraries.locks.unlock, "unlock", icon = PlezyIcons.Lock) { set(key, false) }
-                } else {
-                    ItemMenuEntry(T.libraries.locks.lock, "lock", icon = PlezyIcons.Lock) { set(key, true) }
-                }
-            },
-        ) + admin.map { action ->
+        more = admin.map { action ->
             ItemMenuEntry(action.label, action.name.lowercase(), destructive = action.destructive, icon = adminIcon(action)) { onAsk(action) }
         },
     )
@@ -312,8 +219,7 @@ private fun LibraryRow(
             DragHandleIcon(T.libraries.dragToReorderNamed(name), Modifier.layoutProbe("$probe.handle").reorderHandle(reorder, key, index, count, onMove))
         }
         // Without a handle the text starts where a toggle row's does.
-        val subtitle = if (locked) listOfNotNull(T.libraries.locks.locked, server).joinToString(" · ") else server
-        RowText(library.title, subtitle, Modifier.weight(1f).padding(start = if (draggable) 0.dp else 4.dp), contentTitle = true, contentSubtitle = true)
+        RowText(library.title, server, Modifier.weight(1f).padding(start = if (draggable) 0.dp else 4.dp), contentTitle = true, contentSubtitle = true)
     }
 }
 
