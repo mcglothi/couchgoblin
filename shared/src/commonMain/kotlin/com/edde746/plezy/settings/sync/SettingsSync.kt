@@ -100,7 +100,10 @@ class SettingsSync(
             if (change.key == SyncKeys.PIN_LOCK_GATES) {
                 val values = change.to?.get("value") as? JsonArray ?: JsonArray(emptyList())
                 val gateValues = values.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-                if (!gates.apply(syncableGates(gateValues))) {
+                val applied = stamper.pulling({ gates.apply(syncableGates(gateValues)) }) { ok ->
+                    if (ok) setOf(SettingsChangeStamper.GATES_ROW) else emptySet()
+                }
+                if (!applied) {
                     blocked += Change.Blocked(change.key, "unlock PIN Lock to apply")
                 }
             } else if (change.to == null) {

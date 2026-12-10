@@ -89,10 +89,12 @@ class SettingsChangeStamper(
         if (old != null) {
             var changed = false
             for (key in old.keys + rows.keys) {
-                if (old[key] == rows[key] || !backup.isPortable(key)) continue
+                if (old[key] == rows[key]) continue
+                // The PIN Lock gate choices live in their own row and travel as one sync key.
+                val syncKey = if (key == GATES_ROW) SyncKeys.PIN_LOCK_GATES else key.takeIf(backup::isPortable) ?: continue
                 // A pull's write, or an emission from before it landed: not a local change.
                 if (key in expected) continue
-                stamps[key] = clock.now()
+                stamps[syncKey] = clock.now()
                 changed = true
             }
             if (changed) persist()
@@ -109,5 +111,10 @@ class SettingsChangeStamper(
         }.toMap()
         val all = persisted + stamps
         settings.set(AppSettings.settingsSyncStamps, JsonObject(all.mapValues { JsonPrimitive(it.value.toString()) }))
+    }
+
+    companion object {
+        /** The row of the PIN Lock gate choices ([AppSettings.libraryLockGates]). */
+        val GATES_ROW: String = AppSettings.libraryLockGates.key
     }
 }

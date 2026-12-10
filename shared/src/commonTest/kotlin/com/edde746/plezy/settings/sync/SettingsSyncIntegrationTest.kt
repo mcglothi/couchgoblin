@@ -514,6 +514,19 @@ class SettingsSyncIntegrationTest {
     }
 
     @Test
+    fun aLocalGateChoiceIsStampedWhenItChanges() = runTest {
+        val host = host()
+        val b = device(SyncDeviceClass.PHONE, host, scheduled = true)
+        b.configure()
+        b.sync.attach(backgroundScope)
+        runCurrent()
+        b.advance(3_000)
+        b.set(AppSettings.libraryLockGates, listOf("SEERR_REQUEST=on"))
+        runCurrent()
+        assertEquals(JsonPrimitive(b.clock.now().toString()), b.value(AppSettings.settingsSyncStamps)?.get(SyncKeys.PIN_LOCK_GATES))
+    }
+
+    @Test
     fun stamperIgnoresPullWritesButStampsTheNextLocalEdit() = runTest {
         val host = host()
         val a = device(SyncDeviceClass.TV, host)
