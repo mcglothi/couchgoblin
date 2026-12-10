@@ -48,6 +48,7 @@ class LockRoutesTest {
             .forEach { assertEquals(RouteLock.Feature(LockGate.SETTINGS_PROFILES_AND_LOCK), routeLock(it), "$it") }
         assertEquals(RouteLock.Settings(LockGate.SETTINGS_PROFILES_AND_LOCK), routeLock(Route.SettingsPage(SettingsPageId.PIN_LOCK)))
         assertEquals(RouteLock.Feature(LockGate.MEDIA_MANAGER), routeLock(Route.Arr))
+        assertEquals(RouteLock.Feature(LockGate.CALENDAR), routeLock(Route.Calendar))
         // Switching profile, sign-in, browsing and playing stay open: no one is locked out of the app.
         listOf(Route.Home, Route.Search, Route.Player, Route.ProfilePicker(required = true), Route.ProfilePicker(required = false))
             .forEach { assertEquals(null, routeLock(it), "$it") }
@@ -86,6 +87,7 @@ class LockRoutesTest {
     @Test
     fun theManagerFollowsItsGate() {
         assertFalse(state(mapOf(LockGate.MEDIA_MANAGER to false)).blocksRoute(Route.Arr))
+        assertFalse(state(mapOf(LockGate.CALENDAR to false)).blocksRoute(Route.Calendar))
     }
 
     @Test

@@ -13,9 +13,9 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.test.*
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 /** Fork: direct media managers use secure profile scope, bounded reads and the actual v3 payload shapes. */
 class ArrTest {
@@ -81,14 +81,15 @@ class ArrTest {
     }
 
     @Test
-    fun `calendars keep episode identity and each movie release date`() {
-        val episode = parseCalendarItem(jsonObject("""{"id":1,"title":"The next episode","series":{"title":"Andor"},"seasonNumber":2,"episodeNumber":4,"airDateUtc":"2026-12-10T20:00:00Z"}"""), ArrService.SONARR)!!
+    fun `calendars keep typed episode identity and each movie release date`() {
+        val episode = parseCalendarItem(jsonObject("""{"id":1,"title":"The next episode","series":{"id":4,"title":"Andor"},"seasonNumber":2,"episodeNumber":4,"airDateUtc":"2026-12-10T20:00:00Z"}"""), ArrService.SONARR).single()
         assertEquals("Andor", episode.title)
-        assertEquals("S2 E4 · The next episode", episode.episode)
-        assertEquals(listOf("2026-12-10T20:00:00Z"), episode.dates)
-        val movie = parseCalendarItem(jsonObject("""{"id":2,"title":"Dune","inCinemas":"2026-12-11T00:00:00Z","digitalRelease":"2026-12-19T00:00:00Z"}"""), ArrService.RADARR)!!
-        assertEquals(2, movie.dates.size)
-        assertNull(movie.episode)
+        assertEquals("S2 E4 · The next episode", episode.subtitle)
+        assertEquals(CalendarEventKind.EPISODE, episode.kind)
+        assertEquals(4, episode.seriesOrMovieId)
+        val movie = parseCalendarItem(jsonObject("""{"id":2,"title":"Dune","inCinemas":"2026-12-11T00:00:00Z","digitalRelease":"2026-12-19T00:00:00Z"}"""), ArrService.RADARR)
+        assertEquals(listOf(CalendarEventKind.CINEMA, CalendarEventKind.DIGITAL), movie.map { it.kind })
+        assertTrue(movie.all { it.instant == null })
     }
 
     @Test
@@ -107,7 +108,7 @@ class ArrTest {
     }
 
     @Test
-    fun `offline queue does not hide calendar or the other service`(): Unit = runTest {
+    fun `offline queue does not hide the other service`(): Unit = runTest {
         val secrets = MemorySecretStore()
         val connections = ArrConnections(secrets, "tim")
         for (service in ArrService.entries) connections.put(service, ArrConnection("https://${service.id}.example", "test-key"))
@@ -115,15 +116,13 @@ class ArrTest {
             when {
                 req.url.host == "sonarr.example" && req.url.encodedPath.endsWith("queue") -> json("""{"message":"test-key"}""", status = 503)
                 req.url.encodedPath.endsWith("queue") -> json("""{"totalRecords":1,"records":[{"id":1,"movie":{"title":"Dune"},"size":100,"sizeleft":30}]}""")
-                req.url.host == "sonarr.example" -> json("""[{"id":2,"series":{"title":"Andor"},"title":"Next","airDateUtc":"2026-12-10T20:00:00Z"}]""")
                 else -> json("[]")
             }
         }
-        val store = ArrStore(connections, server.http, backgroundScope, kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler), object : Clock { override fun now() = Instant.parse("2026-12-09T00:00:00Z") })
+        val store = ArrStore(connections, server.http, backgroundScope, kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler))
         val state = store.state.first { !it.loading }
         assertNotNull(state.services[0].error)
         assertFalse(state.services[0].error!!.contains("test-key"))
-        assertEquals("Andor", state.services[0].calendar.single().title)
         assertEquals(.7f, state.services[1].queue.single().progress)
         assertNull(state.services[1].error)
         store.close()
@@ -131,7 +130,7 @@ class ArrTest {
     }
 
     @Test
-    fun `a queue timeout settles with an error and still loads the calendar`(): Unit = runTest {
+    fun `a queue timeout settles with an error`(): Unit = runTest {
         val connections = ArrConnections(MemorySecretStore(), "tim")
         connections.put(ArrService.SONARR, ArrConnection("https://sonarr.example", "test-key"))
         val server = MockServer(this) { req ->
@@ -141,7 +140,6 @@ class ArrTest {
         val store = ArrStore(connections, server.http, backgroundScope, kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler))
         val state = store.state.first { !it.loading }
         assertNotNull(state.services.first().error)
-        assertTrue(server.requests.any { it.url.encodedPath.endsWith("calendar") })
         store.close()
         server.http.close()
     }
@@ -153,9 +151,9 @@ class ArrTest {
             assertEquals("2027-01-08T00:00:00Z", req.url.parameters["end"])
             json("""[{"id":1,"title":"Later","inCinemas":"2026-01-01T00:00:00Z","digitalRelease":"2026-12-20T00:00:00Z"},{"id":2,"title":"Sooner","inCinemas":"2026-12-10T00:00:00Z","physicalRelease":"2027-04-01T00:00:00Z"}]""")
         }
-        val rows = ArrClient(server.http, ArrConnection("https://radarr.example", "test-key"), ArrService.RADARR, kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)).calendar("2026-12-09T00:00:00Z", "2027-01-08T00:00:00Z")
+        val rows = ArrClient(server.http, ArrConnection("https://radarr.example", "test-key"), ArrService.RADARR, kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)).calendar(LocalDate(2026, 12, 9), LocalDate(2027, 1, 8), TimeZone.UTC)
         assertEquals(listOf("Sooner", "Later"), rows.map { it.title })
-        assertEquals(listOf("cinema|2026-12-10T00:00:00Z", "digital|2026-12-20T00:00:00Z"), rows.flatMap { it.dates })
+        assertEquals(listOf(CalendarEventKind.CINEMA, CalendarEventKind.DIGITAL), rows.map { it.kind })
         server.http.close()
     }
 

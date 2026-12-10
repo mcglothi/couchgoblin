@@ -851,6 +851,14 @@ class AppSession(
         }, com.edde746.plezy.presentation.arr.ArrStore::close)
     }
 
+    /** Fork: the active profile's month calendar is retained independently from Media Manager's queue screen. */
+    fun calendar(route: Route.Calendar): com.edde746.plezy.presentation.arr.CalendarStore? {
+        val profileId = profiles.active.value?.id ?: return null
+        return navigator.retain(route, "calendar.$profileId", {
+            com.edde746.plezy.presentation.arr.CalendarStore(com.edde746.plezy.arr.ArrConnections(graph.secrets, profileId), graph.http, scope)
+        }, com.edde746.plezy.presentation.arr.CalendarStore::close)
+    }
+
     /** Fork: a screen-owned monitor; the composition closes it and backgrounding cancels live reads. */
     fun serviceMonitor(services: List<com.edde746.plezy.monitoring.MonitorService>): com.edde746.plezy.presentation.monitoring.MonitorStore? {
         val profileId = profiles.active.value?.id ?: return null

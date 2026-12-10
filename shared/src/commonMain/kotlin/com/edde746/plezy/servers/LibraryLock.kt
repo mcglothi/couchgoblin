@@ -48,6 +48,9 @@ enum class LockGate(val defaultOn: Boolean, val alwaysOn: Boolean = false, val s
     /** Media Manager: Sonarr/Radarr queues and the download clients. */
     MEDIA_MANAGER(defaultOn = true),
 
+    /** Fork: the standalone Sonarr/Radarr release calendar, private only when a household opts in. */
+    CALENDAR(defaultOn = false),
+
     /** Deleting media from a server, and removing downloads. */
     DELETE_MEDIA(defaultOn = true),
 }

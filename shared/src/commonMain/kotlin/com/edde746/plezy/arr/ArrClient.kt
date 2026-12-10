@@ -12,6 +12,11 @@ import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.*
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /** Fork: the two direct media managers; both speak the v3 API. */
 enum class ArrService(val id: String, val title: String) { SONARR("sonarr", "Sonarr"), RADARR("radarr", "Radarr") }
@@ -68,8 +73,21 @@ class ArrConnections(private val secrets: SecretStore, private val profileId: St
 /** Fork: one download, with byte weighted progress and the service's remaining time. */
 data class ArrQueueItem(val id: Int, val title: String, val status: String?, val progress: Float?, val timeLeft: String?)
 
-/** Fork: a dated episode or a movie release; movie dates can be theatrical, digital or physical. */
-data class ArrCalendarItem(val id: Int, val title: String, val episode: String?, val dates: List<String>)
+/** Fork: the distinct calendar meanings Arr exposes, kept typed through to the UI. */
+enum class CalendarEventKind { EPISODE, SEASON_PREMIERE, SEASON_FINALE, SERIES_FINALE, CINEMA, DIGITAL, PHYSICAL }
+
+/** Fork: one Sonarr episode or one Radarr release date; date-only movie releases deliberately have no [instant]. */
+data class CalendarEvent(
+    val id: Int,
+    val service: ArrService,
+    val kind: CalendarEventKind,
+    val title: String,
+    val subtitle: String?,
+    val date: LocalDate,
+    val instant: Instant?,
+    val hasFile: Boolean,
+    val seriesOrMovieId: Int?,
+)
 
 /** Fork: only bounded GET requests, using the injected app HTTP client; remote error bodies never reach logs or UI. */
 class ArrClient(private val http: HttpClient, private val connection: ArrConnection, private val service: ArrService,
@@ -89,19 +107,17 @@ class ArrClient(private val http: HttpClient, private val connection: ArrConnect
         return rows.distinctBy { it.id }
     }
 
-    /** Fork: only dates within the requested ISO instant range are shown, ordered by the next release. */
-    suspend fun calendar(start: String, end: String): List<ArrCalendarItem> {
-        val data = get("calendar", mapOf("start" to start, "end" to end, "includeSeries" to "true", "unmonitored" to "false")) as? JsonArray ?: error("Invalid Arr calendar")
-        val from = kotlin.time.Instant.parse(start)
-        val until = kotlin.time.Instant.parse(end)
-        return data.mapNotNull { parseCalendarItem(it.jsonObject, service) }.mapNotNull { item ->
-            val dates = item.dates.filter { date ->
-                val text = date.substringAfter('|')
-                val instant = runCatching { kotlin.time.Instant.parse(if (text.length == 10) "${text}T00:00:00Z" else text) }.getOrNull()
-                instant != null && instant >= from && instant <= until
-            }
-            item.copy(dates = dates).takeIf { dates.isNotEmpty() }
-        }.distinctBy { it.id }.sortedBy { it.dates.minOf { date -> date.substringAfter('|') } }
+    /** Fork: fetch a local calendar-date range; Radarr's date-only values never cross a timezone boundary. */
+    suspend fun calendar(start: LocalDate, endExclusive: LocalDate, timeZone: TimeZone = TimeZone.currentSystemDefault()): List<CalendarEvent> {
+        val data = get("calendar", mapOf(
+            "start" to start.atStartOfDayIn(timeZone).toString(),
+            "end" to endExclusive.atStartOfDayIn(timeZone).toString(),
+            "includeSeries" to "true", "unmonitored" to "false",
+        )) as? JsonArray ?: error("Invalid Arr calendar")
+        return data.flatMap { parseCalendarItem(it.jsonObject, service, timeZone) }
+            .filter { it.date >= start && it.date < endExclusive }
+            .distinctBy { listOf(it.service, it.id, it.kind, it.date) }
+            .sortedWith(compareBy<CalendarEvent> { it.date }.thenBy { it.instant?.toString().orEmpty() }.thenBy { it.title })
     }
 
     private suspend fun get(path: String, query: Map<String, String>): JsonElement = withTimeoutOrNull(30_000) {
@@ -129,17 +145,41 @@ internal fun parseQueueItem(json: JsonObject, service: ArrService): ArrQueueItem
     return ArrQueueItem(id, title, json.text("status"), progress, json.text("timeleft") ?: json.text("timeLeft"))
 }
 
-/** Fork: keeps every release date so the UI can distinguish cinema, digital and physical releases. */
-internal fun parseCalendarItem(json: JsonObject, service: ArrService): ArrCalendarItem? {
-    val id = json.int("id") ?: return null
+/** Fork: parses date-only Radarr releases as written and real Sonarr instants in the chosen device timezone. */
+internal fun parseCalendarItem(json: JsonObject, service: ArrService, timeZone: TimeZone = TimeZone.currentSystemDefault()): List<CalendarEvent> {
+    val id = json.int("id") ?: return emptyList()
     val series = json["series"] as? JsonObject
     val movie = service == ArrService.RADARR
     val title = if (movie) json.text("title") else series?.text("title") ?: json.text("title")
-    val dates = if (movie) listOfNotNull(json.text("inCinemas")?.let { "cinema|$it" }, json.text("digitalRelease")?.let { "digital|$it" }, json.text("physicalRelease")?.let { "physical|$it" })
-        else listOfNotNull(json.text("airDateUtc") ?: json.text("airDate"))
-    return ArrCalendarItem(id, title.orEmpty(), if (movie) null else listOfNotNull(json.episodeNumber(), json.text("title")).joinToString(" · "), dates)
+    if (title.isNullOrBlank()) return emptyList()
+    val hasFile = json.boolean("hasFile") ?: false
+    if (movie) {
+        // Radarr sends UTC midnight as a stand-in for a calendar day. Preserve its YYYY-MM-DD verbatim.
+        return listOfNotNull(
+            movieEvent(json.text("inCinemas"), CalendarEventKind.CINEMA, id, title, hasFile),
+            movieEvent(json.text("digitalRelease"), CalendarEventKind.DIGITAL, id, title, hasFile),
+            movieEvent(json.text("physicalRelease"), CalendarEventKind.PHYSICAL, id, title, hasFile),
+        )
+    }
+    val instant = json.text("airDateUtc")?.let { runCatching { Instant.parse(it) }.getOrNull() }
+    val date = instant?.toLocalDateTime(timeZone)?.date ?: json.text("airDate")?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        ?: return emptyList()
+    val finale = json.text("finaleType")?.lowercase()
+    val kind = when (finale) {
+        "series" -> CalendarEventKind.SERIES_FINALE
+        "season" -> CalendarEventKind.SEASON_FINALE
+        else -> if (json.int("episodeNumber") == 1) CalendarEventKind.SEASON_PREMIERE else CalendarEventKind.EPISODE
+    }
+    return listOf(CalendarEvent(id, service, kind, title, listOfNotNull(json.episodeNumber(), json.text("title")).joinToString(" · ").ifBlank { null }, date, instant, hasFile, series?.int("id")))
+}
+
+/** Fork: creates each typed Radarr release while retaining its movie identity and file state. */
+private fun movieEvent(dateText: String?, kind: CalendarEventKind, id: Int, title: String, hasFile: Boolean): CalendarEvent? {
+    val date = dateText?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
+    return CalendarEvent(id, ArrService.RADARR, kind, title, null, date, null, hasFile, id)
 }
 
 private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+private fun JsonObject.boolean(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull
 private fun JsonObject.episodeNumber(): String? = int("episodeNumber")?.let { "S${int("seasonNumber") ?: 0} E$it" }

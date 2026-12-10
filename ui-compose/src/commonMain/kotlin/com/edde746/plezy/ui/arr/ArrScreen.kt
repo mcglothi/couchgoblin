@@ -27,13 +27,12 @@ import com.edde746.plezy.ui.navigation.statusBarOverlap
 import com.edde746.plezy.ui.theme.LocalPlezyDimens
 import com.edde746.plezy.ui.theme.PlezyColors
 
-/** Fork: direct Sonarr and Radarr connections, queue progress and the coming month's releases, reachable from Explore and Services. */
+/** Fork: direct Sonarr and Radarr connections and queue progress, with Calendar on its own focused route. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ArrScreen(app: AppSession) {
     val store = remember(app) { app.arr(Route.Arr) } ?: return
     val state by store.state.collectAsState()
-    var calendar by remember { mutableStateOf(false) }
     // Fork: download clients have their own visible-only polling tab.
     val downloadsEnabled by remember(app) { app.graph.data.deviceSettings.observe(AppSettings.downloadClientsEnabled) }.collectAsState(false)
     var downloads by remember { mutableStateOf(false) }
@@ -46,11 +45,13 @@ fun ArrScreen(app: AppSession) {
     val dimens = LocalPlezyDimens.current
     Column(Modifier.fillMaxSize().padding(top = statusBarOverlap).layoutProbe("arr", reportsFocus = false)) {
         ScreenHeader(T.arr.mediaManager, onBack = { app.navigator.back() }, contentTitle = true, scrolled = { list.canScrollBackward }) {
-            if (!downloads) PlezyChip(T.common.refresh, false, { if (!state.loading) store.refresh() }, Modifier.rememberFocus(memory, "refresh").layoutProbe("arr.refresh"))
+            if (!downloads) {
+                PlezyChip(T.arr.calendarTitle, false, { app.navigator.navigate(Route.Calendar) }, Modifier.rememberFocus(memory, "calendar").layoutProbe("arr.calendar"))
+                PlezyChip(T.common.refresh, false, { if (!state.loading) store.refresh() }, Modifier.rememberFocus(memory, "refresh").layoutProbe("arr.refresh"))
+            }
         }
         FlowRow(Modifier.padding(horizontal = dimens.screenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlezyChip(T.arr.queue, !calendar && !downloads, { calendar = false; downloads = false }, Modifier.rememberFocus(memory, "queue").layoutProbe("arr.queue"))
-            PlezyChip(T.arr.calendar, calendar && !downloads, { calendar = true; downloads = false }, Modifier.rememberFocus(memory, "calendar").layoutProbe("arr.calendar"))
+            PlezyChip(T.arr.queue, !downloads, { downloads = false }, Modifier.rememberFocus(memory, "queue").layoutProbe("arr.queue"))
             if (downloadsEnabled) PlezyChip(T.monitoring.downloads, downloads, { downloads = true }, Modifier.rememberFocus(memory, "downloads").layoutProbe("arr.downloads"))
         }
         if (downloads) {
@@ -73,22 +74,12 @@ fun ArrScreen(app: AppSession) {
                                 if (row.connected) PlezyButton(T.arr.disconnect, { disconnecting = row.service }, Modifier.rememberFocus(memory, "${row.service.id}.disconnect"), style = ButtonStyle.TEXT)
                             }
                             row.error?.let { Text(it, color = PlezyColors.Error) }
-                            if (row.connected && row.error == null && !state.loading && (if (calendar) row.calendar.isEmpty() else row.queue.isEmpty())) Text(if (calendar) T.arr.calendarEmpty else T.arr.queueEmpty, color = PlezyColors.TextMuted)
+                            if (row.connected && row.error == null && !state.loading && row.queue.isEmpty()) Text(T.arr.queueEmpty, color = PlezyColors.TextMuted)
                         }
                     }
-                    if (calendar) {
-                        items(row.calendar.size, key = { "${row.service.id}/calendar/${row.calendar[it].id}" }) { index ->
-                            val entry = row.calendar[index]
-                            ArrReadRow(entry.title, listOfNotNull(entry.episode, entry.dates.joinToString(" · ") { date ->
-                                val label = when (date.substringBefore('|')) { "cinema" -> T.arr.cinema; "digital" -> T.arr.digital; "physical" -> T.arr.physical; else -> null }
-                                listOfNotNull(label, date.substringAfter('|').take(10)).joinToString(": ")
-                            }).joinToString("\n"), modifier = Modifier.rememberFocus(memory, "${row.service.id}/calendar/${entry.id}"), onRead = { title, caption -> reading = title to caption })
-                        }
-                    } else {
-                        items(row.queue.size, key = { "${row.service.id}/queue/${row.queue[it].id}" }) { index ->
-                            val entry = row.queue[index]
-                            ArrReadRow(entry.title, listOfNotNull(entry.status, entry.progress?.let { "${(it * 100).toInt()}%" }, entry.timeLeft?.let { T.arr.timeLeft(it) }).joinToString(" · "), entry.progress, Modifier.rememberFocus(memory, "${row.service.id}/queue/${entry.id}")) { title, caption -> reading = title to caption }
-                        }
+                    items(row.queue.size, key = { "${row.service.id}/queue/${row.queue[it].id}" }) { index ->
+                        val entry = row.queue[index]
+                        ArrReadRow(entry.title, listOfNotNull(entry.status, entry.progress?.let { "${(it * 100).toInt()}%" }, entry.timeLeft?.let { T.arr.timeLeft(it) }).joinToString(" · "), entry.progress, Modifier.rememberFocus(memory, "${row.service.id}/queue/${entry.id}")) { title, caption -> reading = title to caption }
                     }
                 }
             }
@@ -104,7 +95,7 @@ fun ArrScreen(app: AppSession) {
     }
 }
 
-/** Fork: a focusable reader keeps long queues and calendars navigable with a remote. */
+/** Fork: a focusable reader keeps long manager queues navigable with a remote. */
 @Composable
 private fun ArrReadRow(title: String, caption: String, progress: Float? = null, modifier: Modifier = Modifier, onRead: (String, String) -> Unit) {
     PlezySurface({ onRead(title, caption) }, modifier.fillMaxWidth(), grows = false, color = PlezyColors.SurfaceHigh) {
