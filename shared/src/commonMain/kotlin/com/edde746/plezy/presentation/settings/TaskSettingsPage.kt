@@ -57,7 +57,7 @@ internal class TaskSettingsPage(
                 val info = grouped.flatMap { (task, entries) -> entries.map { (row, _) ->
                     val key = settingKey(row.id)
                     val setting = observed.firstOrNull { it.key == key }
-                    val prerequisite = settingBlocker(row.id, stored, connected.first, connected.second, connected.third)
+                    val prerequisite = settingBlocker(row.id, stored, connected.first, connected.second, connected.third, currentFacts?.tv == true)
                         ?: if (row.id == "sidebar_library_pins" && row is SettingChecklistRow && row.options.isEmpty()) {
                             Triple(T.settingsSections.libraryBlock, "server", T.connections.addConnection)
                         } else null
@@ -199,13 +199,17 @@ fun settingKey(id: String): String = if (id.startsWith("size/")) AppSettings.sur
 }
 
 /** Fork: Resolvable prerequisites explain inactive values without rewriting them or hiding the row. */
-internal fun settingBlocker(id: String, values: Map<String, Any?>, seerr: Boolean, liveTv: Boolean, trackers: Set<String> = emptySet()): Triple<String, String, String>? {
+internal fun settingBlocker(id: String, values: Map<String, Any?>, seerr: Boolean, liveTv: Boolean, trackers: Set<String> = emptySet(), tv: Boolean = false): Triple<String, String, String>? {
     fun need(reason: String, target: String, title: String) = Triple(reason, target, title)
     return when {
         id == AppSettings.enableTraktWatchedSync.key && "trakt" !in trackers -> need(T.settingsSections.traktBlock, "tracker", "Trakt")
         id.startsWith("enable_") && id.endsWith("_scrobble") && id.removePrefix("enable_").removeSuffix("_scrobble") !in trackers -> need(T.settingsSections.trackerBlock, "tracker", T.settings.services)
         id in setOf("media_manager_sidebar", "search_seerr", "seerr_requests", "home_ready_to_watch") && !seerr -> need(T.settingsSections.seerrBlock, "seerr", "Seerr")
         id == "seerr_requests" && values[AppSettings.showExploreTab.key] != true -> need(T.settingsSections.exploreBlock, "requests#show_explore_tab", T.settings.showExploreTab)
+        // Fork: nullable passthrough defaults on for TV; resolve it using the task page's device facts.
+        id == "night_mode" && AppSettings.audioPassthroughOn(values[AppSettings.audioPassthrough.key] as Boolean?, tv) -> need(T.ambient.passthroughBlock, "audio#audio_passthrough", T.settings.audioPassthrough)
+        id == "downmix_style" && values[AppSettings.audioChannelLimit.key] != com.edde746.plezy.playback.AudioChannels.STEREO -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
+        id == "downmix_center_boost" && values[AppSettings.downmixStyle.key] in setOf(com.edde746.plezy.playback.DownmixStyle.STANDARD, com.edde746.plezy.playback.DownmixStyle.SURROUND_ENCODED) -> need(T.ambient.styleBlock, "audio#downmix_style", T.ambient.downmixStyle)
         id == "audio_passthrough" && values[AppSettings.audioNormalization.key] == true -> need(T.settingsSections.normalizationBlock, "audio#audio_normalization", T.videoSettings.audioNormalization)
         id == "audio_passthrough" && values[AppSettings.audioChannelLimit.key] != com.edde746.plezy.playback.AudioChannels.ORIGINAL -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
         id == "downmix_center_boost" && values[AppSettings.audioChannelLimit.key] != com.edde746.plezy.playback.AudioChannels.STEREO -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
@@ -266,6 +270,9 @@ private fun settingDescription(id: String): String? = when (id) {
     "home_focus_info_size" -> T.settingsSections.panelSizeDescription
     "home_focus_info_title_size" -> T.settingsSections.panelTitleDescription
     "display_switch_delay" -> T.settingsSections.displayDelayDescription
+    "night_mode" -> T.ambient.nightModeDescription
+    "downmix_style" -> T.ambient.downmixDescription
+    "ambient_screensaver_minutes" -> T.ambient.screensaverDescription
     "downmix_center_boost" -> T.settingsSections.centerBoostDescription
     else -> null
 }

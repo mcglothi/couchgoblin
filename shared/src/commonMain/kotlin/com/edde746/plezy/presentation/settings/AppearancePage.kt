@@ -37,7 +37,7 @@ internal class AppearancePage(
         follow(session.sidebarLibraryChoices) { libraryChoices = it }
         start(
             listOf(
-                AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Installed, AppSettings.base16Accent, AppSettings.backgroundTexture, AppSettings.cornerGlow, AppSettings.customThemePalette, AppSettings.visualEffects, AppSettings.viewMode,
+                AppSettings.ambientScreensaverMinutes, AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Installed, AppSettings.base16Accent, AppSettings.backgroundTexture, AppSettings.cornerGlow, AppSettings.customThemePalette, AppSettings.visualEffects, AppSettings.viewMode,
                 AppSettings.libraryDensity, AppSettings.gridSpacing, AppSettings.episodePosterMode, AppSettings.showEpisodeNumberOnCards,
                 AppSettings.showSeasonPostersOnTabs, AppSettings.hideSpoilers, AppSettings.showWatchedIndicators, AppSettings.tvFullCardLayout,
                 AppSettings.focusGlow, AppSettings.continueWatchingAction,
@@ -77,6 +77,9 @@ internal class AppearancePage(
         val custom = value(AppSettings.customThemePalette)?.let(Palette::of)
         val theme = AppTheme.resolve(value(AppSettings.themeMode), custom, unlocked, tv).mode
         val display = listOfNotNull(
+            // Fork: ambience is opt-in, with durations suited to a TV remote.
+            if (compose) rows.choice("ambient_screensaver_minutes", AppSettings.ambientScreensaverMinutes, T.ambient.screensaver,
+                listOf(0, 5, 10, 15, 30).map { Choice(it, it.toString(), if (it == 0) T.common.off else T.ambient.minutes(it.toString())) }, SettingIcon.SCHEDULE) else null,
             rows.page(THEME, T.settings.theme, null, SettingIcon.PALETTE, SettingsPageId.THEME, valueLabel = if (theme == com.edde746.plezy.settings.ThemeMode.BASE16) {
                 val id = value(AppSettings.base16Scheme)
                 (value(AppSettings.base16Installed) + com.edde746.plezy.presentation.theme.base16.Base16Bundled.schemes).firstOrNull { it.id == id }?.name ?: id

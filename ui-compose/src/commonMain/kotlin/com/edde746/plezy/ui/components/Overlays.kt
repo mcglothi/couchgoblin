@@ -148,6 +148,10 @@ import kotlinx.coroutines.launch
 internal class OverlayHost {
     val entries = mutableStateListOf<@Composable () -> Unit>()
 
+    // Fork: docked settings editors are dialogs too, even though they do not add a floating host entry.
+    var inlineDialogs by mutableIntStateOf(0)
+    val blocksAmbient: Boolean get() = entries.isNotEmpty() || tops.isNotEmpty() || inlineDialogs > 0
+
     /** The [TopOverlay]s, drawn over [entries], newest on top. */
     val tops = mutableStateListOf<@Composable () -> Unit>()
 
@@ -1166,6 +1170,11 @@ internal fun WindowLayout.sheetSides(bottom: Boolean = false): Pair<Dp, Dp> = wh
 @Composable
 private fun InlineOverlay(title: String?, onDismiss: () -> Unit, modifier: Modifier, initialFocus: FocusRequester?, content: @Composable ColumnScope.() -> Unit) {
     val focus = remember { FocusRequester() }
+    val host = LocalOverlayHost.current
+    DisposableEffect(host) {
+        host?.let { it.inlineDialogs++ }
+        onDispose { host?.let { it.inlineDialogs-- } }
+    }
     SystemBackHandler(onBack = onDismiss)
     Column(modifier.fillMaxSize().background(PlezyColors.Surface, MaterialTheme.shapes.large)
         .focusRequester(focus).focusProperties { onExit = { cancelFocusChange() } }.focusGroup().padding(16.dp),

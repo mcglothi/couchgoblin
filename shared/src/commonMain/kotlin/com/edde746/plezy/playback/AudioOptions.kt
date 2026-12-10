@@ -47,11 +47,20 @@ const val ANDROID_LOUDNESS_NORMALIZATION_FILTER =
     "acompressor=threshold=-34dB:ratio=4:knee=6dB:attack=30:release=300:makeup=15dB:link=maximum," +
         "alimiter=limit=-3dB:attack=1:release=60:level=false"
 
+/** Fork: speech-friendly linked compression with modest makeup and a ceiling, cheap enough for Shield hardware. */
+const val NIGHT_MODE_FILTER =
+    "acompressor=threshold=-30dB:ratio=8:knee=6dB:attack=5:release=250:makeup=8dB:link=maximum," +
+        "alimiter=limit=-6dB:attack=1:release=80:level=false"
+
 /**
  * An audio output mpv can play to (an entry of its `audio-device-list`): [name] is what `audio-device` takes ("auto"
  * for the system's choice), [description] what a menu shows.
  */
 data class AudioDevice(val name: String, val description: String)
+
+/** Fork: null style preserves the historic centre-boost setting until a style is explicitly chosen. */
+@Serializable
+enum class DownmixStyle { STANDARD, DIALOGUE_BOOST, SURROUND_ENCODED }
 
 /**
  * How a channel limit folds decoded audio down: [centerBoostDb] (0 to [MAX_CENTER_BOOST_DB]) lifts the center channel,
@@ -59,7 +68,14 @@ data class AudioDevice(val name: String, val description: String)
  * (`audio-normalize-downmix`, which guards the 7.1 to 5.1 fold as well). The Center Boost and Normalize Downmix
  * settings.
  */
-data class Downmix(val centerBoostDb: Int = 0, val normalize: Boolean = true) {
+// Fork: carry night mode alongside the fold so every mpv engine uses the same atomic audio reconciliation.
+data class Downmix(
+    val centerBoostDb: Int = 0,
+    val normalize: Boolean = true,
+    val style: DownmixStyle? = null,
+    val nightMode: Boolean = false,
+) {
+    val effectiveStyle: DownmixStyle get() = style ?: if (centerBoostDb > 0) DownmixStyle.DIALOGUE_BOOST else DownmixStyle.STANDARD
     companion object {
         const val MAX_CENTER_BOOST_DB = 12
     }
@@ -76,7 +92,12 @@ fun channelLimitWrites(channels: AudioChannels, downmix: Downmix): List<Pair<Str
     if (channels == AudioChannels.ORIGINAL) {
         return listOf("audio-channels" to channels.mpv, "audio-swresample-o" to "", "audio-normalize-downmix" to "no")
     }
-    val centerMix = if (channels == AudioChannels.STEREO) "center_mix_level=${centerMixLevel(downmix.centerBoostDb)}" else ""
+    // Fork: swresample builds the DPLII phase matrix; never combine it with dialogue gain.
+    val centerMix = if (channels != AudioChannels.STEREO) "" else when (downmix.effectiveStyle) {
+        DownmixStyle.STANDARD -> "center_mix_level=${centerMixLevel(0)}"
+        DownmixStyle.DIALOGUE_BOOST -> "center_mix_level=${centerMixLevel(downmix.centerBoostDb.takeIf { it > 0 } ?: 6)}"
+        DownmixStyle.SURROUND_ENCODED -> "matrix_encoding=dplii"
+    }
     return listOf(
         "audio-swresample-o" to centerMix,
         "audio-normalize-downmix" to if (downmix.normalize) "yes" else "no",
@@ -167,7 +188,7 @@ class AudioStateReconciler(
     val passthroughActive: Boolean get() = activeSpdif.isNotEmpty()
 
     private val generations = AudioField.entries.associateWith { 0 }.toMutableMap()
-    private var normalizationActive = false
+    private var activeFilter = ""
     private var activeChannels = AudioChannels.ORIGINAL
     private var activeDownmix = Downmix(normalize = false)
     private var currentRate = 1.0
@@ -240,15 +261,23 @@ class AudioStateReconciler(
             writer.write("speed", target.rate.toString())
             currentRate = target.rate
         }
-        val foldChanged = target.channels != AudioChannels.ORIGINAL && activeDownmix != target.downmix
+        // Fork: changing only the compressor must not rebuild an unchanged channel matrix.
+        val foldChanged = target.channels != AudioChannels.ORIGINAL &&
+            activeDownmix.copy(nightMode = target.downmix.nightMode) != target.downmix
         if (forceDownmix || activeChannels != target.channels || foldChanged) {
             for ((name, value) in channelLimitWrites(target.channels, target.downmix)) writer.write(name, value)
             activeChannels = target.channels
             activeDownmix = target.downmix
         }
-        if (forceNormalization || normalizationActive != target.normalization) {
-            writer.write("af", if (target.normalization) normalizationFilter else "")
-            normalizationActive = target.normalization
+        // Fork: passthrough wins over night mode. Night mode replaces loudnorm rather than stacking two gain controls.
+        val filter = when {
+            target.downmix.nightMode && !target.passthrough -> NIGHT_MODE_FILTER
+            target.normalization -> normalizationFilter
+            else -> ""
+        }
+        if (forceNormalization || activeFilter != filter) {
+            writer.write("af", filter)
+            activeFilter = filter
         }
         if (passes) {
             val spdif = codecs()

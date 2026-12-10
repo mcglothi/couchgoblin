@@ -246,12 +246,13 @@ class AppGraph internal constructor(
     /** The player's options this device keeps for the next video, as its device settings. */
     val playerPreferences: PlayerPreferences = object : PlayerPreferences {
         private val settings = data.deviceSettings
+        // Fork: carry the stereo style and quiet-listening preset with the existing live audio preferences.
         private val player = listOf(
             AppSettings.rotationLocked, AppSettings.playerAlwaysOnTop, AppSettings.maxVolume, AppSettings.subtitleSearchLanguage,
             AppSettings.audioOutputDevice, AppSettings.sleepTimerDuration, AppSettings.rememberBrightnessLevel,
             AppSettings.rememberedBrightnessLevel, AppSettings.seekTimeSmall, AppSettings.seekTimeLarge,
             AppSettings.videoPlayerNavigationEnabled, AppSettings.keyboardHotkeys, AppSettings.downmixCenterBoost,
-            AppSettings.audioDownmixNormalize, AppSettings.showPlaybackInfo, AppSettings.autoHidePlaybackInfo, AppSettings.ambientLighting,
+            AppSettings.audioDownmixNormalize, AppSettings.showPlaybackInfo, AppSettings.autoHidePlaybackInfo, AppSettings.ambientLighting, AppSettings.downmixStyle, AppSettings.nightMode,
         )
 
         override val choices = combine(settings.observe(), settings.observe(player)) { it, values ->
@@ -271,7 +272,8 @@ class AppGraph internal constructor(
                 alwaysOnTop = values[1] as Boolean,
                 maxVolume = values[2] as Int,
                 subtitleSearchLanguage = values[3] as String?,
-                downmix = Downmix(values[12] as Int, values[13] as Boolean),
+                downmix = Downmix(values[12] as Int, values[13] as Boolean,
+                    values[17] as com.edde746.plezy.playback.DownmixStyle?, values[18] as Boolean),
                 showPlaybackInfo = values[14] as Boolean,
                 autoHidePlaybackInfo = values[15] as Boolean,
                 ambientLighting = values[16] as Boolean,

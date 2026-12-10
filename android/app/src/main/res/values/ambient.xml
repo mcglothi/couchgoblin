@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fork: Android's system picker needs a resource label before the shared strings are running. -->
+    <string name="ambient_screensaver_name">CouchGoblin Ambient</string>
+</resources>
