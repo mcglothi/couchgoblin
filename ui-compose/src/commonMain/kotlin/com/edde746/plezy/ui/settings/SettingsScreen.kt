@@ -966,7 +966,8 @@ private fun LinkItem(row: SettingLinkRow, onActivate: () -> Unit, shape: Shape, 
         subtitle = row.subtitle,
         value = row.trailingValue,
         valueBeside = row.valueBeside,
-        icon = row.icon?.vector,
+        // Fork: TV rows carry no icons (CompactTvRow); a link row keeps one only when it warns.
+        icon = row.icon?.vector?.takeIf { !com.edde746.plezy.ui.theme.LocalAppearance.current.tv || row.accent },
         enabled = row.enabled,
         selected = selected,
         destructive = row.destructive,
@@ -998,13 +999,13 @@ private fun SectionNavItem(row: SettingLinkRow, selected: Boolean, modifier: Mod
                     row.title,
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
                     color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 row.subtitle?.let {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.size(6.dp).background(PlezyColors.Warning, CircleShape))
-                        Text(it, style = MaterialTheme.typography.labelMedium, color = PlezyColors.Warning, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(it, style = MaterialTheme.typography.labelLarge, color = PlezyColors.Warning, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

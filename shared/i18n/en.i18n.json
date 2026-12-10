@@ -1079,7 +1079,9 @@
     "borderPx": "${size} px",
     "thicker": "Thicker",
     "backgroundOff": "Off",
-    "solid": "Solid"
+    "solid": "Solid",
+    "overrideNo": "Original styling",
+    "overrideYes": "Original, my size"
   },
   "mpvConfig": {
     "title": "mpv.conf",
@@ -2855,7 +2857,7 @@
     }
   },
   "themeGallery": {
-    "title": "Base16 themes",
+    "title": "Themes",
     "search": "Search themes",
     "all": "All",
     "dark": "Dark",
@@ -2870,7 +2872,7 @@
     "refreshFailed": "Could not refresh themes. Offline themes remain available.",
     "accent": "Accent",
     "texture": "Background texture",
-    "glow": "Corner glow",
+    "glow": "Corner Glow",
     "none": "None",
     "dots": "Dots",
     "grid": "Grid",
@@ -2935,7 +2937,7 @@
     "cornerGlowDescription": "Whole app: adds a faint accent glow in the screen corners. Reduced effects turns it off.",
     "focusGlow": "Focus Glow",
     "focusGlowDescription": "TV controls: adds a soft halo around the focused item. Reduced effects keeps the ring without the halo.",
-    "search": "Search settings",
+    "search": "Search Settings",
     "seerrAccountDescription": "Explore, Search and Home: connect Overseerr or Jellyseerr to request movies and TV shows.",
     "trackerBlock": "connect a tracker",
     "traktBlock": "connect Trakt",

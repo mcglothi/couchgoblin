@@ -103,8 +103,8 @@ internal class SubtitleStylingPage(
         const val BACKGROUND_COLOR = "subtitle_background_color"
 
         private fun overrideLabel(value: SubAssOverride) = when (value) {
-            SubAssOverride.NO -> T.common.no
-            SubAssOverride.YES -> T.common.yes
+            SubAssOverride.NO -> T.subtitlingStyling.overrideNo
+            SubAssOverride.YES -> T.subtitlingStyling.overrideYes
             SubAssOverride.SCALE -> T.subtitlingStyling.overrideScale
             SubAssOverride.FORCE -> T.subtitlingStyling.overrideForce
             SubAssOverride.STRIP -> T.subtitlingStyling.overrideStrip

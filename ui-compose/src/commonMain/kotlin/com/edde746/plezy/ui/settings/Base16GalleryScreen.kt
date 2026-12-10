@@ -85,7 +85,7 @@ internal fun Base16GalleryScreen(app: AppSession, onBuiltIn: () -> Unit) {
                     PlezyChip(label, selected = variant == id, onClick = { variant = id })
                 }
                 // Fork: chips like the filters beside them, each with its label and icon.
-                PlezyChip(T.themeEditor.builtIn, false, { preview.clear(); onBuiltIn() }, leadingIcon = PlezyIcons.LightMode)
+                PlezyChip(T.themeEditor.builtIn, false, { preview.clear(); onBuiltIn() })
                 PlezyChip(T.themeGallery.refresh, false, {
                     if (!refreshing) scope.launch {
                         refreshing = true

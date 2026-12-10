@@ -1,5 +1,6 @@
 package com.edde746.plezy.ui.settings
 
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onLast
 import androidx.compose.foundation.layout.Box
@@ -107,6 +108,22 @@ class TaskSettingsTvTest {
         onRoot().performKeyPress(KeyEvent(Key.Enter, KeyEventType.KeyUp))
         waitForIdle()
     }
+
+    /** Fork: with SCREENSHOT_DIR set, the TV settings screens as PNGs for review and the README. */
+    @Test
+    fun screenshots(): Unit = System.getenv("SCREENSHOT_DIR").let { dir -> if (dir == null) return else television { app, _ ->
+        fun shot(name: String) { waitForIdle(); Thread.sleep(400); waitForIdle(); javax.imageio.ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", java.io.File(dir, "$name.png")) }
+        open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/appearance"))
+        shot("settings-appearance")
+        onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onLast().performScrollToNode(hasText(T.settings.homeFocusInfoSize, substring = true))
+        shot("settings-sizes")
+        runBlocking(TestMain.dispatcher) { app.navigator.navigate(Route.SettingsPage(SettingsPageId.SUBTITLE_STYLING)) }
+        waitUntil(timeoutMillis = 20_000) { onAllNodes(hasText(T.subtitlingStyling.fontSize)).fetchSemanticsNodes().isNotEmpty() }
+        shot("settings-subtitles")
+        runBlocking(TestMain.dispatcher) { app.navigator.navigate(Route.SettingsPage(SettingsPageId.THEME)) }
+        waitUntil(timeoutMillis = 20_000) { onAllNodes(hasText("Docket", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        shot("settings-themes")
+    } }
 
     private fun ComposeUiTest.open(app: AppSession, route: Route) {
         runBlocking(TestMain.dispatcher) { app.navigator.navigate(route) }

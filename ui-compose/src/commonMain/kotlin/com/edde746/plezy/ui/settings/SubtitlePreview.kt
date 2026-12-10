@@ -78,8 +78,8 @@ internal fun SubtitlePreview(id: String?, option: String?, value: Float?, modifi
         val bias = -1f + 2f * fraction
         Box(Modifier.align(androidx.compose.ui.BiasAlignment(0f, bias.coerceIn(-1f, 1f))).padding(horizontal = 12.dp, vertical = if (s.useMargins) (maxHeight * 0.06f) else 4.dp)) {
             val line = T.subtitlingStyling.previewLine
-            Box(Modifier.background(parseHex(s.backgroundColor).copy(alpha = s.backgroundOpacity / 100f), RoundedCornerShape(2.dp)).padding(horizontal = 4.dp)) {
-                if (s.borderSize > 0) Text(line, style = style.copy(color = parseHex(s.borderColor), drawStyle = Stroke(width = s.borderSize * px * 2f * 2.6f)))
+            Box(Modifier.background(parseHex(s.backgroundColor).copy(alpha = s.backgroundOpacity / 100f), RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                if (s.borderSize > 0) Text(line, style = style.copy(color = parseHex(s.borderColor), drawStyle = Stroke(width = s.borderSize * px * 2f * 2.6f, join = androidx.compose.ui.graphics.StrokeJoin.Round)))
                 Text(line, style = style.copy(color = parseHex(s.textColor)))
             }
         }
