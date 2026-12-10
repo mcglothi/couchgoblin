@@ -28,7 +28,8 @@ object SyncMerge {
             val localChanged = localValue != baseValue
             val remoteChanged = remoteValue != baseValue
             val chosen: RemoteEntry = when {
-                !remoteChanged && !localChanged -> base.entries[key] ?: RemoteEntry(localValue, localAt)
+                // Unchanged on both sides: keep the agreed entry, or the remote one (a tombstone keeps its own time).
+                !remoteChanged && !localChanged -> base.entries[key] ?: remotePrefs[key] ?: RemoteEntry(localValue, localAt)
                 remoteChanged && !localChanged -> {
                     applies += Change.Apply(key, localValue, remoteValue, remoteAt)
                     RemoteEntry(remoteValue, remoteAt)

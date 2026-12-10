@@ -236,11 +236,15 @@ class SettingsSync(
         settings.set(AppSettings.settingsSyncStamps, JsonObject(stamps.mapValues { JsonPrimitive(it.value.toString()) }))
     }
 
-    private suspend fun sharedPath() =
-        "${settings.value(AppSettings.settingsSyncConfig)?.config()?.pathPrefix?.trim('/') ?: "couchgoblin"}/settings.json"
+    private suspend fun sharedPath() = syncPath("settings.json")
 
-    private suspend fun devicePath() =
-        "${settings.value(AppSettings.settingsSyncConfig)?.config()?.pathPrefix?.trim('/') ?: "couchgoblin"}/devices/${deviceClass.id}.json"
+    private suspend fun devicePath() = syncPath("devices/${deviceClass.id}.json")
+
+    /** [file] under the configured prefix; an empty or "/" prefix means the repository's root. */
+    private suspend fun syncPath(file: String): String {
+        val prefix = settings.value(AppSettings.settingsSyncConfig)?.config()?.pathPrefix?.trim('/') ?: "couchgoblin"
+        return if (prefix.isEmpty()) file else "$prefix/$file"
+    }
 
     private data class Fetched(
         val files: Map<String, RemoteFile>,

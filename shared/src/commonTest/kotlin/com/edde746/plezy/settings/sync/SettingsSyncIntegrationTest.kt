@@ -104,6 +104,17 @@ class SettingsSyncIntegrationTest {
     }
 
     @Test
+    fun anEmptyPathPrefixWritesAtTheRepositoryRoot() = runTest {
+        val host = host()
+        val a = device(SyncDeviceClass.TV, host)
+        a.sync.configure(SyncConfig("github", GITHUB_API, "o", "r", pathPrefix = "/"), "test-credential")
+        a.set(AppSettings.enableHdr, false)
+        a.sync.push()
+        assertTrue("settings.json" in host.files, host.files.keys.toString())
+        assertTrue(host.requests.none { "//" in it.url.encodedPath }, host.requests.map { it.url.encodedPath }.toString())
+    }
+
+    @Test
     fun pushDoesNotRevertRemoteChangeItHasNotPulled() = runTest {
         val host = host()
         val a = device(SyncDeviceClass.TV, host)

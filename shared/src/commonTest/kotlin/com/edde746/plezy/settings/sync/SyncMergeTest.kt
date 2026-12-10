@@ -61,4 +61,10 @@ class SyncMergeTest {
         val plan = SyncMerge.merge(base, mapOf("x" to LocalEntry(value(true), after)), remote, after)
         assertEquals(value(false), ledgerAfterPull(plan, base, remote, emptySet(), emptySet()).entries["x"]!!.value)
     }
+
+    @Test fun `a device joining keeps an existing tombstones time`() {
+        val plan = SyncMerge.merge(Ledger(), emptyMap(), RemoteDoc(before, "tv", mapOf("x" to RemoteEntry(null, before))), after)
+        assertEquals(RemoteEntry(null, before), plan.merged.prefs["x"])
+        assertTrue(plan.applies.isEmpty()); assertTrue(plan.pushes.isEmpty())
+    }
 }

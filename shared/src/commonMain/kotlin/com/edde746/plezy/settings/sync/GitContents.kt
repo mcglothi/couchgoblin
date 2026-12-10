@@ -11,6 +11,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -35,7 +36,7 @@ class GitHubContents(
 ) : GitContents {
     override suspend fun get(path: String): RemoteFile? {
         val response = network {
-            http.get(url(path, "ref=${branch.encodeURLPathPart()}")) {
+            http.get(url(path, "ref=${branch.encodeURLParameter()}")) {
                 headers()
             }
         }
@@ -101,7 +102,7 @@ class ForgejoContents(
 ) : GitContents {
     override suspend fun get(path: String): RemoteFile? {
         val response = network {
-            http.get(url(path, "ref=${branch.encodeURLPathPart()}")) {
+            http.get(url(path, "ref=${branch.encodeURLParameter()}")) {
                 header("Authorization", "token $token")
             }
         }
