@@ -56,6 +56,7 @@ jobs:
           :mpv-android:testDebugUnitTest
           :mpv-jvm:test
           :app-desktop:test
+          -Pplezy.allowDebugSignedRelease=true
       # The failing tests' messages and output, which Gradle's console leaves out.
       - name: Test reports
         if: failure()
