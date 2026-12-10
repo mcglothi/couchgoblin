@@ -161,6 +161,7 @@ fun taskSections(): List<Pair<String, String>> = listOf(
 
 /** Fork: Classifies every legacy row; new unclassified rows remain available in System. */
 internal fun taskSection(id: String, group: String): String = when {
+    id == "friends_activity" -> "home"
     group.startsWith("sizes") -> "appearance"
     // Fork: every external connection in one place; what uses a connection stays with the behaviour it changes.
     id in setOf("add_connection", "account_preferences", "services", "server_health") -> "connections"
@@ -256,6 +257,7 @@ private fun settingArea(id: String, section: String): String = when {
 
 /** Fork: Rows without a caption still explain the location and consequence of their value. */
 private fun settingDescription(id: String): String? = when (id) {
+    "friends_activity" -> T.settings.friendsActivityDescription
     "merge_duplicate_copies" -> T.settings.mergeDuplicateCopiesDescription
     "theme" -> T.settingsSections.themeDescription
     "base16_accent" -> T.settingsSections.accentDescription

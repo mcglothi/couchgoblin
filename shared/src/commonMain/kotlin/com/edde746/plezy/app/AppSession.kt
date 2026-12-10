@@ -265,6 +265,8 @@ class AppSession(
     supporterPlatform: SupporterPlatform = platform.supporter,
     supporterCached: Boolean = false,
     serverTaskServers: ServerTaskServers? = null,
+    /** Fork: production stays unavailable until a reliable Plex friends feed is established. */
+    private val friendsFeed: com.edde746.plezy.plex.tv.PlexFriendsActivityFeed = com.edde746.plezy.plex.tv.UnavailablePlexFriendsActivityFeed,
 ) {
     private val scope = graph.scope.childScope()
     private val duplicateCopies = com.edde746.plezy.model.DuplicateCopies()
@@ -1414,6 +1416,16 @@ class AppSession(
         }
     }
 
+    private val friendsRefresh = MutableStateFlow(0)
+    private val friendsActivity = combine(profiles.active.map { it?.id }.distinctUntilChanged(), setting(AppSettings.friendsActivity), friendsRefresh) { id, enabled, _ -> id to enabled }
+        .flatMapLatest { (id, enabled) -> kotlinx.coroutines.flow.flow {
+            emit(emptyList<com.edde746.plezy.plex.tv.PlexFriendActivity>())
+            if (id != null && enabled && friendsFeed.available) {
+                awaitAccounts(id)
+                emit(com.edde746.plezy.plex.tv.loadPlexFriendsActivity(true, friendsFeed, ::plexDiscoverSession))
+            }
+        } }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
     /** Home's store, kept while its route is on a stack; null for another route. */
     fun home(route: Route): HomeStore? {
         if (route != Route.Home) return null
@@ -1434,7 +1446,8 @@ class AppSession(
                 selectLibrary = ::pickLibrary,
                 scope = scope,
                 readyToWatch = readyToWatch,
-                refreshReadyToWatch = ::refreshReadyToWatch,
+                refreshReadyToWatch = { refreshReadyToWatch(); friendsRefresh.value++ },
+                friendsActivity = friendsActivity,
             )
         }, { })
     }
@@ -2066,6 +2079,9 @@ class AppSession(
 
     /** What the settings pages read of this session: the libraries, the profiles and their accounts. */
     private inner class SessionSettings : SettingsSession {
+        override val plexConnected: Flow<Boolean> get() = servers.manager.changes.map {
+            servers.manager.visibleOnlineClients.values.any { it.backend == BackendKind.PLEX }
+        }
         override val connectedTrackers: Flow<Set<String>> get() = this@AppSession.profiles.active.flatMapLatest { profile ->
             profile?.let { graph.trackers.accounts.observe(it.id).map { accounts -> accounts.map { it.service.id }.toSet() } } ?: flowOf(emptySet())
         }

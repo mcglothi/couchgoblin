@@ -28,19 +28,21 @@ internal class AppearancePage(
 ) : RowPageStore(settings, parentScope, { T.settings.appearance }) {
     private var unlocked = false
     private var hasCatalog = false
+    private var hasPlex = false
     private var libraryChoices: List<com.edde746.plezy.presentation.home.LibraryShortcutUi> = emptyList()
 
     init {
         follow(facts) {}
         follow(session.perks) { unlocked = it.unlocked }
         follow(session.hasCatalog) { hasCatalog = it }
+        follow(session.plexConnected) { hasPlex = it }
         follow(session.sidebarLibraryChoices) { libraryChoices = it }
         start(
             listOf(
                 AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Installed, AppSettings.base16Accent, AppSettings.backgroundTexture, AppSettings.cornerGlow, AppSettings.customThemePalette, AppSettings.visualEffects, AppSettings.viewMode,
                 AppSettings.libraryDensity, AppSettings.gridSpacing, AppSettings.episodePosterMode, AppSettings.showEpisodeNumberOnCards,
                 AppSettings.showSeasonPostersOnTabs, AppSettings.hideSpoilers, AppSettings.showWatchedIndicators, AppSettings.tvFullCardLayout,
-                AppSettings.focusGlow, AppSettings.mergeDuplicateCopies, AppSettings.continueWatchingAction,
+                AppSettings.focusGlow, AppSettings.friendsActivity, AppSettings.mergeDuplicateCopies, AppSettings.continueWatchingAction,
                 AppSettings.episodeAction, AppSettings.useGlobalHubs, AppSettings.showServerNameOnHubs, AppSettings.showExploreTab,
                 AppSettings.alwaysKeepSidebarOpen, AppSettings.groupLibrariesByServer, AppSettings.showNavBarLabels,
                 AppSettings.showUnwatchedCount, AppSettings.liveTvDefaultFavorites,
@@ -148,6 +150,8 @@ internal class AppearancePage(
                 choices(EpisodeAction.entries, { if (it == EpisodeAction.PLAY) T.settings.episodePlay else T.settings.episodeDetails }),
                 SettingIcon.PLAY_ARROW,
             ),
+            // Fork: the preference is explicit even while the production feed is unavailable.
+            if (hasPlex) rows.toggle("friends_activity", AppSettings.friendsActivity, T.settings.friendsActivity, T.settings.friendsActivityDescription, SettingIcon.GROUP) else null,
             rows.toggle(USE_GLOBAL_HUBS, AppSettings.useGlobalHubs, T.settings.useGlobalHubs, T.settings.useGlobalHubsDescription, SettingIcon.HOME),
             rows.toggle(SHOW_SERVER_NAME, AppSettings.showServerNameOnHubs, T.settings.showServerNameOnHubs, T.settings.showServerNameOnHubsDescription, SettingIcon.DNS),
             // Fork: Home's backdrop and focused-item panel, drawn on TV (and wide windows) by the Compose UI only.
