@@ -160,7 +160,8 @@ class SeerrHttp(baseUrl: String, private val http: HttpClient, cookie: String? =
         )
 
         /** [baseUrl] trimmed, without trailing slashes, so session identity and request URLs agree on one URL. */
-        fun normalizeBaseUrl(baseUrl: String): String = baseUrl.trim().trimEnd('/')
+        // Fork: a bare host gets http:// so a remote never has to type the scheme.
+        fun normalizeBaseUrl(baseUrl: String): String = baseUrl.trim().trimEnd('/').let { if (it.isEmpty() || it.contains("://")) it else "http://$it" }
 
         /**
          * What [res] to [path] says ([SeerrRejection]). Only a status and body Seerr itself sends for that route

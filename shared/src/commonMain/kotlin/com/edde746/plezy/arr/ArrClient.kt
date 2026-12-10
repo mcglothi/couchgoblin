@@ -28,7 +28,9 @@ class ArrConnection(url: String, apiKey: String) {
 
 /** Fork: preserves reverse proxy base paths while rejecting embedded credentials and query strings. */
 fun normalizeArrUrl(text: String): String {
-    val trimmed = text.trim()
+    // Fork: a bare host or host:port is taken as http://, so nobody has to type the scheme on a remote.
+    val typed = text.trim()
+    val trimmed = if (typed.contains("://")) typed else "http://$typed"
     require(trimmed.length <= 2048 && (trimmed.startsWith("https://", true) || trimmed.startsWith("http://", true)))
     val url = Url(trimmed)
     require(url.protocol == URLProtocol.HTTP || url.protocol == URLProtocol.HTTPS)

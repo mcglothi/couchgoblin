@@ -269,7 +269,7 @@
     "homeFocusInfoSize": "Details Panel Size",
     "homeFocusInfoSizeSmaller": "More rows",
     "homeFocusInfoSizeLarger": "More details",
-    "homeFocusInfoTitleSize": "Details Panel Title Size",
+    "homeFocusInfoTitleSize": "Home Show Title Size",
     "homeFocusInfoArtwork": "Details Panel Artwork",
     "homeFocusInfoArtworkDescription": "Home focus panel: shows artwork beside the title and description.",
     "fullScreenDescriptions": "Read Descriptions Full Screen",
@@ -1533,7 +1533,7 @@
       "availableIn4k": "4K available",
       "requested": "Requested",
       "pendingApproval": "Pending approval",
-      "processing": "Processing",
+      "processing": "Requested",
       "declined": "Declined",
       "requestFailed": "Request failed",
       "requested4k": "4K requested",
@@ -2399,7 +2399,7 @@
     "statusAvailable": "Available",
     "statusPartiallyAvailable": "Partially available",
     "statusRequested": "Requested",
-    "statusProcessing": "Processing",
+    "statusProcessing": "Requested",
     "statusBlocklisted": "Blocklisted",
     "noInstanceAtUrl": "No Seerr instance at ${url} (HTTP ${status})",
     "behindAuthProxy": "An authenticating reverse proxy (SSO or HTTP auth) answered instead of Seerr. CouchGoblin cannot sign in through it: let Seerr's /api/v1 path bypass the proxy for this app, or use an address that reaches Seerr directly.",
@@ -2927,7 +2927,9 @@
     "panelTitleDescription": "Home focus panel: scales the focused title’s text without changing poster size.",
     "displayDelayDescription": "Video start: waits after switching the display mode so your TV can finish the change before playback begins.",
     "centerBoostDescription": "Stereo downmix: boosts the centre channel to make dialogue easier to hear. Needs the stereo channel limit.",
-    "connections": "Connections"
+    "connections": "Connections",
+    "needsSetupOne": "1 needs setup",
+    "searchHint": "Type to find a setting by name or what it does."
   },
   "sizes": {
     "title": "Sizes",

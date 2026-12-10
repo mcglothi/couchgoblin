@@ -560,7 +560,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                             Box(Modifier.weight(1f)) {
                                             SettingRowItem(
-                                                if (tv) row else inspectorRow(row, state.inspector[row.id]), store, shape, memory, onOpen = { dialogs.row = it; if (tv) windowInfo?.value = row.id },
+                                                if (tv) tvFlagged(row, state.inspector[row.id]) else inspectorRow(row, state.inspector[row.id]), store, shape, memory, onOpen = { dialogs.row = it; if (tv) windowInfo?.value = row.id },
                                                 selected = selection != null && row.id == (if (stack.size > 1) selectedSection ?: selection.id else HubGeneral),
                                                 beside = selection != null,
                                                 onActivated = { selection?.id = row.id },
@@ -1083,6 +1083,22 @@ private fun FocusInspector(row: SettingRow, detail: SettingInspector, store: Set
 }
 
 /** Fork: The stored toggle value remains legible beside the reason it currently has no effect. */
+/** Fork: on TV a row that needs setup says so in its title, so a section's "needs setup" count points somewhere. */
+private fun tvFlagged(row: SettingRow, detail: SettingInspector?): SettingRow {
+    if (detail?.reason == null) return row
+    val flag = "⚠ "
+    return when (row) {
+        is SettingToggleRow -> row.copy(title = flag + row.title, subtitle = T.settingsSections.inactive(detail.reason!!))
+        is SettingChoiceRow -> row.copy(title = flag + row.title, caption = T.settingsSections.inactive(detail.reason!!))
+        is SettingNumberRow -> row.copy(title = flag + row.title)
+        is SettingSliderRow -> row.copy(title = flag + row.title)
+        is SettingChecklistRow -> row.copy(title = flag + row.title, caption = T.settingsSections.inactive(detail.reason!!))
+        is SettingLinkRow -> row.copy(title = flag + row.title)
+        is SettingTextRow -> row.copy(title = flag + row.title)
+        else -> row
+    }
+}
+
 private fun inspectorRow(row: SettingRow, detail: SettingInspector?): SettingRow {
     val dot = if (detail?.modified == true) " ●" else ""
     val inactive = detail?.reason?.let { T.settingsSections.inactive(it) }

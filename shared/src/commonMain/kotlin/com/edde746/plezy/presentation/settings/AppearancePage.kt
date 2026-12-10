@@ -164,16 +164,7 @@ internal class AppearancePage(
             // Fork: Home's backdrop and focused-item panel, drawn on TV (and wide windows) by the Compose UI only.
             if (!facts.handheld && compose) rows.toggle(HOME_BACKDROP, AppSettings.homeBackdrop, T.settings.homeBackdrop, T.settings.homeBackdropDescription, SettingIcon.IMAGE) else null,
             if (!facts.handheld && compose) rows.toggle(HOME_FOCUS_INFO, AppSettings.homeFocusInfo, T.settings.homeFocusInfo, T.settings.homeFocusInfoDescription, SettingIcon.INFO) else null,
-            if (compose) {
-                val sizes = listOf(T.settings.homeCardSizeLibrary, T.settings.homeCardSizeSmallest, T.settings.homeCardSizeSmall, T.settings.homeCardSizeMedium, T.settings.homeCardSizeLarge, T.settings.homeCardSizeLargest)
-                rows.choice(
-                    HOME_CARD_SIZE, T.settings.homeCardSize,
-                    sizes.mapIndexed { size, label -> Choice(size, "size$size", label) },
-                    value(AppSettings.homeCardSize), SettingIcon.GRID,
-                ) { write(AppSettings.homeCardSize, it) }
-            } else {
-                null
-            },
+            // Fork: Home card size is set as a percentage in Sizes (Home Screen · Posters / Landscape), like every other size.
             if (compose) rows.toggle(HOME_SHORTCUTS, AppSettings.homeShortcuts, T.settings.homeShortcuts, T.settings.homeShortcutsDescription, SettingIcon.VIDEO_LIBRARY) else null,
             // Fork: the panel's size and artwork, while it shows.
             if (!facts.handheld && compose) {
