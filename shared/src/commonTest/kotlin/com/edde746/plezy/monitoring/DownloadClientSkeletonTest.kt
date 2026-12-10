@@ -66,7 +66,7 @@ class DownloadClientSkeletonTest {
         val server = MockServer(this) { respondJson("{}") }
         val transport = ServiceHttp(server.http, ServiceConnection("service.example", "key"), UnconfinedTestDispatcher(testScheduler))
         assertEquals("ok", transport.cookie(headersOf(HttpHeaders.SetCookie, "SID=ok; Path=/"), "SID"))
-        assertFailsWith<ServiceException> { transport.cookie(headersOf(HttpHeaders.SetCookie, "SID=bad; injected"), "SID") }
+        assertEquals("ok", transport.cookie(headersOf(HttpHeaders.SetCookie, "SID=ok; Path=/; HttpOnly; Partitioned;"), "SID"))
         assertFailsWith<ServiceException> { transport.cookie(headersOf(HttpHeaders.SetCookie, "SID=" + "x".repeat(513)), "SID") }
         assertFailsWith<ServiceException> { transport.cookie(headersOf(HttpHeaders.SetCookie, "SID=bad\u0001"), "SID") }
         transport.close(); server.http.close()

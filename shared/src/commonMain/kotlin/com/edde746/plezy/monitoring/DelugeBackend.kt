@@ -4,12 +4,12 @@ import io.ktor.http.HttpHeaders
 import kotlinx.serialization.json.*
 
 internal class DelugeBackend(private val transport: ServiceHttp, private val connection: ServiceConnection, private val session: ServiceSession) : DownloadBackend {
-    override val capabilities = DownloadCapabilities(globalPause = true, history = false)
+    override val capabilities = DownloadCapabilities(globalPause = false, history = false)
     private var requestId = 0L
     override suspend fun queue(): DownloadQueue {
         var result = updateUi()
-        if (result["connected"]?.jsonPrimitive?.booleanOrNull != true || result["torrents"] is JsonNull) { ensureDaemon(); result = updateUi(false) }
-        if (result["connected"]?.jsonPrimitive?.booleanOrNull != true) throw ServiceException(ServiceFailure.COMMAND)
+        if ((result["connected"] as? JsonPrimitive)?.booleanOrNull != true || result["torrents"] is JsonNull) { ensureDaemon(); result = updateUi(false) }
+        if ((result["connected"] as? JsonPrimitive)?.booleanOrNull != true) throw ServiceException(ServiceFailure.COMMAND)
         val torrents = result["torrents"] as? JsonObject ?: return DownloadQueue(emptyList(), speed(result))
         val rows = torrents.entries.take(1000).mapNotNull { (id, value) ->
             if (!validHash(id)) return@mapNotNull null; val row = value as? JsonObject ?: return@mapNotNull null
@@ -36,17 +36,22 @@ internal class DelugeBackend(private val transport: ServiceHttp, private val con
             if (response.code != 1) return response
             if (attempt == 0) { session.token = null; login(); if (ensureDaemon) ensureDaemon() }
         }
+        session.authFailed = true
         throw ServiceException(ServiceFailure.AUTH)
     }
-    private suspend fun login() { val response = raw("auth.login", params(connection.password), false); if (response.result?.jsonPrimitive?.booleanOrNull != true) { session.authFailed = true; throw ServiceException(ServiceFailure.AUTH) }; session.token = "_session_id=${transport.cookie(response.headers, "_session_id") ?: throw ServiceException(ServiceFailure.HANDSHAKE)}" }
+    private suspend fun login() {
+        // A proxy 401 in front of the web UI is as final as a rejected password.
+        val response = try { raw("auth.login", params(connection.password), false) }
+            catch (e: ServiceException) { if (e.failure == ServiceFailure.AUTH || e.failure == ServiceFailure.FORBIDDEN) session.authFailed = true; throw e }
+        if ((response.result as? JsonPrimitive)?.booleanOrNull != true) { session.authFailed = true; throw ServiceException(ServiceFailure.AUTH) }; session.token = "_session_id=${transport.cookie(response.headers, "_session_id") ?: throw ServiceException(ServiceFailure.HANDSHAKE)}" }
     private suspend fun ensureDaemon() {
-        if (rpc("web.connected", ensureDaemon = false).result?.jsonPrimitive?.booleanOrNull == true) return
+        if ((rpc("web.connected", ensureDaemon = false).result as? JsonPrimitive)?.booleanOrNull == true) return
         val hosts = rpc("web.get_hosts", ensureDaemon = false).result as? JsonArray ?: throw ServiceException(ServiceFailure.COMMAND)
-        val id = hosts.mapNotNull { it as? JsonArray }.firstOrNull { row -> val candidate = row.getOrNull(0)?.jsonPrimitive?.contentOrNull ?: return@firstOrNull false; (rpc("web.get_host_status", params(candidate), false).result as? JsonArray)?.getOrNull(1)?.jsonPrimitive?.contentOrNull == "Online" }?.getOrNull(0)?.jsonPrimitive?.contentOrNull ?: throw ServiceException(ServiceFailure.COMMAND)
+        val id = hosts.mapNotNull { it as? JsonArray }.firstOrNull { row -> val candidate = (row.getOrNull(0) as? JsonPrimitive)?.contentOrNull ?: return@firstOrNull false; ((rpc("web.get_host_status", params(candidate), false).result as? JsonArray)?.getOrNull(1) as? JsonPrimitive)?.contentOrNull == "Online" }?.getOrNull(0)?.let { it as? JsonPrimitive }?.contentOrNull ?: throw ServiceException(ServiceFailure.COMMAND)
         command("web.connect", params(id))
     }
     private suspend fun raw(method: String, params: JsonArray, cookie: Boolean = true): RpcResponse {
-        val body = buildJsonObject { put("method", method); put("params", params); put("id", ++requestId) }; val headers = if (cookie && session.token != null) mapOf(HttpHeaders.Cookie to session.token!!) else emptyMap()
+        val body = buildJsonObject { put("method", method); put("params", params); put("id", ++requestId) }; val token = session.token; val headers = if (cookie && token != null) mapOf(HttpHeaders.Cookie to token) else emptyMap()
         val response = transport.exchange("json", json = body, headers = headers, basicAuth = false); val json = transport.parseJsonElement(response.body) as? JsonObject ?: invalid(); val error = json["error"] as? JsonObject
         return RpcResponse(json["result"], error?.number("code")?.toInt(), response.headers)
     }

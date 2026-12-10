@@ -87,9 +87,7 @@ internal class ServiceHttp(private val http: HttpClient, private val connection:
         val header = headers.getAll(HttpHeaders.SetCookie)?.firstOrNull { it.substringBefore(';').substringBefore('=').trim() == name } ?: return null
         val parts = header.split(';')
         val value = parts.first().substringAfter('=', "")
-        // Cookie attributes may follow the value, but a bare extra segment is an injection, not an attribute.
-        if (parts.drop(1).any { attribute -> attribute.trim().isEmpty() || ('=' !in attribute && !attribute.trim().equals("secure", true) && !attribute.trim().equals("httponly", true)) })
-            throw ServiceException(ServiceFailure.HANDSHAKE)
+        // Attributes (Path, HttpOnly, Partitioned, a trailing ';') are never sent back, so only the value is validated.
         return value.takeIf { it.isNotBlank() && it.length <= 512 && it.none(Char::isISOControl) && ';' !in it }
             ?: throw ServiceException(ServiceFailure.HANDSHAKE)
     }

@@ -4,7 +4,8 @@ import io.ktor.http.HttpHeaders
 import kotlinx.serialization.json.*
 
 internal class QBittorrentBackend(private val transport: ServiceHttp, private val connection: ServiceConnection, private val session: ServiceSession) : DownloadBackend {
-    override val capabilities = DownloadCapabilities(globalPause = true, history = false)
+    // Fork: no global paused state in the API, so no global pause button that could never render.
+    override val capabilities = DownloadCapabilities(globalPause = false, history = false)
     private var webApiVersion: List<Int>? = null
     override suspend fun queue(): DownloadQueue {
         val rows = (json("api/v2/torrents/info") as? JsonArray ?: invalid()).take(1000).mapNotNull { element ->
@@ -28,10 +29,13 @@ internal class QBittorrentBackend(private val transport: ServiceHttp, private va
     private suspend fun request(path: String, form: Map<String, String>? = null): ServiceResponse {
         if (session.authFailed) throw ServiceException(ServiceFailure.AUTH); if (session.token == null) login()
         repeat(2) { attempt ->
-            val result = transport.exchange(path, form = form, headers = mapOf(HttpHeaders.Cookie to session.token!!), basicAuth = false, expectAuthStatus = false)
+            val token = session.token ?: throw ServiceException(ServiceFailure.HANDSHAKE)
+            val result = transport.exchange(path, form = form, headers = mapOf(HttpHeaders.Cookie to token), basicAuth = false, expectAuthStatus = false)
             if (result.status != 403 && result.status != 401) return result
             if (attempt == 0) { session.token = null; login() }
         }
+        // A fresh session still refused (ban, proxy, CSRF): stop until the credentials change rather than relogging every poll.
+        session.authFailed = true
         throw ServiceException(ServiceFailure.AUTH)
     }
     private suspend fun login() {

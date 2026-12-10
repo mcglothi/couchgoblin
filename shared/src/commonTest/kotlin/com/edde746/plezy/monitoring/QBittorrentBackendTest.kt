@@ -63,4 +63,18 @@ class QBittorrentBackendTest {
             client.close(); server.http.close()
         }
     }
+
+    @Test fun `qBittorrent latches when a fresh session is still refused`(): Unit = runTest {
+        val server = MockServer(this) { request ->
+            if (request.url.encodedPath == "/api/v2/auth/login") respond("Ok.", headers = headersOf(HttpHeaders.SetCookie, "SID=one; Path=/"))
+            else respond("Forbidden", HttpStatusCode.Forbidden)
+        }
+        val client = DownloadClient(server.http, ServiceConnection("q.example", username = "user", password = "pass"), MonitorService.QBITTORRENT, UnconfinedTestDispatcher(testScheduler))
+        assertEquals(ServiceFailure.AUTH, assertFailsWith<ServiceException> { client.queue() }.failure)
+        val sent = server.requests.size
+        assertEquals(4, sent)
+        assertEquals(ServiceFailure.AUTH, assertFailsWith<ServiceException> { client.queue() }.failure)
+        assertEquals(sent, server.requests.size)
+        client.close(); server.http.close()
+    }
 }
