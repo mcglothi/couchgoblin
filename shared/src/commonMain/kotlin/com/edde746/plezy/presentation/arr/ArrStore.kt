@@ -29,7 +29,11 @@ class ArrStore(
     parent: CoroutineScope,
     private val parseDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val clock: Clock = Clock.System,
+    /** Fork: Sonarr and Radarr as the connected Seerr is set up with them; null without Seerr. */
+    private val seerrImport: (suspend () -> Map<ArrService, ArrConnection>)? = null,
 ) {
+    val canImportFromSeerr: Boolean get() = seerrImport != null
+
     private val scope = parent.childScope()
     private val mutable = MutableStateFlow(ArrUiState())
     val state = mutable.asStateFlow()
@@ -79,6 +83,18 @@ class ArrStore(
     }
 
     fun disconnect(service: ArrService) = write { connections.delete(service) }
+
+    /** Fork: copies Seerr's own Sonarr/Radarr addresses and keys, so nothing has to be typed on a remote. */
+    fun importFromSeerr() {
+        val source = seerrImport ?: return
+        scope.launch {
+            val found = try { source() } catch (e: CancellationException) { throw e }
+            catch (e: com.edde746.plezy.seerr.SeerrException.Permission) { mutable.value = mutable.value.copy(message = T.arr.seerrImportDenied); return@launch }
+            catch (_: Exception) { mutable.value = mutable.value.copy(message = T.arr.seerrImportFailed); return@launch }
+            if (found.isEmpty()) { mutable.value = mutable.value.copy(message = T.arr.seerrImportNone); return@launch }
+            write { found.forEach { (service, connection) -> connections.put(service, connection) } }
+        }
+    }
     private fun write(action: suspend () -> Unit) {
         // Fork: edits can interrupt reads, but a second edit must never cancel a secure-store write.
         val previous = writeJob

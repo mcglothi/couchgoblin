@@ -207,6 +207,27 @@ class SeerrClient(
 
     suspend fun getSonarrService(id: Int): SeerrServiceDetail = serviceDetail("/service/sonarr/$id")
 
+    /**
+     * Fork: the Sonarr (or Radarr) servers Seerr itself is set up with, as `/settings/sonarr|radarr` reports them,
+     * as http(s)://host:port/base and key. Admin accounts only: other accounts get [SeerrException.Permission].
+     */
+    suspend fun getArrSettings(sonarr: Boolean): List<Pair<String, String>> = confined {
+        val path = if (sonarr) "/settings/sonarr" else "/settings/radarr"
+        (request(HttpMethod.Get, path) as? JsonArray)?.mapNotNull { it as? JsonObject }
+            ?.sortedByDescending { (it.bool("isDefault") == true) && it.bool("is4k") != true }
+            ?.mapNotNull { server ->
+                val named = server.str("hostname")?.trim()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                // A container name ("sonarr") or loopback only resolves beside Seerr: reach it through Seerr's host.
+                val seerrHost = io.ktor.http.Url(http.baseUrl).host
+                val host = if (named == "localhost" || named.startsWith("127.") || ('.' !in named && ':' !in named)) seerrHost else named
+                val key = server.str("apiKey")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val scheme = if (server.bool("useSsl") == true) "https" else "http"
+                val port = server.int("port")?.let { ":$it" }.orEmpty()
+                val base = server.str("baseUrl")?.trim('/')?.takeIf { it.isNotEmpty() }?.let { "/$it" }.orEmpty()
+                "$scheme://$host$port$base" to key
+            }.orEmpty()
+    }
+
     private suspend fun serviceList(path: String): List<SeerrServiceInstance> = confined {
         (request(HttpMethod.Get, path) as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let(SeerrServiceInstance::fromJson) }.orEmpty()
     }

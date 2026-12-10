@@ -25,7 +25,11 @@
     "calendarFailed": "Could not load the calendar. Check the connection and API key, then refresh.",
     "mediaManager": "Media Manager",
     "sidebar": "Media Manager in sidebar",
-    "sidebarDescription": "Show Media Manager when Sonarr or Radarr is configured. Opens the download queue and release calendar."
+    "sidebarDescription": "Show Media Manager when Sonarr or Radarr is configured. Opens the download queue and release calendar.",
+    "importFromSeerr": "Import Sonarr & Radarr from Seerr",
+    "seerrImportDenied": "Seerr only shares its Sonarr and Radarr settings with admin accounts.",
+    "seerrImportFailed": "Couldn't read Sonarr and Radarr from Seerr.",
+    "seerrImportNone": "Seerr has no Sonarr or Radarr server set up."
   },
   "app": {
     "title": "CouchGoblin",

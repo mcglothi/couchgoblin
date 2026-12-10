@@ -15,6 +15,7 @@ import com.edde746.plezy.arr.ArrService
 import com.edde746.plezy.presentation.navigation.Route
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.ui.components.*
+import com.edde746.plezy.ui.icons.PlezyIcons
 import com.edde746.plezy.ui.focus.RestoreFocus
 import com.edde746.plezy.ui.focus.rememberFocus
 import com.edde746.plezy.ui.focus.rememberFocusMemory
@@ -48,6 +49,10 @@ fun ArrScreen(app: AppSession) {
         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
         LazyColumn(state = list, contentPadding = PaddingValues(dimens.screenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { Text(T.arr.description, color = PlezyColors.TextMuted) }
+            // Fork: one press fills both connections from the Seerr this profile is signed in to.
+            if (store.canImportFromSeerr) item(key = "seerrImport") {
+                PlezyButton(T.arr.importFromSeerr, store::importFromSeerr, Modifier.rememberFocus(memory, "seerrImport").layoutProbe("arr.seerrImport"), icon = PlezyIcons.Download)
+            }
             for (row in state.services) {
                 item(key = row.service.id) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

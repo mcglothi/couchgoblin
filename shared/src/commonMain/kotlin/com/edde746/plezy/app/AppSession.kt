@@ -824,7 +824,13 @@ class AppSession(
     fun arr(route: Route.Arr): com.edde746.plezy.presentation.arr.ArrStore? {
         val profileId = profiles.active.value?.id ?: return null
         return navigator.retain(route, "arr.$profileId", {
-            com.edde746.plezy.presentation.arr.ArrStore(com.edde746.plezy.arr.ArrConnections(graph.secrets, profileId), graph.http, scope)
+            com.edde746.plezy.presentation.arr.ArrStore(com.edde746.plezy.arr.ArrConnections(graph.secrets, profileId), graph.http, scope,
+                seerrImport = seerr.client.value?.let { client -> suspend {
+                    buildMap {
+                        client.getArrSettings(sonarr = true).firstOrNull()?.let { (url, key) -> put(com.edde746.plezy.arr.ArrService.entries.first { it.id == "sonarr" }, com.edde746.plezy.arr.ArrConnection(url, key)) }
+                        client.getArrSettings(sonarr = false).firstOrNull()?.let { (url, key) -> put(com.edde746.plezy.arr.ArrService.entries.first { it.id == "radarr" }, com.edde746.plezy.arr.ArrConnection(url, key)) }
+                    }
+                } })
         }, com.edde746.plezy.presentation.arr.ArrStore::close)
     }
 
