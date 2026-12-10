@@ -292,7 +292,30 @@ fun LibrariesScreen(app: AppSession, modifier: Modifier = Modifier) {
     LibrarySelectionMenu(state, store::selectLibrary, state.libraryPickerOpen) { store.showLibraryPicker(false) }
     sheet?.let { LibrarySheets(it, store, onDismiss = { sheet = null }) }
     val fallback = focus.fallback(state, placed = appearance.tv || !touch)
-    RestoreFocus(memory, ready = state.load == LibrariesLoad.CONTENT && fallback != null, fallback = fallback)
+    RestoreFocus(memory, ready = state.load == LibrariesLoad.CONTENT && fallback != null, fallback = fallback, sidebarEntry = false)
+    // Fork: Right or Select from the sidebar lands on the library's cards (an item it showed before, else its first),
+    // never on the tab chips: it waits for the first item to attach instead of settling on a chip that came first.
+    val sidebarEntry = com.edde746.plezy.ui.navigation.LocalSidebarEntry.current
+    val currentFocus by rememberUpdatedState(focus)
+    val currentTab by rememberUpdatedState(state.tab)
+    val entryScope = rememberCoroutineScope()
+    DisposableEffect(sidebarEntry, focus) {
+        val enter: () -> Boolean = {
+            entryScope.launch {
+                repeat(com.edde746.plezy.ui.focus.FOCUS_RETRY_FRAMES) {
+                    withFrameNanos { }
+                    val f = currentFocus
+                    val last = f.memory.lastFocused?.takeIf { it.startsWith("item/") }
+                    if (last != null && f.memory.focus(last)) return@launch
+                    if (f.firstItem(currentTab)) return@launch
+                }
+                currentFocus.chip(currentTab)
+            }
+            true
+        }
+        sidebarEntry?.enter = enter
+        onDispose { if (sidebarEntry?.enter === enter) sidebarEntry.enter = null }
+    }
 }
 
 /**

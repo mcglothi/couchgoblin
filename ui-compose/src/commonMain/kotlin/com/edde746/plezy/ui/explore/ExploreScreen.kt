@@ -1,5 +1,7 @@
 package com.edde746.plezy.ui.explore
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.FocusDirection
@@ -282,17 +284,18 @@ private fun FilterRow(state: ExploreUiState, intents: ExploreIntents, memory: Fo
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().clipToNavigation().focusRestorer().focusGroup().layoutProbe("explore.filters", reportsFocus = false),
     ) {
+        // Fork: every source is its own chip (no hidden menu), so Seerr is visible beside Plex; picking one keeps
+        // focus on that chip instead of dropping it to the sidebar while the shelves reload.
         if (state.showsSwitcher) {
-            item(key = "source") {
-                MenuChip(
-                    FilterChip(name = T.explore.selectSource, text = active?.name ?: state.title, spoken = "${T.explore.selectSource}: ${active?.name ?: state.title}"),
-                    choices = state.sources.map { source ->
-                        MenuChoice(source.name, source.selected, leading = { CatalogSourceLogo(source.id, Modifier.testTag("explore.sourceLogo.${source.id.id}"), size = 22.dp) })
-                    },
-                    onPick = { intents.selectSource(state.sources[it].id) },
-                    probe = "explore.switcher",
-                    modifier = Modifier.rememberFocus(memory, "filter:source"),
-                )
+            for ((index, source) in state.sources.withIndex()) {
+                item(key = "source:${source.id.id}") {
+                    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        CatalogSourceLogo(source.id, Modifier.testTag("explore.sourceLogo.${source.id.id}"), size = 22.dp)
+                        PlezyChip(source.name, source.selected, { if (!source.selected) intents.selectSource(source.id) },
+                            Modifier.rememberFocus(memory, "filter:source:${source.id.id}").layoutProbe("explore.switcher.option.$index")
+                                .semantics { contentDescription = "${T.explore.selectSource}: ${source.name}" })
+                    }
+                }
             }
         }
         if (tv && active != null) {

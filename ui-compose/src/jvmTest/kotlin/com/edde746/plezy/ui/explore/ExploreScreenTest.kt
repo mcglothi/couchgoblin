@@ -1,5 +1,7 @@
 package com.edde746.plezy.ui.explore
 
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -81,11 +83,10 @@ class ExploreScreenTest {
     @Test
     fun theSwitcherListsEverySourceWithItsLogo() = runComposeUiTest {
         explore(FormFactor.HANDHELD) { uiState(body = ExploreBody.Rows(listOf(shelf()))) }
-        onNodeWithContentDescription(T.explore.selectSource, substring = true).performClick()
         for (source in SOURCES) {
             onNodeWithTag("explore.sourceLogo.${source.id.id}", useUnmergedTree = true).assertExists()
         }
-        onNodeWithText(CatalogSourceId.MAL.displayName).performClick()
+        onNodeWithContentDescription("${T.explore.selectSource}: ${CatalogSourceId.MAL.displayName}").performClick()
         runOnIdle { assertEquals(listOf("select:mal"), calls) }
     }
 
@@ -131,7 +132,7 @@ class ExploreScreenTest {
         explore(FormFactor.TV) { state }
         for (body in listOf(ExploreBody.Empty("Nothing from Trakt"), ExploreBody.Failed("Trakt failed"), ExploreBody.Loading)) {
             state = uiState(body = body)
-            onNodeWithContentDescription(T.explore.selectSource, substring = true).assertExists()
+            onAllNodesWithContentDescription(T.explore.selectSource, substring = true).onFirst().assertExists()
             onNodeWithText(T.common.search).assertExists()
             onNodeWithText(T.common.refresh).assertExists()
         }

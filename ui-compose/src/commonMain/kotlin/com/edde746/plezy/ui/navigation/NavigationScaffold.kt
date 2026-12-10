@@ -357,7 +357,8 @@ private class SideFocus {
  * harness name [probe], its [icon] drawn in the tint it is given, and what a pick does.
  */
 /** Fork: a library row in the TV sidebar, under Libraries ([com.edde746.plezy.settings.AppSettings.sidebarLibraries]). */
-class SideLibrary(val key: String, val label: String, val subtitle: String?, val icon: ImageVector, val onClick: () -> Unit)
+/** Fork: [current] marks the library the Libraries screen shows: it is highlighted and Left/Back return to it. */
+class SideLibrary(val key: String, val label: String, val subtitle: String?, val icon: ImageVector, val current: Boolean = false, val onClick: () -> Unit)
 
 class RailExtra(val label: String, val probe: String, val icon: @Composable (tint: Color) -> Unit, val onClick: () -> Unit, val subtitle: String? = null, val selected: Boolean = false)
 
@@ -852,11 +853,12 @@ private fun TvSideNavigation(
                     if (destination == TopLevelDestination.SETTINGS && manager != null) TvItem(manager.label, manager.probe, manager.icon, manager.selected, open, Modifier, manager.subtitle, manager.onClick)
                     if (destination == TopLevelDestination.SETTINGS && requests != null) TvItem(requests.label, requests.probe, requests.icon, requests.selected, open, Modifier, requests.subtitle, requests.onClick)
                     if (destination == TopLevelDestination.LIBRARIES && libraries.isNotEmpty()) {
+                        val home = libraries.firstOrNull { it.current }?.key ?: "all"
                         for (library in libraries) {
                             TvItem(library.label, "nav.library.${library.key}",
                                 { tint -> Icon(library.icon, contentDescription = null, Modifier.size(20.dp), tint = tint) },
-                                library.key == "all" && destination == selected, open,
-                                if (library.key == "all") nav.itemModifier(destination, entered) else Modifier,
+                                library.key == home && destination == selected, open,
+                                if (library.key == home) nav.itemModifier(destination, entered) else Modifier,
                                 library.subtitle, library.onClick)
                         }
                     } else TvItem(

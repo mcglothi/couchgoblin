@@ -379,9 +379,12 @@ private fun ChromeContent(app: AppSession) {
     val profile = app.userMenu.state.collectAsState().value.active
     // Fork: the libraries under Libraries in the TV sidebar, while the setting is on.
     val libraryRows by app.sidebarLibraries.collectAsState()
-    val sideLibraries = remember(libraryRows, appearance.sidebarLibraries, tv) {
+    // Fork: the library on screen, so the sidebar highlights it and Left/Back return to it rather than All Libraries.
+    val shownLibrary = remember(app, tv, appearance.sidebarLibraries) { if (tv && appearance.sidebarLibraries) app.libraries() else null }
+        ?.state?.collectAsState()?.value?.selected?.globalKey
+    val sideLibraries = remember(libraryRows, appearance.sidebarLibraries, tv, shownLibrary) {
         if (!tv || !appearance.sidebarLibraries) emptyList()
-        else libraryRows.distinctBy { it.globalKey }.map { SideLibrary(it.globalKey, it.title, it.serverName, libraryIcon(it.kind)) { app.pickLibrary(it.globalKey) } } + listOf(SideLibrary("all", T.libraries.allLibraries, null, PlezyIcons.VideoLibrary) {
+        else libraryRows.distinctBy { it.globalKey }.map { SideLibrary(it.globalKey, it.title, it.serverName, libraryIcon(it.kind), current = it.globalKey == shownLibrary) { app.pickLibrary(it.globalKey) } } + listOf(SideLibrary("all", T.libraries.allLibraries, null, PlezyIcons.VideoLibrary) {
             app.shell.openAtRoot(TopLevelDestination.LIBRARIES)
             app.libraries()?.showLibraryPicker(true)
         })
