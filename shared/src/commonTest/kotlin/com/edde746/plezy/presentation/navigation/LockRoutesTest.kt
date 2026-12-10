@@ -33,7 +33,10 @@ class LockRoutesTest {
         SettingsPageId.VIDEO_PLAYBACK, SettingsPageId.SUBTITLE_STYLING, SettingsPageId.SUBTITLE_FONT, SettingsPageId.MPV_CONFIG,
         SettingsPageId.EXTERNAL_PLAYER,
     ).map { Route.SettingsPage(it) }
-    private val profiles = listOf(Route.ProfileDetail("p"), Route.AddProfile, Route.ProfilePicker(required = false, manage = true))
+    private val profiles = listOf(
+        Route.ProfileDetail("p"), Route.AddProfile, Route.ProfilePicker(required = false, manage = true),
+        Route.SettingsPage(SettingsPageId.PIN_LOCK),
+    )
 
     @Test
     fun everyGatedScreenMapsToItsGate() {
@@ -41,7 +44,9 @@ class LockRoutesTest {
         connections.forEach { assertEquals(RouteLock.Settings(LockGate.SETTINGS_CONNECTIONS), routeLock(it), "$it") }
         appearance.forEach { assertEquals(RouteLock.Settings(LockGate.SETTINGS_APPEARANCE), routeLock(it), "$it") }
         playback.forEach { assertEquals(RouteLock.Settings(LockGate.SETTINGS_PLAYBACK), routeLock(it), "$it") }
-        profiles.forEach { assertEquals(RouteLock.Feature(LockGate.SETTINGS_PROFILES_AND_LOCK), routeLock(it), "$it") }
+        profiles.filterNot { it is Route.SettingsPage }
+            .forEach { assertEquals(RouteLock.Feature(LockGate.SETTINGS_PROFILES_AND_LOCK), routeLock(it), "$it") }
+        assertEquals(RouteLock.Settings(LockGate.SETTINGS_PROFILES_AND_LOCK), routeLock(Route.SettingsPage(SettingsPageId.PIN_LOCK)))
         assertEquals(RouteLock.Feature(LockGate.MEDIA_MANAGER), routeLock(Route.Arr))
         // Switching profile, sign-in, browsing and playing stay open: no one is locked out of the app.
         listOf(Route.Home, Route.Search, Route.Player, Route.ProfilePicker(required = true), Route.ProfilePicker(required = false))

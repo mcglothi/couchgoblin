@@ -246,6 +246,89 @@ class LibraryLockStoreTest {
     }
 
     @Test
+    fun enablingAFreshLockUsesTheProfilesPinAndOpensIt() = runTest {
+        val h = harness(LibraryLockConfig())
+        h.store.ensureInitialized()
+
+        assertEquals(LibraryUnlockResult.UNLOCKED, h.store.setEnabled(true))
+        assertEquals(parentProfile.id, h.storage.config.ownerProfileId)
+        assertFalse(h.storage.config.appPin)
+        assertTrue(h.store.snapshot().unlocked)
+    }
+
+    @Test
+    fun disablingAClosedLockRequiresItsPinBeforeRemovingIt() = runTest {
+        val h = harness()
+        h.store.ensureInitialized()
+        h.pinAnswer = LockPinResult.CANCELLED
+
+        assertEquals(LibraryUnlockResult.CANCELLED, h.store.setEnabled(false))
+        assertEquals(locked, h.storage.config)
+        h.pinAnswer = LockPinResult.VERIFIED
+        assertEquals(LibraryUnlockResult.UNLOCKED, h.store.setEnabled(false))
+        assertEquals(LibraryLockConfig(), h.storage.config)
+        assertNull(h.storage.pinHash)
+    }
+
+    @Test
+    fun nonAdminCannotChangeTheMasterSwitch() = runTest {
+        val off = harness(locked, active = kidProfile)
+        off.store.ensureInitialized()
+        assertEquals(LibraryUnlockResult.NOT_ELIGIBLE, off.store.setEnabled(false))
+        assertEquals(locked, off.storage.config)
+        assertTrue(off.pinAskedFor.isEmpty())
+        assertTrue(off.appPinAsks.isEmpty())
+
+        val on = harness(LibraryLockConfig(), active = kidProfile)
+        on.store.ensureInitialized()
+        assertEquals(LibraryUnlockResult.NOT_ELIGIBLE, on.store.setEnabled(true))
+        assertEquals(LibraryLockConfig(), on.storage.config)
+        assertTrue(on.pinAskedFor.isEmpty())
+        assertTrue(on.appPinAsks.isEmpty())
+    }
+
+    @Test
+    fun changingPinRequiresAnOpenLockAndUsesTheNewAppPin() = runTest {
+        val h = harness()
+        h.store.ensureInitialized()
+        assertEquals(LibraryUnlockResult.CANCELLED, h.store.changePin())
+        assertEquals(locked, h.storage.config)
+
+        assertEquals(LibraryUnlockResult.UNLOCKED, h.store.unlock())
+        h.newAppPin = "9876"
+        assertEquals(LibraryUnlockResult.UNLOCKED, h.store.changePin())
+        assertTrue(h.storage.config.appPin)
+        assertNull(h.storage.config.ownerProfileId)
+        assertEquals(computePinHash("9876"), h.storage.pinHash)
+        assertTrue(h.store.snapshot().unlocked)
+
+        h.store.relock()
+        h.appPins += "9876"
+        assertEquals(LibraryUnlockResult.UNLOCKED, h.store.unlock())
+    }
+
+    @Test
+    fun usingProfilePinReplacesAnOpenAppPinOnlyForEligibleProfiles() = runTest {
+        val h = harness(appLocked, appPinHash = appHash)
+        h.store.ensureInitialized()
+        h.appPins += "4321"
+        assertEquals(LibraryUnlockResult.UNLOCKED, h.store.unlock())
+        assertEquals(LibraryUnlockResult.UNLOCKED, h.store.useProfilePin())
+        assertEquals(parentProfile.id, h.storage.config.ownerProfileId)
+        assertFalse(h.storage.config.appPin)
+        assertNull(h.storage.pinHash)
+        assertTrue(h.store.snapshot().unlocked)
+
+        val noPin = harness(appLocked, active = openLocalProfile, appPinHash = appHash)
+        noPin.store.ensureInitialized()
+        noPin.appPins += "4321"
+        assertEquals(LibraryUnlockResult.UNLOCKED, noPin.store.unlock())
+        assertEquals(LibraryUnlockResult.NOT_ELIGIBLE, noPin.store.useProfilePin())
+        assertEquals(appLocked, noPin.storage.config)
+        assertEquals(appHash, noPin.storage.pinHash)
+    }
+
+    @Test
     fun leavingTheForegroundAlwaysRelocks() = runTest {
         val h = harness(locked.copy(idleMinutes = 60))
         h.store.unlock()

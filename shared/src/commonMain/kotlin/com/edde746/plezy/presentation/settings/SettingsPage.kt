@@ -40,6 +40,9 @@ enum class SettingsPageId(val rows: Boolean) {
     /** Manage libraries: the Libraries destination's store ([com.edde746.plezy.app.AppSession.libraries]). */
     MANAGE_LIBRARIES(false),
 
+    /** Fork: the PIN lock: [com.edde746.plezy.ui.settings] PinLockPage. */
+    PIN_LOCK(false),
+
     /** Open source licenses ([ThirdPartyNotices]); `arg` the package for its detail. */
     LICENSES(false),
 

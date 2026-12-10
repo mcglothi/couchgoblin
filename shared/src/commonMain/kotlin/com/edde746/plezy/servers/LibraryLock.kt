@@ -365,6 +365,50 @@ class LibraryLockStore(
         return true
     }
 
+    /** Turns the master switch on (setting up or opening) or off (opening first, then removing the lock). */
+    suspend fun setEnabled(on: Boolean): LibraryUnlockResult {
+        ensureInitialized()
+        if (libraryLockEligibility(activeProfile.value) == LibraryLockEligibility.NOT_ADMIN) return LibraryUnlockResult.NOT_ELIGIBLE
+        val current = snapshot()
+        if (on) return when {
+            !current.config.isSetUp -> setUp()
+            current.unlocked -> LibraryUnlockResult.UNLOCKED
+            else -> unlock()
+        }
+        if (!current.config.isSetUp) return LibraryUnlockResult.UNLOCKED
+        if (!current.unlocked) {
+            val result = unlock()
+            if (result != LibraryUnlockResult.UNLOCKED) return result
+        }
+        turnOff()
+        return LibraryUnlockResult.UNLOCKED
+    }
+
+    /** Replaces the open lock's credential with a newly entered app PIN. */
+    suspend fun changePin(): LibraryUnlockResult {
+        if (!isOpen()) return if (snapshot().config.isSetUp) LibraryUnlockResult.CANCELLED else LibraryUnlockResult.NOT_SET_UP
+        val pin = pins.askNewAppPin() ?: return LibraryUnlockResult.CANCELLED
+        storage.setAppPinHash(computePinHash(pin))
+        update { it.copy(ownerProfileId = null, appPin = true) }
+        return LibraryUnlockResult.UNLOCKED
+    }
+
+    /** Replaces the open app PIN with the active profile's verified PIN. */
+    suspend fun useProfilePin(): LibraryUnlockResult {
+        if (!isOpen()) return if (snapshot().config.isSetUp) LibraryUnlockResult.CANCELLED else LibraryUnlockResult.NOT_SET_UP
+        val profile = activeProfile.value ?: return LibraryUnlockResult.NOT_ELIGIBLE
+        if (libraryLockEligibility(profile) != LibraryLockEligibility.PROFILE_PIN) return LibraryUnlockResult.NOT_ELIGIBLE
+        return when (pins.checkProfilePin(profile)) {
+            LockPinResult.CANCELLED -> LibraryUnlockResult.CANCELLED
+            LockPinResult.FAILED -> LibraryUnlockResult.FAILED
+            LockPinResult.VERIFIED -> {
+                update { it.copy(ownerProfileId = profile.id, appPin = false) }
+                storage.setAppPinHash(null)
+                LibraryUnlockResult.UNLOCKED
+            }
+        }
+    }
+
     private suspend fun isOpen(): Boolean {
         ensureInitialized()
         return snapshot().unlocked
