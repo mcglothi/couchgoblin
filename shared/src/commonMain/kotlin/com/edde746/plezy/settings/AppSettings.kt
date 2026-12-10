@@ -124,6 +124,8 @@ object AppSettings {
     val mergeDuplicateCopies = bool("merge_duplicate_copies", true, R_E)
     /** Fork: Plex social Home shelf, opt-in and hidden without a verified feed implementation. */
     val friendsActivity = bool("friends_activity", false, R_E)
+    /** Fork: reuse parent server addresses with the restricted user's credentials. */
+    val keepParentServers = bool("keep_parent_servers", true, R_E)
 
     /** Opening in fullscreen (desktop). */
     val startInFullscreen = bool("start_in_fullscreen", false, E)
@@ -635,7 +637,7 @@ object AppSettings {
     val all: List<AppSetting<*>> by lazy {
         listOf(
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
-            visualEffects, autoCheckUpdatesOnStartup, mergeDuplicateCopies, friendsActivity, startInFullscreen, enableDiscordRpc, allowCasting,
+            visualEffects, autoCheckUpdatesOnStartup, mergeDuplicateCopies, friendsActivity, keepParentServers, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
             gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, sidebarLibraryPins, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
             surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, mediaManagerSidebar, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,

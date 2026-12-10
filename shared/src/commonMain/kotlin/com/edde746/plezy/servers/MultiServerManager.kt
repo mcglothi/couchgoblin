@@ -400,6 +400,11 @@ class MultiServerManager(
                 throw e
             } catch (e: Exception) {
                 if (isStale() || clients[serverId] !== existing) return
+                // Fork: retire the previous profile's client even when the new user's server access is refused.
+                if (existing.cacheServerId != profileScope.value) {
+                    forgetServer(serverId)?.let { closeLater(it) }
+                    registerPlexServer(serverId, server, account, profileScope)
+                }
                 Log.e(TAG, e) { "Failed to refresh ${server.name} for the profile" }
                 serverStatus[serverId] = false
                 markRefusal(serverId, e)

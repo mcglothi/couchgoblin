@@ -221,6 +221,8 @@
     }
   },
   "settings": {
+    "keepParentServers": "Keep parent’s servers for restricted profiles",
+    "keepParentServersDescription": "Reuse the parent’s server list with the Home user’s own credentials. Plex enforces rating and library limits. Changes apply on the next profile switch.",
     "friendsActivity": "Friends are watching",
     "friendsActivityDescription": "Plex only. Show friends’ shared activity on Home when a supported feed is available. Currently unavailable; the row stays hidden.",
     "mergeDuplicateCopies": "Merge duplicate copies",
@@ -1175,6 +1177,7 @@
     "pinsDontMatch": "PINs don't match"
   },
   "connections": {
+    "restrictedProfileAccess": "Plex has not granted this Home user access to one or more servers. The owner must share the allowed libraries and configure content-rating limits in Plex Home. Some shared servers require their owner to grant access separately.",
     "sectionTitle": "Connections",
     "addConnection": "Add connection",
     "addConnectionSubtitleNoProfile": "Sign in with Plex or connect a Jellyfin or Emby server",
@@ -2220,6 +2223,8 @@
       "ended": "Playback on ${name} ended."
     },
     "settings": {
+    "keepParentServers": "Keep parent’s servers for restricted profiles",
+    "keepParentServersDescription": "Reuse the parent’s server list with the Home user’s own credentials. Plex enforces rating and library limits. Changes apply on the next profile switch.",
     "friendsActivity": "Friends are watching",
     "friendsActivityDescription": "Plex only. Show friends’ shared activity on Home when a supported feed is available. Currently unavailable; the row stays hidden.",
     "mergeDuplicateCopies": "Merge duplicate copies",

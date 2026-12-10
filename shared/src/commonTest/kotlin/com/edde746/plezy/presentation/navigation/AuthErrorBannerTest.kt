@@ -12,6 +12,12 @@ class AuthErrorBannerTest {
     private fun named(name: String) = NamedServer(ServerId(name), name)
 
     @Test
+    fun restrictedUsersSeeTheSharingLimitWithoutAnOwnerSignInPrompt() {
+        val banner = authErrorBanner(MultiServerState(authErrorServers = listOf(named("parent server"))), restrictedProfile = true)
+        assertEquals(AuthErrorBannerUi(null, T.connections.restrictedProfileAccess, signInAgain = false), banner)
+    }
+
+    @Test
     fun `no refusing server shows no banner`() {
         assertNull(authErrorBanner(MultiServerState()))
     }
