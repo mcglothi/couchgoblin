@@ -136,6 +136,8 @@ class LibrariesScreenStore(
     private val canAdminister: (MediaLibrary) -> Boolean,
     private val notify: (text: String, isError: Boolean) -> Unit,
     parentScope: CoroutineScope,
+    /** Fork: share observed copies with playback without retaining an entire library. */
+    private val duplicateCopies: com.edde746.plezy.model.DuplicateCopies = com.edde746.plezy.model.DuplicateCopies(),
 ) {
     private val scope = parentScope.childScope()
     private val mutableState = MutableStateFlow(LibrariesUiState())
@@ -146,13 +148,15 @@ class LibrariesScreenStore(
     private var screenVisible = false
     private var browseFilters: Job? = null
 
-    private val cardOptions: StateFlow<CardOptions> = combine(
+    private val cardOptions: StateFlow<CardOptions> = combine(combine(
         settings.observe(AppSettings.episodePosterMode),
         settings.observe(AppSettings.showEpisodeNumberOnCards),
         settings.observe(AppSettings.hideSpoilers),
         settings.observe(AppSettings.showWatchedIndicators),
         settings.observe(AppSettings.showUnwatchedCount),
-    ) { mode, number, spoilers, watched, unwatched -> CardOptions(mode, number, spoilers, watched, unwatched) }
+    ) { mode, number, spoilers, watched, unwatched -> CardOptions(mode, number, spoilers, watched, unwatched) },
+        settings.observe(AppSettings.mergeDuplicateCopies),
+    ) { options, merge -> options.copy(mergeDuplicateCopies = merge, duplicateCopies = duplicateCopies) }
         .stateIn(scope, SharingStarted.Eagerly, CardOptions())
 
     /** Fork: opens the complete library list even when sidebar shortcuts are pinned. */

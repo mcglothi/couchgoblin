@@ -12,6 +12,7 @@ import com.edde746.plezy.presentation.browse.LoadState
 import com.edde746.plezy.presentation.browse.MediaActions
 import com.edde746.plezy.presentation.layout.CardShape
 import com.edde746.plezy.presentation.browse.isMixedHub
+import com.edde746.plezy.presentation.browse.mergeCopies
 import com.edde746.plezy.presentation.browse.toCardUi
 import com.edde746.plezy.presentation.browse.toHubUi
 import com.edde746.plezy.presentation.layout.hubShape
@@ -207,7 +208,9 @@ class HomeStore(
     private fun continueWatchingRow(onDeck: List<MediaItem>, more: Boolean, options: CardOptions): HubUi? {
         if (onDeck.isEmpty()) return null
         val mixed = options.copy(mixedHub = isMixedHub(onDeck, options.episodePosterMode))
-        val cards = onDeck.map { it.toCardUi(client(it), mixed) }
+        val allCopies = onDeck.flatMap { discover.value.continueWatchingCopiesOf(it).ifEmpty { listOf(it) } }
+        options.duplicateCopies?.merge(allCopies, options.mergeDuplicateCopies)
+        val cards = options.mergeCopies(if (options.mergeDuplicateCopies) onDeck else allCopies).map { it.toCardUi(client(it), mixed) }
         return HubUi(
             id = CONTINUE_WATCHING_ID,
             title = T.discover.continueWatching,
@@ -221,7 +224,7 @@ class HomeStore(
     /** Fork: the "Ready to watch" row over [ready], null while empty. */
     private fun readyToWatchRow(ready: List<MediaItem>, options: CardOptions): HubUi? {
         if (ready.isEmpty()) return null
-        val cards = ready.map { it.toCardUi(client(it), options) }
+        val cards = options.mergeCopies(ready).map { it.toCardUi(client(it), options) }
         return HubUi(id = READY_TO_WATCH_ID, title = T.seerr.readyToWatch, items = cards, shape = hubShape(cards.map { it.shape }, false), more = false)
     }
 

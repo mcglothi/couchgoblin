@@ -221,6 +221,8 @@
     }
   },
   "settings": {
+    "mergeDuplicateCopies": "Merge duplicate copies",
+    "mergeDuplicateCopiesDescription": "Show one card per movie or episode, matched by catalog ID. Choose a version and server when playing.",
     "title": "Settings",
     "supportDeveloper": "Support the upstream developer",
     "supportDeveloperDescription": "Donate via Liberapay to fund development",
@@ -2216,6 +2218,8 @@
       "ended": "Playback on ${name} ended."
     },
     "settings": {
+    "mergeDuplicateCopies": "Merge duplicate copies",
+    "mergeDuplicateCopiesDescription": "Show one card per movie or episode, matched by catalog ID. Choose a version and server when playing.",
       "group": "Casting",
       "allow": "Allow casting to this device",
       "allowDescription": "CouchGoblin on your phones and computers can play here",

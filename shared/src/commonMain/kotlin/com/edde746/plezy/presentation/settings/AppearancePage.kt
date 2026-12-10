@@ -40,7 +40,7 @@ internal class AppearancePage(
                 AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Installed, AppSettings.base16Accent, AppSettings.backgroundTexture, AppSettings.cornerGlow, AppSettings.customThemePalette, AppSettings.visualEffects, AppSettings.viewMode,
                 AppSettings.libraryDensity, AppSettings.gridSpacing, AppSettings.episodePosterMode, AppSettings.showEpisodeNumberOnCards,
                 AppSettings.showSeasonPostersOnTabs, AppSettings.hideSpoilers, AppSettings.showWatchedIndicators, AppSettings.tvFullCardLayout,
-                AppSettings.focusGlow, AppSettings.continueWatchingAction,
+                AppSettings.focusGlow, AppSettings.mergeDuplicateCopies, AppSettings.continueWatchingAction,
                 AppSettings.episodeAction, AppSettings.useGlobalHubs, AppSettings.showServerNameOnHubs, AppSettings.showExploreTab,
                 AppSettings.alwaysKeepSidebarOpen, AppSettings.groupLibrariesByServer, AppSettings.showNavBarLabels,
                 AppSettings.showUnwatchedCount, AppSettings.liveTvDefaultFavorites,
@@ -113,6 +113,8 @@ internal class AppearancePage(
         )
         val density = value(AppSettings.libraryDensity)
         val library = listOfNotNull(
+            // Fork: use the existing Library & Cards settings group.
+            rows.toggle("merge_duplicate_copies", AppSettings.mergeDuplicateCopies, T.settings.mergeDuplicateCopies, T.settings.mergeDuplicateCopiesDescription, SettingIcon.VIDEO_LIBRARY),
             rows.choice(
                 VIEW_MODE, AppSettings.viewMode, T.settings.viewMode,
                 choices(ViewMode.entries, { if (it == ViewMode.GRID) T.settings.gridView else T.settings.listView }),

@@ -256,6 +256,7 @@ private fun settingArea(id: String, section: String): String = when {
 
 /** Fork: Rows without a caption still explain the location and consequence of their value. */
 private fun settingDescription(id: String): String? = when (id) {
+    "merge_duplicate_copies" -> T.settings.mergeDuplicateCopiesDescription
     "theme" -> T.settingsSections.themeDescription
     "base16_accent" -> T.settingsSections.accentDescription
     "background_texture" -> T.settingsSections.patternDescription

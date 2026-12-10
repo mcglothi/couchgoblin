@@ -110,7 +110,8 @@ internal suspend fun PlexClient.fetchPlexPage(
     librarySectionTitle: String? = null,
     query: Map<String, Any?>? = null,
 ): LibraryPage<MediaItem> {
-    val response = getWithFailover(path, query.orEmpty() + plexPaginationParams(start, size))
+    // Fork: catalog IDs allow local duplicate grouping without per-card detail requests.
+    val response = getWithFailover(path, mapOf("includeGuids" to 1) + query.orEmpty() + plexPaginationParams(start, size))
     val items = metadataItems(response, librarySectionId, librarySectionTitle)
     return LibraryPage(items, plexResponseTotalSize(response, items.size, start, size), start ?: 0)
 }

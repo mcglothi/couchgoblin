@@ -13,6 +13,7 @@ import com.edde746.plezy.model.MediaPerson
 import com.edde746.plezy.model.PersonCredit
 import com.edde746.plezy.model.SearchHit
 import com.edde746.plezy.model.ServerId
+import com.edde746.plezy.presentation.browse.mergeCopies
 import com.edde746.plezy.model.mergeFetchedMediaItem
 import com.edde746.plezy.model.rankMediaSearchResults
 import com.edde746.plezy.model.rankPeopleSearchResults
@@ -496,11 +497,13 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
         val query = lastSearched ?: text.trim()
         val filters = answer?.let(::filtersOf).orEmpty()
         val filter = mutableState.value.filter.takeIf { it in filters } ?: SearchFilter.All
+        val options = deps.cardOptions()
+        val candidates = options.mergeCopies(answer?.candidates.orEmpty())
         val hits: List<SearchHit> = when {
             answer == null -> emptyList()
-            filter is SearchFilter.Kind -> rankMediaSearchResults(answer.candidates.filter { it.kind == filter.kind }, query, LIMIT).map { SearchHit.Media(it) }
+            filter is SearchFilter.Kind -> rankMediaSearchResults(candidates.filter { it.kind == filter.kind }, query, LIMIT).map { SearchHit.Media(it) }
             filter == SearchFilter.People -> rankPeopleSearchResults(answer.people, query, LIMIT).map { SearchHit.Person(it) }
-            else -> answer.hits
+            else -> com.edde746.plezy.model.rankSearchHits(candidates.map { SearchHit.Media(it) } + answer.people.map { SearchHit.Person(it) }, query, LIMIT)
         }
         val serverGroups = when {
             hits.isEmpty() -> emptyList()

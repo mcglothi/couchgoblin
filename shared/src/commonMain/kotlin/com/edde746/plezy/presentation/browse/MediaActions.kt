@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * The question a Continue Watching row of several copies asks before it opens one ([MediaActions.pick]): [options] one
  * line per copy, none while no question is open.
  */
-data class CopyPicker(val title: String, val options: List<String>) {
+data class CopyPicker(val title: String, val options: List<String>, val selected: Int? = null) {
     val shown: Boolean get() = options.isNotEmpty()
 }
 
@@ -41,6 +41,15 @@ class MediaActions(
 ) {
     private val mutablePicker = MutableStateFlow(CopyPicker(T.discover.selectVersion, emptyList()))
     private var pending: List<MediaItem> = emptyList()
+    private var choice: ((Int?) -> Unit)? = null
+
+    /** Fork: the same D-pad sheet serves every playback entry point. */
+    suspend fun chooseVersion(labels: List<String>, selected: Int?): Int? = kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+        dismiss()
+        choice = { if (continuation.isActive) continuation.resumeWith(Result.success(it)) }
+        mutablePicker.value = CopyPicker(T.discover.selectVersion, labels, selected)
+        continuation.invokeOnCancellation { dismiss() }
+    }
 
     /** The copy question, [CopyPicker.shown] while open. */
     val picker: StateFlow<CopyPicker> = mutablePicker.asStateFlow()
@@ -58,6 +67,7 @@ class MediaActions(
 
     /** Opens the copy at [index] of the [picker]'s options. */
     fun pick(index: Int) {
+        choice?.let { callback -> choice = null; dismiss(); callback(index); return }
         val copy = pending.getOrNull(index) ?: return
         dismiss()
         activate(copy, playDirectly = true)
@@ -68,6 +78,9 @@ class MediaActions(
 
     /** Closes the [picker] without opening anything. */
     fun dismiss() {
+        val callback = choice
+        choice = null
+        callback?.invoke(null)
         pending = emptyList()
         mutablePicker.value = CopyPicker(T.discover.selectVersion, emptyList())
     }
