@@ -163,7 +163,7 @@ fun taskSections(): List<Pair<String, String>> = listOf(
 internal fun taskSection(id: String, group: String): String = when {
     group == "sizes" -> "appearance"
     // Fork: every external connection in one place; what uses a connection stays with the behaviour it changes.
-    id in setOf("add_connection", "account_preferences", "services") -> "connections"
+    id in setOf("add_connection", "account_preferences", "services", "server_health") -> "connections"
     group == "integrations" -> "playback"
     id in setOf("media_manager_sidebar", "search_seerr", "seerr_requests", "streaming_services", "home_ready_to_watch", "show_explore_tab") -> "requests"
     id in setOf("theme", "base16_accent", "background_texture", "corner_glow", "focus_glow", "app_icon", "visual_effects", "library_density", "grid_spacing", "home_card_size", "home_focus_info_title_size", "text_scale_sidebar", "text_scale_descriptions", "text_scale_cards") -> "appearance"

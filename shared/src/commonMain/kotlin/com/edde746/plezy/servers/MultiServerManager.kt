@@ -42,6 +42,19 @@ import kotlin.time.TimeSource
 /** One server settling during a profile bind: the startup splash ticks it off. */
 data class ConnectProgress(val serverId: ServerId, val online: Boolean)
 
+/** Fork: one server's connection as measured now: the endpoint in use, its network and the best of a few round trips. */
+data class ServerHealth(
+    val serverId: ServerId,
+    val name: String,
+    val kind: com.edde746.plezy.model.BackendKind,
+    val url: String?,
+    val network: EndpointNetworkClass?,
+    val millis: List<Long>,
+    val status: HealthStatus,
+) {
+    val best: Long? get() = millis.minOrNull()
+}
+
 /**
  * Every media server the app is connected to, Plex and MediaBrowser (Jellyfin, Emby) alike: one client per server id,
  * each server's online status and refusal (401 [HealthStatus.AUTH_ERROR], 403 [HealthStatus.ACCESS_DENIED]), the
@@ -179,6 +192,39 @@ class MultiServerManager(
     private fun refusedOf(kind: HealthStatus): Set<ServerId> = refused.filterValues { it == kind }.keys.toSet()
 
     override fun client(serverId: ServerId): MediaBackend? = clients[serverId]
+
+    /**
+     * Fork: every connected server's endpoint, network (local, remote or relay) and three timed health checks, run
+     * one server after another so the measurements don't queue behind each other on a 2 GB TV.
+     */
+    suspend fun healthReport(samples: Int = 3): List<ServerHealth> {
+        val snapshot = withContext(managerThread) { clients.values.toList() }
+        return snapshot.map { client ->
+            val url = when (client) {
+                is com.edde746.plezy.plex.PlexClient -> client.baseUrl
+                is MediaBrowserServerClient -> (client.connection as? com.edde746.plezy.jellyfin.JellyfinConnection)?.baseUrl
+                else -> null
+            }
+            val network = url?.let { u -> withContext(managerThread) { plexServers[client.serverId] }?.networkClassForUrl(u) ?: classifyHost(u) }
+            var status = HealthStatus.OFFLINE
+            val times = buildList {
+                repeat(samples) {
+                    val mark = timeSource.markNow()
+                    status = try { client.checkHealth() } catch (e: CancellationException) { throw e } catch (_: Exception) { HealthStatus.OFFLINE }
+                    if (status == HealthStatus.ONLINE) add(mark.elapsedNow().inWholeMilliseconds)
+                }
+            }
+            ServerHealth(client.serverId, client.serverName ?: client.serverId.value, client.backend, url, network, times,
+                if (times.isNotEmpty()) HealthStatus.ONLINE else status)
+        }
+    }
+
+    private fun classifyHost(url: String): EndpointNetworkClass {
+        val host = io.ktor.http.Url(url).host
+        val private = host == "localhost" || host.startsWith("10.") || host.startsWith("192.168.") || host.startsWith("127.") ||
+            host.endsWith(".local") || host.startsWith("172.") && host.split('.').getOrNull(1)?.toIntOrNull() in 16..31
+        return if (private) EndpointNetworkClass.LOCAL else EndpointNetworkClass.REMOTE
+    }
 
     /** The MediaBrowser client of connection [connectionId] (`"{machineId}/{userId}"`), active or not. */
     fun mediaBrowserClient(connectionId: String): MediaBrowserServerClient? = mediaBrowserByScope[connectionId]

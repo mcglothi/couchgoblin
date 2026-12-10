@@ -2955,5 +2955,21 @@
     "previewHeader": "Popular in your libraries",
     "previewDescription": "A writer recounts his stay at a once-grand hotel and the concierge who took a lobby boy under his wing.",
     "previewLabel": "Preview"
+  },
+  "serverHealth": {
+    "title": "Server Health",
+    "description": "How each server is reached (local, remote or relay) and how fast it answers.",
+    "measure": "Measure again",
+    "measuring": "Measuring…",
+    "local": "Local network",
+    "remote": "Remote",
+    "relay": "Plex relay (bandwidth-limited)",
+    "unknown": "Unknown network",
+    "offline": "Not answering",
+    "authError": "Sign-in rejected",
+    "accessDenied": "Access denied",
+    "ms": "${ms} ms",
+    "samples": "Best ${best} ms · samples ${all}",
+    "none": "No servers connected."
   }
 }

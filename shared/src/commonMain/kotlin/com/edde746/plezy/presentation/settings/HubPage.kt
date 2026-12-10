@@ -121,6 +121,8 @@ internal class HubPage(
             null
         },
         rows.link(SERVICES, T.settings.services, services, SettingIcon.SYNC) { emit(SettingsEvent.OpenExternal(ExternalTarget.SERVICES)) },
+        // Fork: how each server is reached and how fast it answers.
+        rows.link("server_health", T.serverHealth.title, T.serverHealth.description, SettingIcon.DNS) { emit(SettingsEvent.OpenExternal(ExternalTarget.SERVER_HEALTH)) },
     )
 
     /** "{theme on screen} · Library Density {n}/{most}": the density as a place on its slider, not a bare number. */

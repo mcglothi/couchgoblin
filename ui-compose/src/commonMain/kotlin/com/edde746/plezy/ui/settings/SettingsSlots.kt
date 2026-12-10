@@ -104,6 +104,7 @@ private fun BackgroundDownloadsRow(warning: BackgroundDownloadWarning, shape: Sh
 internal fun openExternal(target: ExternalTarget, app: AppSession, place: (show: () -> Unit) -> Unit) {
     when (target) {
         ExternalTarget.SERVICES -> place { app.navigator.navigate(Route.Services) }
+        ExternalTarget.SERVER_HEALTH -> place { app.navigator.navigate(Route.ServerHealth) }
         ExternalTarget.PROFILES -> place { app.navigator.navigate(Route.ProfilePicker(required = false, manage = true)) }
         ExternalTarget.ADD_CONNECTION -> place { app.onboarding.addConnection() }
         ExternalTarget.SUPPORTER -> openSupporter {}

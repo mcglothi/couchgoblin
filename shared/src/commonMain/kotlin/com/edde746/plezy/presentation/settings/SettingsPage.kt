@@ -128,7 +128,7 @@ sealed interface SettingsEvent {
 }
 
 /** Screens of other slices the hub opens; [SERVICES] is the trackers' and Seerr's Services screen. */
-enum class ExternalTarget { PROFILES, ADD_CONNECTION, SUPPORTER, DONATE, SERVICES, LOGOUT }
+enum class ExternalTarget { PROFILES, ADD_CONNECTION, SUPPORTER, DONATE, SERVICES, LOGOUT, SERVER_HEALTH }
 
 /**
  * A row page's store. Call everything on the main thread; [release] ends it. Intents name the row by

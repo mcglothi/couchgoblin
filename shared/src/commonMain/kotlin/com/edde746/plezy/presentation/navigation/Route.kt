@@ -167,6 +167,9 @@ sealed interface Route {
     /** Fork: direct Sonarr and Radarr queue, calendar and secure connections. */
     data object Arr : Route
 
+    /** Fork: every connected server's endpoint, network and round-trip time. */
+    data object ServerHealth : Route
+
     /** The profile's Seerr account: its instance, user and disconnect. */
     data object SeerrSettings : Route
 
@@ -340,7 +343,7 @@ enum class TopLevelDestination(
             -> LIBRARIES
             Route.Explore, is Route.CatalogDetail, is Route.CatalogSearch, is Route.ExploreRow, is Route.SeerrPerson, Route.SeerrRequests, Route.Arr -> EXPLORE
             Route.Search -> SEARCH
-            Route.Settings, is Route.SettingsPage, Route.Services, is Route.TrackerSettings, is Route.TrackerLibraryFilter,
+            Route.Settings, is Route.SettingsPage, Route.Services, Route.ServerHealth, is Route.TrackerSettings, is Route.TrackerLibraryFilter,
             Route.SeerrConnect, Route.SeerrSettings, Route.AddProfile, is Route.ProfileDetail, is Route.AddConnection,
             is Route.AddPlexAccount, is Route.AddMediaBrowser, is Route.EditConnection, is Route.BorrowConnection,
             -> SETTINGS
