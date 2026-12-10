@@ -8,13 +8,76 @@ This is a modified development version. There is no CouchGoblin public release c
 
 ## Screenshots
 
-Screenshots will be captured from the finished interface:
+Captured from the TV layout (960×540 dp, the NVIDIA Shield's 1080p at 2×) by the Compose test harness, so they show the
+real screens without anyone's media library. Photos from a living-room Shield will follow.
 
-- **TV Home:** sidebar library shortcuts and media shelves — screenshot pending.
-- **Library:** collections, sorting and remote focus — screenshot pending.
-- **Settings:** section navigation and setting inspector — screenshot pending.
-- **Theme gallery:** Base16 palettes and accent selection — screenshot pending.
-- **Requests:** Seerr discovery and request status — screenshot pending.
+| Settings: section list and Appearance | Sizes, each with a live preview |
+| --- | --- |
+| ![Settings on TV](docs/screenshots/settings-appearance.png) | ![Sizes](docs/screenshots/settings-sizes.png) |
+| **Subtitle Styling with a live frame** | **Theme gallery (Base16)** |
+| ![Subtitle styling](docs/screenshots/settings-subtitles.png) | ![Themes](docs/screenshots/settings-themes.png) |
+
+Every visual setting shows a miniature of the screen it changes, redrawn as the slider moves:
+
+![Setting previews](docs/screenshots/previews-sheet.png)
+
+Subtitle size, position, background and colour preview before they are saved:
+
+![Subtitle previews](docs/screenshots/subtitle-previews.png)
+
+## What's different from Plezy
+
+CouchGoblin starts from Plezy 3.0.0-beta.5 (the Kotlin Multiplatform rewrite) and is tuned for one job: a Plex couch
+setup driven by a TV remote, with requests and downloads managed from the same app. Everything upstream does still
+works; the list below is what this fork adds or changes.
+
+### Look and feel
+
+- **New default look.** The Plezy Amber theme, a raised TV focus (lifted fill, accent ring and soft halo) and
+  optional background patterns and corner glows. Reduced-effects devices keep the pattern (it is one cached tile) and
+  drop everything costly.
+- **Base16 theme gallery.** Hundreds of community palettes, searchable and filterable, each previewed live behind the
+  gallery before it is applied, with the accent picked from the palette's own colour swatches.
+- **Sizes, all in one place.** Card size per surface (Home, Library, Explore; posters and landscape separately),
+  library density as a percentage, grid gap, details-panel height, show-title size and five text scales. Each has a
+  live miniature preview.
+- **Home details panel.** The focused show's logo or title, episode caption, badges and at least one line of
+  description, sized by the user from the smallest panel that keeps the description to the largest that keeps one row.
+
+### Settings
+
+- **Task-based sections** (Appearance, Home & Sidebar, Playback, Video & Display, Audio & Subtitles, Libraries &
+  Live TV, Connections, Requests & Discovery, Remote, Voice & Cast…) instead of one long list, with Basic and Advanced
+  visibility.
+- **An inspector for every setting.** What it does, what it is set to, its default, and, when it can't take effect
+  yet, why and a link to what it needs ("Needs Seerr", "Turn on Explore first"). Sections that need setup say so.
+- **Search that finds symptoms**: "judder", "stutter", "dialogue", "captions" land on the settings that fix them.
+- **Server Health**: each server's address, whether it is local, relay or remote, and measured latency.
+- **Subtitle Styling** with a live 16:9 frame, sliders in plain words (Bottom, Raised, Off, 100%) and every system font
+  listed in its own face.
+
+### Requests, Sonarr and Radarr
+
+- **Seerr built in.** Request movies and series (seasons, 4K) from search, Explore and details; a Ready to Watch shelf
+  for requests that have arrived; admin approve/decline.
+- **Browse by streaming service.** Rows for Netflix, Prime Video, Disney+, Max, Hulu, Apple TV+ and more (via Seerr's
+  watch-provider discovery), each title requestable in place.
+- **Media Manager.** Direct Sonarr and Radarr connections with the download queue, progress and a release calendar;
+  their addresses and keys can be imported from Seerr in one step.
+
+### Navigation and remote
+
+- **Sidebar library shortcuts** per device, collections as their own library section, more sort options, and filter
+  sheets with explicit Apply/Cancel.
+- **Focus that stays put.** Entering a library lands on its cards; Back returns to where you were, not to the top.
+- **Remote-control HTTP API and MCP bridge** for playback, search, navigation and settings, paired by QR code, plus
+  play-by-name voice links that resume the copy you were watching.
+
+### Under the hood
+
+- Separate Android application ID (`net.timmcg.couchgoblin`, `.dev` for test builds) and its own `goblin://` scheme
+  (`plezy://` still accepted), per upstream's trademark policy.
+- Hundreds of added unit and Compose UI tests; the TV screens above are rendered by those tests.
 
 ## Features
 
