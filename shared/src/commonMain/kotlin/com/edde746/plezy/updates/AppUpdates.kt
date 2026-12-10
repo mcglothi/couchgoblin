@@ -45,7 +45,7 @@ class UpdateCheckException(message: String, cause: Throwable? = null) : Exceptio
 
 /**
  * This install's updates ([updater], from [updaterFor]) and the GitHub release check: `GET` the latest release of
- * edde746/plezy, its tag without a leading `v` compared part by part with the running app's version.
+ * mcglothi/couchgoblin (none yet answers 404: no update), its tag without a leading `v` compared part by part with the running app's version.
  *
  * - [checkAtLaunch]: with `auto_check_updates_on_startup` on, the platform's updater checks in the background
  *   ([Updater.NATIVE]), or the GitHub release is checked at most every 6 hours ([Updater.GITHUB]). The check's time
@@ -126,7 +126,8 @@ class AppUpdates internal constructor(
             settings.set(AppSettings.updateLastCheckTime, clock.now().toString())
         }
         return try {
-            offer(latestRelease())
+            // Fork: a repository with no releases yet answers 404: nothing to offer, not a failure.
+            latestRelease()?.let { offer(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -150,10 +151,11 @@ class AppUpdates internal constructor(
         )
     }
 
-    private suspend fun latestRelease(): JsonObject = http.prepareGet(LATEST_RELEASE_URL) {
+    private suspend fun latestRelease(): JsonObject? = http.prepareGet(LATEST_RELEASE_URL) {
         header(HttpHeaders.Accept, "application/vnd.github+json")
         timeout { requestTimeoutMillis = REQUEST_TIMEOUT.inWholeMilliseconds }
     }.execute { response ->
+        if (response.status == HttpStatusCode.NotFound) return@execute null
         if (response.status != HttpStatusCode.OK) throw UpdateCheckException("the release check answered HTTP ${response.status.value}")
         val text = response.readText(MAX_BODY_BYTES) ?: throw UpdateCheckException("the release check's answer is over $MAX_BODY_BYTES bytes")
         try {
@@ -169,7 +171,8 @@ class AppUpdates internal constructor(
 
     private companion object {
         const val TAG = "updates"
-        const val LATEST_RELEASE_URL = "https://api.github.com/repos/edde746/plezy/releases/latest"
+        // Fork: CouchGoblin's own releases; upstream Plezy builds are a different app ID and signature.
+        const val LATEST_RELEASE_URL = "https://api.github.com/repos/mcglothi/couchgoblin/releases/latest"
         val COOLDOWN = 6.hours
         val REQUEST_TIMEOUT = 30.seconds
 

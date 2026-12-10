@@ -2080,7 +2080,7 @@ class AppSession(
     /** What the settings pages read of this session: the libraries, the profiles and their accounts. */
     private inner class SessionSettings : SettingsSession {
         override val plexConnected: Flow<Boolean> get() = servers.manager.changes.map {
-            servers.manager.visibleOnlineClients.values.any { it.backend == BackendKind.PLEX }
+            servers.manager.visibleOnlineClients.values.any { it.backend == com.edde746.plezy.model.BackendKind.PLEX }
         }
         override val connectedTrackers: Flow<Set<String>> get() = this@AppSession.profiles.active.flatMapLatest { profile ->
             profile?.let { graph.trackers.accounts.observe(it.id).map { accounts -> accounts.map { it.service.id }.toSet() } } ?: flowOf(emptySet())

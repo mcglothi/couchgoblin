@@ -129,6 +129,14 @@ class AppUpdatesTest {
         assertNull(updates.checkNow())
     }
 
+    /** Fork: CouchGoblin has no releases yet; GitHub answers 404 and that is "up to date", not a failure. */
+    @Test
+    fun `a repository without releases is up to date`() = runTest {
+        val updates = updates { respond("""{"message":"Not Found"}""", HttpStatusCode.NotFound) }
+
+        assertNull(updates.checkNow())
+    }
+
     @Test
     fun `startup failure records cooldown before request and manual check bypasses it`() = runTest {
         for ((name, failure) in failures) {
@@ -165,7 +173,7 @@ class AppUpdatesTest {
 
         val update = updates.checkNow()
 
-        assertEquals("https://api.github.com/repos/edde746/plezy/releases/latest", seen.url.toString())
+        assertEquals("https://api.github.com/repos/mcglothi/couchgoblin/releases/latest", seen.url.toString())
         assertEquals("application/vnd.github+json", seen.headers[HttpHeaders.Accept])
         assertEquals(
             ReleaseUpdate(
