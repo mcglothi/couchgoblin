@@ -12,7 +12,7 @@ import kotlinx.coroutines.sync.withLock
 /** Fork: credentials never enter screen state; endpoint failures are independent of other clients and history. */
 data class MonitorRow(val service: MonitorService, val connected: Boolean = false, val queue: DownloadQueue? = null,
     val history: List<DownloadItem> = emptyList(), val activity: StreamingActivity? = null,
-    val error: String? = null, val historyError: String? = null)
+    val error: String? = null, val historyError: String? = null, val capabilities: DownloadCapabilities? = null)
 /** Fork: a control may be busy independently of the periodic refresh. */
 data class MonitorUiState(val rows: List<MonitorRow>, val loading: Boolean = false, val busy: Boolean = false, val message: String? = null)
 
@@ -27,6 +27,7 @@ class MonitorStore(private val connections: ServiceConnections, private val http
     private var read: Job? = null
     private var write: Job? = null
     private val writes = Mutex()
+    private val sessions = mutableMapOf<MonitorService, ServiceSession>()
     private var visible = false
 
     fun refresh(): Job {
@@ -65,7 +66,7 @@ class MonitorStore(private val connections: ServiceConnections, private val http
                 catch (e: Exception) { MonitorRow(service, true, error = reason(e)) }
                 finally { client.close() }
         }
-        val client = DownloadClient(http, connection, service, dispatcher)
+        val client = DownloadClient(http, connection, service, dispatcher, sessions.getOrPut(service) { ServiceSession() })
         return try {
             coroutineScope {
                 val queue = async {
@@ -78,7 +79,7 @@ class MonitorStore(private val connections: ServiceConnections, private val http
                 }
                 val (downloads, error) = queue.await()
                 val (completed, historyError) = history.await()
-                MonitorRow(service, true, downloads, completed, error = error, historyError = historyError)
+                MonitorRow(service, true, downloads, completed, error = error, historyError = historyError, capabilities = client.capabilities)
             }
         } finally { client.close() }
     }
@@ -87,17 +88,29 @@ class MonitorStore(private val connections: ServiceConnections, private val http
         require(service in services)
         val connection = try { ServiceConnection(url, key, username, password).validate(service) }
             catch (_: Exception) { mutable.value = mutable.value.copy(message = T.monitoring.invalidConnection); return }
-        change { connections.put(service, connection) }
+        change { connections.put(service, connection); sessions[service] = ServiceSession() }
     }
-    fun disconnect(service: MonitorService) { require(service in services); change { connections.delete(service) } }
+    fun disconnect(service: MonitorService) { require(service in services); change { connections.delete(service); sessions[service] = ServiceSession() } }
 
     /** Fork: serialize controls with connection writes and refresh only after the server accepts the command. */
     fun setPaused(service: MonitorService, id: String?, paused: Boolean) {
         if (mutable.value.busy || service !in services) return
         change {
             val connection = connections.get(service) ?: return@change
-            val client = DownloadClient(http, connection, service, dispatcher)
+            val client = DownloadClient(http, connection, service, dispatcher, sessions.getOrPut(service) { ServiceSession() })
             try { client.setPaused(id, paused) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { mutable.value = mutable.value.copy(message = serviceError(e, connection.url, service)) }
+            finally { client.close() }
+        }
+    }
+
+    fun remove(service: MonitorService, id: String, deleteData: Boolean) {
+        if (mutable.value.busy || service !in services) return
+        change {
+            val connection = connections.get(service) ?: return@change
+            val client = DownloadClient(http, connection, service, dispatcher, sessions.getOrPut(service) { ServiceSession() })
+            try { client.remove(id, deleteData) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { mutable.value = mutable.value.copy(message = serviceError(e, connection.url, service)) }
             finally { client.close() }

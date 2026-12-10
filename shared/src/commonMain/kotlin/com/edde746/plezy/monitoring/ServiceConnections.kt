@@ -8,9 +8,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.*
 
 /** Fork: optional, profile-scoped download and streaming services share the Arr secure-storage contract. */
-enum class MonitorService(val id: String, val title: String) {
-    SABNZBD("sabnzbd", "SABnzbd"), TRANSMISSION("transmission", "Transmission"), TAUTULLI("tautulli", "Tautulli");
-    companion object { val downloadClients = listOf(SABNZBD, TRANSMISSION) }
+enum class ServiceCredentials { API_KEY, USER_PASSWORD, PASSWORD_ONLY }
+
+enum class MonitorService(val id: String, val title: String, val credentials: ServiceCredentials) {
+    SABNZBD("sabnzbd", "SABnzbd", ServiceCredentials.API_KEY),
+    NZBGET("nzbget", "NZBGet", ServiceCredentials.USER_PASSWORD),
+    TRANSMISSION("transmission", "Transmission", ServiceCredentials.USER_PASSWORD),
+    QBITTORRENT("qbittorrent", "qBittorrent", ServiceCredentials.USER_PASSWORD),
+    DELUGE("deluge", "Deluge", ServiceCredentials.PASSWORD_ONLY),
+    RTORRENT("rtorrent", "rTorrent / ruTorrent", ServiceCredentials.USER_PASSWORD),
+    TAUTULLI("tautulli", "Tautulli", ServiceCredentials.API_KEY);
+    companion object { val downloadClients = listOf(SABNZBD, TRANSMISSION, NZBGET, QBITTORRENT, DELUGE, RTORRENT) }
 }
 
 /** Fork: no saved credential is exposed through observable UI state or a generated toString. */
@@ -20,7 +28,14 @@ class ServiceConnection(url: String, apiKey: String = "", username: String = "",
     val username = credential(username.trim()).also { require(':' !in it) }
     val password = credential(password)
     fun validate(service: MonitorService): ServiceConnection = apply {
-        require(if (service == MonitorService.TRANSMISSION) username.isNotEmpty() || password.isEmpty() else apiKey.isNotEmpty())
+        when (service.credentials) {
+            ServiceCredentials.API_KEY -> require(apiKey.isNotEmpty())
+            ServiceCredentials.USER_PASSWORD -> {
+                require(username.isNotEmpty() || password.isEmpty())
+                if (service == MonitorService.QBITTORRENT) require(username.isNotEmpty() && password.isNotEmpty())
+            }
+            ServiceCredentials.PASSWORD_ONLY -> require(username.isEmpty() && password.isNotEmpty())
+        }
     }
     override fun toString() = "ServiceConnection([redacted])"
     private fun credential(value: String): String = value.also {

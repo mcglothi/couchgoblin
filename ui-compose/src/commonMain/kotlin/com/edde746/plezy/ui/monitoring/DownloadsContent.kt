@@ -48,7 +48,7 @@ internal fun DownloadsList(store: MonitorStore, modifier: Modifier = Modifier) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PlezyButton(if (row.connected) T.arr.editConnection else T.arr.connect, { editing = row.service }, Modifier.rememberFocus(memory, "${row.service.id}.connect").layoutProbe("downloads.${row.service.id}.connect"))
                         if (row.connected) PlezyButton(T.arr.disconnect, { disconnecting = row.service }, Modifier.rememberFocus(memory, "${row.service.id}.disconnect"), style = ButtonStyle.TEXT)
-                        row.queue?.paused?.let { paused ->
+                        row.queue?.paused?.takeIf { row.capabilities?.globalPause == true }?.let { paused ->
                             PlezyButton(if (paused) T.monitoring.resumeQueue else T.monitoring.pauseQueue, { store.setPaused(row.service, null, !paused) }, Modifier.rememberFocus(memory, "${row.service.id}.queue").layoutProbe("downloads.${row.service.id}.queue"), enabled = !state.busy)
                         }
                     }
@@ -60,7 +60,7 @@ internal fun DownloadsList(store: MonitorStore, modifier: Modifier = Modifier) {
             val items = row.queue?.items.orEmpty()
             items(items.size, key = { "${row.service.id}/${items[it].id}" }) { index ->
                 val entry = items[index]
-                DownloadItemRow(entry, state.busy, Modifier.rememberFocus(memory, "${row.service.id}/${entry.id}").layoutProbe("downloads.${row.service.id}.${entry.id}")) {
+                DownloadItemRow(entry, state.busy || row.capabilities?.itemPause != true, Modifier.rememberFocus(memory, "${row.service.id}/${entry.id}").layoutProbe("downloads.${row.service.id}.${entry.id}")) {
                     store.setPaused(row.service, entry.id, !entry.paused)
                 }
             }
@@ -92,12 +92,16 @@ internal fun DownloadItemRow(entry: DownloadItem, busy: Boolean, modifier: Modif
     PlezySurface({ if (!busy) onToggle() }, modifier.fillMaxWidth(), grows = false, color = PlezyColors.SurfaceHigh) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(entry.name, style = MaterialTheme.typography.titleMedium)
-            val status = if (entry.paused) T.monitoring.paused else when (entry.status) {
-                "1", "2" -> T.monitoring.checking
-                "3", "5" -> T.monitoring.waiting
-                "4" -> T.monitoring.downloading
-                "6" -> T.monitoring.seeding
-                else -> entry.status
+            val status = when (entry.state) {
+                DownloadState.PAUSED -> T.monitoring.paused
+                DownloadState.CHECKING -> T.monitoring.checking
+                DownloadState.QUEUED -> T.monitoring.waiting
+                DownloadState.DOWNLOADING -> T.monitoring.downloading
+                DownloadState.SEEDING -> T.monitoring.seeding
+                DownloadState.COMPLETED -> T.monitoring.completed
+                DownloadState.ERROR -> T.monitoring.error
+                DownloadState.STALLED -> T.monitoring.stalled
+                DownloadState.OTHER -> entry.status
             }
             Text(listOfNotNull(status, entry.progress?.let { "${(it * 100).toInt()}%" },
                 entry.bytesPerSecond?.let { T.monitoring.speed((it / 1024).toString()) },

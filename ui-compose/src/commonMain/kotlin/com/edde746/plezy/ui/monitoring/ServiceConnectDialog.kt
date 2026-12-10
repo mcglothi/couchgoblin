@@ -10,6 +10,7 @@ import androidx.compose.ui.focus.focusRequester
 import com.edde746.plezy.arr.normalizeArrUrl
 import com.edde746.plezy.monitoring.MonitorService
 import com.edde746.plezy.monitoring.ServiceConnection
+import com.edde746.plezy.monitoring.ServiceCredentials
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.ui.components.*
 import com.edde746.plezy.ui.focus.rememberKeyboardOnSelect
@@ -23,10 +24,10 @@ internal fun ServiceConnectDialog(service: MonitorService, onSave: (String, Stri
     val secret = remember(service) { TextFieldState() }
     var step by remember(service) { mutableStateOf(0) }
     var error by remember(service) { mutableStateOf<String?>(null) }
-    val transmission = service == MonitorService.TRANSMISSION
+    val credentials = service.credentials
     when (step) {
         0 -> TextFieldDialog(service.title, url, {
-            if (runCatching { normalizeArrUrl(it) }.isSuccess) { error = null; step = if (transmission) 1 else 2 }
+            if (runCatching { normalizeArrUrl(it) }.isSuccess) { error = null; step = if (credentials == ServiceCredentials.USER_PASSWORD) 1 else 2 }
             else error = T.monitoring.invalidConnection
         }, onDismiss, "monitor.url", label = T.arr.url, message = T.arr.connectionHelp, error = error)
         1 -> TextFieldDialog(service.title, username, { step = 2; error = null }, onDismiss,
@@ -34,17 +35,17 @@ internal fun ServiceConnectDialog(service: MonitorService, onSave: (String, Stri
         else -> {
             val focus = remember { FocusRequester() }
             val keyboard = rememberKeyboardOnSelect()
-            ModalOverlay(service.title, { step = if (transmission) 1 else 0 }, initialFocus = focus) {
-                Text(if (transmission) T.monitoring.credentialsHelp else T.monitoring.keyHelp)
-                PasswordField(state = secret, label = if (transmission) T.monitoring.password else T.arr.apiKey,
+            ModalOverlay(service.title, { step = if (credentials == ServiceCredentials.USER_PASSWORD) 1 else 0 }, initialFocus = focus) {
+                Text(when (credentials) { ServiceCredentials.API_KEY -> T.monitoring.keyHelp; ServiceCredentials.PASSWORD_ONLY -> T.monitoring.passwordHelp; ServiceCredentials.USER_PASSWORD -> T.monitoring.credentialsHelp })
+                PasswordField(state = secret, label = if (credentials == ServiceCredentials.API_KEY) T.arr.apiKey else T.monitoring.password,
                     error = error, readOnly = keyboard.readOnly,
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).then(keyboard.modifier).layoutProbe("monitor.secret"))
                 OverlayActions {
                     PlezyButton(T.common.cancel, onDismiss, style = ButtonStyle.TEXT)
                     PlezyButton(T.common.save, {
-                        val key = if (transmission) "" else secret.text.toString()
-                        val user = if (transmission) username.text.toString() else ""
-                        val password = if (transmission) secret.text.toString() else ""
+                        val key = if (credentials == ServiceCredentials.API_KEY) secret.text.toString() else ""
+                        val user = if (credentials == ServiceCredentials.USER_PASSWORD) username.text.toString() else ""
+                        val password = if (credentials == ServiceCredentials.API_KEY) "" else secret.text.toString()
                         if (runCatching { ServiceConnection(url.text.toString(), key, user, password).validate(service) }.isSuccess)
                             onSave(url.text.toString(), key, user, password)
                         else error = T.monitoring.invalidConnection
