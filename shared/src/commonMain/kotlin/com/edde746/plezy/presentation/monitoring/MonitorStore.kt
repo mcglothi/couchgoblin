@@ -27,7 +27,8 @@ class MonitorStore(private val connections: ServiceConnections, private val http
     private var read: Job? = null
     private var write: Job? = null
     private val writes = Mutex()
-    private val sessions = mutableMapOf<MonitorService, ServiceSession>()
+    // Fork: filled once so concurrent per-service loads only read it; writes replace values under the write lock.
+    private val sessions: MutableMap<MonitorService, ServiceSession> = services.associateWithTo(LinkedHashMap()) { ServiceSession() }
     private var visible = false
 
     fun refresh(): Job {
@@ -66,7 +67,7 @@ class MonitorStore(private val connections: ServiceConnections, private val http
                 catch (e: Exception) { MonitorRow(service, true, error = reason(e)) }
                 finally { client.close() }
         }
-        val client = DownloadClient(http, connection, service, dispatcher, sessions.getOrPut(service) { ServiceSession() })
+        val client = DownloadClient(http, connection, service, dispatcher, sessions.getValue(service))
         return try {
             coroutineScope {
                 val queue = async {
@@ -97,7 +98,7 @@ class MonitorStore(private val connections: ServiceConnections, private val http
         if (mutable.value.busy || service !in services) return
         change {
             val connection = connections.get(service) ?: return@change
-            val client = DownloadClient(http, connection, service, dispatcher, sessions.getOrPut(service) { ServiceSession() })
+            val client = DownloadClient(http, connection, service, dispatcher, sessions.getValue(service))
             try { client.setPaused(id, paused) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { mutable.value = mutable.value.copy(message = serviceError(e, connection.url, service)) }
@@ -109,7 +110,7 @@ class MonitorStore(private val connections: ServiceConnections, private val http
         if (mutable.value.busy || service !in services) return
         change {
             val connection = connections.get(service) ?: return@change
-            val client = DownloadClient(http, connection, service, dispatcher, sessions.getOrPut(service) { ServiceSession() })
+            val client = DownloadClient(http, connection, service, dispatcher, sessions.getValue(service))
             try { client.remove(id, deleteData) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { mutable.value = mutable.value.copy(message = serviceError(e, connection.url, service)) }
