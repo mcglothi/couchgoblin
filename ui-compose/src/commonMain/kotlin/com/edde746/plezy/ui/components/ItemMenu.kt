@@ -1,5 +1,9 @@
 package com.edde746.plezy.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.unit.sp
 import androidx.collection.intListOf
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
@@ -294,7 +298,13 @@ class ItemMenuEntry(
 
 /** A group of a [SectionedItemMenu]'s entries under an optional [title] ("Keep synced"). */
 @Immutable
-class ItemMenuSection(val title: String?, val entries: List<ItemMenuEntry>)
+class ItemMenuSection(
+    val title: String?,
+    val entries: List<ItemMenuEntry>,
+    /** Fork: shown as a banded group header with this icon and [detail] (e.g. a server above its libraries). */
+    val icon: ImageVector? = null,
+    val detail: String? = null,
+)
 
 /**
  * An item's menu (mark as watched, remove, …): on TV a [PlezySheet] (a panel along the right edge, [title] at its
@@ -394,7 +404,7 @@ fun SectionedItemMenu(
                 var index = 0
                 page.sections.forEachIndexed { sectionIndex, section ->
                     if (sectionIndex > 0) HorizontalDivider(Modifier.padding(vertical = 4.dp), color = PlezyColors.Hairline)
-                    section.title?.let { MenuSectionTitle(it) }
+                    section.title?.let { if (section.icon != null) MenuGroupHeader(it, section.icon, section.detail) else MenuSectionTitle(it) }
                     for (entry in section.entries) {
                         val at = index
                         SheetOption(
@@ -439,7 +449,7 @@ fun SectionedItemMenu(
         var index = 0
         page.sections.forEachIndexed { sectionIndex, section ->
             if (sectionIndex > 0) HorizontalDivider(Modifier.padding(vertical = 4.dp), color = PlezyColors.Hairline)
-            section.title?.let { MenuSectionTitle(it) }
+            section.title?.let { if (section.icon != null) MenuGroupHeader(it, section.icon, section.detail) else MenuSectionTitle(it) }
             for (entry in section.entries) {
                 val at = index
                 PlezyMenuItem(
@@ -533,6 +543,28 @@ private class MenuPages {
 }
 
 /** A section's title in a [PlezyDropdownMenu], lined up with its entries' labels. */
+@Composable
+internal fun MenuGroupHeader(text: String, icon: ImageVector, detail: String?) {
+    // Fork: a group header that reads as a header, not a row: an accent band, never focusable.
+    val accent = MaterialTheme.colorScheme.primary
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)
+            .background(accent.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .semantics(mergeDescendants = true) { heading() },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text.uppercase(),
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp),
+            color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+        )
+        detail?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+    }
+}
+
 @Composable
 internal fun MenuSectionTitle(text: String) {
     Text(

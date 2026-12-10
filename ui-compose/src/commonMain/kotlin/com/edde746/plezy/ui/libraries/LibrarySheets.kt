@@ -165,7 +165,11 @@ internal fun LibrarySelectionMenu(state: LibrariesUiState, onLibrary: (String) -
         var title: String? = null
         val rows = mutableListOf<ItemMenuEntry>()
         fun flush() {
-            if (rows.isNotEmpty() || title != null) add(ItemMenuSection(title, rows.toList()))
+            if (rows.isNotEmpty() || title != null) add(
+                // Fork: a server's name heads its libraries as a banded header with the library count.
+                if (title != null) ItemMenuSection(title, rows.toList(), icon = PlezyIcons.Dns, detail = "${rows.size}")
+                else ItemMenuSection(null, rows.toList())
+            )
             rows.clear()
         }
         for (entry in state.entries) {
