@@ -54,6 +54,7 @@ fun MediaItem.toCardUi(client: MediaBackend?, options: CardOptions = CardOptions
     return MediaCardUi(
         id = globalKey,
         title = if (titleImplied) title ?: displayTitle else displayTitle,
+        originalTitle = originalTitleSubtitle,
         caption = gridCaption(options.showEpisodeNumber, titleImplied),
         shape = shape,
         placeholder = placeholderKind(kind),
@@ -144,9 +145,12 @@ fun MediaItem.listSubtitle(showEpisodeNumber: Boolean): String? {
  * [this] hub as a row, its cards mapped by [toCardUi] ([client] the hub's server), laid out as a mixed hub where its
  * items make one ([isMixedHub]).
  */
-fun MediaHub.toHubUi(client: MediaBackend?, options: CardOptions = CardOptions(), continueWatching: Boolean = false): HubUi {
+// Fork: synthetic Home rows can span servers; resolve each card's artwork through its own client.
+fun MediaHub.toHubUi(client: MediaBackend?, options: CardOptions = CardOptions(), continueWatching: Boolean = false,
+    clientOf: ((MediaItem) -> MediaBackend?)? = null,
+): HubUi {
     val cardOptions = options.copy(mixedHub = isMixedHub(items, options.episodePosterMode))
-    val cards = items.map { it.toCardUi(client, cardOptions) }
+    val cards = items.map { it.toCardUi(clientOf?.invoke(it) ?: client, cardOptions) }
     return HubUi(
         id = hubKey(serverId, id),
         title = title,

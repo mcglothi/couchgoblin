@@ -2998,5 +2998,23 @@
     "ms": "${ms} ms",
     "samples": "Best ${best} ms · samples ${all}",
     "none": "No servers connected."
+  },
+  "smartHome": {
+    "becauseSetting": "Because you watched",
+    "becauseYouWatched": "Because you watched ${title}",
+    "becauseDescription": "Show unwatched library titles related to something you recently watched. Loads after the server rows and stays cached for this session.",
+    "topRated": "Top rated you haven't watched",
+    "topRatedDescription": "Show unwatched movies and shows ordered by audience or critic rating on the server.",
+    "personSetting": "More from an actor or director",
+    "moreFrom": "More from ${person}",
+    "personDescription": "Show other library titles featuring a top-billed actor or director from your most recently finished title.",
+    "finishCollection": "Finish the collection",
+    "collectionDescription": "Show unwatched titles in collections you have already started. Checks a bounded selection of collections each session.",
+    "originalTitles": "Original-language titles",
+    "originalDescription": "Show a small original-title subtitle when it differs from the displayed title, in the focus panel and details.",
+    "quickFilters": "Library quick filters on TV",
+    "quickDescription": "Show Unwatched, 4K, HDR where supported, and popular genres above TV library grids. Uses the same saved filters as the filter sheet.",
+    "fourK": "4K",
+    "hdr": "HDR"
   }
 }

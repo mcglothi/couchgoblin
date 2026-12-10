@@ -213,6 +213,16 @@ object AppSettings {
     /** Fork: Home shows "Ready to watch": your Seerr requests that arrived in the last 30 days, not yet watched. */
     val homeReadyToWatch = bool("home_ready_to_watch", false, R_E)
 
+    /** Fork: optional smart Home shelves; only related recommendations are enabled initially. */
+    val homeBecauseYouWatched = bool("home_because_you_watched", true, R_E)
+    val homeTopRated = bool("home_top_rated", false, R_E)
+    val homeMoreFromPerson = bool("home_more_from_person", false, R_E)
+    val homeFinishCollection = bool("home_finish_collection", false, R_E)
+    /** Fork: original-language subtitle in focus and detail panels. */
+    val showOriginalTitles = bool("show_original_titles", true, R_E)
+    /** Fork: quick server-side library filters, drawn only in the TV grid. */
+    val libraryQuickFilters = bool("library_quick_filters", true, R_E)
+
     /** Fork: collections have their own tab by default; upstream has no placement setting. */
     val collectionsOwnSection = bool("collections_own_section", true, R_E)
 
@@ -630,7 +640,7 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
             visualEffects, autoCheckUpdatesOnStartup, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, sidebarLibraryPins, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, homeBecauseYouWatched, homeTopRated, homeMoreFromPerson, homeFinishCollection, showOriginalTitles, libraryQuickFilters, sidebarLibraries, sidebarLibraryPins, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
             surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, mediaManagerSidebar, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,

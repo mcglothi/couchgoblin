@@ -50,6 +50,7 @@ internal class JellyfinSearch(
     private suspend fun searchLibrary(library: MediaLibrary, query: String, limit: Int): List<MediaItem> = coroutineScope {
         val base = listOf(
             "userId" to core.userId,
+            // Fork: Jellyfin searches both Name and OriginalTitle; no extra scan or client title-only filter.
             "SearchTerm" to query,
             "Recursive" to "true",
             "Limit" to "$limit",

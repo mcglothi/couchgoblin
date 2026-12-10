@@ -73,6 +73,8 @@ data class MediaCardUi(
     val listSubtitle: String? = null,
     /** An episode's or season's series ([com.edde746.plezy.model.MediaItem.seriesGlobalKey]), which [followFocus] follows. */
     val seriesKey: String? = null,
+    /** Fork: optional subtitle in the focused-item panel. */
+    val originalTitle: String? = null,
 ) {
     /** [unwatchedCount] as the badge shows it: at most "999+". */
     val unwatchedLabel: String? get() = unwatchedLabel(unwatchedCount)

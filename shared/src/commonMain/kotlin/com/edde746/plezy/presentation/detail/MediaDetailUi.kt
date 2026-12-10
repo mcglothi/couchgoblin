@@ -120,6 +120,8 @@ data class DetailHeroUi(
     val edition: String?,
     /** The server's and the item's own ratings sources, for the ratings strip. */
     val ratings: List<MediaRatingSource>,
+    /** Fork: distinct original-language title under the hero title. */
+    val originalTitle: String? = null,
 )
 
 /** The action row. */

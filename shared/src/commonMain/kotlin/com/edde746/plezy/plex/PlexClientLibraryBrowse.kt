@@ -315,10 +315,12 @@ internal suspend fun PlexClient.fetchLibraryGenresImpl(libraryId: String, librar
         val value = queryParameter(key, MediaFilterField.GENRE)
         if (value.isNullOrEmpty()) return@mapNotNull null
         val thumb = entry["thumb"].stringOrNull()
-        if (thumb.isNullOrEmpty()) return@mapNotNull LibraryGenre(title, value)
+        if (thumb.isNullOrEmpty()) return@mapNotNull LibraryGenre(title, value, itemCount = entry["size"].scalarString()?.toIntOrNull())
         val art = queryParameter(thumb, "url")
         val blend = queryParameter(thumb, "blendColor")
-        LibraryGenre(title, value, artPath = art?.takeIf { it.isNotEmpty() } ?: thumb, accentRgb = blend?.toIntOrNull(16))
+        // Fork: preserve optional server counts for popular TV genre chips; older servers retain category order.
+        LibraryGenre(title, value, artPath = art?.takeIf { it.isNotEmpty() } ?: thumb, accentRgb = blend?.toIntOrNull(16),
+            itemCount = entry["size"].scalarString()?.toIntOrNull())
     }
 
 /** [name]'s decoded value in [uri]'s query, null when absent. */

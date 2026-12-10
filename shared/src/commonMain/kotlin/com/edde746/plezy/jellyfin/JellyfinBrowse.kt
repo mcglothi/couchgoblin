@@ -290,6 +290,8 @@ internal class JellyfinBrowse(
             LibraryGenre(
                 title = name,
                 filterValue = name,
+                // Fork: /Genres includes scoped per-type counts; reuse them for popular TV chips.
+                itemCount = if (libraryKind == MediaKind.SHOW) row.int("SeriesCount") else row.int("MovieCount"),
                 artPath = if (id != null && primaryTag != null) "/Items/${seg(id)}/Images/Primary?tag=${seg(primaryTag)}" else null,
             )
         }
