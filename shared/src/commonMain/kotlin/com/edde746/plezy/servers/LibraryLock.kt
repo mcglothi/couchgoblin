@@ -388,6 +388,8 @@ class LibraryLockStore(
     suspend fun changePin(): LibraryUnlockResult {
         if (!isOpen()) return if (snapshot().config.isSetUp) LibraryUnlockResult.CANCELLED else LibraryUnlockResult.NOT_SET_UP
         val pin = pins.askNewAppPin() ?: return LibraryUnlockResult.CANCELLED
+        // The dialog may have outlived the unlock (idle, background, a profile switch).
+        if (!isOpen()) return LibraryUnlockResult.CANCELLED
         storage.setAppPinHash(computePinHash(pin))
         update { it.copy(ownerProfileId = null, appPin = true) }
         return LibraryUnlockResult.UNLOCKED
@@ -402,6 +404,7 @@ class LibraryLockStore(
             LockPinResult.CANCELLED -> LibraryUnlockResult.CANCELLED
             LockPinResult.FAILED -> LibraryUnlockResult.FAILED
             LockPinResult.VERIFIED -> {
+                if (!isOpen() || activeProfile.value?.id != profile.id) return LibraryUnlockResult.CANCELLED
                 update { it.copy(ownerProfileId = profile.id, appPin = false) }
                 storage.setAppPinHash(null)
                 LibraryUnlockResult.UNLOCKED

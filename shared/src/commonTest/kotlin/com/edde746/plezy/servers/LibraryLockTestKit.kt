@@ -76,6 +76,7 @@ class LockHarness(
     val appPinAsks = mutableListOf<Boolean>()
     var newAppPin: String? = null
     var onProfilePin: () -> Unit = {}
+    var onNewAppPin: () -> Unit = {}
 
     val pins = object : LockPinPad {
         override suspend fun checkProfilePin(profile: Profile): LockPinResult {
@@ -89,7 +90,10 @@ class LockHarness(
             return appPins.removeFirstOrNull()
         }
 
-        override suspend fun askNewAppPin(): String? = newAppPin
+        override suspend fun askNewAppPin(): String? {
+            onNewAppPin()
+            return newAppPin
+        }
     }
 
     val store = LibraryLockStore(

@@ -1582,7 +1582,7 @@ class AppSession(
             servers.libraryLocks.state.collect { lock ->
                 // The first read of the stored lock isn't a relock.
                 if (!lock.isInitialized) return@collect
-                val relocked = wasOpen && !lock.unlocked
+                val relocked = wasOpen && lock.isLocked
                 wasOpen = lock.unlocked
                 if (!relocked) return@collect
                 navigator.restart { route -> keptOnRelock(route) && !lock.blocksRoute(route) }

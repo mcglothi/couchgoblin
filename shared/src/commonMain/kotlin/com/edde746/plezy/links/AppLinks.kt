@@ -97,6 +97,8 @@ class AppLinks internal constructor(private val scope: CoroutineScope) {
                 session?.let(queue::detach)
                 session = profileId?.takeIf { !profiles.bindState.value.unsettled }?.let { id ->
                     LinkSession(id) { link ->
+                        // Fork: hidden and locked libraries are known before any link resolves (cold start).
+                        servers.hiddenLibraries.ensureInitialized()
                         val store = servers.store
                         val plex = plexCatalog()
                         val resolver = PlayLinkResolver(

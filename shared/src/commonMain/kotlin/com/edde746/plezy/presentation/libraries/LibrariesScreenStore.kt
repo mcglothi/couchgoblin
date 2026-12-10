@@ -181,7 +181,7 @@ class LibrariesScreenStore(
         scope.launch {
             combine(libraries.state, hidden.state, settings.observe(AppSettings.groupLibrariesByServer)) { list, hiddenState, group ->
                 // Fork: a locked library not unlocked is gone from the screen, its hidden section included.
-                val listed = if (hiddenState.lockedOutKeys.isEmpty()) list.libraries else list.libraries.filter { it.globalKey !in hiddenState.lockedOutKeys }
+                val listed = if (!hiddenState.isInitialized) emptyList() else if (hiddenState.lockedOutKeys.isEmpty()) list.libraries else list.libraries.filter { it.globalKey !in hiddenState.lockedOutKeys }
                 Snapshot(listed, list.loadState, list.errorMessage, hiddenState.chosenKeys, hiddenState.isInitialized, group, hiddenState.lockedOutKeys)
             }.collect(::onLibraries)
         }

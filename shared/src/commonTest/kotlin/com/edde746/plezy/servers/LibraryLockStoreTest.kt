@@ -447,4 +447,18 @@ class LibraryLockStoreTest {
         assertEquals(LibraryUnlockResult.UNLOCKED, h.store.unlock())
         assertEquals(parentProfile.id, h.storage.config.ownerProfileId)
     }
+
+    @Test
+    fun aPinChangeFinishedAfterTheLockClosedChangesNothing() = runTest {
+        val h = harness(appLocked, active = openLocalProfile, appPinHash = appHash)
+        h.store.ensureInitialized()
+        h.appPins += "4321"
+        h.store.unlock()
+        h.newAppPin = "9999"
+        h.onNewAppPin = { h.store.relock() }
+
+        assertEquals(LibraryUnlockResult.CANCELLED, h.store.changePin())
+        assertEquals(appHash, h.storage.pinHash)
+        assertEquals(appLocked, h.storage.config)
+    }
 }
