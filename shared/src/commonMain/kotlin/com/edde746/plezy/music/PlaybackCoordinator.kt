@@ -11,6 +11,20 @@ import kotlin.coroutines.cancellation.CancellationException
  * Main thread.
  */
 class PlaybackCoordinator {
+    // Fork: previews relinquish their decoder before either real playback path creates one.
+    var stopHomePreview: (() -> Unit)? = null
+    fun beforePlayback() { stopHomePreview?.invoke() }
+    private val previewRetirements = mutableListOf<kotlinx.coroutines.Deferred<Unit>>()
+    fun retiringHomePreview(retirement: kotlinx.coroutines.Deferred<Unit>) { previewRetirements += retirement }
+    suspend fun awaitHomePreviewReleased() {
+        // Native release is asynchronous on Android; never build another decoder before termination completes.
+        while (previewRetirements.isNotEmpty()) {
+            val retirement = previewRetirements.first()
+            retirement.await()
+            previewRetirements.remove(retirement)
+        }
+    }
+
     private var stopMusicSession: (suspend () -> Unit)? = null
 
     /**
@@ -28,6 +42,8 @@ class PlaybackCoordinator {
 
     /** Video is about to build its engine: stops and disposes the music session first; returns once its core is gone. */
     suspend fun claimVideo() {
+        beforePlayback()
+        awaitHomePreviewReleased()
         val stop = stopMusicSession ?: return
         try {
             stop()

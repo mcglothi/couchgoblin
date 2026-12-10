@@ -553,6 +553,9 @@ class MusicPlaybackService(
     // ---- The player ---------------------------------------------------------------------------------------------
 
     private suspend fun ensurePlayer(): AudioPlayer {
+        // Fork: a Home preview yields before the audio core can start.
+        coordinator.beforePlayback()
+        coordinator.awaitHomePreviewReleased()
         volumeLoad.join()
         val existing = player
         val isNew = existing == null || existing.disposed

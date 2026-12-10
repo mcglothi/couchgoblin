@@ -44,6 +44,8 @@ data class SettingsFacts(
     val hasFileDialogs: Boolean,
     val supportsExternalPlayers: Boolean,
     val features: DeviceFeatures,
+    // Fork: mirrors the Compose artwork tier for preview prerequisite text.
+    val lowEndHardware: Boolean = false,
 ) {
     /** The TV layout (Android TV, Apple TV, Force TV mode). */
     val tv: Boolean get() = formFactor == FormFactor.TV
@@ -257,5 +259,6 @@ class SettingsStores internal constructor(
         hasFileDialogs = platform.hasFileDialogs,
         supportsExternalPlayers = platform.externalPlayers != null && !platform.appleTv,
         features = features,
+        lowEndHardware = platform.lowEndHardware,
     )
 }

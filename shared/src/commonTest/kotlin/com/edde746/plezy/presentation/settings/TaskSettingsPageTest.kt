@@ -14,6 +14,23 @@ import kotlin.test.assertTrue
 
 /** Fork: Task navigation, inactive saved preferences, discovery and reset share the original settings stores. */
 class TaskSettingsPageTest {
+    /** Fork: both manual and automatically reduced tiers explain the preview block without changing the opt-in. */
+    @Test
+    fun previewBlockerMatchesEffectiveEffectsTier() {
+        val base = mapOf<String, Any?>(AppSettings.homeFocusInfo.key to true)
+        val reduced = base + (AppSettings.visualEffects.key to com.edde746.plezy.settings.VisualEffects.REDUCED)
+        val auto = base + (AppSettings.visualEffects.key to com.edde746.plezy.settings.VisualEffects.AUTO)
+        val full = base + (AppSettings.visualEffects.key to com.edde746.plezy.settings.VisualEffects.FULL)
+        for (id in listOf("home_trailer_previews", "home_preview_delay")) {
+            assertEquals("appearance#visual_effects", settingBlocker(id, reduced, false, false)?.second)
+            assertEquals("appearance#visual_effects", settingBlocker(id, auto, false, false, lowEndHardware = true)?.second)
+            assertNull(settingBlocker(id, full, false, false, lowEndHardware = true))
+            assertNull(settingBlocker(id, auto, false, false))
+            assertEquals("home#home_focus_info", settingBlocker(id, full + (AppSettings.homeFocusInfo.key to false), false, false)?.second)
+            assertEquals("home", taskSection(id, "home"))
+        }
+    }
+
     /** Fork: Search Seerr defaults on without adding a fresh install setup badge; its inspector still explains setup. */
     @Test
     fun inertSeerrSearchHasNoFreshInstallWarningBadge(): Unit = runTest {

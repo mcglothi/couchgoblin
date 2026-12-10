@@ -150,6 +150,8 @@ internal class PlaybackController(
     val playingKey: StateFlow<String?> = mutablePlayingKey.asStateFlow()
 
     /** A play waiting for the device settings it opens with. */
+    // Fork: Home must not load a trailer during source preparation for a real playback.
+    val openingPlayback: Boolean get() = opening != null
     private var opening: Job? = null
     private var openingIdentity: Any? = null
     private var closed = false
@@ -295,6 +297,8 @@ internal class PlaybackController(
      */
     fun play(request: PlayRequest, access: MediaBackend? = null) {
         if (closed) return
+        // Fork: cancel Home dwell/loading before playback preparation or external handoff.
+        graph.playbackCoordinator.beforePlayback()
         val identity = playIdentity(request, access)
         if (identity == openingIdentity || access == null && identity == mutableActive.value?.let(::activeIdentity)) {
             Log.i(TAG) { "Already playing ${request.globalKey ?: "this URL"}: showing the player" }

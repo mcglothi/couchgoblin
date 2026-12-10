@@ -242,12 +242,15 @@ class PlezyActivity : ComponentActivity() {
      * the background, and the resume the foreground again.
      */
     override fun onPause() {
+        // Fork: Home trailers stop on pause, including a system dream/screensaver covering the activity.
+        plezy.platform.homePreviewResumed = false
         if (plezy.platform.musicSystem.car != null) boot?.onBackground()
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        plezy.platform.homePreviewResumed = true
         if (plezy.platform.musicSystem.car != null) boot?.onForeground()
     }
 
