@@ -838,12 +838,26 @@ class AppSession(
         }, com.edde746.plezy.presentation.arr.ArrStore::close)
     }
 
-    /** Fork: configured Sonarr or Radarr, updated only on profile, settings or secure connection writes. */
+    /** Fork: a screen-owned monitor; the composition closes it and backgrounding cancels live reads. */
+    fun serviceMonitor(services: List<com.edde746.plezy.monitoring.MonitorService>): com.edde746.plezy.presentation.monitoring.MonitorStore? {
+        val profileId = profiles.active.value?.id ?: return null
+        return com.edde746.plezy.presentation.monitoring.MonitorStore(
+            com.edde746.plezy.monitoring.ServiceConnections(graph.secrets, profileId), graph.http, scope, services, graph.visible,
+        )
+    }
+
+    /** Fork: configured media managers or enabled download clients, updated on profile, settings and secure writes. */
     val mediaManagerShown: StateFlow<Boolean> by lazy {
-        combine(profiles.active, setting(AppSettings.mediaManagerSidebar), com.edde746.plezy.arr.ArrConnections.changes) { profile, on, _ ->
+        combine(profiles.active, setting(AppSettings.mediaManagerSidebar), com.edde746.plezy.arr.ArrConnections.changes, com.edde746.plezy.monitoring.ServiceConnections.changes, setting(AppSettings.downloadClientsEnabled)) { profile, on, _, _, downloads ->
             if (!on || profile == null) false else {
                 val connections = com.edde746.plezy.arr.ArrConnections(graph.secrets, profile.id)
-                com.edde746.plezy.arr.ArrService.entries.any { service ->
+                val downloadConnections = com.edde746.plezy.monitoring.ServiceConnections(graph.secrets, profile.id)
+                val hasDownloads = downloads && com.edde746.plezy.monitoring.MonitorService.downloadClients.any { service ->
+                    try { downloadConnections.get(service) != null }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { false }
+                }
+                hasDownloads || com.edde746.plezy.arr.ArrService.entries.any { service ->
                     try { connections.get(service) != null }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e }
                     catch (_: Exception) { false }

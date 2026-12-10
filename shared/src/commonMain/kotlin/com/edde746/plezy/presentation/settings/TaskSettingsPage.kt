@@ -163,7 +163,7 @@ fun taskSections(): List<Pair<String, String>> = listOf(
 internal fun taskSection(id: String, group: String): String = when {
     group.startsWith("sizes") -> "appearance"
     // Fork: every external connection in one place; what uses a connection stays with the behaviour it changes.
-    id in setOf("add_connection", "account_preferences", "services", "server_health") -> "connections"
+    id in setOf("add_connection", "account_preferences", "services", "server_health", "download_clients_enabled", "tautulli_activity_enabled") -> "connections"
     group == "integrations" -> "playback"
     id in setOf("media_manager_sidebar", "search_seerr", "seerr_requests", "streaming_services", "home_ready_to_watch", "show_explore_tab") -> "requests"
     id in setOf("theme", "base16_accent", "background_texture", "corner_glow", "focus_glow", "app_icon", "visual_effects", "library_density", "grid_spacing", "home_card_size", "home_focus_info_title_size", "text_scale_sidebar", "text_scale_descriptions", "text_scale_cards") -> "appearance"
@@ -204,7 +204,7 @@ internal fun settingBlocker(id: String, values: Map<String, Any?>, seerr: Boolea
     return when {
         id == AppSettings.enableTraktWatchedSync.key && "trakt" !in trackers -> need(T.settingsSections.traktBlock, "tracker", "Trakt")
         id.startsWith("enable_") && id.endsWith("_scrobble") && id.removePrefix("enable_").removeSuffix("_scrobble") !in trackers -> need(T.settingsSections.trackerBlock, "tracker", T.settings.services)
-        id in setOf("media_manager_sidebar", "search_seerr", "seerr_requests", "home_ready_to_watch") && !seerr -> need(T.settingsSections.seerrBlock, "seerr", "Seerr")
+        id in setOf("search_seerr", "seerr_requests", "home_ready_to_watch") && !seerr -> need(T.settingsSections.seerrBlock, "seerr", "Seerr")
         id == "seerr_requests" && values[AppSettings.showExploreTab.key] != true -> need(T.settingsSections.exploreBlock, "requests#show_explore_tab", T.settings.showExploreTab)
         id == "audio_passthrough" && values[AppSettings.audioNormalization.key] == true -> need(T.settingsSections.normalizationBlock, "audio#audio_normalization", T.videoSettings.audioNormalization)
         id == "audio_passthrough" && values[AppSettings.audioChannelLimit.key] != com.edde746.plezy.playback.AudioChannels.ORIGINAL -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
@@ -256,6 +256,8 @@ private fun settingArea(id: String, section: String): String = when {
 
 /** Fork: Rows without a caption still explain the location and consequence of their value. */
 private fun settingDescription(id: String): String? = when (id) {
+    "download_clients_enabled" -> T.monitoring.enabledDescription
+    "tautulli_activity_enabled" -> T.monitoring.streamingEnabledDescription
     "theme" -> T.settingsSections.themeDescription
     "base16_accent" -> T.settingsSections.accentDescription
     "background_texture" -> T.settingsSections.patternDescription

@@ -244,6 +244,9 @@ object AppSettings {
 
     /** Fork: text size of the sidebar, in percent of the theme's (100 upstream). */
     /** Fork: shows the configured media managers beside Requests in the sidebar. */
+    // Fork: optional live service screens can be disabled independently of their secure connections.
+    val downloadClientsEnabled = bool("download_clients_enabled", true, R_E)
+    val tautulliActivityEnabled = bool("tautulli_activity_enabled", true, R_E)
     val mediaManagerSidebar = bool("media_manager_sidebar", true, R_E)
 
     val textScaleSidebar = int("text_scale_sidebar", 110, R_E, TEXT_SCALE_RANGE)
@@ -631,7 +634,7 @@ object AppSettings {
             visualEffects, autoCheckUpdatesOnStartup, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
             gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, sidebarLibraryPins, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
-            surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, mediaManagerSidebar, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
+            surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, downloadClientsEnabled, tautulliActivityEnabled, mediaManagerSidebar, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,
             showSeasonPostersOnTabs, hideSpoilers, showNavBarLabels, tvCornerSpotlightBackdrop, liveTvDefaultFavorites,
