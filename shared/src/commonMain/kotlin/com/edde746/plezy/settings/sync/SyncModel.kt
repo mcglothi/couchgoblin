@@ -170,6 +170,8 @@ data class MergePlan(
     val merged: RemoteDoc,
     val ledger: Ledger,
     val blocked: List<Change.Blocked> = emptyList(),
+    /** The remote the plan was merged against: a pull settles its ledger on it, never on a later fetch. */
+    val remote: RemoteDoc? = null,
 )
 
 /** The result of applying a pull plan. */

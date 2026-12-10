@@ -54,6 +54,6 @@ object SyncMerge {
         }
 
         val doc = RemoteDoc(now, remote?.updatedBy ?: "unknown", result)
-        return MergePlan(applies, pushes, conflicts, doc, Ledger(result))
+        return MergePlan(applies, pushes, conflicts, doc, Ledger(result), remote = remote)
     }
 }

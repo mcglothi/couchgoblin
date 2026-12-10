@@ -187,6 +187,10 @@ data class DeviceSettings(
 /** This device's settings. */
 class DeviceSettingsRepository internal constructor(private val db: Db) {
     /** The literal rows, including unset settings as absent keys; used by settings-sync change stamping. */
+    /** Fork: the literal rows now, as [observeRaw] emits them. */
+    suspend fun readRaw(): Map<String, String> =
+        db.read { deviceSettingQueries.selectAll().executeAsList().associate { it.setting_key to it.value_json } }
+
     fun observeRaw(): Flow<Map<String, String>> =
         db.observeList(db.database.deviceSettingQueries.selectAll())
             .map { rows -> rows.associate { it.setting_key to it.value_json } }

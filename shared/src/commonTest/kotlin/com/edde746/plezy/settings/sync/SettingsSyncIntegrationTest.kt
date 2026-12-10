@@ -443,6 +443,64 @@ class SettingsSyncIntegrationTest {
     }
 
     @Test
+    fun stampsFromAnEarlierRunSurviveTheNextRunsEdits() = runTest {
+        val host = host()
+        val b = device(SyncDeviceClass.PHONE, host, scheduled = true)
+        b.configure()
+        val earlier = Instant.parse("2026-01-01T00:00:00Z")
+        // An earlier run of the app stamped this edit; this run's stamper starts empty.
+        b.set(AppSettings.settingsSyncStamps, buildJsonObject { put(AppSettings.enableHdr.key, earlier.toString()) })
+        b.sync.attach(backgroundScope)
+        runCurrent()
+        b.advance()
+        b.set(AppSettings.enableHardwareDecoding, false)
+        runCurrent()
+        val stamps = b.value(AppSettings.settingsSyncStamps)
+        assertEquals(JsonPrimitive(earlier.toString()), stamps?.get(AppSettings.enableHdr.key))
+        assertEquals(JsonPrimitive(b.clock.now().toString()), stamps?.get(AppSettings.enableHardwareDecoding.key))
+    }
+
+    @Test
+    fun aPullSettlesOnThePreviewedRemoteNotALaterOne() = runTest {
+        val host = host()
+        val a = device(SyncDeviceClass.TV, host)
+        val b = device(SyncDeviceClass.PHONE, host)
+        a.configure()
+        a.set(AppSettings.seekTimeSmall, 11)
+        a.sync.push()
+        b.configure()
+        b.pull()
+        b.advance()
+        b.set(AppSettings.seekTimeSmall, 22) // B's own edit, still to push.
+        val plan = b.sync.preview()
+        assertTrue(plan.pushes.any { it.key == AppSettings.seekTimeSmall.key })
+
+        // Another device writes the same key between B's preview and its pull.
+        a.advance(5_000)
+        a.set(AppSettings.seekTimeSmall, 33)
+        a.sync.push()
+        b.sync.pull(plan)
+
+        // B's next merge still sees both sides changed: a conflict, not a silent overwrite of A's newer value.
+        b.advance(10_000)
+        val next = b.sync.preview()
+        assertTrue(next.conflicts.any { it.key == AppSettings.seekTimeSmall.key }, next.toString())
+    }
+
+    @Test
+    fun appliedGatesCountInThePullResult() = runTest {
+        val host = host()
+        val a = device(SyncDeviceClass.TV, host)
+        val b = device(SyncDeviceClass.PHONE, host)
+        a.configure()
+        a.gates.values = listOf("SEERR_REQUEST=on")
+        a.sync.push()
+        b.configure()
+        assertEquals(1, b.pull().applied)
+        assertEquals(listOf("SEERR_REQUEST=on"), b.gates.values)
+    }
+
+    @Test
     fun stamperIgnoresPullWritesButStampsTheNextLocalEdit() = runTest {
         val host = host()
         val a = device(SyncDeviceClass.TV, host)

@@ -46,6 +46,7 @@ class SettingsSync(
     /** Disables sync and removes its local configuration, history, and token. */
     suspend fun disable() {
         stamper.stop()
+        stamper.clear()
         secrets.delete(TOKEN)
         settings.reset(AppSettings.settingsSyncEnabled)
         settings.reset(AppSettings.settingsSyncConfig)
@@ -106,33 +107,24 @@ class SettingsSync(
             }
         }
 
-        val expectedKeys = writes.keys + removes
-        stamper.expectKeys(expectedKeys)
-        val imported = try {
-            backup.applyEntriesAccepted(writes, removes)
-        } catch (error: Throwable) {
-            stamper.clearExpectations()
-            throw error
-        }
-        // Keep only accepted expectations until their database-flow emission is consumed by the stamper.
-        stamper.retainExpectations(imported.keys)
+        val imported = stamper.pulling({ backup.applyEntriesAccepted(writes, removes) }) { it.keys }
         for (change in plan.applies) {
             if (change.key in imported.keys) stamper.record(change.key, change.modifiedAt)
         }
-        val applied = imported.keys + plan.applies
+        val gatesApplied = plan.applies
             .filter { it.key == SyncKeys.PIN_LOCK_GATES && blocked.none { blockedChange -> blockedChange.key == it.key } }
             .map { it.key }
-        val fetched = fetch()
+        gatesApplied.forEach { key -> plan.applies.first { it.key == key }.let { stamper.record(key, it.modifiedAt) } }
         saveLedger(
             ledgerAfterPull(
                 plan,
                 readLedger(),
-                mergeRemote(fetched.docs),
-                applied,
+                plan.remote,
+                imported.keys + gatesApplied,
                 blocked.map { it.key }.toSet(),
             ),
         )
-        return PullResult(imported.result.keysImported, blocked)
+        return PullResult(imported.result.keysImported + gatesApplied.size, blocked)
     }
 
     /** Pushes local settings, retrying a remote content conflict up to three times. */
