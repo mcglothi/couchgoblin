@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.dp
 import com.edde746.plezy.app.AppSession
 import com.edde746.plezy.arr.ArrService
 import com.edde746.plezy.presentation.navigation.Route
+import com.edde746.plezy.settings.AppSettings
+import com.edde746.plezy.ui.monitoring.DownloadsContent
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.ui.components.*
 import com.edde746.plezy.ui.icons.PlezyIcons
@@ -32,6 +34,10 @@ fun ArrScreen(app: AppSession) {
     val store = remember(app) { app.arr(Route.Arr) } ?: return
     val state by store.state.collectAsState()
     var calendar by remember { mutableStateOf(false) }
+    // Fork: download clients have their own visible-only polling tab.
+    val downloadsEnabled by remember(app) { app.graph.data.deviceSettings.observe(AppSettings.downloadClientsEnabled) }.collectAsState(false)
+    var downloads by remember { mutableStateOf(false) }
+    LaunchedEffect(downloadsEnabled) { if (!downloadsEnabled) downloads = false }
     var editing by remember { mutableStateOf<ArrService?>(null) }
     var disconnecting by remember { mutableStateOf<ArrService?>(null) }
     var reading by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -39,45 +45,50 @@ fun ArrScreen(app: AppSession) {
     val memory = rememberFocusMemory()
     val dimens = LocalPlezyDimens.current
     Column(Modifier.fillMaxSize().padding(top = statusBarOverlap).layoutProbe("arr", reportsFocus = false)) {
-        ScreenHeader(T.arr.title, onBack = { app.navigator.back() }, contentTitle = true, scrolled = { list.canScrollBackward }) {
-            PlezyChip(T.common.refresh, false, { if (!state.loading) store.refresh() }, Modifier.rememberFocus(memory, "refresh").layoutProbe("arr.refresh"))
+        ScreenHeader(T.arr.mediaManager, onBack = { app.navigator.back() }, contentTitle = true, scrolled = { list.canScrollBackward }) {
+            if (!downloads) PlezyChip(T.common.refresh, false, { if (!state.loading) store.refresh() }, Modifier.rememberFocus(memory, "refresh").layoutProbe("arr.refresh"))
         }
         FlowRow(Modifier.padding(horizontal = dimens.screenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlezyChip(T.arr.queue, !calendar, { calendar = false }, Modifier.rememberFocus(memory, "queue").layoutProbe("arr.queue"))
-            PlezyChip(T.arr.calendar, calendar, { calendar = true }, Modifier.rememberFocus(memory, "calendar").layoutProbe("arr.calendar"))
+            PlezyChip(T.arr.queue, !calendar && !downloads, { calendar = false; downloads = false }, Modifier.rememberFocus(memory, "queue").layoutProbe("arr.queue"))
+            PlezyChip(T.arr.calendar, calendar && !downloads, { calendar = true; downloads = false }, Modifier.rememberFocus(memory, "calendar").layoutProbe("arr.calendar"))
+            if (downloadsEnabled) PlezyChip(T.monitoring.downloads, downloads, { downloads = true }, Modifier.rememberFocus(memory, "downloads").layoutProbe("arr.downloads"))
         }
-        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
-        LazyColumn(state = list, contentPadding = PaddingValues(dimens.screenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text(T.arr.description, color = PlezyColors.TextMuted) }
-            // Fork: one press fills both connections from the Seerr this profile is signed in to.
-            if (store.canImportFromSeerr) item(key = "seerrImport") {
-                PlezyButton(T.arr.importFromSeerr, store::importFromSeerr, Modifier.rememberFocus(memory, "seerrImport").layoutProbe("arr.seerrImport"), icon = PlezyIcons.Download)
-            }
-            for (row in state.services) {
-                item(key = row.service.id) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(row.service.title, style = MaterialTheme.typography.titleLarge)
-                        Text(if (row.connected) T.arr.configured else T.services.notConnected, color = PlezyColors.TextMuted)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PlezyButton(if (row.connected) T.arr.editConnection else T.arr.connect, { editing = row.service }, Modifier.rememberFocus(memory, "${row.service.id}.connect").layoutProbe("arr.${row.service.id}.connect"))
-                            if (row.connected) PlezyButton(T.arr.disconnect, { disconnecting = row.service }, Modifier.rememberFocus(memory, "${row.service.id}.disconnect"), style = ButtonStyle.TEXT)
-                        }
-                        row.error?.let { Text(it, color = PlezyColors.Error) }
-                        if (row.connected && row.error == null && !state.loading && (if (calendar) row.calendar.isEmpty() else row.queue.isEmpty())) Text(if (calendar) T.arr.calendarEmpty else T.arr.queueEmpty, color = PlezyColors.TextMuted)
-                    }
+        if (downloads) {
+            DownloadsContent(app, Modifier.weight(1f).fillMaxWidth())
+        } else {
+            if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
+            LazyColumn(state = list, contentPadding = PaddingValues(dimens.screenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item { Text(T.arr.description, color = PlezyColors.TextMuted) }
+                // Fork: one press fills both connections from the Seerr this profile is signed in to.
+                if (store.canImportFromSeerr) item(key = "seerrImport") {
+                    PlezyButton(T.arr.importFromSeerr, store::importFromSeerr, Modifier.rememberFocus(memory, "seerrImport").layoutProbe("arr.seerrImport"), icon = PlezyIcons.Download)
                 }
-                if (calendar) {
-                    items(row.calendar.size, key = { "${row.service.id}/calendar/${row.calendar[it].id}" }) { index ->
-                        val entry = row.calendar[index]
-                        ArrReadRow(entry.title, listOfNotNull(entry.episode, entry.dates.joinToString(" · ") { date ->
-                            val label = when (date.substringBefore('|')) { "cinema" -> T.arr.cinema; "digital" -> T.arr.digital; "physical" -> T.arr.physical; else -> null }
-                            listOfNotNull(label, date.substringAfter('|').take(10)).joinToString(": ")
-                        }).joinToString("\n"), modifier = Modifier.rememberFocus(memory, "${row.service.id}/calendar/${entry.id}"), onRead = { title, caption -> reading = title to caption })
+                for (row in state.services) {
+                    item(key = row.service.id) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(row.service.title, style = MaterialTheme.typography.titleLarge)
+                            Text(if (row.connected) T.arr.configured else T.services.notConnected, color = PlezyColors.TextMuted)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PlezyButton(if (row.connected) T.arr.editConnection else T.arr.connect, { editing = row.service }, Modifier.rememberFocus(memory, "${row.service.id}.connect").layoutProbe("arr.${row.service.id}.connect"))
+                                if (row.connected) PlezyButton(T.arr.disconnect, { disconnecting = row.service }, Modifier.rememberFocus(memory, "${row.service.id}.disconnect"), style = ButtonStyle.TEXT)
+                            }
+                            row.error?.let { Text(it, color = PlezyColors.Error) }
+                            if (row.connected && row.error == null && !state.loading && (if (calendar) row.calendar.isEmpty() else row.queue.isEmpty())) Text(if (calendar) T.arr.calendarEmpty else T.arr.queueEmpty, color = PlezyColors.TextMuted)
+                        }
                     }
-                } else {
-                    items(row.queue.size, key = { "${row.service.id}/queue/${row.queue[it].id}" }) { index ->
-                        val entry = row.queue[index]
-                        ArrReadRow(entry.title, listOfNotNull(entry.status, entry.progress?.let { "${(it * 100).toInt()}%" }, entry.timeLeft?.let { T.arr.timeLeft(it) }).joinToString(" · "), entry.progress, Modifier.rememberFocus(memory, "${row.service.id}/queue/${entry.id}")) { title, caption -> reading = title to caption }
+                    if (calendar) {
+                        items(row.calendar.size, key = { "${row.service.id}/calendar/${row.calendar[it].id}" }) { index ->
+                            val entry = row.calendar[index]
+                            ArrReadRow(entry.title, listOfNotNull(entry.episode, entry.dates.joinToString(" · ") { date ->
+                                val label = when (date.substringBefore('|')) { "cinema" -> T.arr.cinema; "digital" -> T.arr.digital; "physical" -> T.arr.physical; else -> null }
+                                listOfNotNull(label, date.substringAfter('|').take(10)).joinToString(": ")
+                            }).joinToString("\n"), modifier = Modifier.rememberFocus(memory, "${row.service.id}/calendar/${entry.id}"), onRead = { title, caption -> reading = title to caption })
+                        }
+                    } else {
+                        items(row.queue.size, key = { "${row.service.id}/queue/${row.queue[it].id}" }) { index ->
+                            val entry = row.queue[index]
+                            ArrReadRow(entry.title, listOfNotNull(entry.status, entry.progress?.let { "${(it * 100).toInt()}%" }, entry.timeLeft?.let { T.arr.timeLeft(it) }).joinToString(" · "), entry.progress, Modifier.rememberFocus(memory, "${row.service.id}/queue/${entry.id}")) { title, caption -> reading = title to caption }
+                        }
                     }
                 }
             }

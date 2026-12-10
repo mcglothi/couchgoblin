@@ -47,6 +47,27 @@ class TaskSettingsPageTest {
         fixture.checkFailures()
     }
 
+    /** Fork: live integrations are discoverable, resettable device settings under Connections. */
+    @Test
+    fun liveServiceSettingsAreOptionalAndHaveInspectors(): Unit = runTest {
+        val fixture = settingsFixture(SettingsPlatform(os = "Android", isTv = true, formFactor = FormFactor.TV))
+        val page = fixture.page(SettingsPageId.GENERAL, "section/connections")
+        runCurrent()
+        for (setting in listOf(AppSettings.downloadClientsEnabled, AppSettings.tautulliActivityEnabled)) {
+            assertTrue(setting in AppSettings.all)
+            assertTrue(page.rowOf<SettingToggleRow>(setting.key).checked)
+            assertNotNull(page.state.inspector[setting.key]?.description)
+            page.store.toggle(setting.key, false)
+            runCurrent()
+            assertFalse(fixture.data.deviceSettings.value(setting))
+            assertTrue(page.state.inspector.getValue(setting.key).modified)
+            page.store.activate("reset/${setting.key}")
+            runCurrent()
+            assertTrue(fixture.data.deviceSettings.value(setting))
+        }
+        fixture.checkFailures()
+    }
+
     /** Fork: Search Seerr defaults on without adding a fresh install setup badge; its inspector still explains setup. */
     @Test
     fun inertSeerrSearchHasNoFreshInstallWarningBadge(): Unit = runTest {

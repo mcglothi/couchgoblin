@@ -77,7 +77,7 @@ internal class HubPage(
                 AppSettings.autoRemoveWatchedDownloads, AppSettings.videoPlayerNavigationEnabled, AppSettings.allowCasting,
                 AppSettings.watchPartyRelayUrl, AppSettings.crashReporting, AppSettings.enableDebugLogging, AppSettings.showPlaybackInfo,
                 AppSettings.autoHidePlaybackInfo,
-                AppSettings.autoCheckUpdatesOnStartup,
+                AppSettings.autoCheckUpdatesOnStartup, AppSettings.downloadClientsEnabled, AppSettings.tautulliActivityEnabled,
             ),
         )
     }
@@ -121,6 +121,9 @@ internal class HubPage(
             null
         },
         rows.link(SERVICES, T.settings.services, services, SettingIcon.SYNC) { emit(SettingsEvent.OpenExternal(ExternalTarget.SERVICES)) },
+        // Fork: the live integrations are optional and discoverable with the other connection settings.
+        rows.toggle("download_clients_enabled", AppSettings.downloadClientsEnabled, T.monitoring.enabled, T.monitoring.enabledDescription, SettingIcon.DOWNLOAD),
+        rows.toggle("tautulli_activity_enabled", AppSettings.tautulliActivityEnabled, T.monitoring.streamingEnabled, T.monitoring.streamingEnabledDescription, SettingIcon.DNS),
         // Fork: how each server is reached and how fast it answers.
         rows.link("server_health", T.serverHealth.title, T.serverHealth.description, SettingIcon.DNS) { emit(SettingsEvent.OpenExternal(ExternalTarget.SERVER_HEALTH)) },
     )

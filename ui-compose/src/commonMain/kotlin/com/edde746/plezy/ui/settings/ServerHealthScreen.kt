@@ -14,6 +14,9 @@ import com.edde746.plezy.app.AppSession
 import com.edde746.plezy.backend.HealthStatus
 import com.edde746.plezy.servers.EndpointNetworkClass
 import com.edde746.plezy.servers.ServerHealth
+import com.edde746.plezy.monitoring.MonitorService
+import com.edde746.plezy.settings.AppSettings
+import com.edde746.plezy.ui.monitoring.ServiceConnectDialog
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.ui.components.*
 import com.edde746.plezy.ui.focus.RestoreFocus
@@ -28,6 +31,18 @@ import kotlinx.coroutines.launch
 /** Fork: each connected server's endpoint, network and best round trip of three, measured when the screen opens. */
 @Composable
 fun ServerHealthScreen(app: AppSession) {
+    // Fork: optional profile-scoped Tautulli monitor is released with the health screen.
+    val profile by app.profiles.active.collectAsState()
+    val tautulliEnabled by remember(app) { app.graph.data.deviceSettings.observe(AppSettings.tautulliActivityEnabled) }.collectAsState(false)
+    val monitor = remember(app, profile?.id, tautulliEnabled) {
+        if (tautulliEnabled) app.serviceMonitor(listOf(MonitorService.TAUTULLI)) else null
+    }
+    DisposableEffect(monitor) { onDispose { monitor?.close() } }
+    LaunchedEffect(monitor) { monitor?.pollWhileVisible() }
+    val monitorState = monitor?.state?.collectAsState()?.value
+    var editingTautulli by remember { mutableStateOf(false) }
+    var disconnectTautulli by remember { mutableStateOf(false) }
+    var readingStream by remember { mutableStateOf<Pair<String, String>?>(null) }
     var report by remember { mutableStateOf<List<ServerHealth>?>(null) }
     var measuring by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -43,7 +58,7 @@ fun ServerHealthScreen(app: AppSession) {
     val dimens = LocalPlezyDimens.current
     Column(Modifier.fillMaxSize().padding(top = statusBarOverlap).layoutProbe("serverHealth", reportsFocus = false)) {
         ScreenHeader(T.serverHealth.title, onBack = { app.navigator.back() }, contentTitle = true, scrolled = { list.canScrollBackward }) {
-            PlezyChip(if (measuring) T.serverHealth.measuring else T.serverHealth.measure, false, { measure() }, Modifier.rememberFocus(memory, "measure").layoutProbe("serverHealth.measure"))
+            PlezyChip(if (measuring) T.serverHealth.measuring else T.serverHealth.measure, false, { measure(); monitor?.refresh() }, Modifier.rememberFocus(memory, "measure").layoutProbe("serverHealth.measure"))
         }
         if (measuring) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
         LazyColumn(state = list, contentPadding = PaddingValues(dimens.screenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -61,8 +76,42 @@ fun ServerHealthScreen(app: AppSession) {
                     }
                 }
             }
+            if (monitor != null) {
+                val row = monitorState?.rows?.firstOrNull()
+                item(key = "tautulli") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Tautulli", style = MaterialTheme.typography.titleLarge)
+                        Text(if (row?.connected == true) T.arr.configured else T.services.notConnected, color = PlezyColors.TextMuted)
+                        PlezyButton(if (row?.connected == true) T.arr.editConnection else T.arr.connect, { editingTautulli = true }, Modifier.rememberFocus(memory, "tautulli.connect").layoutProbe("serverHealth.tautulli.connect"))
+                        if (row?.connected == true) PlezyButton(T.arr.disconnect, { disconnectTautulli = true }, Modifier.rememberFocus(memory, "tautulli.disconnect"), style = ButtonStyle.TEXT)
+                        row?.error?.let { Text(it, color = PlezyColors.Error) }
+                        if (row?.connected == true) Text(T.monitoring.nowStreaming, style = MaterialTheme.typography.titleLarge)
+                        row?.activity?.let { activity ->
+                            Text(T.monitoring.totalBandwidth(activity.bandwidthKbps.toString()))
+                            if (activity.sessions.isEmpty()) Text(T.monitoring.noStreams, color = PlezyColors.TextMuted)
+                        }
+                    }
+                }
+                val sessions = row?.activity?.sessions.orEmpty()
+                items(sessions, key = { "tautulli/${it.id}" }) { session ->
+                    val caption = listOfNotNull(session.user, session.player, session.decision, session.reason,
+                        T.monitoring.quality(session.quality), T.monitoring.bandwidth(session.bandwidthKbps.toString())).joinToString(" · ")
+                    PlezySurface({ readingStream = session.title to caption }, Modifier.fillMaxWidth().rememberFocus(memory, "tautulli/${session.id}").layoutProbe("serverHealth.tautulli.${session.id}"), grows = false, color = PlezyColors.SurfaceHigh) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(session.title, style = MaterialTheme.typography.titleMedium)
+                            Text(caption, color = PlezyColors.MutedContent)
+                        }
+                    }
+                }
+            }
         }
     }
+    if (editingTautulli && monitor != null) ServiceConnectDialog(MonitorService.TAUTULLI,
+        { url, key, user, password -> monitor.connect(MonitorService.TAUTULLI, url, key, user, password); editingTautulli = false }, { editingTautulli = false })
+    if (disconnectTautulli && monitor != null) ConfirmDialog(T.arr.disconnect, T.arr.disconnectConfirm("Tautulli"), confirmLabel = T.arr.disconnect, probe = "tautulli.disconnect",
+        onConfirm = { monitor.disconnect(MonitorService.TAUTULLI); disconnectTautulli = false }, onCancel = { disconnectTautulli = false })
+    monitorState?.message?.let { message -> ModalOverlay("Tautulli", monitor::messageShown) { Text(message); PlezyButton(T.common.close, monitor::messageShown) } }
+    readingStream?.let { (title, caption) -> ModalOverlay(title, { readingStream = null }) { Text(caption); PlezyButton(T.common.close, { readingStream = null }) } }
     RestoreFocus(memory, ready = true, fallback = "measure")
 }
 
