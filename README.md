@@ -73,6 +73,18 @@ works; the list below is what this fork adds or changes.
 - **Subtitle Styling** with a live 16:9 frame, sliders in plain words (Bottom, Raised, Off, 100%) and every system font
   listed in its own face.
 
+### PIN Lock
+
+- **Optional, and off by default.** Until it is turned on there is no lock icon or PIN prompt, and everyone has full
+  access.
+- **One profile, chosen protections.** The sidebar or rail lock/unlock icon hides or reveals protected libraries and
+  admin tools. Settings → PIN Lock has the master switch, set or change PIN, protected libraries and feature gates;
+  suggested gate choices apply when it turns on, and library checkboxes are mirrored in Manage libraries.
+- **Relocks when you need it to.** It always relocks when the app backgrounds, and can also relock after a chosen idle
+  time. PIN Lock settings remain PIN-protected while the lock is on.
+- **A device-side convenience lock.** It does not replace Plex managed-user library restrictions, which remain the
+  server-side enforcement.
+
 ### Requests, Sonarr and Radarr
 
 <img align="right" width="190" src="docs/brand/mascot-remote.png" alt="">
@@ -127,6 +139,7 @@ The fork adds and develops:
 - Direct Sonarr/Radarr connections with queue progress and release calendars.
 - TV focus with a raised fill, accent ring and soft halo. Reduced effects disable expensive decoration; no blur or per-card shadows are needed.
 - Voice/play-by-name links and remote requests that resume the copy you were watching.
+- Optional PIN Lock: choose protected libraries and feature gates for one profile, with background/idle relock; Plex managed-user library restrictions remain server-side enforcement.
 
 The upstream foundation includes multi-server browsing, video and music playback, subtitles, audio tracks, downloads, profiles, live TV, watch history integrations and Watch Together. Availability depends on the server and platform. Seerr movie/TV parity and a direct Sonarr/Radarr admin area remain active development work.
 
