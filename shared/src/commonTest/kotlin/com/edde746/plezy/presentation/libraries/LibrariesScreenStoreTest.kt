@@ -65,7 +65,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** The Libraries screen over [list] on one Jellyfin server, [backend]. */
-private class Harness(val test: TestScope, var list: List<MediaLibrary>) {
+private class Harness(val test: TestScope, var list: List<MediaLibrary>, lockedKeys: Set<String> = emptySet(), lockedFor: com.edde746.plezy.profiles.Profile? = null) {
     val data = test.testData()
     val prefs = data.libraryPrefs
     val events = MutableSharedFlow<LibraryChangeEvent>(extraBufferCapacity = 16)
@@ -76,7 +76,15 @@ private class Harness(val test: TestScope, var list: List<MediaLibrary>) {
     var episodeAction = EpisodeAction.PLAY
     var fetches = 0
     lateinit var libraries: LibrariesStore
-    val hidden = HiddenLibrariesStore(prefs, scope = test.backgroundScope)
+    /** Fork: [lockedKeys] locked by the parent, with [lockedFor] active. */
+    val locks = lockedFor?.let {
+        com.edde746.plezy.servers.LockHarness(
+            test.backgroundScope,
+            com.edde746.plezy.servers.LibraryLockConfig(lockedKeys, com.edde746.plezy.servers.parentProfile.id),
+            it,
+        )
+    }
+    val hidden = HiddenLibrariesStore(prefs, scope = test.backgroundScope, locks = locks?.store)
 
     suspend fun start(): Harness {
         libraries = loadedLibraries(prefs, test.backgroundScope, events) { fetches++; list }
@@ -187,6 +195,52 @@ class LibrariesScreenStoreTest {
         settle()
         assertEquals(2, h.fetches, "the toolbar refresh reloads the library list while none is selected")
         assertEquals(movies.globalKey, screen.state.value.selected?.globalKey)
+    }
+
+    /** Fork: a locked library is gone from a non-admin profile's Libraries: list, rail, hidden section and picks. */
+    @Test
+    fun aLockedLibraryIsNowhereOnANonAdminProfilesLibrariesScreen() = runTest {
+        val h = Harness(this, listOf(movies, shows), setOf(movies.globalKey), com.edde746.plezy.servers.kidProfile).start()
+        h.prefs.setSelectedLibraryKey(movies.globalKey)
+        val screen = h.screen()
+        settle()
+
+        val state = screen.state.value
+        assertEquals(listOf(shows.globalKey), state.libraries.map { it.globalKey })
+        assertEquals(shows.globalKey, state.selected?.globalKey)
+        assertTrue(state.railEntries(hiddenOnes = true).isEmpty())
+        assertTrue(movies.globalKey !in state.hiddenKeys, "a lock is not a hide")
+        // The sidebar's and Home's shortcuts read the same set.
+        assertEquals(listOf(shows.globalKey), com.edde746.plezy.presentation.home.libraryShortcuts(h.libraries.libraries, h.hidden.hiddenLibraryKeys).map { it.globalKey })
+
+        screen.selectLibrary(movies.globalKey)
+        settle()
+        assertEquals(shows.globalKey, screen.state.value.selected?.globalKey)
+        // Hiding and showing libraries never writes the lock into the profile's hidden list.
+        screen.setHidden(shows.globalKey, hide = true)
+        settle()
+        assertEquals(setOf(shows.globalKey), h.prefs.hiddenLibraries())
+    }
+
+    /** Fork: the relock takes the owner off a locked library they were browsing. */
+    @Test
+    fun theRelockLeavesALockedLibraryTheOwnerWasBrowsing() = runTest {
+        val h = Harness(this, listOf(movies, shows), setOf(movies.globalKey), com.edde746.plezy.servers.parentProfile).start()
+        val screen = h.screen()
+        settle()
+        assertEquals(LibrariesLoad.CONTENT, screen.state.value.load)
+        assertEquals(listOf(shows.globalKey), screen.state.value.libraries.map { it.globalKey })
+
+        h.locks!!.store.unlock()
+        settle()
+        screen.selectLibrary(movies.globalKey)
+        settle()
+        assertEquals(movies.globalKey, screen.state.value.selected?.globalKey)
+
+        h.locks.store.relock()
+        settle()
+        assertEquals(shows.globalKey, screen.state.value.selected?.globalKey)
+        assertEquals(listOf(shows.globalKey), screen.state.value.libraries.map { it.globalKey })
     }
 
     @Test

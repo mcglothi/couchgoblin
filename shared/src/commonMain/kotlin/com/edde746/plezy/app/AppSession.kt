@@ -1566,7 +1566,26 @@ class AppSession(
 
     init {
         servers.profiles.pinPrompt = onboarding.pin::ask
+        // Fork: when the library locks close again (the app left the foreground, the timeout, Lock now), screens that
+        // may show a locked library's titles start anew. Settings, the player and the profile picker stay.
+        scope.launch {
+            var before: Set<String>? = null
+            servers.libraryLocks.state.collect { lock ->
+                // The first read of the stored locks isn't a relock.
+                if (!lock.isInitialized) return@collect
+                val now = lock.lockedOutKeys
+                val relocked = before?.let { (now - it).isNotEmpty() } == true
+                before = now
+                if (relocked) navigator.restart(::keptOnRelock)
+            }
+        }
     }
+
+    private fun keptOnRelock(route: Route): Boolean = route == Route.Player || route == Route.NowPlaying || route == Route.Settings ||
+        route is Route.SettingsPage || route is Route.ProfilePicker
+
+    /** Fork: the library locks, for Settings → Libraries. */
+    val libraryLocks: com.edde746.plezy.servers.LibraryLockStore get() = servers.libraryLocks
 
     /**
      * Shows Settings (the user menu, the desktop's Settings chord): its tab, so a second Settings never stacks. Refused

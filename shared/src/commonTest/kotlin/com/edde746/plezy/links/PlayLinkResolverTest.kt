@@ -47,6 +47,10 @@ class PlayLinkResolverTest {
         val downloads = mutableMapOf<String, MediaItem>()
         val catalogQueries = mutableListOf<PlayTarget.Catalog>()
         var plexHash: (suspend (PlayTarget.Catalog) -> String?)? = null
+        var searchHits: List<MediaItem> = emptyList()
+
+        /** Fork: the libraries out of sight, as the app's hidden-libraries store gives them. */
+        var excluded: () -> Set<String> = { emptySet() }
 
         fun add(client: Client, online: Boolean = true) {
             clients[client.serverId] = client
@@ -62,6 +66,8 @@ class PlayLinkResolverTest {
                 findCatalogCopies = { catalogQueries += it; catalog },
                 downloadedItem = { serverId, itemId -> downloads["$serverId:$itemId"] },
                 resolvePlexHash = plexHash,
+                searchTitles = { searchHits },
+                isExcluded = { item -> item.libraryGlobalKey?.let { it in excluded() } == true },
             ),
             serverWait,
         )
@@ -320,6 +326,49 @@ class PlayLinkResolverTest {
         assertNull(servers.catalogQueries.single().plexGuid)
     }
 
+    /** Fork: a kid's profile with library 2 of s1 locked by the parent, through the app's own stores. */
+    private fun kotlinx.coroutines.test.TestScope.lockedForKid(): com.edde746.plezy.servers.HiddenLibrariesStore {
+        val scope = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler))
+        val locks = com.edde746.plezy.servers.LockHarness(
+            scope,
+            com.edde746.plezy.servers.LibraryLockConfig(setOf("s1:2"), com.edde746.plezy.servers.parentProfile.id),
+            com.edde746.plezy.servers.kidProfile,
+        )
+        val hidden = com.edde746.plezy.servers.HiddenLibrariesStore(com.edde746.plezy.servers.FakeLibraryPreferences(), scope = scope, locks = locks.store)
+        servers.excluded = { hidden.hiddenLibraryKeys }
+        return hidden
+    }
+
+    @Test
+    fun aVoiceRequestNeverPlaysALockedLibrarysTitleOnANonAdminProfile() = runTest {
+        lockedForKid().ensureInitialized()
+        val locked = item("adult", MediaKind.MOVIE, "s1", libraryId = "2").copy(title = "Heat")
+        val open = item("kids", MediaKind.MOVIE, "s1", libraryId = "1").copy(title = "Heat")
+        servers.add(Client("s1").apply {
+            itemsById["adult"] = locked
+            itemsById["kids"] = open
+        })
+
+        // Only the locked copy matches: nothing plays.
+        servers.searchHits = listOf(locked)
+        assertFails(PlayLinkFailure.NOT_FOUND, servers.resolver().resolve(DeepLink.Play(PlayTarget.Query("Heat"))))
+
+        // Both match: the open copy plays.
+        servers.searchHits = listOf(locked, open)
+        assertPlays("kids", servers.resolver().resolve(DeepLink.Play(PlayTarget.Query("Heat"))))
+    }
+
+    @Test
+    fun anItemOrCatalogueLinkNeverPlaysALockedLibrarysTitleOnANonAdminProfile() = runTest {
+        lockedForKid().ensureInitialized()
+        val locked = item("adult", MediaKind.MOVIE, "s1", libraryId = "2")
+        servers.add(Client("s1").apply { itemsById["adult"] = locked })
+
+        assertFails(PlayLinkFailure.NOT_FOUND, servers.resolver().resolve(itemLink("s1", "adult")))
+        servers.catalog = lookup(listOf(locked))
+        assertFails(PlayLinkFailure.NOT_FOUND, servers.resolver().resolve(movieLink))
+    }
+
     private companion object {
         fun item(
             id: String,
@@ -329,6 +378,7 @@ class PlayLinkResolverTest {
             season: Int? = null,
             episode: Int? = null,
             viewCount: Int? = null,
+            libraryId: String? = null,
         ) = MediaItem(
             id = id,
             backend = BackendKind.PLEX,
@@ -339,6 +389,7 @@ class PlayLinkResolverTest {
             parentIndex = season,
             index = episode,
             viewCount = viewCount,
+            libraryId = libraryId,
         )
 
         fun lookup(items: List<MediaItem>, failed: Set<String> = emptySet(), unqueried: Set<String> = emptySet()) = LibraryLookupResult(

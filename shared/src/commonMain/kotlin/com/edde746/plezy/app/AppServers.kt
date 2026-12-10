@@ -186,8 +186,11 @@ class AppServers internal constructor(
     /** The library list, in the active profile's order. */
     val libraries: LibrariesStore
 
-    /** The active profile's hidden libraries. */
+    /** The active profile's hidden libraries; fork: the locked ones not unlocked count as hidden. */
     val hiddenLibraries: HiddenLibrariesStore
+
+    /** Fork: the device's library locks. */
+    val libraryLocks: com.edde746.plezy.servers.LibraryLockStore
 
     val offlineWatchSync: OfflineWatchSyncService
     val offlineWatch: OfflineWatchProvider
@@ -240,7 +243,16 @@ class AppServers internal constructor(
         offlineMode = OfflineModeStore(manager, store, connectivity, profiles.bindState.map { it.binding }, scope)
         aggregation = DataAggregationService(manager, mergeDuplicates = { data.deviceSettings.value(com.edde746.plezy.settings.AppSettings.mergeDuplicateCopies) }) { playbackHistory.snapshot() }
         libraryEvents = LibraryEventService(manager, libraryContent, deletions, scope)
-        hiddenLibraries = HiddenLibrariesStore(data.libraryPrefs, scope = scope)
+        libraryLocks = com.edde746.plezy.servers.LibraryLockStore(
+            storage = com.edde746.plezy.servers.DeviceLibraryLockStorage(data.deviceSettings),
+            activeProfile = profiles.active,
+            profiles = profiles.profiles,
+            verifyPin = { profile -> profiles.checkOwnPin(profile, profiles.pinPrompt ?: { _, _ -> null }) },
+            foreground = graph.foreground,
+            nowMillis = { graph.clock.now().toEpochMilliseconds() },
+            scope = scope,
+        )
+        hiddenLibraries = HiddenLibrariesStore(data.libraryPrefs, scope = scope, locks = libraryLocks)
         offlineWatchSync = OfflineWatchSyncService(
             queue = data.offlineWatch,
             downloads = downloads,

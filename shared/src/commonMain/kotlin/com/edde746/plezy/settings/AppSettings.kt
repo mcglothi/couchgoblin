@@ -249,6 +249,16 @@ object AppSettings {
     /** Fork: shows the power-user rows (text sizes, sidebar layout) in Settings → Appearance (off upstream). */
     val advancedSettings = bool("advanced_settings", true, R_E)
 
+    /**
+     * Fork: the library locks ([com.edde746.plezy.servers.LibraryLockStore]): the locked libraries' global keys, the
+     * owner profile, and how long an unlock lasts. Device-wide (every profile, a kid's included, sees them locked) and
+     * deliberately not in [all]: no reset, no settings file and no remote-control API can lift a lock without the owner's
+     * PIN.
+     */
+    val libraryLocks = AppSetting("library_locks", emptyList<String>(), ListSerializer(String.serializer()))
+    val libraryLockOwner = AppSetting<String?>("library_lock_owner", null, String.serializer().nullable)
+    val libraryLockRelockMinutes = AppSetting("library_lock_relock_minutes", 0, Int.serializer(), { it.coerceAtLeast(0) })
+
     /** Fork: Android's "play <title> on Plezy" voice requests reach the app (off: as upstream, they don't). */
     val voicePlay = bool("voice_play", true, R_E)
 

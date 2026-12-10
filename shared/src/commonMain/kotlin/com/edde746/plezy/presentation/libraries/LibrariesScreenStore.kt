@@ -180,7 +180,9 @@ class LibrariesScreenStore(
         }
         scope.launch {
             combine(libraries.state, hidden.state, settings.observe(AppSettings.groupLibrariesByServer)) { list, hiddenState, group ->
-                Snapshot(list.libraries, list.loadState, list.errorMessage, hiddenState.hiddenLibraryKeys, hiddenState.isInitialized, group)
+                // Fork: a locked library not unlocked is gone from the screen, its hidden section included.
+                val listed = if (hiddenState.lockedOutKeys.isEmpty()) list.libraries else list.libraries.filter { it.globalKey !in hiddenState.lockedOutKeys }
+                Snapshot(listed, list.loadState, list.errorMessage, hiddenState.chosenKeys, hiddenState.isInitialized, group, hiddenState.lockedOutKeys)
             }.collect(::onLibraries)
         }
         scope.launch {
@@ -202,12 +204,16 @@ class LibrariesScreenStore(
         val hidden: Set<String>,
         val hiddenReady: Boolean,
         val groupByServer: Boolean,
+        val lockedOut: Set<String> = emptySet(),
     )
 
     private fun onLibraries(snapshot: Snapshot) {
         val state = mutableState.value
         val visible = snapshot.libraries.filter { it.globalKey !in snapshot.hidden }
-        val selected = state.selected?.globalKey?.let { key -> snapshot.libraries.firstOrNull { it.globalKey == key } } ?: state.selected
+        // Fork: a library that just locked again stops showing; the first visible one is picked instead.
+        val relocked = state.selected?.globalKey?.let { it in snapshot.lockedOut } == true
+        if (relocked) closeTabs()
+        val selected = if (relocked) null else state.selected?.globalKey?.let { key -> snapshot.libraries.firstOrNull { it.globalKey == key } } ?: state.selected
         val load = when {
             selected != null -> LibrariesLoad.CONTENT
             snapshot.load == LibrariesLoadState.ERROR -> LibrariesLoad.ERROR
@@ -223,6 +229,7 @@ class LibrariesScreenStore(
             hiddenKeys = snapshot.hidden,
             entries = libraryListEntries(visible, snapshot.groupByServer),
             selected = selected,
+            tabs = if (relocked) emptyList() else state.tabs,
             groupByServer = snapshot.groupByServer,
         )
         if (selected == null && visible.isNotEmpty() && snapshot.hiddenReady) initialize()
@@ -254,6 +261,8 @@ class LibrariesScreenStore(
      * Browse, else its first tab. Showing the library already shown keeps its tab.
      */
     fun selectLibrary(globalKey: String, restoreTab: Boolean = true) {
+        // Fork: a locked library opens nowhere until it is unlocked.
+        if (globalKey in hidden.lockedOutKeys) return
         val state = mutableState.value
         // The store's list may not have reached this state yet (a rail pick as the screen first shows).
         val library = (state.libraries.ifEmpty { libraries.libraries }).firstOrNull { it.globalKey == globalKey } ?: return

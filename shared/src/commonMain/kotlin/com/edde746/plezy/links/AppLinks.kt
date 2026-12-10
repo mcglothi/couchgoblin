@@ -115,9 +115,9 @@ class AppLinks internal constructor(private val scope: CoroutineScope) {
                                 },
                                 downloadedItem = { serverId: ServerId, itemId: String -> downloads.metadata(buildGlobalKey(serverId, itemId)) },
                                 resolvePlexHash = if (plex == null) null else { target -> plex.resolveItemIds(target.kind, target.ids)?.plex },
-                                searchTitles = { words ->
-                                    servers.aggregation.searchAcrossServers(words, limit = 20).hits.filterIsInstance<SearchHit.Media>().map { it.item }
-                                },
+                                searchTitles = { words -> voiceSearchTitles(servers, words) },
+                                // Fork: hidden and locked libraries stay out of voice and link plays.
+                                isExcluded = { item -> item.libraryGlobalKey?.let { it in servers.hiddenLibraries.hiddenLibraryKeys } == true },
                             ),
                             serverWait = if (isOffline()) Duration.ZERO else PlayLinkResolver.SERVER_WAIT,
                         )
@@ -142,4 +142,14 @@ class AppLinks internal constructor(private val scope: CoroutineScope) {
     internal fun report(message: String) {
         mutableMessage.value = message
     }
+}
+
+/**
+ * Fork: the titles a voice request ("play X") or the remote-control API's search finds: the libraries' matches on the
+ * profile's online servers, best first, without the hidden libraries and the locked ones not unlocked.
+ */
+internal suspend fun voiceSearchTitles(servers: AppServers, words: String, limit: Int = 20): List<com.edde746.plezy.model.MediaItem> {
+    servers.hiddenLibraries.ensureInitialized()
+    return servers.aggregation.searchAcrossServers(words, limit = limit, hiddenLibraryKeys = servers.hiddenLibraries.hiddenLibraryKeys)
+        .hits.filterIsInstance<SearchHit.Media>().map { it.item }
 }

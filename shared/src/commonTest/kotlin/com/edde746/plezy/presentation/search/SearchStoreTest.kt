@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -57,7 +58,11 @@ class SearchStoreTest {
             items, people, setOf(server), emptySet(), failed,
         )
 
-    private fun TestScope.store() = SearchStore(
+    private fun TestScope.store(
+        hiddenKeys: () -> Set<String> = { hidden.value },
+        hiddenChanges: kotlinx.coroutines.flow.Flow<Set<String>> = hidden,
+        hiddenReady: suspend () -> Unit = {},
+    ) = SearchStore(
         SearchDeps(
             search = { q, keys ->
                 queries += q
@@ -67,9 +72,9 @@ class SearchStoreTest {
                     candidates = result.candidates.filter { "a:${it.libraryId}" !in keys },
                 )
             },
-            hiddenLibrariesReady = {},
-            hiddenLibraryKeys = { hidden.value },
-            hiddenLibraryChanges = hidden,
+            hiddenLibrariesReady = hiddenReady,
+            hiddenLibraryKeys = hiddenKeys,
+            hiddenLibraryChanges = hiddenChanges,
             client = { null },
             serverCount = { serverCount },
             libraryLabel = { libraryLabel(it) },
@@ -409,6 +414,54 @@ class SearchStoreTest {
         runCurrent()
         assertEquals(2, store.state.value.results.size)
         hidden.value = setOf("a:2")
+        runCurrent()
+        assertEquals(1, store.state.value.results.size)
+    }
+
+    /** Fork: library locks, through the app's own hidden-libraries store. */
+    private fun TestScope.lockedSearch(active: com.edde746.plezy.profiles.Profile): Pair<com.edde746.plezy.servers.LockHarness, SearchStore> {
+        val scope = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler))
+        val locks = com.edde746.plezy.servers.LockHarness(
+            scope,
+            com.edde746.plezy.servers.LibraryLockConfig(setOf("a:2"), com.edde746.plezy.servers.parentProfile.id),
+            active,
+        )
+        val hiddenStore = com.edde746.plezy.servers.HiddenLibrariesStore(com.edde746.plezy.servers.FakeLibraryPreferences(), scope = scope, locks = locks.store)
+        answer = { ok(it, listOf(movie("1", "Dune", library = "1"), movie("2", "Dune", library = "2"))) }
+        val store = store(
+            hiddenKeys = { hiddenStore.hiddenLibraryKeys },
+            hiddenChanges = hiddenStore.state.map { it.hiddenLibraryKeys },
+            hiddenReady = { hiddenStore.ensureInitialized() },
+        )
+        return locks to store
+    }
+
+    @Test
+    fun `a locked library never shows in a non admin profile search`() = runTest {
+        val (locks, store) = lockedSearch(com.edde746.plezy.servers.kidProfile)
+        store.setQuery("dune")
+        advanceTimeBy(501)
+        runCurrent()
+        assertEquals(1, store.state.value.results.size)
+        assertEquals(com.edde746.plezy.servers.LibraryUnlockResult.NOT_ELIGIBLE, locks.store.unlock())
+        store.refresh()
+        runCurrent()
+        assertEquals(1, store.state.value.results.size)
+    }
+
+    @Test
+    fun `the owner unlock shows a locked library in search and the relock hides it again`() = runTest {
+        val (locks, store) = lockedSearch(com.edde746.plezy.servers.parentProfile)
+        store.setQuery("dune")
+        advanceTimeBy(501)
+        runCurrent()
+        assertEquals(1, store.state.value.results.size)
+
+        locks.store.unlock()
+        runCurrent()
+        assertEquals(2, store.state.value.results.size)
+
+        locks.foreground.value = false
         runCurrent()
         assertEquals(1, store.state.value.results.size)
     }

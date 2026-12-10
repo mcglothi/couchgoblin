@@ -5,7 +5,6 @@ import com.edde746.plezy.control.ControlResponse
 import com.edde746.plezy.input.PlayerCommand
 import com.edde746.plezy.links.DeepLink
 import com.edde746.plezy.links.PlayTarget
-import com.edde746.plezy.model.SearchHit
 import com.edde746.plezy.presentation.navigation.Route
 import com.edde746.plezy.presentation.navigation.TopLevelDestination
 import com.edde746.plezy.presentation.navigation.routeName
@@ -139,7 +138,7 @@ internal class AppControl(private val app: AppSession) {
 
     private suspend fun search(body: JsonObject?): ControlResponse {
         val query = body?.string("query")?.trim()?.takeIf { it.isNotEmpty() } ?: return ControlResponse.error(400, "query is required")
-        val hits = app.servers.aggregation.searchAcrossServers(query, limit = 20).hits.filterIsInstance<SearchHit.Media>().map { it.item }
+        val hits = com.edde746.plezy.links.voiceSearchTitles(app.servers, query)
         return ok(
             obj(
                 "results" to JsonArray(

@@ -1473,6 +1473,25 @@
       "dateLastYear": "Past year",
       "dateOlderThanDays": "Older than ${count} days",
       "dateOlderThanYear": "Older than a year"
+    },
+    "locks": {
+      "title": "Library lock",
+      "note": "A lock on this device only: locked libraries vanish from the sidebar, Home, Continue Watching, search and voice until you enter your PIN. It doesn't stop the server. To truly keep a library from a kid, give them a Plex managed user and restrict their libraries in Plex.",
+      "statusLocked": "${count} locked · Unlock",
+      "statusUnlocked": "Unlocked · Lock now",
+      "statusSetUp": "Set up with your PIN",
+      "statusNone": "No libraries locked",
+      "notOwner": "Only the profile that set up the lock can unlock it.",
+      "needsPin": "Give this profile a PIN first (a Plex Home PIN, or a local profile PIN).",
+      "notAdmin": "Only the Plex Home admin can set up library locks.",
+      "unlockFailed": "Couldn't check the PIN. Locked libraries stay locked.",
+      "relock": "Relock",
+      "relockOnClose": "When the app closes",
+      "relockMinutes": "After ${minutes} min",
+      "relockHours": "After ${hours} h",
+      "lock": "Lock library",
+      "unlock": "Remove lock",
+      "locked": "Locked"
     }
   },
   "about": {
