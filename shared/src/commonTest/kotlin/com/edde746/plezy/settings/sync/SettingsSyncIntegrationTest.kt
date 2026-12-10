@@ -89,6 +89,21 @@ class SettingsSyncIntegrationTest {
     }
 
     @Test
+    fun aBlankTokenKeepsTheSavedOneAndIsRefusedWithoutOne() = runTest {
+        val host = host()
+        val fresh = device(SyncDeviceClass.PHONE, host)
+        assertFailsWith<SyncError.Auth> { fresh.configure(token = "") }
+        assertFalse(fresh.sync.isEnabled())
+
+        val a = device(SyncDeviceClass.TV, host)
+        a.configure(token = "first-credential")
+        a.configure(token = "  ")
+        assertEquals("first-credential", a.secrets.get("settings_sync.token")?.decodeToString())
+        a.sync.push()
+        assertTrue(host.requests.filter { it.method != HttpMethod.Get }.all { it.headers[HttpHeaders.Authorization] == "Bearer first-credential" })
+    }
+
+    @Test
     fun pushDoesNotRevertRemoteChangeItHasNotPulled() = runTest {
         val host = host()
         val a = device(SyncDeviceClass.TV, host)
