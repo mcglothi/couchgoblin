@@ -465,8 +465,8 @@
     "maxVolumePercent": "${percent}%",
     "discordRichPresence": "Discord Rich Presence",
     "discordRichPresenceDescription": "Discord: shares the title you are watching as your activity.",
-    "services": "Services",
-    "servicesDescription": "Connected services: links trackers and Seerr to sync watch history, scrobble playback and request titles.",
+    "services": "Services & trackers",
+    "servicesDescription": "Seerr, Sonarr, Radarr, Trakt, MDBList and other trackers: connect, check status and sign out.",
     "manageLibrariesDescription": "Libraries: changes their order and visibility for this profile.",
     "autoPip": "Auto Picture-in-Picture",
     "autoPipDescription": "Video playback: opens a small floating player when you leave the app.",
@@ -2879,9 +2879,9 @@
     "video": "Video & Display",
     "audio": "Audio & Subtitles",
     "libraries": "Libraries & Live TV",
-    "requests": "Requests & Integrations",
+    "requests": "Requests & Discovery",
     "remote": "Remote, Voice & Casting",
-    "profiles": "Profiles, Servers & Downloads",
+    "profiles": "Profiles & Downloads",
     "system": "System",
     "basic": "Basic",
     "advanced": "Advanced",
@@ -2926,7 +2926,8 @@
     "panelSizeDescription": "Home focus panel: changes how much space the title and description occupy above the rows.",
     "panelTitleDescription": "Home focus panel: scales the focused title’s text without changing poster size.",
     "displayDelayDescription": "Video start: waits after switching the display mode so your TV can finish the change before playback begins.",
-    "centerBoostDescription": "Stereo downmix: boosts the centre channel to make dialogue easier to hear. Needs the stereo channel limit."
+    "centerBoostDescription": "Stereo downmix: boosts the centre channel to make dialogue easier to hear. Needs the stereo channel limit.",
+    "connections": "Connections"
   },
   "sizes": {
     "title": "Sizes",

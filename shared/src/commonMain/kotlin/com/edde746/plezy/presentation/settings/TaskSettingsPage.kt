@@ -45,8 +45,8 @@ internal class TaskSettingsPage(
             combine(combine(sources.map { it.state }) { it.toList() }, values, prerequisites, filter, facts ?: flowOf(null)) { states, stored, connected, filter, currentFacts ->
                 val advanced = stored[AppSettings.advancedSettings.key] == true
                 owners.value = sources.zip(states).flatMap { (source, state) -> state.groups.flatMap { it.rows }.map { it.id to source } }.toMap()
+                // Fork: watch-history toggles; the services they need are set up in Connections.
                 val integrations: List<SettingRow> = listOf(
-                    SettingLinkRow("seerr_account", "Seerr", T.settingsSections.seerrAccountDescription, SettingIcon.EXPLORE),
                     SettingToggleRow(AppSettings.enableTraktWatchedSync.key, T.trakt.watchedSync, T.trakt.watchedSyncDescription, stored[AppSettings.enableTraktWatchedSync.key] == true),
                 ) + TrackerService.entries.map { service ->
                     SettingToggleRow(AppSettings.scrobble(service).key, "${com.edde746.plezy.presentation.trackers.TrackerServicesStore.name(service)} · ${T.services.scrobble}", T.services.scrobbleDescription, stored[AppSettings.scrobble(service).key] == true)
@@ -150,7 +150,7 @@ internal class TaskSettingsPage(
 fun taskSections(): List<Pair<String, String>> = listOf(
     "appearance" to T.settings.appearance, "home" to T.settingsSections.home, "playback" to T.settingsSections.playback,
     "video" to T.settingsSections.video, "audio" to T.settingsSections.audio,
-    "libraries" to T.settingsSections.libraries, "requests" to T.settingsSections.requests,
+    "libraries" to T.settingsSections.libraries, "connections" to T.settingsSections.connections, "requests" to T.settingsSections.requests,
     "remote" to T.settingsSections.remote, "profiles" to T.settingsSections.profiles,
     "system" to T.settingsSections.system,
 )
@@ -158,8 +158,10 @@ fun taskSections(): List<Pair<String, String>> = listOf(
 /** Fork: Classifies every legacy row; new unclassified rows remain available in System. */
 internal fun taskSection(id: String, group: String): String = when {
     group == "sizes" -> "appearance"
-    group == "integrations" -> "requests"
-    id in setOf("media_manager_sidebar", "search_seerr", "seerr_requests", "home_ready_to_watch", "services", "show_explore_tab") -> "requests"
+    // Fork: every external connection in one place; what uses a connection stays with the behaviour it changes.
+    id in setOf("add_connection", "account_preferences", "services") -> "connections"
+    group == "integrations" -> "playback"
+    id in setOf("media_manager_sidebar", "search_seerr", "seerr_requests", "home_ready_to_watch", "show_explore_tab") -> "requests"
     id in setOf("theme", "base16_accent", "background_texture", "corner_glow", "focus_glow", "app_icon", "visual_effects", "library_density", "grid_spacing", "home_card_size", "home_focus_info_title_size", "text_scale_sidebar", "text_scale_descriptions", "text_scale_cards") -> "appearance"
     id.startsWith("remote_control") || id == "voice_play" || group in setOf("controls", "casting", "remoteControl") -> "remote"
     id == "require_profile_selection_on_open" || group in setOf("connections", "logout", "downloads") -> "profiles"
