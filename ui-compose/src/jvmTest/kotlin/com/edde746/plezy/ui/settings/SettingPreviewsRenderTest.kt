@@ -33,7 +33,7 @@ class SettingPreviewsRenderTest {
         Triple("grid_spacing", "TIGHT", null), Triple("grid_spacing", "SPACIOUS", null),
         Triple("view_mode", "GRID", null), Triple("view_mode", "LIST", null),
         Triple("episode_poster_mode", "EPISODE_THUMBNAIL", null), Triple("episode_poster_mode", "SERIES_POSTER", null),
-        Triple("home_card_size", "size1", null), Triple("home_card_size", "size5", null),
+        Triple("home_focus_info_title_size", null, 60f), Triple("text_scale_descriptions", null, 80f), Triple("size/home.landscape", null, 150f),
         Triple("sidebar_position", "TOP", null), Triple("sidebar_position", "CENTER", null),
     )
 
@@ -44,7 +44,7 @@ class SettingPreviewsRenderTest {
             PlezyTheme {
                 FlowRow(Modifier.width(1000.dp).background(PlezyColors.Surface).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     (System.getenv("SETTING_PREVIEW_FROM")?.toInt()?.let { cases.drop(it) } ?: cases).forEach { (id, option, value) ->
-                        Column(Modifier.width(230.dp)) {
+                        Column(Modifier.width(330.dp)) {
                             Text("$id ${option ?: value}")
                             SettingPreview(id, option, value)
                         }

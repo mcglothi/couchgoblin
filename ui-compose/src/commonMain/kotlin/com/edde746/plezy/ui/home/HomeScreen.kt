@@ -317,7 +317,16 @@ internal fun HomeContent(
                 sectionTitleStyle().lineHeight.toDp() + MaterialTheme.typography.titleMedium.lineHeight.toDp() * (2f * appearance.textScales.cards)
             }
             val reserve = cardHeight + textRoom + 64.dp + statusBarOverlap
+            // Fork: the panel never shrinks below its title, caption, badges and one line of description; the rows
+            // move down for it (the next row may sit partly below the screen) instead of the description vanishing.
+            val minHero = with(LocalDensity.current) {
+                val titleSize = appearance.homeFocusInfoTitleSize * appearance.textScales.titles
+                val title = maxOf(MaterialTheme.typography.displaySmall.lineHeight.toDp() * titleSize, 96.dp * titleSize)
+                val description = MaterialTheme.typography.bodyLarge.lineHeight.toDp() * appearance.textScales.descriptions + 16.dp
+                title + MaterialTheme.typography.titleLarge.lineHeight.toDp() + 28.dp * appearance.textScales.metadata + description + 18.dp + statusBarOverlap
+            }
             val heroHeight = if (appearance.tv) (maxHeight - reserve).coerceAtLeast(0.dp).coerceAtMost(maxHeight * appearance.homeFocusInfoSize)
+                .coerceAtLeast(minOf(minHero, maxHeight * 0.7f))
                 else maxHeight * appearance.homeFocusInfoSize
           Column(Modifier.fillMaxSize()) {
             if (focusInfo) FocusInfo({ backdropCard(currentShelves, focusedCard) }, Modifier.height(heroHeight).clipToBounds())

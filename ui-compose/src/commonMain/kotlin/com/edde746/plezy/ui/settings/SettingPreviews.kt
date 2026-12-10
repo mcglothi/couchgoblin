@@ -41,7 +41,7 @@ internal object SettingPreviews {
         "library_density", "home_focus_info_size", "home_focus_info_title_size",
         "text_scale_sidebar", "text_scale_descriptions", "text_scale_cards",
     )
-    private val choices = setOf("view_mode", "grid_spacing", "episode_poster_mode", "home_card_size", "sidebar_position")
+    private val choices = setOf("view_mode", "grid_spacing", "episode_poster_mode", "sidebar_position")
 
     fun has(id: String): Boolean = id in sliders || id in choices || id.startsWith("size/") || id.startsWith("text_scale_")
 
@@ -85,6 +85,7 @@ internal fun SettingPreview(id: String, option: String?, value: Float?, modifier
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(T.sizes.previewLabel, style = MaterialTheme.typography.labelMedium, color = PlezyColors.MutedContent)
         when {
+            id in MOCK_HOME || id.startsWith("size/home.") -> MockHome(id, value)
             id.startsWith("size/") -> {
                 val factor = (value ?: 100f) / 100f
                 val landscape = id.endsWith(".landscape")
@@ -161,6 +162,69 @@ internal fun SettingPreview(id: String, option: String?, value: Float?, modifier
                     ) { repeat(4) { Box(Modifier.size(18.dp, 8.dp).background(if (it == 1) MaterialTheme.colorScheme.primary else PlezyColors.MutedContent.copy(alpha = 0.5f), RoundedCornerShape(2.dp))) } }
                     Column(Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Bar(90.dp, 10.dp); Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { repeat(5) { MiniCard(30.dp, 44.dp) } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Fork: the settings whose preview is the whole Home screen, so one size's effect on the others shows. */
+private val MOCK_HOME = setOf(
+    "home_focus_info_size", "home_focus_info_title_size", "text_scale_descriptions", "text_scale_headers",
+    "text_scale_titles", "text_scale_cards", "text_scale_metadata",
+)
+
+/**
+ * Fork: Home at a third of a TV's size (960×540 dp drawn in 320×180), laid out as HomeScreen lays it out: the details
+ * panel's share, never below its title, badges and one line of description, then the rows under it, clipped at the
+ * bottom as the screen clips them. Every current size applies; [id] at [value] replaces its own.
+ */
+@Composable
+private fun MockHome(id: String, value: Float?) {
+    val a = com.edde746.plezy.ui.theme.LocalAppearance.current
+    val v = value?.div(100f)
+    val scales = a.textScales
+    val titleScale = (if (id == "home_focus_info_title_size" && v != null) v else a.homeFocusInfoTitleSize) *
+        (if (id == "text_scale_titles" && v != null) v else scales.titles)
+    val desc = if (id == "text_scale_descriptions" && v != null) v else scales.descriptions
+    val headers = if (id == "text_scale_headers" && v != null) v else scales.headers
+    val cardsText = if (id == "text_scale_cards" && v != null) v else scales.cards
+    val meta = if (id == "text_scale_metadata" && v != null) v else scales.metadata
+    val share = if (id == "home_focus_info_size" && v != null) v else a.homeFocusInfoSize
+    fun card(key: String) = if (id == "size/$key" && v != null) v else (a.surfaceCardSizes[key] ?: 100) / 100f
+    val landscape = card("home.landscape")
+    val poster = card("home.poster")
+    val k = 1f / 3f
+    val type = MaterialTheme.typography
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    fun lh(style: androidx.compose.ui.text.TextStyle): Dp = with(density) { style.lineHeight.toDp() }
+    // In the real screen's dp, as HomeScreen computes them.
+    val cardH = 146.dp * landscape
+    val reserve = cardH + lh(type.titleMedium) * headers + lh(type.titleMedium) * (2f * cardsText) + 64.dp
+    val minHero = maxOf(lh(type.displaySmall) * titleScale, 96.dp * titleScale) + lh(type.titleLarge) + 28.dp * meta +
+        lh(type.bodyLarge) * desc + 16.dp + 18.dp
+    val hero = (540.dp - reserve).coerceAtLeast(0.dp).coerceAtMost(540.dp * share).coerceAtLeast(minOf(minHero, 540.dp * 0.7f))
+    Box(
+        Modifier.width(320.dp).height(180.dp).background(PlezyColors.Surface, RoundedCornerShape(8.dp))
+            .border(1.dp, PlezyColors.Hairline, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp)),
+    ) {
+        Column(Modifier.padding(start = 10.dp, end = 6.dp, top = 6.dp)) {
+            Column(Modifier.fillMaxWidth().height(hero * k).clip(RoundedCornerShape(0.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(T.sizes.previewTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = type.displaySmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold).scaledBy(titleScale * k))
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { repeat(3) { Bar(18.dp * meta, 6.dp * meta) } }
+                Text(T.sizes.previewDescription, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(200.dp),
+                    style = type.bodyLarge.scaledBy(desc * k))
+            }
+            listOf(landscape to true, poster to false).forEach { (factor, wide) ->
+                Text(T.sizes.previewHeader, maxLines = 1, style = type.titleMedium.scaledBy(headers * k), modifier = Modifier.padding(top = 3.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(top = 2.dp)) {
+                    repeat(6) { i ->
+                        Column {
+                            MiniCard((if (wide) 260.dp else 150.dp) * factor * k, (if (wide) 146.dp else 225.dp) * factor * k, focused = wide && i == 0)
+                            Bar((if (wide) 60.dp else 36.dp) * factor * k * cardsText, 3.dp * cardsText)
+                        }
                     }
                 }
             }
