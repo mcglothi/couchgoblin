@@ -9,6 +9,7 @@ import com.edde746.plezy.settings.GridSpacing
 import com.edde746.plezy.settings.SidebarPosition
 import com.edde746.plezy.settings.StartupSection
 import com.edde746.plezy.presentation.theme.base16.*
+import com.edde746.plezy.presentation.home.SmartHomeOptions
 import com.edde746.plezy.settings.ThemeMode
 import com.edde746.plezy.settings.ViewMode
 import com.edde746.plezy.settings.VisualEffects
@@ -65,6 +66,11 @@ data class AppearanceSettings(
     val textScaleHeaders: Int = 100,
     val textScaleMetadata: Int = 100,
     val textScaleSettings: Int = 100,
+    /** Fork: optional original-title subtitles and TV quick-filter strip. */
+    val showOriginalTitles: Boolean = true,
+    val libraryQuickFilters: Boolean = true,
+    /** Fork: share the existing settings query instead of adding observers on the playback path. */
+    val smartHomeOptions: SmartHomeOptions = SmartHomeOptions(),
 ) {
     companion object {
         private val SETTINGS = listOf(
@@ -79,6 +85,8 @@ data class AppearanceSettings(
             AppSettings.homeCardSize, AppSettings.base16Scheme, AppSettings.base16Accent, AppSettings.base16Installed,
             AppSettings.backgroundTexture, AppSettings.cornerGlow, AppSettings.surfaceCardSizes,
             AppSettings.textScaleTitles, AppSettings.textScaleHeaders, AppSettings.textScaleMetadata, AppSettings.textScaleSettings,
+            AppSettings.showOriginalTitles, AppSettings.libraryQuickFilters,
+            AppSettings.homeBecauseYouWatched, AppSettings.homeTopRated, AppSettings.homeMoreFromPerson, AppSettings.homeFinishCollection,
         )
 
         /** The stored settings now and after every change. */
@@ -128,6 +136,9 @@ data class AppearanceSettings(
             textScaleHeaders = values[36] as Int,
             textScaleMetadata = values[37] as Int,
             textScaleSettings = values[38] as Int,
+            showOriginalTitles = values[39] as Boolean,
+            libraryQuickFilters = values[40] as Boolean,
+            smartHomeOptions = SmartHomeOptions(values[41] as Boolean, values[42] as Boolean, values[43] as Boolean, values[44] as Boolean),
         )
     }
 }
@@ -183,6 +194,9 @@ data class Appearance(
     /** Fork: Null lets transient scheme previews choose their own default texture. */
     val backgroundTextureOverride: String? = null,
     val surfaceCardSizes: Map<String, Int> = emptyMap(),
+    /** Fork: display original titles and the TV-only quick-filter strip. */
+    val showOriginalTitles: Boolean = true,
+    val libraryQuickFilters: Boolean = true,
 ) {
     val tv: Boolean get() = formFactor == FormFactor.TV
 
@@ -228,6 +242,8 @@ data class Appearance(
                 homeCardDensity = settings.homeCardSize.takeIf { it in 1..5 },
                 sidebarAtTop = settings.sidebarPosition == SidebarPosition.TOP,
                 surfaceCardSizes = settings.surfaceCardSizes,
+                showOriginalTitles = settings.showOriginalTitles,
+                libraryQuickFilters = settings.libraryQuickFilters,
                 textScales = TextScales(
                     titles = settings.textScaleTitles / 100f, headers = settings.textScaleHeaders / 100f,
                     metadata = settings.textScaleMetadata / 100f, settings = settings.textScaleSettings / 100f,

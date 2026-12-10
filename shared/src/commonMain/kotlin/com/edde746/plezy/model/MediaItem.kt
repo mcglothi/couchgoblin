@@ -97,6 +97,11 @@ data class MediaItem(
     val backendFolderKey: String? = null,
     val raw: JsonObject? = null,
 ) {
+    /** Fork: a distinct original title for video panels; music uses originalTitle for artist credits. */
+    val originalTitleSubtitle: String? get() = originalTitle?.trim()?.takeIf {
+        !kind.isMusic && it.isNotEmpty() && !it.equals(title?.trim(), ignoreCase = true) && !it.equals(displayTitle.trim(), ignoreCase = true)
+    }
+
     val dialect: MediaBrowserDialect? get() = backend.dialect
 
     /** `"{serverId}:{id}"`, or the bare [id] without a server. */

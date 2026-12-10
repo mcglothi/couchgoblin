@@ -131,6 +131,8 @@ class DiscoverStore(
     private val watchState: WatchStateStore? = null,
     private val timeSource: TimeSource = TimeSource.Monotonic,
     pacing: DiscoverPacing = DiscoverPacing(),
+    /** Fork: optional smart shelves run after native hubs and never join their loading path. */
+    smartOptions: Flow<SmartHomeOptions> = kotlinx.coroutines.flow.flowOf(SmartHomeOptions(false)),
 ) {
     private val scope = parentScope.childScope()
     private val mutableState = MutableStateFlow(DiscoverState())
@@ -138,6 +140,13 @@ class DiscoverStore(
     private var closed = false
 
     val state: StateFlow<DiscoverState> = mutableState.asStateFlow()
+
+    /** Fork: session-cached smart rows follow this profile's visible libraries and credentials. */
+    val smartHubs: StateFlow<List<MediaHub>> = SmartHomeRows(
+        state, smartOptions,
+        kotlinx.coroutines.flow.combine(libraries, hiddenLibraries.state) { visible, hidden -> visible.filter { it.globalKey !in hidden.hiddenLibraryKeys } },
+        servers.changes, { if (isProfileBinding()) emptyMap() else servers.visibleOnlineClients }, scope,
+    ).rows
 
     /**
      * Continue Watching as the system shelf takes it (the TV launcher's row, the Top Shelf): every committed change,

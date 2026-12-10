@@ -1542,6 +1542,8 @@ class AppSession(
         deletions = servers.deletions,
         libraryContent = servers.libraryContent,
         profileId = profileId,
+        // Fork: reuse the existing settings observation; smart shelves add no database observer during playback.
+        smartOptions = storedAppearance.map { it.smartHomeOptions },
         isProfileBinding = { profiles.bindState.value.unsettled },
         useGlobalHubs = { useGlobalHubs.value },
         // A server's push waits while video plays: the playback path stays quiet.

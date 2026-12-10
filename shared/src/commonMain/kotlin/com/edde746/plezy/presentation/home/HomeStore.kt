@@ -95,7 +95,8 @@ class HomeStore(
     private val friendsActivity: StateFlow<List<com.edde746.plezy.plex.tv.PlexFriendActivity>> = MutableStateFlow(emptyList()),
 ) {
     private val data: Flow<DiscoverState> = discover.flatMapLatest { store ->
-        store.state.flatMapLatest { state ->
+        // Fork: append lazy smart shelves after built-in hubs, using exactly the same cards and watch overlay.
+        combine(store.state, store.smartHubs) { state, smart -> state.copy(hubs = state.hubs + smart) }.flatMapLatest { state ->
             // Continue Watching's and the hubs' progress and watched marks follow the watch-state overlay between fetches.
             watchState?.freshWatchState(state.onDeck + state.hubs.flatMap { it.items })?.map(state::withItems) ?: flowOf(state)
         }
@@ -132,6 +133,7 @@ class HomeStore(
         val current = discover.value.state.value
         return current.onDeck.firstOrNull { it.globalKey == cardId } ?: current.hubs.firstNotNullOfOrNull { hub -> hub.items.firstOrNull { it.globalKey == cardId } }
             ?: friendsActivity.value.firstOrNull { it.item.globalKey == cardId }?.item
+            ?: discover.value.smartHubs.value.firstNotNullOfOrNull { hub -> hub.items.firstOrNull { it.globalKey == cardId } }
             ?: readyToWatch.value.firstOrNull { it.globalKey == cardId }
     }
 
@@ -189,7 +191,10 @@ class HomeStore(
         val continueWatching = continueWatchingRow(data.onDeck, data.hasMoreContinueWatching, options)
         val spansServers = data.hubs.mapNotNull { it.serverId }.toSet().size > 1
         val hubs = listOfNotNull(friendsActivityRow(friends, options), readyToWatchRow(ready, options)) + data.hubs.map { hub ->
-            val ui = hub.toHubUi(hub.serverId?.let { ServerId.tryParse(it) }?.let(clients), options)
+            // Fork: session-cached unwatched recommendations also honour watch changes between fetches.
+            val visible = if (hub.identifier == "couchgoblin" && hub.id != "couchgoblin_person") hub.copy(items = hub.items.filterNot { it.isWatched }) else hub
+            val ui = visible.toHubUi(hub.serverId?.let { ServerId.tryParse(it) }?.let(clients), options,
+                clientOf = if (hub.identifier == "couchgoblin") ::client else null)
             if ((showServerName || spansServers) && hub.serverName != null) ui.copy(serverName = hub.serverName) else ui
         }.filter { it.items.isNotEmpty() }
         val nothing = data.onDeck.isEmpty() && data.hubs.isEmpty()

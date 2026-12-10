@@ -49,6 +49,7 @@ internal class AppearancePage(
                 AppSettings.homeBackdrop, AppSettings.homeTrailerPreviews, AppSettings.homePreviewDelay, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries, AppSettings.sidebarLibraryPins, AppSettings.downloadsInSidebar,
                 AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions, AppSettings.searchSeerr, AppSettings.seerrRequests, AppSettings.streamingServices, AppSettings.homeReadyToWatch,
                 AppSettings.homeFocusInfoTitleSize, AppSettings.homeCardSize,
+                AppSettings.homeBecauseYouWatched, AppSettings.homeTopRated, AppSettings.homeMoreFromPerson, AppSettings.homeFinishCollection, AppSettings.showOriginalTitles, AppSettings.libraryQuickFilters,
                 AppSettings.advancedSettings, AppSettings.voicePlay, AppSettings.sidebarPosition, AppSettings.textScaleSidebar,
                 AppSettings.textScaleDescriptions, AppSettings.textScaleCards, AppSettings.mediaManagerSidebar, AppSettings.surfaceCardSizes,
                 AppSettings.textScaleTitles, AppSettings.textScaleHeaders, AppSettings.textScaleMetadata, AppSettings.textScaleSettings,
@@ -140,9 +141,17 @@ internal class AppearancePage(
             if (compose) rows.toggle(SEERR_REQUESTS, AppSettings.seerrRequests, T.settings.seerrRequests, T.settings.seerrRequestsDescription, SettingIcon.DOWNLOAD) else null,
             if (compose) streamingServicesRow(rows) else null,
             if (compose) rows.toggle(HOME_READY_TO_WATCH, AppSettings.homeReadyToWatch, T.settings.homeReadyToWatch, T.settings.homeReadyToWatchDescription, SettingIcon.CHECK_CIRCLE) else null,
+            // Fork: shared by the focus panel and detail hero; quick filters belong to Libraries.
+            if (compose) rows.toggle("show_original_titles", AppSettings.showOriginalTitles, T.smartHome.originalTitles, T.smartHome.originalDescription, SettingIcon.ARTICLE) else null,
+            if (tv && compose) rows.toggle("library_quick_filters", AppSettings.libraryQuickFilters, T.smartHome.quickFilters, T.smartHome.quickDescription, SettingIcon.GRID) else null,
             if (tv) rows.toggle(TV_FULL_CARDS, AppSettings.tvFullCardLayout, T.settings.tvFullCardLayout, T.settings.tvFullCardLayoutDescription, SettingIcon.GRID) else null,
         )
         val home = listOfNotNull(
+            // Fork: independent smart shelves can be hidden without fetching disabled rows.
+            rows.toggle("home_because_you_watched", AppSettings.homeBecauseYouWatched, T.smartHome.becauseSetting, T.smartHome.becauseDescription, SettingIcon.HOME),
+            rows.toggle("home_top_rated", AppSettings.homeTopRated, T.smartHome.topRated, T.smartHome.topRatedDescription, SettingIcon.HOME),
+            rows.toggle("home_more_from_person", AppSettings.homeMoreFromPerson, T.smartHome.personSetting, T.smartHome.personDescription, SettingIcon.HOME),
+            rows.toggle("home_finish_collection", AppSettings.homeFinishCollection, T.smartHome.finishCollection, T.smartHome.collectionDescription, SettingIcon.HOME),
             rows.choice(
                 CONTINUE_WATCHING_ACTION, AppSettings.continueWatchingAction, T.settings.continueWatchingAction,
                 choices(ContinueWatchingAction.entries, { if (it == ContinueWatchingAction.PLAY) T.settings.continueWatchingPlay else T.settings.continueWatchingDetails }),

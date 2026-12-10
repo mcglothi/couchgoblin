@@ -142,3 +142,21 @@ class AppearancePageTest {
         assertFalse(appleTv.has(Appearance.ADVANCED_SETTINGS))
     }
 }
+
+/** Fork: smart shelves and subtitles have discoverable settings, with conservative defaults. */
+class SmartHomeSettingsTest {
+    @Test fun defaultsAndTaskSectionsAreRegistered() = runTest {
+        val page = settingsFixture(SettingsPlatform(os = "Android", isTv = true, formFactor = FormFactor.TV)).page(SettingsPageId.APPEARANCE)
+        runCurrent()
+        val defaults = mapOf("home_because_you_watched" to true, "home_top_rated" to false,
+            "home_more_from_person" to false, "home_finish_collection" to false,
+            "show_original_titles" to true, "library_quick_filters" to true)
+        defaults.forEach { (id, default) ->
+            assertEquals(default, page.rowOf<SettingToggleRow>(id).checked, id)
+            assertTrue(AppSettings.all.any { it.key == id }, id)
+            assertTrue(!page.rowOf<SettingToggleRow>(id).subtitle.isNullOrBlank(), id)
+        }
+        assertEquals("libraries", taskSection("library_quick_filters", "library"))
+        assertEquals("home", taskSection("show_original_titles", "library"))
+    }
+}

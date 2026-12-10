@@ -162,6 +162,9 @@ fun taskSections(): List<Pair<String, String>> = listOf(
 /** Fork: Classifies every legacy row; new unclassified rows remain available in System. */
 internal fun taskSection(id: String, group: String): String = when {
     id == "friends_activity" -> "home"
+    // Fork: new display controls are found by task, independent of their legacy group.
+    id == "library_quick_filters" -> "libraries"
+    id == "show_original_titles" -> "home"
     group.startsWith("sizes") -> "appearance"
     // Fork: every external connection in one place; what uses a connection stays with the behaviour it changes.
     id in setOf("add_connection", "account_preferences", "services", "server_health", "download_clients_enabled", "tautulli_activity_enabled") -> "connections"
@@ -272,6 +275,12 @@ private fun settingDescription(id: String): String? = when (id) {
     "tautulli_activity_enabled" -> T.monitoring.streamingEnabledDescription
     "friends_activity" -> T.settings.friendsActivityDescription
     "merge_duplicate_copies" -> T.settings.mergeDuplicateCopiesDescription
+    "home_because_you_watched" -> T.smartHome.becauseDescription
+    "home_top_rated" -> T.smartHome.topRatedDescription
+    "home_more_from_person" -> T.smartHome.personDescription
+    "home_finish_collection" -> T.smartHome.collectionDescription
+    "show_original_titles" -> T.smartHome.originalDescription
+    "library_quick_filters" -> T.smartHome.quickDescription
     "theme" -> T.settingsSections.themeDescription
     "base16_accent" -> T.settingsSections.accentDescription
     "background_texture" -> T.settingsSections.patternDescription

@@ -1312,6 +1312,7 @@ class MediaDetailStore(
         val episode = shown.kind == MediaKind.EPISODE
         return DetailHeroUi(
             title = shown.displayTitle,
+            originalTitle = shown.originalTitleSubtitle,
             episodeTitle = if (episode) shown.title else null,
             logo = art(shown.clearLogoPath, ImageKind.HERO_LOGO),
             backdrops = backdrops(shown),

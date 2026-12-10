@@ -160,6 +160,12 @@ internal fun TitleArt(hero: DetailHeroUi, centred: Boolean, box: DpSize, titleMo
                 )
             }
         }
+        // Fork: the original title remains readable below either the title text or logo.
+        if (LocalAppearance.current.showOriginalTitles) hero.originalTitle?.let {
+            Text(it, Modifier.padding(top = 4.dp).layoutProbe("detail.originalTitle"),
+                style = MaterialTheme.typography.bodySmall.copy(textAlign = if (centred) TextAlign.Center else TextAlign.Start).contentDirection(),
+                color = PlezyColors.TextMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
         hero.episodeTitle?.let {
             Text(
                 it,

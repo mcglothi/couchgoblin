@@ -54,6 +54,8 @@ data class BrowseUiState(
     val groupings: List<BrowseGrouping> = emptyList(),
     /** The library's filter fields, booleans first. */
     val filters: List<MediaFilter> = emptyList(),
+    /** Fork: lazy TV quick filters, independent of the grid loading state. */
+    val quickFilters: List<LibraryQuickFilter> = emptyList(),
     val selectedFilters: List<LibraryFilter> = emptyList(),
     val sorts: List<MediaSort> = emptyList(),
     val sort: MediaSort? = null,
@@ -150,6 +152,9 @@ class LibraryBrowseStore(
 
     /** The newest full load (a reload, not an items reload): what the filters loading meanwhile belong to. */
     private var contentLoad = 0
+    // Fork: TV requests popular genre facets only after the grid has content, once per full load.
+    private var quickFiltersJob: Job? = null
+    private var quickFiltersLoaded = false
 
     override val liveBlocked: Boolean get() = scrolling
 
@@ -215,6 +220,8 @@ class LibraryBrowseStore(
         alphaLoaded = 0
         alphaPrefix = null
         cachedValues = emptyMap()
+        quickFiltersJob?.cancel()
+        quickFiltersLoaded = false
         mutableState.value = BrowseUiState(
             grouping = defaultBrowseGrouping(library, canGroupByFolders),
             groupings = browseGroupingOptions(library, canGroupByFolders),
@@ -483,6 +490,34 @@ class LibraryBrowseStore(
         val serverId = library.serverId
         if (serverId != null) values.forEach { FilterValueNames.remember(serverId, library.globalKey, filter.filter, valueId(filter, it), it.title) }
         values
+    }
+
+    /** Fork: MediaBrowser's width-based 4K filter applies to playable items, not show/season containers. */
+    val quickFilterChips: List<LibraryQuickFilter> get() = state.value.quickFilters.filterNot {
+        it.id == "4k" && backend != BackendKind.PLEX && state.value.grouping in setOf(BrowseGrouping.SHOWS, BrowseGrouping.SEASONS)
+    }
+
+    /** Fork: opt-in UI request; never delays the first library page or runs on non-TV screens. */
+    fun loadQuickFilters() {
+        if (quickFiltersLoaded || quickFiltersJob?.isActive == true || library.kind !in setOf(MediaKind.MOVIE, MediaKind.SHOW)) return
+        if (state.value.load == LoadState.LOADING || state.value.filters.isEmpty()) return
+        val ticket = contentLoad
+        quickFiltersJob = scope.launch {
+            val genres = try { requireClient().fetchLibraryGenres(library.id, library.kind) } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, e) { "Quick-filter genres unavailable" }; emptyList()
+            }
+            if (ticket != contentLoad) return@launch
+            mutableState.value = state.value.copy(quickFilters = libraryQuickFilters(backend, state.value.filters, genres))
+            quickFiltersLoaded = true
+        }
+    }
+
+    /** Fork: persist and reload through the filter sheet's normal commit path. */
+    fun toggleQuickFilter(id: String) {
+        val chip = state.value.quickFilters.firstOrNull { it.id == id } ?: return
+        applyFilters(chip.toggle(state.value.selectedFilters))
     }
 
     /** The id a value is stored by in a clause. */

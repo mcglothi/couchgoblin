@@ -640,6 +640,7 @@ private suspend fun PlexClient.searchSupplemental(query: String, searchTypes: St
 }
 
 /** The usable rows and the raw `SearchResult` count. */
+// Fork: native /library/search matches originalTitle (reason=originalTitle); retain hits even when title differs.
 private suspend fun PlexClient.searchByTypes(query: String, searchTypes: String, limit: Int): Pair<List<MediaItem>, Int> {
     val response = getWithFailover(
         "/library/search",

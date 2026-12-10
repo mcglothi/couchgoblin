@@ -120,7 +120,14 @@ sealed interface SearchHit {
 }
 
 /** A genre tile of a library's Browse by genre. */
-data class LibraryGenre(val title: String, val filterValue: String, val artPath: String? = null, val accentRgb: Int? = null)
+data class LibraryGenre(
+    val title: String,
+    val filterValue: String,
+    val artPath: String? = null,
+    val accentRgb: Int? = null,
+    /** Fork: server-provided count ranks popular quick-filter genres without scanning library items. */
+    val itemCount: Int? = null,
+)
 
 enum class DiscographyGroupKind { ALBUMS, SINGLES_AND_EPS, LIVE, COMPILATIONS }
 

@@ -849,6 +849,30 @@ class LibraryTabStoreTest {
 }
 
 class LibraryBrowseStoreTest {
+    /** Fork: quick-filter picks persist and hit the same backend query as the full filter sheet. */
+    @Test fun quickFiltersCommitThroughTheNormalServerQueryAndSurviveReopening() = runTest {
+        val h = Harness(this, listOf(movies)).start()
+        h.backend.pageItems = listOf(mediaItem("movie"))
+        h.backend.filters = LibraryFilterResult(listOf(MediaFilter("unwatched", "Unwatched")), emptyMap())
+        h.backend.genres = listOf(com.edde746.plezy.model.LibraryGenre("Drama", "Drama", itemCount = 10))
+        val store = browse(h)
+        assertTrue(store.state.value.quickFilters.isEmpty(), "facets are lazy until the TV UI requests them")
+        store.loadQuickFilters()
+        settle()
+        store.toggleQuickFilter("4k")
+        settle()
+        assertEquals(listOf(LibraryFilter("videoResolution", listOf("4k"))), h.backend.queries.last().filters)
+        store.toggleQuickFilter("genre/Drama")
+        settle()
+        assertEquals(2, h.prefs.filters(movies.globalKey).size)
+        val reopened = browse(h)
+        assertEquals(h.prefs.filters(movies.globalKey), reopened.state.value.selectedFilters)
+        assertEquals(reopened.state.value.selectedFilters, h.backend.queries.last().filters)
+        reopened.applyFilters(emptyList())
+        settle()
+        assertTrue(h.backend.queries.last().filters.isEmpty())
+    }
+
     @Test
     fun `collection placement reloads browse and persists on the device`() = runTest {
         val h = Harness(this, listOf(movies)).start()

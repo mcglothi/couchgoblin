@@ -59,6 +59,8 @@ internal class JellyfinLibraryQueryTranslator(val userId: String, val parentId: 
                 when (clause.field) {
                     MediaFilterField.UNWATCHED -> if (values.first() == "1") wireFilters += if (negated) "IsPlayed" else "IsUnplayed"
                     MediaFilterField.FAVORITE -> if (values.first() == "1" && !negated) wireFilters += "IsFavorite"
+                    // Fork: the TV 4K chip uses Jellyfin's native quality filter.
+                    "videoResolution" -> if (values.first().equals("4k", ignoreCase = true)) params["Is4K"] = (!negated).toString()
                     MediaFilterField.GENRE -> params["Genres"] = values.joinToString("|")
                     MediaFilterField.CONTENT_RATING -> params["OfficialRatings"] = values.joinToString("|")
                     MediaFilterField.TAG -> params["Tags"] = values.joinToString("|")

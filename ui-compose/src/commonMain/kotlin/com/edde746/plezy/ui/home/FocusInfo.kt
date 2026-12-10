@@ -1,5 +1,6 @@
 package com.edde746.plezy.ui.home
 
+import com.edde746.plezy.ui.theme.contentDirection
 import com.edde746.plezy.ui.theme.scaledBy
 import com.edde746.plezy.ui.probe.layoutProbe
 import androidx.compose.ui.graphics.Color
@@ -131,6 +132,11 @@ private fun FocusInfoContent(item: MediaCardUi, onRead: () -> Unit) {
                 error = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomStart) { title() } },
                 logo = LogoRecolour.TITLE,
             )
+        }
+        // Fork: keep the original-language title small and separate from the localized title/logo.
+        if (LocalAppearance.current.showOriginalTitles) item.originalTitle?.let {
+            Text(it, Modifier.layoutProbe("home.focusInfo.originalTitle"), style = MaterialTheme.typography.bodySmall.contentDirection(),
+                color = PlezyColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // The caption names the episode ("S1 E4 · Title") on Continue Watching; for a movie it is only the year, which
         // the metadata line already has.
