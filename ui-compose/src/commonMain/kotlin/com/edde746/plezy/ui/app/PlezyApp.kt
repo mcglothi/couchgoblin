@@ -312,7 +312,8 @@ internal fun AppContent(app: AppSession) {
 @Composable
 private fun ProfileContent(app: AppSession) {
     val gate = app.navigator.backStack.collectAsState().value.let(::accountGate)
-    if (gate) AccountShell(app) else ChromeContent(app)
+    // Fork: account/PIN gates never enter the browsing screensaver.
+    if (gate) AccountShell(app) else com.edde746.plezy.ui.ambient.AmbientHost(app) { ChromeContent(app) }
 }
 
 /** The sign-in or the required profile picker holds [backStack]: the app isn't entered yet. */

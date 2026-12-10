@@ -448,6 +448,10 @@ object AppSettings {
 
     /** Passthrough; null for the device's default ([audioPassthroughOn]). */
     val audioPassthrough = AppSetting<Boolean?>("audio_passthrough", null, Boolean.serializer().nullable, policy = R_E)
+    // Fork: optional quiet listening, a stereo matrix, and idle ambience are device preferences.
+    val nightMode = bool("night_mode", false, R_E)
+    val downmixStyle = setting("downmix_style", null, com.edde746.plezy.playback.DownmixStyle.serializer().nullable, R_E)
+    val ambientScreensaverMinutes = int("ambient_screensaver_minutes", 0, R_E, 0..30)
     val audioNormalization = bool("audio_normalization", false, R_E)
 
     /** Its earlier releases' `audio_downmix` toggle migrates ([legacyBoolEnums]). */
@@ -650,7 +654,7 @@ object AppSettings {
             autoPip, exitFullscreenOnPlayerClose, ambientLighting, mpvConfigText, mpvConfigPresets, globalShaderPreset,
             customShaderPresets, mediaVersionPreferences, localLastPlayedAt, defaultPlaybackSpeed, defaultBoxFitMode,
             defaultVideoZoom, playbackSpeedScope, shaderPresetScope, boxFitScope, videoZoomScope, syncOffsetScope,
-            scopedPlayerPrefValues, playerScopeGlobalsReset, audioPassthrough, audioNormalization, audioChannelLimit,
+            scopedPlayerPrefValues, playerScopeGlobalsReset, audioPassthrough, audioNormalization, nightMode, downmixStyle, ambientScreensaverMinutes, audioChannelLimit,
             audioDownmixNormalize, audioOutputDevice, maxVolume, downmixCenterBoost, musicQualityPreset, musicVolume,
             resumeMusicOnLaunch, subtitleFontSize, subtitleTextColor, subtitleBorderSize, subtitleBorderColor,
             subtitleBackgroundColor, subtitleBackgroundOpacity, subAssOverride, subtitleRenderResolution, subtitleBold,
@@ -749,6 +753,8 @@ object AppSettings {
                 "${setting.key}: expected unique nonempty identifiers"
             }
         }
+        // Fork: reject unsupported idle durations in imports as well as in the settings row.
+        if (setting === ambientScreensaverMinutes) require(value in listOf(0, 5, 10, 15, 30))
         if (setting === keyboardHotkeys) Hotkeys.validate(value as JsonObject)
     }
 

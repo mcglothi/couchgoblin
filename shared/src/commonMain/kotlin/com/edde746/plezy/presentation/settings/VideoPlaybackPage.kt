@@ -158,12 +158,24 @@ internal class VideoPlaybackPage(
         val channels = value(AppSettings.audioChannelLimit)
         return listOfNotNull(
             if (facts.supportsAudioPassthrough) passthroughRow(rows, facts) else null,
+            // Fork: a distinct compressor preset, inactive while the user's passthrough switch is on.
+            rows.toggle("night_mode", AppSettings.nightMode, T.ambient.nightMode, T.ambient.nightModeDescription, SettingIcon.GRAPHIC_EQ),
             rows.toggle("audio_normalization", AppSettings.audioNormalization, T.videoSettings.audioNormalization, T.settings.audioNormalizationDescription, SettingIcon.GRAPHIC_EQ),
             rows.choice(
                 AUDIO_CHANNELS, T.settings.audioChannelLimit,
                 choices(AudioChannels.entries, ::channelsLabel) { channelsDescription(it, facts.supportsAudioPassthrough) }, channels,
                 SettingIcon.SPEAKER,
             ) { write(AppSettings.audioChannelLimit, it) },
+            // Fork: show the legacy boost as the effective style without rewriting the saved value.
+            rows.choice("downmix_style", T.ambient.downmixStyle,
+                choices(com.edde746.plezy.playback.DownmixStyle.entries, { style -> when (style) {
+                    com.edde746.plezy.playback.DownmixStyle.STANDARD -> T.ambient.standard
+                    com.edde746.plezy.playback.DownmixStyle.DIALOGUE_BOOST -> T.ambient.dialogueBoost
+                    com.edde746.plezy.playback.DownmixStyle.SURROUND_ENCODED -> T.ambient.surroundEncoded
+                } }), value(AppSettings.downmixStyle) ?: if (value(AppSettings.downmixCenterBoost) > 0)
+                    com.edde746.plezy.playback.DownmixStyle.DIALOGUE_BOOST else com.edde746.plezy.playback.DownmixStyle.STANDARD,
+                SettingIcon.SURROUND,
+            ) { write(AppSettings.downmixStyle, it) },
             rows.number(
                     CENTER_BOOST, AppSettings.downmixCenterBoost, T.settings.downmixCenterBoost, { T.settings.downmixCenterBoostValue(it.toString()) },
                     T.settings.downmixCenterBoostLabel, T.settings.downmixCenterBoostShort, SettingIcon.VOICE,
@@ -374,7 +386,7 @@ internal class VideoPlaybackPage(
             AppSettings.matchContentFrameRate, AppSettings.matchContentResolution, AppSettings.matchRefreshRate, AppSettings.matchDynamicRange,
             AppSettings.displaySwitchDelay, AppSettings.enableHdr, AppSettings.hdrToneMapping, AppSettings.disableDolbyVision,
             AppSettings.dvConversionMode, AppSettings.hdrSdrConversion, AppSettings.deinterlaceMode, AppSettings.audioPassthrough,
-            AppSettings.audioNormalization, AppSettings.audioChannelLimit, AppSettings.downmixCenterBoost, AppSettings.audioDownmixNormalize,
+            AppSettings.audioNormalization, AppSettings.nightMode, AppSettings.downmixStyle, AppSettings.audioChannelLimit, AppSettings.downmixCenterBoost, AppSettings.audioDownmixNormalize,
             AppSettings.maxVolume, AppSettings.defaultQualityPreset, AppSettings.cellularQualityPreset, AppSettings.directPlayCoveredQuality,
             AppSettings.refusedVideoCodecs, AppSettings.musicQualityPreset, AppSettings.seekTimeSmall, AppSettings.seekTimeLarge,
             AppSettings.rewindOnResume, AppSettings.sleepTimerDuration, AppSettings.autoPlayNextEpisode, AppSettings.shuffleStartsFromBeginning,

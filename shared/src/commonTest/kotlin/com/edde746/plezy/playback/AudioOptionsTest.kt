@@ -30,6 +30,53 @@ class AudioOptionsTest {
         fun of(vararg names: String) = writes.filter { it.first in names }
     }
 
+    // Fork: protect matrix strings, the legacy boost and atomic passthrough/filter transitions.
+    @Test
+    fun stereoStylesKeepLegacyBoostAndResetTheMatrixOutsideStereo() {
+        fun option(channels: AudioChannels, downmix: Downmix) = channelLimitWrites(channels, downmix).first { it.first == "audio-swresample-o" }.second
+        assertEquals("center_mix_level=1.4125", option(AudioChannels.STEREO, Downmix(6)))
+        assertEquals("center_mix_level=0.7079", option(AudioChannels.STEREO, Downmix(9, style = DownmixStyle.STANDARD)))
+        assertEquals("center_mix_level=1.4125", option(AudioChannels.STEREO, Downmix(style = DownmixStyle.DIALOGUE_BOOST)))
+        assertEquals("matrix_encoding=dplii", option(AudioChannels.STEREO, Downmix(12, style = DownmixStyle.SURROUND_ENCODED)))
+        for (channels in listOf(AudioChannels.ORIGINAL, AudioChannels.SURROUND_51)) {
+            assertEquals("", option(channels, Downmix(style = DownmixStyle.SURROUND_ENCODED)))
+        }
+    }
+
+    @Test
+    fun nightModeIsRestoredOnlyAfterPassthroughIsTurnedOff() {
+        val mpv = FakeMpv()
+        val audio = mpv.reconciler()
+        audio.reconcile(audio.requestChannels(AudioChannels.ORIGINAL, Downmix(nightMode = true)))
+        assertEquals(NIGHT_MODE_FILTER, mpv.properties["af"])
+        // Normalization never stacks another gain controller with night mode.
+        audio.reconcile(audio.requestNormalization(true))
+        assertEquals(NIGHT_MODE_FILTER, mpv.properties["af"])
+        audio.reconcile(audio.requestNormalization(false))
+        mpv.writes.clear()
+        audio.reconcile(audio.requestPassthrough(true))
+        assertEquals(listOf("af" to "", "audio-spdif" to desktopCodecs), mpv.of("af", "audio-spdif"))
+        mpv.writes.clear()
+        audio.reconcile(audio.requestPassthrough(false))
+        assertEquals(listOf("audio-spdif" to "", "af" to NIGHT_MODE_FILTER), mpv.of("af", "audio-spdif"))
+        audio.reconcile(audio.requestChannels(AudioChannels.ORIGINAL, Downmix()))
+        assertEquals("", mpv.properties["af"])
+    }
+
+    @Test
+    fun rejectedNightFilterRestoresAcceptedAudioAndSavedRequest() {
+        val mpv = FakeMpv()
+        val audio = mpv.reconciler()
+        audio.reconcile(audio.requestNormalization(true))
+        mpv.reject = { name, value -> name == "af" && value == NIGHT_MODE_FILTER }
+        assertFailsWith<IllegalStateException> {
+            audio.reconcile(audio.requestChannels(AudioChannels.ORIGINAL, Downmix(nightMode = true)))
+        }
+        assertEquals(LOUDNESS_NORMALIZATION_FILTER, mpv.properties["af"])
+        assertFalse(audio.requested.downmix.nightMode)
+        assertFalse(audio.accepted.downmix.nightMode)
+    }
+
     @Test
     fun passthroughOnlyWhileNothingNeedsDecodedAudio() {
         fun state(normalization: Boolean = false, channels: AudioChannels = AudioChannels.ORIGINAL, rate: Double = 1.0) =

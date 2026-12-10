@@ -1,4 +1,19 @@
 {
+  "ambient": {
+    "nightMode": "Night mode",
+    "nightModeDescription": "Compress loud effects and lift quieter dialogue for late-night listening. Inactive while audio passthrough is on; replaces loudness normalization while active.",
+    "downmixStyle": "Downmix style",
+    "standard": "Standard",
+    "dialogueBoost": "Dialogue boost",
+    "surroundEncoded": "Surround-encoded",
+    "downmixDescription": "Choose a stereo fold: Standard, Dialogue boost (uses Centre Channel Boost, or 6 dB when unset), or a Dolby Pro Logic II matrix for a compatible receiver. Applies only with Stereo selected.",
+    "passthroughBlock": "Turn off audio passthrough to use Night mode.",
+    "styleBlock": "Choose Dialogue boost to apply the centre-channel boost.",
+    "screensaver": "Ambient screensaver",
+    "screensaverDescription": "Show Continue Watching and recently added backdrops after idle browsing. Any key dismisses it. Never starts during playback or while a dialog is open.",
+    "minutes": "${count} minutes",
+    "empty": "CouchGoblin"
+},
   "arr": {
     "title": "Arr",
     "queue": "Download queue",

@@ -14,6 +14,39 @@ import kotlin.test.assertTrue
 
 /** Fork: Task navigation, inactive saved preferences, discovery and reset share the original settings stores. */
 class TaskSettingsPageTest {
+    /** Fork: the TV default passthrough blocks night mode, preserving the opt-in value and the legacy fold. */
+    @Test
+    fun audioAndAmbientPreferencesHaveRowsAndExplainTheirDependencies(): Unit = runTest {
+        val fixture = settingsFixture(SettingsPlatform(os = "Android", isTv = true, formFactor = FormFactor.TV))
+        val settings = fixture.data.deviceSettings
+        val audio = fixture.page(SettingsPageId.GENERAL, "section/audio")
+        val home = fixture.page(SettingsPageId.GENERAL, "section/home")
+        val choices = fixture.collect(fixture.graph.playerPreferences.choices)
+        runCurrent()
+        assertFalse(settings.value(AppSettings.nightMode))
+        assertEquals(0, settings.value(AppSettings.ambientScreensaverMinutes))
+        assertTrue(home.has("ambient_screensaver_minutes"))
+        assertEquals("audio#audio_passthrough", audio.state.inspector.getValue("night_mode").dependency)
+        assertEquals("audio#audio_channel_limit", audio.state.inspector.getValue("downmix_style").dependency)
+        settings.set(AppSettings.nightMode, true)
+        settings.set(AppSettings.audioPassthrough, false)
+        settings.set(AppSettings.audioChannelLimit, AudioChannels.STEREO)
+        settings.set(AppSettings.downmixCenterBoost, 4)
+        runCurrent()
+        assertNull(audio.state.inspector.getValue("night_mode").reason)
+        assertNull(audio.state.inspector.getValue("downmix_style").reason)
+        assertTrue(settings.value(AppSettings.nightMode))
+        assertTrue(choices.last().downmix.nightMode)
+        assertEquals(com.edde746.plezy.playback.DownmixStyle.DIALOGUE_BOOST, choices.last().downmix.effectiveStyle)
+        audio.store.choose("downmix_style", "SURROUND_ENCODED")
+        home.store.choose("ambient_screensaver_minutes", "5")
+        runCurrent()
+        assertEquals(com.edde746.plezy.playback.DownmixStyle.SURROUND_ENCODED, choices.last().downmix.effectiveStyle)
+        assertEquals(5, settings.value(AppSettings.ambientScreensaverMinutes))
+        assertEquals(4, settings.value(AppSettings.downmixCenterBoost))
+        fixture.checkFailures()
+    }
+
     /** Fork: Search Seerr defaults on without adding a fresh install setup badge; its inspector still explains setup. */
     @Test
     fun inertSeerrSearchHasNoFreshInstallWarningBadge(): Unit = runTest {
