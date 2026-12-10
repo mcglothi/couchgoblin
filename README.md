@@ -85,6 +85,20 @@ works; the list below is what this fork adds or changes.
 - **Media Manager.** Direct Sonarr and Radarr connections with the download queue, progress and a release calendar;
   their addresses and keys can be imported from Seerr in one step.
 
+### New in this build
+
+- **Smart Home rows:** "Because you watched", top-rated unwatched, more from an actor or director you just
+  watched, and collections you started; fetched after the server's own rows so Home stays fast.
+- **Silent trailer previews** behind the focused title on Home (opt-in, muted, off in reduced-effects mode).
+- **Downloads in Media Manager:** SABnzbd and Transmission speed, ETA and pause/resume; **Tautulli** "Now
+  streaming" (who, what, direct play or transcode and why) in Server Health.
+- **Night mode** audio (dialogue-friendly compression) and a **downmix style** choice including a Pro Logic II
+  matrix for receivers and soundbars.
+- **Ambient screensaver** of your library's backdrops, in the app and as an Android TV screen saver.
+- **One card per title** when the same movie or episode exists more than once, with a version picker on play.
+- **Quick filter chips** above TV library grids, and original-language titles under the title.
+- Update checks read CouchGoblin's own releases.
+
 ### Navigation and remote
 
 - **Sidebar library shortcuts** per device, collections as their own library section, more sort options, and filter
