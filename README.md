@@ -1,4 +1,21 @@
-# CouchGoblin
+<p align="center">
+  <a href="https://mcglothi.github.io/couchgoblin/"><img src="docs/brand/banner.jpg" alt="CouchGoblin: Plex, Jellyfin and Emby from the couch" width="100%"></a>
+</p>
+
+<p align="center">
+  <a href="https://mcglothi.github.io/couchgoblin/"><b>Website</b></a> ·
+  <a href="#whats-different-from-plezy">What's different</a> ·
+  <a href="#install-a-local-android-build">Install</a> ·
+  <a href="#build-and-test">Build</a> ·
+  <a href="#remote-control-api">Remote API</a>
+</p>
+
+<p align="center">
+  <img alt="Android TV" src="https://img.shields.io/badge/Android%20TV-Shield-f2b544?style=flat-square&labelColor=14171d">
+  <img alt="Plex · Jellyfin · Emby" src="https://img.shields.io/badge/Plex%20%C2%B7%20Jellyfin%20%C2%B7%20Emby-client-f2994a?style=flat-square&labelColor=14171d">
+  <img alt="Kotlin Multiplatform" src="https://img.shields.io/badge/Kotlin-Multiplatform-b18cff?style=flat-square&labelColor=14171d">
+  <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-7bd88f?style=flat-square&labelColor=14171d">
+</p>
 
 CouchGoblin is a Kotlin Multiplatform client for Plex, Jellyfin and Emby, with a remote-first Compose interface for Android TV and NVIDIA Shield. It also runs on Android phones and desktop; the repository retains upstream's native Apple targets.
 
@@ -58,6 +75,9 @@ works; the list below is what this fork adds or changes.
 
 ### Requests, Sonarr and Radarr
 
+<img align="right" width="190" src="docs/brand/mascot-remote.png" alt="">
+
+
 - **Seerr built in.** Request movies and series (seasons, 4K) from search, Explore and details; a Ready to Watch shelf
   for requests that have arrived; admin approve/decline.
 - **Browse by streaming service.** Rows for Netflix, Prime Video, Disney+, Max, Hulu, Apple TV+ and more (via Seerr's
@@ -97,6 +117,9 @@ The fork adds and develops:
 The upstream foundation includes multi-server browsing, video and music playback, subtitles, audio tracks, downloads, profiles, live TV, watch history integrations and Watch Together. Availability depends on the server and platform. Seerr movie/TV parity and a direct Sonarr/Radarr admin area remain active development work.
 
 ## Install a local Android build
+
+<img align="right" width="170" src="docs/brand/mascot-popcorn.png" alt="">
+
 
 Build the harness APK below, then copy it to your own Android device using your preferred installation method. No device connection is needed to build it.
 
