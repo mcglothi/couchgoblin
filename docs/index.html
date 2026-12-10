@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CouchGoblin: a Plex and Jellyfin client for the couch</title>
+<meta name="description" content="CouchGoblin is an open-source Plex, Jellyfin and Emby client for Android TV and NVIDIA Shield. A power-user fork of Plezy with requests, Sonarr/Radarr, downloads, live-preview settings and 370+ themes.">
+<meta property="og:title" content="CouchGoblin: a Plex and Jellyfin client for the couch">
+<meta property="og:description" content="Open-source Android TV client for Plex, Jellyfin and Emby. Requests, Sonarr/Radarr, download clients, live-preview settings, 370+ themes.">
+<meta property="og:image" content="https://mcglothi.github.io/couchgoblin/brand/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="brand/icon-64.png">
+<style>
+  :root {
+    --bg: #0d0f13; --panel: #14171d; --raise: #1b1f27; --line: #2a3142;
+    --fg: #e9ecf1; --dim: #9aa3b2; --amber: #f2b544; --orange: #f2994a;
+    --green: #7bd88f; --blue: #5ab0ff; --radius: 14px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--fg); font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif; }
+  a { color: var(--amber); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: .9em; background: var(--raise); padding: 1px 6px; border-radius: 6px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  header.top { position: sticky; top: 0; z-index: 10; background: rgba(13,15,19,.82); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(42,49,66,.6); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; color: var(--fg); letter-spacing: -.01em; }
+  .brand img { width: 34px; height: 34px; border-radius: 9px; }
+  .brand span { color: var(--amber); }
+  nav a { margin-left: 22px; color: var(--dim); font-size: 15px; }
+  nav a:hover { color: var(--fg); text-decoration: none; }
+  @media (max-width: 720px) { nav a:not(.gh) { display: none; } }
+
+  .hero { position: relative; min-height: 620px; display: flex; align-items: center; overflow: hidden;
+    background: url("brand/hero.jpg") right center / cover no-repeat, var(--bg); }
+  .hero::before { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, rgba(13,15,19,.97) 0%, rgba(13,15,19,.85) 35%, rgba(13,15,19,.25) 62%, rgba(13,15,19,0) 80%),
+                linear-gradient(0deg, var(--bg) 0%, rgba(13,15,19,0) 22%); }
+  .hero .wrap { position: relative; width: 100%; }
+  .hero .copy { max-width: 540px; }
+  .eyebrow { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--amber);
+    background: rgba(242,181,68,.1); border: 1px solid rgba(242,181,68,.3); padding: 4px 12px; border-radius: 99px; margin-bottom: 20px; }
+  .hero h1 { font-size: clamp(40px, 6vw, 68px); line-height: 1.02; letter-spacing: -.03em; font-weight: 850; margin-bottom: 18px; }
+  .hero h1 em { font-style: normal; background: linear-gradient(90deg, var(--amber), var(--orange)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p.sub { color: #c3cad6; font-size: 20px; margin-bottom: 30px; }
+  .cta { display: flex; gap: 14px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 24px; border-radius: 12px; font-weight: 700; font-size: 16px; }
+  .btn-primary { background: linear-gradient(180deg, #f6c35e, var(--amber)); color: #1a1407; box-shadow: 0 8px 30px rgba(242,181,68,.25); }
+  .btn-primary:hover { filter: brightness(1.06); text-decoration: none; }
+  .btn-ghost { border: 1px solid var(--line); color: var(--fg); background: rgba(27,31,39,.6); }
+  .btn-ghost:hover { border-color: var(--dim); text-decoration: none; }
+  .hero .fine { margin-top: 18px; color: var(--dim); font-size: 14px; }
+  @media (max-width: 860px) { .hero { background-position: 70% center; min-height: 560px; } .hero::before { background: linear-gradient(90deg, rgba(13,15,19,.95), rgba(13,15,19,.7)), linear-gradient(0deg, var(--bg), transparent 30%); } }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: -40px auto 0; position: relative; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
+  .stat b { display: block; font-size: 28px; color: var(--amber); letter-spacing: -.02em; }
+  .stat span { color: var(--dim); font-size: 14px; }
+  @media (max-width: 720px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+
+  section { padding: 96px 0 0; }
+  .kicker { text-align: center; color: var(--amber); font-weight: 700; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 10px; }
+  h2 { text-align: center; font-size: clamp(28px, 4vw, 40px); letter-spacing: -.02em; line-height: 1.15; margin-bottom: 14px; }
+  .lede { text-align: center; color: var(--dim); max-width: 680px; margin: 0 auto 48px; font-size: 18px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .card { background: linear-gradient(180deg, var(--raise), var(--panel)); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; transition: transform .2s, border-color .2s; }
+  .card:hover { transform: translateY(-3px); border-color: rgba(242,181,68,.45); }
+  .card .ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 22px; margin-bottom: 16px;
+    background: rgba(242,181,68,.12); border: 1px solid rgba(242,181,68,.25); }
+  .card h3 { font-size: 19px; margin-bottom: 8px; letter-spacing: -.01em; }
+  .card p { color: var(--dim); font-size: 15.5px; }
+  .card .new { font-size: 11px; font-weight: 800; letter-spacing: .08em; color: #1a1407; background: var(--amber); border-radius: 99px; padding: 2px 8px; margin-left: 8px; vertical-align: 3px; }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+  .split.rev .art { order: 2; }
+  .split h2, .split .kicker { text-align: left; }
+  .split .lede { text-align: left; margin: 0 0 22px; }
+  .split ul { list-style: none; }
+  .split li { padding: 8px 0 8px 30px; position: relative; color: #c3cad6; }
+  .split li::before { content: ""; position: absolute; left: 4px; top: 16px; width: 10px; height: 10px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 12px rgba(242,181,68,.6); }
+  .art img { width: 100%; border-radius: 18px; border: 1px solid var(--line); box-shadow: 0 30px 90px rgba(0,0,0,.6); }
+  .art.mascot img { border: none; box-shadow: none; max-width: 440px; display: block; margin: 0 auto; filter: drop-shadow(0 30px 60px rgba(242,153,74,.18)); }
+  @media (max-width: 860px) { .split { grid-template-columns: 1fr; gap: 28px; } .split.rev .art { order: 0; } }
+
+  .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+  .gallery figure { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .gallery img { width: 100%; display: block; }
+  .gallery figcaption { padding: 12px 16px; color: var(--dim); font-size: 14.5px; }
+  @media (max-width: 720px) { .gallery { grid-template-columns: 1fr; } }
+
+  table.cmp { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: 15.5px; }
+  .cmp th, .cmp td { padding: 13px 18px; text-align: left; border-bottom: 1px solid var(--line); }
+  .cmp th { background: var(--raise); color: var(--dim); font-weight: 600; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+  .cmp tr:last-child td { border-bottom: none; }
+  .cmp td:nth-child(2), .cmp td:nth-child(3) { text-align: center; width: 130px; }
+  .yes { color: var(--green); font-weight: 700; }
+  .no { color: #5d6675; }
+
+  .install { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  pre { background: #090b0e; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; overflow-x: auto; font-size: 14px; line-height: 1.55; color: #cfd6e2; }
+  pre .c { color: #6b7485; }
+
+  footer { margin-top: 110px; border-top: 1px solid var(--line); padding: 40px 0 56px; color: var(--dim); font-size: 14.5px; }
+  footer .wrap { display: flex; gap: 28px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  footer img { width: 72px; opacity: .9; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="brand/icon-64.png" alt=""><b>Couch<span>Goblin</span></b></a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#requests">Requests</a>
+      <a href="#looks">Looks</a>
+      <a href="#compare">vs Plezy</a>
+      <a href="#install">Install</a>
+      <a class="gh" href="https://github.com/mcglothi/couchgoblin">GitHub →</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero" style="padding:0">
+  <div class="wrap">
+    <div class="copy">
+      <span class="eyebrow">Open source · Android TV · Shield</span>
+      <h1>Your library,<br><em>claimed from the couch.</em></h1>
+      <p class="sub">CouchGoblin is a Plex, Jellyfin and Emby client built for the remote in your hand: requests, downloads and every setting with a live preview, without getting up.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#install">Get CouchGoblin</a>
+        <a class="btn btn-ghost" href="https://github.com/mcglothi/couchgoblin">View on GitHub</a>
+      </div>
+      <p class="fine">A power-user fork of <a href="https://github.com/edde746/plezy">Plezy</a> · GPL-3.0 · Bring your own server</p>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="stats">
+    <div class="stat"><b>373</b><span>Base16 themes, previewed live</span></div>
+    <div class="stat"><b>5</b><span>Services: Plex, Jellyfin, Seerr, Sonarr, Radarr</span></div>
+    <div class="stat"><b>1</b><span>Remote. That's all you need.</span></div>
+    <div class="stat"><b>0</b><span>Ads, accounts or telemetry added</span></div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <p class="kicker">Built for the couch</p>
+    <h2>Everything a goblin needs, within reach of the remote</h2>
+    <p class="lede">Every upstream Plezy feature still works. CouchGoblin adds the things a living-room setup keeps asking for.</p>
+    <div class="grid">
+      <div class="card"><div class="ic">🎬</div><h3>Ask for it, watch it</h3><p>Seerr requests from search, Explore and details, with seasons and 4K. A Ready to Watch shelf shows what has arrived.</p></div>
+      <div class="card"><div class="ic">📡</div><h3>Media Manager</h3><p>Sonarr and Radarr queues, progress and a release calendar, plus SABnzbd and Transmission speed, ETA and pause/resume.</p></div>
+      <!-- SMART-ROWS-CARD -->
+      <div class="card"><div class="ic">🎨</div><h3>Settings you can see</h3><p>Every visual setting draws a miniature of the screen it changes as the slider moves, from card sizes to subtitle outlines.</p></div>
+      <div class="card"><div class="ic">🌙</div><h3>Night mode audio<span class="new">NEW</span></h3><p>Dynamic-range compression keeps dialogue clear at low volume. Pro Logic II-style downmix for stereo TVs and soundbars.</p></div>
+      <div class="card"><div class="ic">🛋️</div><h3>Ambient screensaver<span class="new">NEW</span></h3><p>Your library's backdrops drift by with title and clock when the remote goes quiet, in the app or as the Shield's screensaver.</p></div>
+      <div class="card"><div class="ic">🧭</div><h3>Focus that stays put</h3><p>Library shortcuts in the sidebar, Back that returns where you were, and collections as their own section. Duplicate 4K and 1080p copies merge into one card.</p></div>
+      <div class="card"><div class="ic">🎙️</div><h3>Remote API and MCP</h3><p>A local HTTP API and MCP bridge for playback, search and settings, paired by QR code. Play-by-name resumes the copy you were watching.</p></div>
+      <div class="card"><div class="ic">📊</div><h3>Server Health</h3><p>Each server's route (local, relay or remote) and latency, plus who's streaming now and why it's transcoding, from Tautulli.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="requests">
+  <div class="wrap split">
+    <div class="art mascot"><img src="brand/mascot-remote.png" alt="The CouchGoblin mascot pointing a remote"></div>
+    <div>
+      <p class="kicker">Requests and downloads</p>
+      <h2>From "we should watch that" to playing, without a laptop</h2>
+      <p class="lede">CouchGoblin talks to the services behind your server, so the whole loop happens on the TV.</p>
+      <ul>
+        <li>Request movies and series in place from search, Explore and streaming-service rows (Netflix, Prime Video, Disney+, Max and more).</li>
+        <li>See Sonarr and Radarr queues and what's coming this week; import their keys from Seerr in one step.</li>
+        <li>Watch SABnzbd and Transmission download speed and ETA, and pause or resume without leaving the couch.</li>
+        <li>Admins approve or decline requests from the same screen.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="looks">
+  <div class="wrap split rev">
+    <div class="art"><img src="screenshots/settings-themes.png" alt="Theme gallery with Base16 palettes"></div>
+    <div>
+      <p class="kicker">Make it yours</p>
+      <h2>373 themes, and a preview for every setting</h2>
+      <p class="lede">The default Plezy Amber theme, a raised TV focus with an accent halo, and optional background patterns and corner glows.</p>
+      <ul>
+        <li>A searchable Base16 gallery: each palette previewed behind the gallery before you apply it, with the accent picked from its own swatches.</li>
+        <li>Card sizes per screen, cards per row, gaps, details panel and show-title size, each with a live miniature.</li>
+        <li>Subtitle Styling with a live 16:9 frame: every system font in its own face, sizes as percentages, positions in words.</li>
+        <li>Reduced-effects mode for older Shields keeps it smooth on 2 GB of RAM.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="kicker">Screens</p>
+    <h2>Real screens, rendered at Shield resolution</h2>
+    <p class="lede">Captured from the TV layout by the app's own UI test harness, so no one's library is on show.</p>
+    <div class="gallery">
+      <figure><img src="screenshots/settings-appearance.png" alt=""><figcaption>Task-based settings with an inspector for every row</figcaption></figure>
+      <figure><img src="screenshots/settings-sizes.png" alt=""><figcaption>Sizes grouped by screen, each with a live preview</figcaption></figure>
+      <figure><img src="screenshots/settings-subtitles.png" alt=""><figcaption>Subtitle Styling: the list on the left, the picture on the right</figcaption></figure>
+      <figure><img src="screenshots/previews-sheet.png" alt=""><figcaption>The miniature previews behind each visual setting</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="compare">
+  <div class="wrap">
+    <p class="kicker">Standing on Plezy's shoulders</p>
+    <h2>What CouchGoblin adds</h2>
+    <p class="lede">CouchGoblin starts from Plezy 3.0, edde746's Kotlin Multiplatform rewrite. Plezy is excellent; this fork is tuned for one job: a Plex couch driven by a remote.</p>
+    <table class="cmp">
+      <tr><th>Feature</th><th>Plezy</th><th>CouchGoblin</th></tr>
+      <tr><td>Plex, Jellyfin and Emby browsing and playback</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>Downloads, profiles, Live TV, Watch Together, Trakt/Simkl</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>Seerr requests, Ready to Watch shelf, admin approvals</td><td class="no">–</td><td class="yes">✓</td></tr>
+      <tr><td>Sonarr/Radarr queue and calendar; SABnzbd and Transmission</td><td class="no">–</td><td class="yes">✓</td></tr>
+      <!-- SMART-ROWS-ROW -->
+      <tr><td>Base16 theme gallery (373 palettes) and accent picker</td><td class="no">–</td><td class="yes">✓</td></tr>
+      <tr><td>Live miniature previews for visual settings</td><td class="no">–</td><td class="yes">✓</td></tr>
+      <tr><td>Task-based settings with an inspector and symptom search</td><td class="no">–</td><td class="yes">✓</td></tr>
+      <tr><td>Night mode audio and Pro Logic II-style downmix</td><td class="no">–</td><td class="yes">✓</td></tr>
+      <tr><td>Ambient screensaver (in-app and Android TV)</td><td class="no">–</td><td class="yes">✓</td></tr>
+      <tr><td>Remote-control HTTP API and MCP bridge</td><td class="no">–</td><td class="yes">✓</td></tr>
+    </table>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap split">
+    <div>
+      <p class="kicker">Install</p>
+      <h2>Build it, sideload it, sit down</h2>
+      <p class="lede">There's no store listing or signed release yet. Build the APK and sideload it to your Shield or Android TV with Downloader, <code>adb</code> or a file manager. CouchGoblin installs next to Plezy with its own data.</p>
+      <pre><span class="c"># JDK 27 + Android SDK</span>
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+export JAVA_HOME="$(/usr/libexec/java_home -v 27)"
+./gradlew :app-android:assembleHarness
+<span class="c"># → android/app/build/outputs/apk/harness/</span>
+
+<span class="c"># Desktop</span>
+./gradlew :app-desktop:run</pre>
+    </div>
+    <div class="art mascot"><img src="brand/mascot-popcorn.png" alt="The CouchGoblin mascot with popcorn"></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div style="display:flex;gap:18px;align-items:center">
+      <img src="brand/mascot-sleepy.png" alt="">
+      <div>
+        <b style="color:var(--fg)">CouchGoblin</b> is a fork of <a href="https://github.com/edde746/plezy">Plezy</a> by edde746, licensed GPL-3.0.<br>
+        Not affiliated with Plex, Jellyfin, Emby or Plezy. Bring your own media server; the app supplies no media.
+      </div>
+    </div>
+    <div><a href="https://github.com/mcglothi/couchgoblin">GitHub</a> · <a href="https://github.com/mcglothi/couchgoblin/blob/couchgoblin/LICENSE">License</a></div>
+  </div>
+</footer>
+
+</body>
+</html>
