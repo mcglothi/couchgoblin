@@ -42,6 +42,7 @@ class SeerrRequestStoreTest {
         permissions: Int,
         kind: MediaKind,
         tmdbId: Int,
+        authorize: suspend () -> Boolean = { true },
         handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
     ) {
         val server = MockServer(scope, handler)
@@ -49,7 +50,7 @@ class SeerrRequestStoreTest {
         val connected = MutableStateFlow<SeerrClient?>(client)
         val mask = MutableStateFlow<Int?>(permissions)
         var submitted = 0
-        val store = SeerrRequestStore(tmdbId, kind, "Title", client, connected, mask, scope.backgroundScope) { submitted++ }
+        val store = SeerrRequestStore(tmdbId, kind, "Title", client, connected, mask, scope.backgroundScope, authorize = authorize) { submitted++ }
 
         suspend fun until(predicate: (SeerrRequestUiState) -> Boolean): SeerrRequestUiState = store.state.first(predicate)
 
@@ -244,6 +245,31 @@ class SeerrRequestStoreTest {
             }
         }
         assertEquals(SeerrRequestBody.NothingToRequest(T.seerr.statusAvailable), sheet.ready().body)
+        sheet.store.release()
+    }
+
+    /** Fork: the app lock's "Seerr requests" gate: a request the PIN didn't open is never posted. */
+    @Test
+    fun aRequestTheAppLockRefusesIsNeverPosted() = runTest {
+        var asked = 0
+        val sheet = Sheet(
+            this, SeerrPermission.REQUEST, MediaKind.MOVIE, 603,
+            handler = { request ->
+                when (request.path) {
+                    "/api/v1/settings/public" -> json(settings())
+                    "/api/v1/movie/603" -> json(movieWith("""{"status":1,"status4k":1}"""))
+                    else -> fail("unexpected request ${request.path}")
+                }
+            },
+            authorize = { asked++; false },
+        )
+        assertTrue(sheet.settled().canSubmit)
+        sheet.store.submit()
+        val after = sheet.until { it.body is SeerrRequestBody.Form && !it.form.submitting }
+        assertEquals(1, asked)
+        assertEquals(0, sheet.submitted)
+        assertEquals(null, after.closed)
+        assertTrue("/api/v1/request" !in sheet.requests)
         sheet.store.release()
     }
 

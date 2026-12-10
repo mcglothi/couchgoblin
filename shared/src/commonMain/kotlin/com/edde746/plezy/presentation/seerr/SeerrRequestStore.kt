@@ -56,6 +56,8 @@ class SeerrRequestStore internal constructor(
     connectedClient: Flow<SeerrClient?>,
     permissions: Flow<Int?>,
     parentScope: CoroutineScope,
+    /** Fork: the app lock's say on requesting ([com.edde746.plezy.servers.LockGate.SEERR_REQUEST]); false stops it. */
+    private val authorize: suspend () -> Boolean = { true },
     private val onSubmitted: () -> Unit,
 ) {
     private val scope = parentScope.childScope()
@@ -198,6 +200,11 @@ class SeerrRequestStore internal constructor(
         publish()
         val payload = payload()
         scope.launch {
+            if (!authorize()) {
+                submitting = false
+                publish()
+                return@launch
+            }
             val error = try {
                 client.createRequest(payload)
                 onSubmitted()

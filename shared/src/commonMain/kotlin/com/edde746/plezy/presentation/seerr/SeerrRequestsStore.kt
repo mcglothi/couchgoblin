@@ -80,6 +80,8 @@ class SeerrRequestsStore(
     private val canManage: () -> Boolean = { false },
     /** Approves (true) or declines a request by id. */
     private val decideRequest: suspend (id: Int, approve: Boolean) -> Unit = { _, _ -> },
+    /** Fork: the app lock's say on approving and declining ([com.edde746.plezy.servers.LockGate.SEERR_MANAGE]). */
+    private val authorize: suspend () -> Boolean = { true },
 ) {
     private val scope = parentScope.childScope()
     private val mutableState = MutableStateFlow<SeerrRequestsUiState>(SeerrRequestsUiState.Loading)
@@ -135,6 +137,10 @@ class SeerrRequestsStore(
         val row = shown.rows.firstOrNull { it.key == key && it.stage == SeerrRequestStage.WAITING } ?: return
         mutableState.value = shown.copy(deciding = key)
         scope.launch {
+            if (!authorize()) {
+                (mutableState.value as? SeerrRequestsUiState.Rows)?.let { mutableState.value = it.copy(deciding = null) }
+                return@launch
+            }
             try {
                 decideRequest(row.requestId, approve)
             } catch (e: CancellationException) {

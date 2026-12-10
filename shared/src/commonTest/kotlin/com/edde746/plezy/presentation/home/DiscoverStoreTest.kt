@@ -143,12 +143,26 @@ private class Server(id: String) {
     val hubCalls get() = backend.calls.count { it == "fetchGlobalHubs" }
 }
 
-private class Fixture(val test: TestScope, profileId: String? = "profile-a", withServer: Boolean = true) {
+private class Fixture(
+    val test: TestScope,
+    profileId: String? = "profile-a",
+    withServer: Boolean = true,
+    lockedFor: com.edde746.plezy.profiles.Profile? = null,
+) {
     val scope = CoroutineScope(test.backgroundScope.coroutineContext + UnconfinedTestDispatcher(test.testScheduler))
     val online = FakeOnlineServers()
     val server = Server("server_1")
     val prefs = FakeLibraryPreferences()
-    val hidden = HiddenLibrariesStore(prefs, scope = scope)
+
+    /** Fork: with [lockedFor] active, library 2 of server_1 is locked by the parent. */
+    val locks = lockedFor?.let {
+        com.edde746.plezy.servers.LockHarness(
+            scope,
+            com.edde746.plezy.servers.LibraryLockConfig(setOf("server_1:2"), com.edde746.plezy.servers.parentProfile.id),
+            it,
+        )
+    }
+    val hidden = HiddenLibrariesStore(prefs, scope = scope, locks = locks?.store)
     val libraries = MutableStateFlow<List<MediaLibrary>>(emptyList())
     val onlineChanges = MutableSharedFlow<Set<ServerId>>()
     val watchStates = WatchStateNotifier()
@@ -266,6 +280,48 @@ class DiscoverStoreTest {
         assertEquals(List(25) { "item-$it" } + "film-hd", all.map { it.id })
         // The merged film sits past the preview: its copies still open the picker.
         assertEquals(setOf("film-hd", "film-uhd"), f.store.continueWatchingCopiesOf(all.last()).map { it.id }.toSet())
+    }
+
+    /** Fork: a kid's (non-admin) profile never gets a locked library in Continue Watching or a Home row. */
+    @Test
+    fun aLockedLibraryStaysOutOfContinueWatchingAndHomeRowsForANonAdminProfile() = runTest {
+        val f = Fixture(this, lockedFor = com.edde746.plezy.servers.kidProfile)
+        f.server.onDeck = { listOf(item("kids-show", libraryId = "1"), item("adult-film", libraryId = "2")) }
+        f.server.hubs = {
+            listOf(
+                hub("recent", items = listOf(item("kids-new", libraryId = "1"), item("adult-new", libraryId = "2"))),
+                hub("adult-only", items = listOf(item("adult-only-item", libraryId = "2"))),
+            )
+        }
+
+        f.store.load().await()
+        f.store.loadAllContinueWatching()
+
+        assertEquals(listOf("kids-show"), f.onDeckIds)
+        assertEquals(listOf("recent"), f.hubIds)
+        assertEquals(listOf("kids-new"), f.state.hubs.single().items.map { it.id })
+        // Each server is told to leave the locked library out too.
+        assertEquals(com.edde746.plezy.servers.LibraryUnlockResult.NOT_ELIGIBLE, f.locks!!.store.unlock())
+        assertTrue(f.locks.pinAskedFor.isEmpty())
+    }
+
+    /** Fork: the owner's unlock brings the locked library back to Home; the relock takes it away at once. */
+    @Test
+    fun theOwnersUnlockShowsALockedLibraryOnHomeUntilTheRelock() = runTest {
+        val f = Fixture(this, lockedFor = com.edde746.plezy.servers.parentProfile)
+        f.server.onDeck = { listOf(item("kids-show", libraryId = "1"), item("adult-film", libraryId = "2")) }
+        f.store.load().await()
+        assertEquals(listOf("kids-show"), f.onDeckIds)
+
+        f.locks!!.store.unlock()
+        runCurrent()
+        advanceTimeBy(1.seconds)
+        runCurrent()
+        assertEquals(setOf("kids-show", "adult-film"), f.onDeckIds.toSet())
+
+        f.locks.store.relock()
+        runCurrent()
+        assertEquals(listOf("kids-show"), f.onDeckIds)
     }
 
     @Test

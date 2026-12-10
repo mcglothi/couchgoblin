@@ -216,6 +216,8 @@ fun NavigationScaffold(
     sideLibraries: List<SideLibrary> = emptyList(),
     requests: RailExtra? = null,
     manager: RailExtra? = null,
+    /** Fork: the app lock's icon (lock now, or unlock with the PIN). */
+    lock: RailExtra? = null,
     content: @Composable () -> Unit,
 ) {
     // The content keeps one call site whatever the layout, so neither hiding the chrome (entering the player) nor a
@@ -308,8 +310,8 @@ fun NavigationScaffold(
             // Focus that sat on the navigation as an overlay opened goes to the screen as it closes.
             CompositionLocalProvider(LocalOverlayOpeners provides false) {
                 when (kind) {
-                    NavigationKind.RAIL -> Rail(destinations, selected, onSelect, railExtra, footer, nav, barLabels, requests, manager)
-                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, railExtra, footer, nav, sideLibraries, requests, manager)
+                    NavigationKind.RAIL -> Rail(destinations, selected, onSelect, railExtra, footer, nav, barLabels, requests, manager, lock)
+                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, railExtra, footer, nav, sideLibraries, requests, manager, lock)
                     NavigationKind.BAR -> Unit
                 }
             }
@@ -645,6 +647,8 @@ private fun Rail(
     labels: Boolean,
     requests: RailExtra? = null,
     manager: RailExtra? = null,
+    /** Fork: the app lock's icon (lock now, or unlock with the PIN). */
+    lock: RailExtra? = null,
 ) {
     val destinations = if (footer != null) all.filter { it != TopLevelDestination.SETTINGS } else all
     // While the keyboard is up the window is short (a fold's inner screen in landscape): the rail drops its footer and
@@ -694,6 +698,7 @@ private fun Rail(
                 ) { onSelect(destination) }
             }
             if (manager != null) RailItem(manager.label, labelStyle, manager.probe, manager.icon, manager.selected, spacing, labelled, Modifier, manager.onClick)
+            if (lock != null) RailItem(lock.label, labelStyle, lock.probe, lock.icon, lock.selected, spacing, labelled, Modifier, lock.onClick)
             if (requests != null) RailItem(requests.label, labelStyle, requests.probe, requests.icon, requests.selected, spacing, labelled, Modifier, requests.onClick)
         }
         if (!keyboard) footer?.invoke(false, selected == TopLevelDestination.SETTINGS)
@@ -807,6 +812,8 @@ private fun TvSideNavigation(
     libraries: List<SideLibrary> = emptyList(),
     requests: RailExtra? = null,
     manager: RailExtra? = null,
+    /** Fork: the app lock's icon (lock now, or unlock with the PIN). */
+    lock: RailExtra? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     // Read while measuring: the widening re-lays the column out on each frame without composing it again.
@@ -851,6 +858,7 @@ private fun TvSideNavigation(
                 for ((index, destination) in destinations.sortedBy { if (it == TopLevelDestination.SEARCH) -1 else it.ordinal }.withIndex()) {
                     if (destination == TopLevelDestination.LIBRARIES && extra != null) TvItem(extra.label, extra.probe, extra.icon, selected = false, open, Modifier, extra.subtitle, extra.onClick)
                     if (destination == TopLevelDestination.SETTINGS && manager != null) TvItem(manager.label, manager.probe, manager.icon, manager.selected, open, Modifier, manager.subtitle, manager.onClick)
+                    if (destination == TopLevelDestination.SETTINGS && lock != null) TvItem(lock.label, lock.probe, lock.icon, lock.selected, open, Modifier, lock.subtitle, lock.onClick)
                     if (destination == TopLevelDestination.SETTINGS && requests != null) TvItem(requests.label, requests.probe, requests.icon, requests.selected, open, Modifier, requests.subtitle, requests.onClick)
                     if (destination == TopLevelDestination.LIBRARIES && libraries.isNotEmpty()) {
                         val home = libraries.firstOrNull { it.current }?.key ?: "all"

@@ -15,6 +15,7 @@ import com.edde746.plezy.plex.tv.PlexHomeSwitchResult
 import com.edde746.plezy.plex.tv.PlexHomeSwitchStatus
 import com.edde746.plezy.plex.tv.buildPlexAccountConnection
 import com.edde746.plezy.plex.tv.switchPlexHomeUserWithPin
+import com.edde746.plezy.servers.LockPinResult
 import com.edde746.plezy.servers.childScope
 import com.edde746.plezy.servers.MultiServerManager
 import com.edde746.plezy.servers.MultiServerStore
@@ -623,6 +624,47 @@ class ProfileServices(
         val result = mintPlexHomeUserToken(account, homeUuid, requiresPin = true, prompt = { pinPrompt(profile, it) }, persistProfileId = profile.id)
         if (result.succeeded && provider.isRequestCurrent(request)) binder.markPlexHomePreVerified(profile.id)
         return result.status
+    }
+
+    /**
+     * Fork: asks for [profile]'s own PIN through [pinPrompt] and checks it, changing nothing: a local profile's against
+     * its stored hash, a Plex Home user's with plex.tv (a switch whose token is thrown away, never bound). The library
+     * locks' unlock ([com.edde746.plezy.servers.LibraryLockStore]). A profile without a PIN, or a Plex check that can't
+     * run (no account, no network), is [LockPinResult.FAILED]: nothing unlocks without a PIN.
+     */
+    suspend fun checkOwnPin(profile: Profile, pinPrompt: ProfilePinPrompt): LockPinResult = when (profile) {
+        is LocalProfile -> {
+            val hash = profile.pinHash
+            if (hash.isNullOrEmpty()) {
+                LockPinResult.FAILED
+            } else {
+                var incorrect = false
+                var result: LockPinResult? = null
+                while (result == null) {
+                    val pin = pinPrompt(profile, incorrect)
+                    result = when {
+                        pin == null -> LockPinResult.CANCELLED
+                        verifyPin(pin, hash) -> LockPinResult.VERIFIED
+                        else -> null.also { incorrect = true }
+                    }
+                }
+                result
+            }
+        }
+        is PlexHomeProfile -> {
+            val account = profile.parentConnectionId?.let { connections.get(it)?.plexAccount() }
+            val homeUuid = profile.plexHomeUserUuid
+            if (!profile.plexProtected || account == null || homeUuid == null) {
+                LockPinResult.FAILED
+            } else {
+                val result = mintPlexHomeUserToken(account, homeUuid, requiresPin = true, prompt = { pinPrompt(profile, it) })
+                when (result.status) {
+                    PlexHomeSwitchStatus.SUCCESS -> LockPinResult.VERIFIED
+                    PlexHomeSwitchStatus.CANCELLED -> LockPinResult.CANCELLED
+                    else -> LockPinResult.FAILED
+                }
+            }
+        }
     }
 
     /** Switches into Home user [homeUuid] of [account]; the token is kept as [persistProfileId]'s binding when given. */

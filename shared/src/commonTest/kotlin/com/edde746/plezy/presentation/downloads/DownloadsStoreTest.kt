@@ -37,6 +37,8 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Duration
 
 class DownloadsStoreTest {
@@ -79,6 +81,25 @@ class DownloadsStoreTest {
             deletion = SmartDeletion(h.controller),
             parentScope = backgroundScope,
         )
+    }
+
+    /** Fork: the app lock's "Deleting media and downloads" gate: a removal the PIN didn't open leaves the download. */
+    @Test
+    fun theAppLockGatesRemovingADownload() = runTest {
+        val h = ControllerHarness.create().also { harness = it }
+        val movie = testMediaItem("m1", MediaKind.MOVIE, "srv", title = "Maestro Movie")
+        h.seed(downloads = mapOf(movie.globalKey to DownloadProgress(movie.globalKey, COMPLETED)), metadata = mapOf(movie.globalKey to movie))
+        var open = false
+        var asked = 0
+        val deletion = SmartDeletion(h.controller) { asked++; open }
+
+        deletion.deleteWithProgress(movie.globalKey)
+        assertEquals(1, asked)
+        assertTrue(movie.globalKey in h.controller.downloads)
+
+        open = true
+        deletion.deleteWithProgress(movie.globalKey)
+        assertFalse(movie.globalKey in h.controller.downloads)
     }
 
     @Test

@@ -33,11 +33,17 @@ data class DeletionDialog(val globalKey: String, val progress: DeletionProgress?
  * Deletes a download, showing [dialog] only when the deletion is still running after [delay] (a quick delete shows
  * nothing), and taking it down when the deletion ends, however it ends.
  */
-class SmartDeletion(private val controller: DownloadsController, private val delay: Duration = 500.milliseconds) {
+class SmartDeletion(
+    private val controller: DownloadsController,
+    private val delay: Duration = 500.milliseconds,
+    /** Fork: the app lock's say on removing a download ([com.edde746.plezy.servers.LockGate.DELETE_MEDIA]). */
+    private val authorize: suspend () -> Boolean = { true },
+) {
     private val mutableDialog = MutableStateFlow<DeletionDialog?>(null)
     val dialog: StateFlow<DeletionDialog?> = mutableDialog.asStateFlow()
 
     suspend fun deleteWithProgress(globalKey: String) = coroutineScope {
+        if (!authorize()) return@coroutineScope
         val shower = launch {
             delay(delay)
             controller.changes.collect { mutableDialog.value = DeletionDialog(globalKey, controller.getDeletionProgress(globalKey)) }

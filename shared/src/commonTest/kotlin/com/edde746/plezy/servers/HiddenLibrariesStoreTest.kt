@@ -133,4 +133,39 @@ class HiddenLibrariesStoreTest {
         val keys = listOf("A:1", "B:1", "A:2", "AB:3", "bare")
         assertEquals(listOf("B:1", "AB:3", "bare"), keys.withoutServer(ServerId("A")))
     }
+
+    /** Fork: library locks count as hidden everywhere, without ever being written into the hidden list. */
+    @Test
+    fun `locked libraries are hidden for a non admin profile and never stored as hidden`() = runTest {
+        val scope = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val locks = LockHarness(scope, LibraryLockConfig(setOf("s:adult"), parentProfile.id), kidProfile)
+        val prefs = FakeLibraryPreferences()
+        val p = HiddenLibrariesStore(prefs, scope = scope, locks = locks.store)
+        p.ensureInitialized()
+
+        assertEquals(setOf("s:adult"), p.hiddenLibraryKeys)
+        assertEquals(setOf("s:adult"), p.state.value.hiddenLibraryKeys)
+        assertTrue(p.chosenKeys.isEmpty())
+
+        p.hideLibrary("s:cartoons")
+        assertEquals(setOf("s:cartoons"), prefs.hiddenLibraries())
+        assertEquals(setOf("s:adult", "s:cartoons"), p.hiddenLibraryKeys)
+        // Unhiding a locked library does nothing to the lock.
+        p.unhideLibrary("s:adult")
+        assertEquals(setOf("s:adult", "s:cartoons"), p.hiddenLibraryKeys)
+    }
+
+    @Test
+    fun `a relock counts at once before the state publishes it`() = runTest {
+        val scope = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val locks = LockHarness(scope, LibraryLockConfig(setOf("s:adult"), parentProfile.id), parentProfile)
+        val p = HiddenLibrariesStore(FakeLibraryPreferences(), scope = scope, locks = locks.store)
+        p.ensureInitialized()
+        locks.store.unlock()
+        assertTrue(p.hiddenLibraryKeys.isEmpty())
+
+        locks.store.relock()
+        assertEquals(setOf("s:adult"), p.hiddenLibraryKeys)
+        assertEquals(setOf("s:adult"), p.state.value.hiddenLibraryKeys)
+    }
 }

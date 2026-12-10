@@ -100,6 +100,8 @@ internal class DownloadsOfflineCollection(
     private val controller: DownloadsController,
     private val watchActions: WatchActions,
     private val offline: () -> Boolean,
+    /** Fork: the app lock's say on deleting the folder's downloads ([com.edde746.plezy.servers.LockGate.DELETE_MEDIA]). */
+    private val authorizeDelete: suspend () -> Boolean = { true },
 ) : OfflineCollectionSource {
     override val changes: Flow<Any?> get() = controller.changes.drop(1)
 
@@ -112,5 +114,7 @@ internal class DownloadsOfflineCollection(
     override suspend fun setWatched(folder: MediaItem, watched: Boolean): DownloadFeedback =
         setDownloadsFolderWatched(controller, watchActions, folder, watched, offline())
 
-    override suspend fun delete(folder: MediaItem): DownloadFeedback = deleteDownloadsFolder(controller, folder)
+    override suspend fun delete(folder: MediaItem): DownloadFeedback =
+        if (!authorizeDelete()) DownloadFeedback(T.libraries.locks.lockedScreenBody, isError = true)
+        else deleteDownloadsFolder(controller, folder)
 }

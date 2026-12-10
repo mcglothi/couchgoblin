@@ -120,6 +120,7 @@ internal class HubPage(
         } else {
             null
         },
+        rows.page(PIN_LOCK, T.libraries.locks.title, T.libraries.locks.hubDescription, SettingIcon.LOCK, SettingsPageId.PIN_LOCK),
         rows.link(SERVICES, T.settings.services, services, SettingIcon.SYNC) { emit(SettingsEvent.OpenExternal(ExternalTarget.SERVICES)) },
         // Fork: the live integrations are optional and discoverable with the other connection settings.
         rows.toggle("download_clients_enabled", AppSettings.downloadClientsEnabled, T.monitoring.enabled, T.monitoring.enabledDescription, SettingIcon.DOWNLOAD),
@@ -427,6 +428,7 @@ internal class HubPage(
         const val APPEARANCE = "appearance"
         const val PLAYBACK = "playback"
         const val MANAGE_LIBRARIES = "manage_libraries"
+        const val PIN_LOCK = "pin_lock"
         const val SERVICES = "services"
         const val ADD_CONNECTION = "add_connection"
         const val PROFILES = "profiles"

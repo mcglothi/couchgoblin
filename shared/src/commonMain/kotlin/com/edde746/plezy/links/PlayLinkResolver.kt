@@ -60,6 +60,11 @@ class PlayLinkSources(
     val resolvePlexHash: (suspend (PlayTarget.Catalog) -> String?)? = null,
     /** Fork: the titles a search for the words finds on the profile's online servers, best first; null: none searched. */
     val searchTitles: (suspend (String) -> List<MediaItem>)? = null,
+    /**
+     * Fork: the item is in a library out of sight (hidden, or locked and not unlocked): a link never plays it, whatever
+     * its kind, and a search or catalogue lookup skips its copies.
+     */
+    val isExcluded: (MediaItem) -> Boolean = { false },
 )
 
 /**
@@ -72,10 +77,19 @@ class PlayLinkSources(
  * title, and resumes the copy watched last.
  */
 class PlayLinkResolver(private val sources: PlayLinkSources, private val serverWait: Duration = SERVER_WAIT) {
-    suspend fun resolve(link: DeepLink.Play): PlayLinkResolution = when (val target = link.target) {
-        is PlayTarget.Item -> resolveItem(target, link.mode)
-        is PlayTarget.Catalog -> resolveCatalog(target, link.mode)
-        is PlayTarget.Query -> resolveQuery(target, link.mode)
+    suspend fun resolve(link: DeepLink.Play): PlayLinkResolution {
+        val resolution = when (val target = link.target) {
+            is PlayTarget.Item -> resolveItem(target, link.mode)
+            is PlayTarget.Catalog -> resolveCatalog(target, link.mode)
+            is PlayTarget.Query -> resolveQuery(target, link.mode)
+        }
+        // Fork: the last word on a locked or hidden library, whichever way the link reached its item.
+        val item = when (resolution) {
+            is PlayLinkResolution.Item -> resolution.item
+            is PlayLinkResolution.Shuffle -> resolution.item
+            is PlayLinkResolution.Failure -> null
+        }
+        return if (item != null && sources.isExcluded(item)) PlayLinkResolution.Failure(PlayLinkFailure.NOT_FOUND) else resolution
     }
 
     /**
@@ -86,7 +100,7 @@ class PlayLinkResolver(private val sources: PlayLinkSources, private val serverW
         val search = sources.searchTitles ?: return PlayLinkResolution.Failure(PlayLinkFailure.NOT_FOUND)
         if (!waitFor(sources.hasOnlineServers)) return PlayLinkResolution.Failure(PlayLinkFailure.SERVER_UNAVAILABLE)
         val hits = try {
-            search(target.text)
+            search(target.text).filterNot(sources.isExcluded)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -151,7 +165,7 @@ class PlayLinkResolver(private val sources: PlayLinkSources, private val serverW
             return@coroutineScope PlayLinkResolution.Failure(PlayLinkFailure.SERVER_UNAVAILABLE)
         }
         val copies = lookup.items.mapNotNull { item ->
-            if (item.kind != target.kind) return@mapNotNull null
+            if (item.kind != target.kind || sources.isExcluded(item)) return@mapNotNull null
             val client = ServerId.tryParse(item.serverId)?.let(sources.clientFor) ?: return@mapNotNull null
             Copy(client, item)
         }

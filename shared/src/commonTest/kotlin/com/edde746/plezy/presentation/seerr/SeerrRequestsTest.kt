@@ -129,4 +129,29 @@ class SeerrRequestsTest {
         testScheduler.runCurrent()
         assertTrue(decided.isEmpty())
     }
+
+    @Test
+    fun `the app lock keeps a manager from deciding until the PIN opens it`() = kotlinx.coroutines.test.runTest {
+        val decided = mutableListOf<Int>()
+        var open = false
+        val store = SeerrRequestsStore(
+            load = { listOf(SeerrRequestEntry(9, SeerrRequestStatus.PENDING, "movie", 693134, 2) to dune) },
+            product = { SeerrProduct.OVERSEERR },
+            parentScope = backgroundScope,
+            canManage = { true },
+            decideRequest = { id, _ -> decided += id },
+            authorize = { open },
+        )
+        store.refresh()
+        testScheduler.runCurrent()
+        store.decide("request/9", approve = true)
+        testScheduler.runCurrent()
+        assertTrue(decided.isEmpty())
+        assertNull((store.state.value as SeerrRequestsUiState.Rows).deciding)
+
+        open = true
+        store.decide("request/9", approve = true)
+        testScheduler.runCurrent()
+        assertEquals(listOf(9), decided)
+    }
 }

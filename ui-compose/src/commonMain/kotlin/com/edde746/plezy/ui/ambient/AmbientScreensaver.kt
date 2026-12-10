@@ -57,7 +57,15 @@ internal fun AmbientHost(app: AppSession, content: @Composable () -> Unit) {
     val eligible = visible && playback == null && !music.isPlaying &&
         stack.lastOrNull() != Route.Player && stack.lastOrNull() != Route.NowPlaying &&
         overlays?.blocksAmbient != true
-    AmbientIdleSurface(minutes, eligible, ambient = { AmbientScreensaver(app) }, content = content)
+    // Fork: input and playback count as activity for the app lock's idle relock.
+    val watching = playback != null || music.isPlaying
+    LaunchedEffect(watching) {
+        while (isActive && watching) {
+            app.libraryLocks.noteActivity()
+            delay(30_000)
+        }
+    }
+    AmbientIdleSurface(minutes, eligible, ambient = { AmbientScreensaver(app) }, onActivity = app.libraryLocks::noteActivity, content = content)
 }
 
 /** Fork: a preview key handler consumes down, repeats and up together, preserving the browser's current focus. */
@@ -67,6 +75,7 @@ internal fun AmbientIdleSurface(
     eligible: Boolean,
     ambient: @Composable () -> Unit,
     nowMillis: () -> Long = { System.nanoTime() / 1_000_000L },
+    onActivity: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val idle = remember { AmbientIdle() }
@@ -84,6 +93,7 @@ internal fun AmbientIdleSurface(
     val active = showing && eligible && minutes > 0
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { event ->
         val consumed = idle.activity(now())
+        onActivity()
         if (active || consumed || wakingKey == event.key) {
             showing = false
             wakingKey = if (event.type == KeyEventType.KeyUp) null else event.key
@@ -94,6 +104,7 @@ internal fun AmbientIdleSurface(
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 idle.activity(now())
+                onActivity()
                 if (active) {
                     showing = false
                     event.changes.forEach { it.consume() }

@@ -25,6 +25,7 @@ import com.edde746.plezy.presentation.libraries.LibrariesUiState
 import com.edde746.plezy.presentation.libraries.LibraryAdminAction
 import com.edde746.plezy.presentation.settings.SettingChoiceOption
 import com.edde746.plezy.presentation.settings.SettingChoiceRow
+import com.edde746.plezy.presentation.settings.SettingsEvent
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.strings.isolate
 import com.edde746.plezy.ui.adaptive.LocalWindowLayout
@@ -54,8 +55,10 @@ internal fun ManageLibrariesPage(app: AppSession) {
     val state by store.state.collectAsState()
     val toasts = remember { SettingsToasts() }
     val list = rememberLazyListState()
+    // Fork: the PIN lock's per-library checkboxes, the same stored value as the PIN Lock page's.
+    val lock = rememberLockUi(app, toasts)
     SettingsPageFrame(T.libraries.manageLibraries, app, hub = false, toasts, scrolled = { list.canScrollBackward }) {
-        ManageLibrariesPane(state, store::adminActions, store::runAdminAction, store::moveLibrary, store::setHidden, list, store::setCollectionsOwnSection)
+        ManageLibrariesPane(state, store::adminActions, store::runAdminAction, store::moveLibrary, store::setHidden, list, store::setCollectionsOwnSection, lock)
     }
 }
 
@@ -79,6 +82,7 @@ internal fun ManageLibrariesPane(
     onHidden: (globalKey: String, hide: Boolean) -> Unit,
     list: LazyListState = rememberLazyListState(),
     onCollectionsOwnSection: (Boolean) -> Unit = {},
+    lock: PinLockUi? = null,
 ) {
     val libraries = state.libraries
     if (libraries.isEmpty()) return EmptyState(T.libraries.noLibrariesFound, icon = PlezyIcons.VideoLibrary)
@@ -100,6 +104,19 @@ internal fun ManageLibrariesPane(
                 { onCollectionsOwnSection(it == "own") }, "settings.libraries.collections", shape,
             )
         }))
+        // Fork: the PIN lock's "Requires PIN" checkboxes (while it is on and open), else a way to its page.
+        if (lock != null) {
+            if (lock.state.unlocked) {
+                protectedLibrariesGroup("libraryLock.libraries", T.libraries.locks.requiresPin, lock, libraries, multiple, footer = null)
+            }
+            settingsGroup("libraryLock", null, listOf(SettingsItem("libraryLock.open") { shape ->
+                SettingsLinkRow(
+                    T.libraries.locks.title, pinLockSummary(lock.state), null, lock.onOpenPage, shape,
+                    Modifier.layoutProbe("settings.libraries.lock.open"),
+                    icon = if (lock.state.unlocked || !lock.state.config.isSetUp) PlezyIcons.LockOpen else PlezyIcons.Lock,
+                )
+            }))
+        }
         // Keyed by library, so focus stays on a moved row and it can be moved again at once.
         settingsGroup(
             "libraries",

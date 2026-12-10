@@ -135,6 +135,8 @@ import com.edde746.plezy.presentation.navigation.Route
 import com.edde746.plezy.presentation.navigation.ShellAvailability
 import com.edde746.plezy.presentation.navigation.ShellStore
 import com.edde746.plezy.presentation.navigation.TopLevelDestination
+import com.edde746.plezy.presentation.navigation.blocksRoute
+import com.edde746.plezy.presentation.navigation.closesPlayback
 import com.edde746.plezy.presentation.onboarding.AddConnectionOption
 import com.edde746.plezy.presentation.onboarding.AddMediaBrowserStore
 import com.edde746.plezy.presentation.onboarding.AddPlexAccountStore
@@ -715,7 +717,8 @@ class AppSession(
     /** Fork: every visible library, in order: what the sidebar may pin ([AppSettings.sidebarLibraryPins]). */
     private val sidebarLibraryChoices: StateFlow<List<LibraryShortcutUi>> by lazy {
         combine(servers.libraries.state, servers.hiddenLibraries.state) { libraries, hidden ->
-            libraryShortcuts(libraries.libraries, hidden.hiddenLibraryKeys)
+            // Fork: nothing until the hidden and locked libraries are read, so a locked one never flashes up.
+            if (!hidden.isInitialized) emptyList() else libraryShortcuts(libraries.libraries, hidden.hiddenLibraryKeys)
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
     }
 
@@ -805,7 +808,10 @@ class AppSession(
             route,
             SEERR_REQUEST,
             {
-                SeerrRequestStore(route.tmdbId, route.kind, route.title, client, seerr.client, seerr.permissions, scope) {
+                SeerrRequestStore(
+                    route.tmdbId, route.kind, route.title, client, seerr.client, seerr.permissions, scope,
+                    authorize = { servers.libraryLocks.authorize(com.edde746.plezy.servers.LockGate.SEERR_REQUEST) },
+                ) {
                     seerrRequested.tryEmit(route.tmdbId)
                 }
             },
@@ -895,6 +901,7 @@ class AppSession(
                 decideRequest = { id, approve ->
                     checkNotNull(catalog.state.value.seerr as? SeerrCatalogSource) { "Seerr is not connected" }.client.decideRequest(id, approve)
                 },
+                authorize = { servers.libraryLocks.authorize(com.edde746.plezy.servers.LockGate.SEERR_MANAGE) },
             )
         },
         SeerrRequestsStore::close,
@@ -1264,6 +1271,7 @@ class AppSession(
             playExternal = if (externalPlayers == null) null else { item -> playExternally(externalPlayers, item) },
             savedVersion = { item -> versionPreferences.saved(item)?.resolveIndex(item.mediaVersions.orEmpty()) },
             currentQuality = { playbacks.defaultQuality() },
+            authorizeDelete = { servers.libraryLocks.authorize(com.edde746.plezy.servers.LockGate.DELETE_MEDIA) },
         ),
     )
 
@@ -1477,7 +1485,8 @@ class AppSession(
                 mediaActions,
                 navigator,
                 libraries = combine(servers.libraries.state, servers.hiddenLibraries.state) { libraries, hidden ->
-                    libraryShortcuts(libraries.libraries, hidden.hiddenLibraryKeys)
+                    // Fork: nothing until the hidden and locked libraries are read, so a locked one never flashes up.
+                    if (!hidden.isInitialized) emptyList() else libraryShortcuts(libraries.libraries, hidden.hiddenLibraryKeys)
                 },
                 shortcutsSettled = combine(servers.libraries.state, servers.store.state, profiles.bindState, ::shortcutsSettled),
                 // As the sidebar's library rows.
@@ -1566,7 +1575,51 @@ class AppSession(
 
     init {
         servers.profiles.pinPrompt = onboarding.pin::ask
+        servers.lockPinPad = onboarding.pin
+        // Fork: when the app lock closes again (the app left the foreground, idle, the lock icon), screens that may show a
+        // "Requires PIN" library's titles, or a gated screen, start anew; the player and a switch's picker stay.
+        scope.launch {
+            var wasOpen = false
+            servers.libraryLocks.state.collect { lock ->
+                // The first read of the stored lock isn't a relock.
+                if (!lock.isInitialized) return@collect
+                val relocked = wasOpen && lock.isLocked
+                wasOpen = lock.unlocked
+                if (!relocked) return@collect
+                // A paused title from a "Requires PIN" library doesn't wait in the player for whoever comes back.
+                val closePlayer = lock.closesPlayback(player.value?.request)
+                if (closePlayer) stopVideo()
+                navigator.restart { route ->
+                    keptOnRelock(route) && !lock.blocksRoute(route) && !(closePlayer && route == Route.Player)
+                }
+                if (lock.blocksRoute(navigator.stacks.value.current.first())) navigator.pick(com.edde746.plezy.presentation.navigation.TopLevelDestination.HOME)
+            }
+        }
+        // Fork: a gated screen asks for the PIN first and opens once unlocked. With no profile active (signed out) no one
+        // is in the app to lock out, so sign-in stays open.
+        navigator.guard = { route ->
+            val lock = servers.libraryLocks.snapshot()
+            if (lock.activeProfileId == null || !lock.blocksRoute(route)) {
+                true
+            } else {
+                scope.launch {
+                    if (servers.libraryLocks.unlock() == com.edde746.plezy.servers.LibraryUnlockResult.UNLOCKED) navigator.navigate(route)
+                }
+                false
+            }
+        }
     }
+
+    private fun keptOnRelock(route: Route): Boolean = route == Route.Player || route == Route.NowPlaying || route == Route.Settings ||
+        route is Route.SettingsPage || route is Route.ProfilePicker || com.edde746.plezy.presentation.navigation.routeLock(route) != null
+
+    /** Fork: the lock icon: closes an open lock, else asks the PIN (or sets the lock up). */
+    fun toggleAppLock() {
+        scope.launch { servers.libraryLocks.toggle() }
+    }
+
+    /** Fork: the library locks, for Settings → Libraries. */
+    val libraryLocks: com.edde746.plezy.servers.LibraryLockStore get() = servers.libraryLocks
 
     /**
      * Shows Settings (the user menu, the desktop's Settings chord): its tab, so a second Settings never stacks. Refused
@@ -2002,7 +2055,7 @@ class AppSession(
                 playQueues::launchCollection,
                 servers.libraryRefresh.collectionsChanged,
                 scope,
-                offline = downloads?.let { DownloadsOfflineCollection(it.controller, servers.watchActions) { servers.offlineMode.isOffline.value } },
+                offline = downloads?.let { DownloadsOfflineCollection(it.controller, servers.watchActions, { servers.offlineMode.isOffline.value }) { servers.libraryLocks.authorize(com.edde746.plezy.servers.LockGate.DELETE_MEDIA) } },
             )
         },
         CollectionStore::close,

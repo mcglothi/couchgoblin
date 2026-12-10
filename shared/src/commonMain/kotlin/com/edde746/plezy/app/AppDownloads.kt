@@ -171,7 +171,7 @@ class AppDownloads internal constructor(
     val warning = BackgroundDownloadWarning(diagnostics, data.deviceSettings, notificationPermission, { openUrl(it) }, scope)
 
     /** Deleting with a progress dialog. */
-    val deletion = SmartDeletion(controller)
+    val deletion = SmartDeletion(controller) { servers.libraryLocks.authorize(com.edde746.plezy.servers.LockGate.DELETE_MEDIA) }
 
     /** Downloading from a title's menus: the options, then the queue. */
     val actions = DownloadActions(controller, dialogs, warning, data.deviceSettings)

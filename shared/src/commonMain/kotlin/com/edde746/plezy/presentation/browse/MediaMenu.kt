@@ -100,6 +100,8 @@ class MediaMenu(
     private val savedVersion: (suspend (MediaItem) -> Int?)? = null,
     /** The quality Play plays at. */
     private val currentQuality: (suspend () -> TranscodeQualityPreset)? = null,
+    /** Fork: the app lock's say on deleting from a server ([com.edde746.plezy.servers.LockGate.DELETE_MEDIA]). */
+    private val authorizeDelete: suspend () -> Boolean = { true },
 ) {
     private val mutableMenu = MutableStateFlow<ItemMenu?>(null)
     private val mutablePrompt = MutableStateFlow<MenuPrompt?>(null)
@@ -739,6 +741,7 @@ class MediaMenu(
     }
 
     private suspend fun deleteFromServer(item: MediaItem) {
+        if (!authorizeDelete()) return
         val client = clientOf(item.serverId)
         // Offered on the answer at hand (the item's list's; Plex: the switch as last read), which can be stale: the
         // server's own, now, before anything else.
