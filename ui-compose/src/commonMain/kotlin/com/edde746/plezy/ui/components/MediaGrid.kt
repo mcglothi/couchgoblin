@@ -108,7 +108,8 @@ fun MediaGrid(
     val motion = if (layerMotion && !list) remember(state) { GridMotion(state) } else null
     val reach = if (motion != null) gridMotionReach() else 0
     val reachDp = with(LocalDensity.current) { reach.toDp() }
-    val gutter = with(LocalDensity.current) { dimens.gutter.toPx() }
+    val gap = com.edde746.plezy.ui.theme.gridGap()
+    val gutter = with(LocalDensity.current) { gap.toPx() }
     val direction = LocalLayoutDirection.current
     val keepSemantics = keepsListSemantics()
     CompositionLocalProvider(LocalBringIntoViewSpec provides if (motion != null) StaysPut else platformScroll) {
@@ -125,8 +126,8 @@ fun MediaGrid(
                     bottom = padding.calculateBottomPadding() + reachDp,
                 )
             },
-            horizontalArrangement = Arrangement.spacedBy(dimens.gutter),
-            verticalArrangement = Arrangement.spacedBy(if (list) GroupGap else dimens.gutter),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(if (list) GroupGap else gap),
             modifier = modifier.fillMaxSize().then(if (motion != null) Modifier.gridMotion(motion, reach, platformScroll) else Modifier).then(if (keepSemantics) Modifier else Modifier.clearAndSetSemantics {}),
         ) {
             header()

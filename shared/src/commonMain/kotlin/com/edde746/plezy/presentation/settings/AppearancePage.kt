@@ -118,21 +118,7 @@ internal class AppearancePage(
                 choices(ViewMode.entries, { if (it == ViewMode.GRID) T.settings.gridView else T.settings.listView }),
                 SettingIcon.GRID,
             ),
-            rows.slider(
-                LIBRARY_DENSITY, T.settings.libraryDensity, density.toDouble(),
-                AppSettings.LIBRARY_DENSITY_RANGE.first.toDouble(), AppSettings.LIBRARY_DENSITY_RANGE.last.toDouble(),
-                steps = 4, valueLabel = density.toString(), startLabel = T.settings.compact, endLabel = T.settings.comfortable,
-                icon = SettingIcon.VIEW_LIST,
-            ) { write(AppSettings.libraryDensity, kotlin.math.round(it).toInt()) },
-            if (posterCards && !tv) {
-                null
-            } else {
-                rows.choice(
-                    GRID_SPACING, T.settings.gridSpacing,
-                    choices(GridSpacing.entries, ::gridSpacingLabel),
-                    value(AppSettings.gridSpacing) ?: AppSettings.defaultGridSpacing(tv), SettingIcon.SPACING,
-                ) { write(AppSettings.gridSpacing, it) }
-            },
+            // Fork: library density and grid spacing are percentage/dp sliders in Sizes.
             rows.choice(
                 EPISODE_POSTER_MODE, AppSettings.episodePosterMode, T.settings.episodePosterMode,
                 choices(EpisodePosterMode.entries, ::episodePosterLabel), SettingIcon.IMAGE_ASPECT,
@@ -250,6 +236,19 @@ internal class AppearancePage(
                     write(AppSettings.surfaceCardSizes, value(AppSettings.surfaceCardSizes) + (key to next))
                 })
             }
+            // Fork: density as a percentage, higher = more cards per row; the gap between cards in dp.
+            val density = stored["library.density"] ?: 100
+            add(rows.slider("size/library.density", T.settings.libraryDensity, density.toDouble(), 50.0, 200.0,
+                steps = 14, valueLabel = "$density%", startLabel = T.sizes.fewerCards, endLabel = T.sizes.moreCards, icon = SettingIcon.VIEW_LIST) {
+                val next = (kotlin.math.round(it / 10.0) * 10).toInt().coerceIn(50, 200)
+                write(AppSettings.surfaceCardSizes, value(AppSettings.surfaceCardSizes) + ("library.density" to next))
+            })
+            val gap = stored["grid.gap"] ?: com.edde746.plezy.presentation.layout.GridLayout.defaultGap(value(AppSettings.gridSpacing) ?: AppSettings.defaultGridSpacing(tv))
+            add(rows.slider("size/grid.gap", T.settings.gridSpacing, gap.toDouble(), 0.0, 32.0,
+                steps = 15, valueLabel = T.sizes.gap(gap.toString()), startLabel = T.sizes.tighter, endLabel = T.sizes.roomier, icon = SettingIcon.SPACING) {
+                val next = (kotlin.math.round(it / 2.0) * 2).toInt().coerceIn(0, 32)
+                write(AppSettings.surfaceCardSizes, value(AppSettings.surfaceCardSizes) + ("grid.gap" to next))
+            })
             add(textScale(rows, "text_scale_titles", AppSettings.textScaleTitles, T.sizes.titles, SettingIcon.FONT))
             add(textScale(rows, "text_scale_headers", AppSettings.textScaleHeaders, T.sizes.headers, SettingIcon.FONT))
             add(textScale(rows, "text_scale_metadata", AppSettings.textScaleMetadata, T.sizes.metadata, SettingIcon.FONT))
@@ -265,7 +264,9 @@ internal class AppearancePage(
         return listOf(
             SettingsGroup("display", T.settings.display, display),
             // Fork: every size control, Home's included, sits in Sizes with its live preview.
-            SettingsGroup("sizes", T.sizes.title, sizes + textAndLayout.filter { it.id.startsWith("text_scale_") } + home.filter { it.id in HOME_SIZE_ROWS }),
+            // Fork: Home's sizes together first, then the rest of the cards, then text.
+            SettingsGroup("sizes", T.sizes.title, sizes.filter { it.id.startsWith("size/home.") } + home.filter { it.id in HOME_SIZE_ROWS } +
+                sizes.filterNot { it.id.startsWith("size/home.") } + textAndLayout.filter { it.id.startsWith("text_scale_") }),
             SettingsGroup("library", T.settings.libraryAndCards, library),
             SettingsGroup("home", T.settings.homeScreen, home.filterNot { it.id in HOME_SIZE_ROWS }),
             SettingsGroup("navigation", T.settings.navigation, navigation),

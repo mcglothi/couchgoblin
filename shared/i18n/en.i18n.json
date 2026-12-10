@@ -29,7 +29,10 @@
     "importFromSeerr": "Import Sonarr & Radarr from Seerr",
     "seerrImportDenied": "Seerr only shares its Sonarr and Radarr settings with admin accounts.",
     "seerrImportFailed": "Couldn't read Sonarr and Radarr from Seerr.",
-    "seerrImportNone": "Seerr has no Sonarr or Radarr server set up."
+    "seerrImportNone": "Seerr has no Sonarr or Radarr server set up.",
+    "keyRejected": "The server answered but refused the API key.",
+    "redirected": "A sign-in page answered instead of the server: use its direct address and port, not a proxied one.",
+    "unreachable": "No answer from ${address}. This device may not be allowed to reach it (firewall or VLAN)."
   },
   "app": {
     "title": "CouchGoblin",
@@ -2954,7 +2957,12 @@
     "previewTitle": "The Grand Budapest Hotel",
     "previewHeader": "Popular in your libraries",
     "previewDescription": "A writer recounts his stay at a once-grand hotel and the concierge who took a lobby boy under his wing.",
-    "previewLabel": "Preview"
+    "previewLabel": "Preview",
+    "fewerCards": "Fewer, larger",
+    "moreCards": "More, smaller",
+    "tighter": "Tighter",
+    "roomier": "Roomier",
+    "gap": "${gap} dp"
   },
   "serverHealth": {
     "title": "Server Health",

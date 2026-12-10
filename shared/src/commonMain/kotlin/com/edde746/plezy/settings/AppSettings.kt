@@ -85,7 +85,8 @@ object AppSettings {
 
 
     /** Fork: the focused-item panel's share of Home's height, in percent ([homeFocusInfoSize]). */
-    val FOCUS_INFO_SIZE_RANGE: IntRange = 25..65
+    /** Fork: 0 is the smallest panel that keeps a line of description, 100 the largest that keeps one row of cards. */
+    val FOCUS_INFO_SIZE_RANGE: IntRange = 0..100
 
     /** Fork: the panel's logo or title size, in percent ([homeFocusInfoTitleSize]). */
     val FOCUS_INFO_TITLE_SIZE_RANGE: IntRange = 50..200

@@ -1,5 +1,7 @@
 package com.edde746.plezy.ui.settings
 
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.onLast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
@@ -43,15 +45,18 @@ class TaskSettingsTvTest {
 
     @Test
     fun sliderArrowsNavigateAndSelectOpensAdjustment(): Unit = television { app, _ ->
-        open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/appearance#library_density"))
-        waitUntil(timeoutMillis = 20_000) { onAllNodes(hasText(T.settings.libraryDensity) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-        val row = onNode(hasText(T.settings.libraryDensity) and hasClickAction())
+        open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/appearance#home_focus_info_size"))
+        waitUntil(timeoutMillis = 20_000) { onAllNodes(hasText(T.settings.homeFocusInfoSize, substring = true)).fetchSemanticsNodes().isNotEmpty() ||
+            onAllNodes(hasText(T.sizes.title)).fetchSemanticsNodes().isNotEmpty() }
+        // Fork: the row sits in Sizes, below the first screenful.
+        onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onLast().performScrollToNode(hasText(T.settings.homeFocusInfoSize, substring = true))
+        val row = onNode(hasText(T.settings.homeFocusInfoSize) and hasClickAction())
         row.requestFocus()
-        val before = runBlocking(TestMain.dispatcher) { app.graph.data.deviceSettings.value(AppSettings.libraryDensity) }
+        val before = runBlocking(TestMain.dispatcher) { app.graph.data.deviceSettings.value(AppSettings.homeFocusInfoSize) }
         onRoot().performKeyInput { pressKey(Key.DirectionRight) }
         // Fork: Right reaches More info, which opens the second column only on demand.
-        onNodeWithContentDescription(T.settingsSections.moreInfoFor(T.settings.libraryDensity)).assertIsFocused()
-        assertEquals(before, runBlocking(TestMain.dispatcher) { app.graph.data.deviceSettings.value(AppSettings.libraryDensity) })
+        onNodeWithContentDescription(T.settingsSections.moreInfoFor(T.settings.homeFocusInfoSize)).assertIsFocused()
+        assertEquals(before, runBlocking(TestMain.dispatcher) { app.graph.data.deviceSettings.value(AppSettings.homeFocusInfoSize) })
         row.requestFocus()
         select()
         onNode(hasText(T.common.close) and hasClickAction()).assertExists()

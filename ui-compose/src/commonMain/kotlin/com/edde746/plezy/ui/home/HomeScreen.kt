@@ -263,7 +263,7 @@ internal fun HomeContent(
         // it (2.x's hero) where the user keeps the panel's artwork, else the blurred backdrop where that is on.
         val focusInfo = showsBackdrop && appearance.homeFocusInfo
         if (focusInfo && appearance.homeFocusInfoArtwork) {
-            Backdrop(heightFraction = (appearance.homeFocusInfoSize + 0.15f).coerceAtMost(1f), sharp = true) { backdropCard(currentShelves, focusedCard) }
+            Backdrop(heightFraction = (0.4f + 0.4f * appearance.homeFocusInfoSize).coerceAtMost(1f), sharp = true) { backdropCard(currentShelves, focusedCard) }
         } else if (showsBackdrop && appearance.homeBackdrop) {
             Backdrop { backdropCard(currentShelves, focusedCard) }
         }
@@ -321,13 +321,15 @@ internal fun HomeContent(
             // move down for it (the next row may sit partly below the screen) instead of the description vanishing.
             val minHero = with(LocalDensity.current) {
                 val titleSize = appearance.homeFocusInfoTitleSize * appearance.textScales.titles
-                val title = maxOf(MaterialTheme.typography.displaySmall.lineHeight.toDp() * titleSize, 96.dp * titleSize)
+                val title = maxOf(MaterialTheme.typography.displaySmall.lineHeight.toDp() * titleSize, FOCUS_LOGO_HEIGHT * titleSize)
                 val description = MaterialTheme.typography.bodyLarge.lineHeight.toDp() * appearance.textScales.descriptions + 16.dp
-                title + MaterialTheme.typography.titleLarge.lineHeight.toDp() + 28.dp * appearance.textScales.metadata + description + 18.dp + statusBarOverlap
+                title + MaterialTheme.typography.titleLarge.lineHeight.toDp() + 28.dp * appearance.textScales.metadata + description + FOCUS_INFO_CHROME + statusBarOverlap
             }
-            val heroHeight = if (appearance.tv) (maxHeight - reserve).coerceAtLeast(0.dp).coerceAtMost(maxHeight * appearance.homeFocusInfoSize)
-                .coerceAtLeast(minOf(minHero, maxHeight * 0.7f))
-                else maxHeight * appearance.homeFocusInfoSize
+            // Fork: the setting spans the room there is: 0% the smallest panel, 100% the largest leaving one row.
+            val smallest = minOf(minHero, maxHeight * 0.7f)
+            val largest = (maxHeight - reserve).coerceAtLeast(smallest)
+            val heroHeight = if (appearance.tv) smallest + (largest - smallest) * appearance.homeFocusInfoSize
+                else maxHeight * (0.25f + 0.4f * appearance.homeFocusInfoSize)
           Column(Modifier.fillMaxSize()) {
             if (focusInfo) FocusInfo({ backdropCard(currentShelves, focusedCard) }, Modifier.height(heroHeight).clipToBounds())
             TouchPullToRefresh(refreshing, actions.refresh, Modifier.fillMaxWidth().weight(1f)) {

@@ -68,6 +68,9 @@ object GridLayout {
      */
     fun titleLines(density: Int): Int = if (density < 3) 2 else 1
 
+    /** Fork: the gap in dp a [GridSpacing] stood for, the grid gap slider's start before it is moved. */
+    fun defaultGap(spacing: GridSpacing): Int = when (spacing) { GridSpacing.TIGHT -> 4; GridSpacing.NORMAL -> 12; GridSpacing.SPACIOUS -> 20 }
+
     /** Square (music) grids keep at least this gap. */
     const val SQUARE_MIN_SPACING = 8.0
 

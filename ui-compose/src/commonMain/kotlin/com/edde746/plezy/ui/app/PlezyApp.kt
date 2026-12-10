@@ -255,8 +255,9 @@ internal fun PlezyFrame(
                 ProvideImageLoader(graph.http, reduced = artworkDisplay.reduced, memory = imageMemory, directory = platform.artworkCacheDirectory)
                 // The theme's background drawn before [modifier]'s insets: under the system bars too.
                 val background = if (transparent) Color.Transparent else MaterialTheme.colorScheme.background
+                // Fork: the pattern is one cached tile, cheap enough for reduced effects; only a transparent window skips it.
                 val frame = Modifier.background(background).frameDecorations(
-                    !transparent && !artworkDisplay.reduced,
+                    !transparent,
                     preview.texture ?: appearance?.backgroundTextureOverride
                         ?: preview.scheme?.let { if (it.id.startsWith("docket")) "dots" else "none" }
                         ?: appearance?.backgroundTexture ?: "none",

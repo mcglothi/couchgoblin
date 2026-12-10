@@ -55,22 +55,33 @@ class ArrStore(
             return ArrServiceUi(service, error = T.arr.storageFailed)
         } ?: return ArrServiceUi(service)
         val client = ArrClient(http, connection, service, parseDispatcher)
+        // Fork: say why it failed: no answer at all (network or firewall), the key refused, or a sign-in page answered.
+        fun reason(e: Exception, fallback: String): String {
+            val text = e.message.orEmpty()
+            return when {
+                "HTTP 401" in text || "HTTP 403" in text -> T.arr.keyRejected
+                // A followed redirect to a sign-in page reads as HTML where JSON was expected.
+                Regex("HTTP 30\\d").containsMatchIn(text) || e is kotlinx.serialization.SerializationException || e is IllegalStateException && !text.startsWith("Arr HTTP") -> T.arr.redirected
+                text.startsWith("Arr HTTP") -> fallback
+                else -> T.arr.unreachable(io.ktor.http.Url(connection.url).let { "${it.host}:${it.port}" })
+            }
+        }
         // Fork: independent endpoints settle together, so an unreachable host costs one timeout, not two.
         return coroutineScope {
             val queue = async {
                 try { client.queue() to null } catch (e: CancellationException) { throw e }
-                catch (_: Exception) { emptyList<ArrQueueItem>() to T.arr.queueFailed }
+                catch (e: Exception) { emptyList<ArrQueueItem>() to reason(e, T.arr.queueFailed) }
             }
             val calendar = async {
                 val start = clock.now()
                 try { client.calendar(start.toString(), (start + 30.days).toString()) to null }
                 catch (e: CancellationException) { throw e }
-                catch (_: Exception) { emptyList<ArrCalendarItem>() to T.arr.calendarFailed }
+                catch (e: Exception) { emptyList<ArrCalendarItem>() to reason(e, T.arr.calendarFailed) }
             }
             val (queued, queueError) = queue.await()
             val (upcoming, calendarError) = calendar.await()
             ArrServiceUi(service, true, queued, upcoming,
-                listOfNotNull(queueError, calendarError).takeIf { it.isNotEmpty() }?.joinToString("\n"))
+                listOfNotNull(queueError, calendarError).distinct().takeIf { it.isNotEmpty() }?.joinToString("\n"))
         }
     }
 

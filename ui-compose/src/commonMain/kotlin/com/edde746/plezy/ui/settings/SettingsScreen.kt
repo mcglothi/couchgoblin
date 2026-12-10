@@ -1,5 +1,9 @@
 package com.edde746.plezy.ui.settings
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.edde746.plezy.ui.theme.scaledBy
 
 import androidx.compose.material3.OutlinedTextField
@@ -772,11 +776,24 @@ private fun RowOverlay(row: SettingRow, store: SettingsPageStore, close: () -> U
         is SettingChoiceRow -> ModalOverlay(row.title, close) {
             // Fork: a visual setting previews the option under focus before it is chosen.
             var previewed by remember(row.id) { mutableStateOf(row.options.firstOrNull { it.selected }?.id) }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            // Fork: one full-width option per line with room between them, the chosen one marked, as menus are.
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.options.forEach { option ->
-                    PlezyButton(option.label, { store.choose(row.id, option.id); close() },
-                        Modifier.onFocusChanged { if (it.isFocused) previewed = option.id },
-                        style = if (option.selected) ButtonStyle.PRIMARY else ButtonStyle.TEXT)
+                    PlezySurface(
+                        onClick = { store.choose(row.id, option.id); close() },
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) previewed = option.id },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (option.selected) PlezyColors.SurfaceHigh else Color.Transparent,
+                        selected = option.selected,
+                        grows = false,
+                    ) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                                if (option.selected) Icon(PlezyIcons.Check, contentDescription = null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                            }
+                            Text(option.label, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
                 }
                 SettingPreview(row.id, previewed, null, Modifier.padding(top = 12.dp))
             }
@@ -879,7 +896,10 @@ internal fun SettingRowItem(
         is SettingChoiceRow -> SettingChoiceItem(row, { store.choose(row.id, it) }, probe, shape, focus)
         is SettingNumberRow -> OverlayRow(row, shape, focus.layoutProbe(probe), subtitle = row.subtitle, onOpen = onOpen, value = row.trailingValue)
         is SettingSliderRow -> SliderItem(row, { store.setSlider(row.id, it) }, shape, focus, probe, onOpen)
-        is SettingLinkRow -> LinkItem(row, {
+        is SettingLinkRow -> if (row.id.startsWith("section/") && row.icon == null) SectionNavItem(row, selected, focus.layoutProbe(probe)) {
+            onActivated()
+            store.activate(row.id)
+        } else LinkItem(row, {
             if (row.trailing == LinkTrailing.CHEVRON || row.id.startsWith("section/")) onActivated()
             store.activate(row.id)
         }, shape, focus.layoutProbe(probe), selected, beside)
@@ -944,6 +964,42 @@ private fun LinkItem(row: SettingLinkRow, onActivate: () -> Unit, shape: Shape, 
         subtitleLines = if (beside) maxOf(row.subtitleLines, 2) else row.subtitleLines,
         trailing = trailing,
     )
+}
+
+/**
+ * Fork: one entry of the settings sections' list: its name alone, slim, a soft accent pill and bar while it is the
+ * open section, and a small warning dot with its note while something in it needs setup.
+ */
+@Composable
+private fun SectionNavItem(row: SettingLinkRow, selected: Boolean, modifier: Modifier, onActivate: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    PlezySurface(
+        onClick = onActivate,
+        modifier = modifier.fillMaxWidth().semantics { this.selected = selected },
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) accent.copy(alpha = 0.14f) else Color.Transparent,
+        selected = selected,
+        grows = false,
+    ) {
+        Row(Modifier.heightIn(min = 44.dp).padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.padding(start = 4.dp, end = 10.dp).width(3.dp).height(20.dp).background(if (selected) accent else Color.Transparent, RoundedCornerShape(2.dp)))
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Text(
+                    row.title,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
+                    color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                row.subtitle?.let {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(6.dp).background(PlezyColors.Warning, CircleShape))
+                        Text(it, style = MaterialTheme.typography.labelMedium, color = PlezyColors.Warning, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -1085,7 +1141,8 @@ private fun FocusInspector(row: SettingRow, detail: SettingInspector, store: Set
 /** Fork: The stored toggle value remains legible beside the reason it currently has no effect. */
 /** Fork: on TV a row that needs setup says so in its title, so a section's "needs setup" count points somewhere. */
 private fun tvFlagged(row: SettingRow, detail: SettingInspector?): SettingRow {
-    if (detail?.reason == null) return row
+    // Fork: only a missing connection is flagged; a row waiting on another option says why in its caption alone.
+    if (detail?.reason == null || detail.dependency !in setOf("seerr", "tracker", "server")) return row
     val flag = "⚠ "
     return when (row) {
         is SettingToggleRow -> row.copy(title = flag + row.title, subtitle = T.settingsSections.inactive(detail.reason!!))

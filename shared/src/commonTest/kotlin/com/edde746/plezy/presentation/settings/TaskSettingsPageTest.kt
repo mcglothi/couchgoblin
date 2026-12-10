@@ -85,7 +85,6 @@ class TaskSettingsPageTest {
         runCurrent()
         fixture.checkFailures()
         assertFalse(audio.state.inspector.getValue("audio_passthrough").modified)
-        assertFalse(appearance.state.inspector.getValue("grid_spacing").modified)
         assertFalse(settingModified("video_player_navigation", true, null, fixture.stores.facts))
     }
 

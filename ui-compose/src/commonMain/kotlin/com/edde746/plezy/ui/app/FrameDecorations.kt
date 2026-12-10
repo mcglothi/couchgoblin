@@ -34,9 +34,10 @@ internal fun Modifier.frameDecorations(enabled: Boolean, texture: String, glow: 
     val tile = if (enabled && texture != "none") ImageBitmap(tileSize, tileSize).also { bitmap ->
         val canvas = Canvas(bitmap)
         canvas.scale(tileSize / 24f, tileSize / 24f)
-        val paint = Paint().apply { color = text.copy(alpha = 0.07f) }
+        // Fork: strong enough to read from a couch.
+        val paint = Paint().apply { color = text.copy(alpha = 0.13f) }
         when (texture) {
-            "dots" -> canvas.drawCircle(Offset(3f, 3f), 1.2f, paint)
+            "dots" -> canvas.drawCircle(Offset(3f, 3f), 1.6f, paint)
             "grid" -> { canvas.drawRect(0f, 0f, 24f, 1f, paint); canvas.drawRect(0f, 0f, 1f, 24f, paint) }
             "scanlines" -> for (y in 0..20 step 4) canvas.drawRect(0f, y.toFloat(), 24f, y + 1f, paint)
         }

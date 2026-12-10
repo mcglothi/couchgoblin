@@ -1,5 +1,11 @@
 package com.edde746.plezy.ui.settings
 
+import androidx.compose.ui.Alignment
+import com.edde746.plezy.ui.icons.PlezyIcons
+import androidx.compose.material3.Icon
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.horizontalScroll
@@ -78,13 +84,14 @@ internal fun Base16GalleryScreen(app: AppSession, onBuiltIn: () -> Unit) {
                 listOf("all" to T.themeGallery.all, "dark" to T.themeGallery.dark, "light" to T.themeGallery.light).forEach { (id, label) ->
                     PlezyChip(label, selected = variant == id, onClick = { variant = id })
                 }
-                PlezyButton(T.themeEditor.builtIn, { preview.clear(); onBuiltIn() }, style = ButtonStyle.TEXT)
-                PlezyButton(T.themeGallery.refresh, {
-                    scope.launch {
+                // Fork: chips like the filters beside them, each with its label and icon.
+                PlezyChip(T.themeEditor.builtIn, false, { preview.clear(); onBuiltIn() }, leadingIcon = PlezyIcons.LightMode)
+                PlezyChip(T.themeGallery.refresh, false, {
+                    if (!refreshing) scope.launch {
                         refreshing = true
                         try { failed = !gallery.refresh(force = true) } finally { refreshing = false }
                     }
-                }, enabled = !refreshing, style = ButtonStyle.TEXT)
+                }, leadingIcon = PlezyIcons.Refresh)
             }
             Text(refreshed?.let { T.themeGallery.refreshed(com.edde746.plezy.format.formatDate(Instant.fromEpochMilliseconds(it).toString())) } ?: T.themeGallery.never, color = PlezyColors.TextMuted, style = MaterialTheme.typography.bodySmall)
             if (failed) Text(T.themeGallery.refreshFailed, color = PlezyColors.Warning)
@@ -114,14 +121,22 @@ internal fun Base16GalleryScreen(app: AppSession, onBuiltIn: () -> Unit) {
     if (editing) ModalOverlay(draft.name, cancelEdit) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(draft.name, style = MaterialTheme.typography.titleMedium)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(T.themeGallery.accent)
+            Text(T.themeGallery.accent, style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Fork: the colour itself is the button; the chosen one carries a check.
                 for (slot in 8..15) {
                     val key = "base0${slot.toString(16).uppercase()}"
-                    Box(Modifier.size(16.dp).background(Color(draft.palette[slot]), MaterialTheme.shapes.small))
-                    PlezyButton(key, { preview.scheme = draft; preview.accent = draft.palette[slot] },
-                        modifier = Modifier.layoutProbe("settings.base16.accent.$key"),
-                        style = if (preview.accent == draft.palette[slot]) ButtonStyle.PRIMARY else ButtonStyle.TEXT)
+                    val chosen = preview.accent == draft.palette[slot]
+                    PlezySurface(
+                        onClick = { preview.scheme = draft; preview.accent = draft.palette[slot] },
+                        modifier = Modifier.size(40.dp).layoutProbe("settings.base16.accent.$key").semantics { contentDescription = "${T.themeGallery.accent} $key" },
+                        shape = CircleShape,
+                        color = Color(draft.palette[slot]),
+                        selected = chosen,
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (chosen) Icon(PlezyIcons.Check, contentDescription = null, Modifier.size(20.dp), tint = Color(draft.palette[0]))
+                    }
                 }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

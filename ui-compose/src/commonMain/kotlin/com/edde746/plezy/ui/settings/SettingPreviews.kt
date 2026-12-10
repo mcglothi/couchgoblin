@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.presentation.settings.SettingChoiceRow
 import com.edde746.plezy.presentation.settings.SettingRow
@@ -86,6 +87,21 @@ internal fun SettingPreview(id: String, option: String?, value: Float?, modifier
         Text(T.sizes.previewLabel, style = MaterialTheme.typography.labelMedium, color = PlezyColors.MutedContent)
         when {
             id in MOCK_HOME || id.startsWith("size/home.") -> MockHome(id, value)
+            id == "size/library.density" -> Screen {
+                val columns = (5 * (value ?: 100f) / 100f).roundToInt().coerceIn(2, 12)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    repeat(3) { r -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val width = (224.dp - 4.dp * (columns - 1)) / columns
+                        repeat(columns) { c -> MiniCard(width, width * 1.45f, r == 0 && c == 0) }
+                    } }
+                }
+            }
+            id == "size/grid.gap" -> Screen {
+                val gap = ((value ?: 12f) / 3f).dp
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    repeat(3) { r -> Row(horizontalArrangement = Arrangement.spacedBy(gap)) { repeat(6) { c -> MiniCard(30.dp, 42.dp, r == 0 && c == 0) } } }
+                }
+            }
             id.startsWith("size/") -> {
                 val factor = (value ?: 100f) / 100f
                 val landscape = id.endsWith(".landscape")
@@ -202,9 +218,10 @@ private fun MockHome(id: String, value: Float?) {
     // In the real screen's dp, as HomeScreen computes them.
     val cardH = 146.dp * landscape
     val reserve = cardH + lh(type.titleMedium) * headers + lh(type.titleMedium) * (2f * cardsText) + 64.dp
-    val minHero = maxOf(lh(type.displaySmall) * titleScale, 96.dp * titleScale) + lh(type.titleLarge) + 28.dp * meta +
-        lh(type.bodyLarge) * desc + 16.dp + 18.dp
-    val hero = (540.dp - reserve).coerceAtLeast(0.dp).coerceAtMost(540.dp * share).coerceAtLeast(minOf(minHero, 540.dp * 0.7f))
+    val minHero = maxOf(lh(type.displaySmall) * titleScale, com.edde746.plezy.ui.home.FOCUS_LOGO_HEIGHT * titleScale) + lh(type.titleLarge) + 28.dp * meta +
+        lh(type.bodyLarge) * desc + 16.dp + com.edde746.plezy.ui.home.FOCUS_INFO_CHROME
+    val smallest = minOf(minHero, 540.dp * 0.7f)
+    val hero = smallest + ((540.dp - reserve).coerceAtLeast(smallest) - smallest) * share
     Box(
         Modifier.width(320.dp).height(180.dp).background(PlezyColors.Surface, RoundedCornerShape(8.dp))
             .border(1.dp, PlezyColors.Hairline, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp)),

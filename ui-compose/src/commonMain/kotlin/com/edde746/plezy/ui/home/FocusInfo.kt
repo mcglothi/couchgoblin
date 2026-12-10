@@ -93,6 +93,13 @@ internal fun FocusInfo(card: () -> MediaCardUi?, modifier: Modifier = Modifier) 
     }
 }
 
+/** Fork: a logo's box at 100% title size; the Sizes slider scales both. */
+internal val FOCUS_LOGO_HEIGHT = 72.dp
+internal val FOCUS_LOGO_WIDTH = 400.dp
+
+/** Fork: the panel's own padding (20 top, 4 bottom) and the three 6 dp gaps between its lines, for HomeScreen's minimum. */
+internal val FOCUS_INFO_CHROME = 42.dp
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun FocusInfoContent(item: MediaCardUi, onRead: () -> Unit) {
@@ -118,7 +125,7 @@ private fun FocusInfoContent(item: MediaCardUi, onRead: () -> Unit) {
                 logo,
                 contentDescription = item.title,
                 // A width of its own: a logo has none until it loads, and Fit would keep it at nothing.
-                modifier = Modifier.widthIn(max = 480.dp * titleSize).fillMaxWidth().height(96.dp * titleSize),
+                modifier = Modifier.widthIn(max = FOCUS_LOGO_WIDTH * titleSize).fillMaxWidth().height(FOCUS_LOGO_HEIGHT * titleSize),
                 contentScale = ContentScale.Fit,
                 alignment = Alignment.BottomStart,
                 error = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomStart) { title() } },
@@ -137,7 +144,8 @@ private fun FocusInfoContent(item: MediaCardUi, onRead: () -> Unit) {
             )
         }
         item.metadata?.let {
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Fork: one line of badges, so the room HomeScreen reserves for them is the room they take.
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), maxLines = 1) {
                 it.split(" · ", " • ").filter { label -> label.isNotBlank() }.forEach { label -> com.edde746.plezy.ui.components.Badge(label) }
             }
         }
