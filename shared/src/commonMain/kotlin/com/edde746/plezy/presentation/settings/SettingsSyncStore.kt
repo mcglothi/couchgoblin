@@ -149,18 +149,21 @@ data class SettingsSyncUiState(
 /** A renderable pull preview. */
 data class SyncPreview(val rows: List<SyncPreviewRow>)
 /** A single row in a renderable pull preview. */
-data class SyncPreviewRow(val key: String, val label: String, val from: String, val to: String, val conflict: Boolean = false, val winner: String? = null, val blockedReason: String? = null)
+data class SyncPreviewRow(val key: String, val label: String, val from: String, val to: String, val conflict: Boolean = false, val winner: String? = null, val blockedReason: String? = null,
+    /** This device's change, which a pull keeps and leaves for the next push: not applied by Apply. */
+    val outgoing: Boolean = false)
 
 private fun MergePlan.preview(): SyncPreview {
     val rows = linkedMapOf<String, SyncPreviewRow>()
     applies.forEach { rows[it.key] = SyncPreviewRow(it.key, it.key, it.from.pretty(), it.to.pretty()) }
-    pushes.forEach { rows[it.key] = SyncPreviewRow(it.key, it.key, it.from.pretty(), it.to.pretty()) }
+    pushes.forEach { rows[it.key] = SyncPreviewRow(it.key, it.key, it.from.pretty(), it.to.pretty(), outgoing = true) }
     conflicts.forEach { conflict ->
         val existing = rows[conflict.key]
         rows[conflict.key] = existing?.copy(conflict = true, winner = conflict.winner) ?: SyncPreviewRow(conflict.key, conflict.key, conflict.remoteValue.pretty(), conflict.localValue.pretty(), conflict = true, winner = conflict.winner)
     }
     blocked.forEach { rows[it.key] = SyncPreviewRow(it.key, it.key, "", "", blockedReason = it.reason) }
-    return SyncPreview(rows.values.sortedBy(SyncPreviewRow::key))
+    // What Apply changes first, then this device's own changes it keeps.
+    return SyncPreview(rows.values.sortedWith(compareBy<SyncPreviewRow> { it.outgoing && !it.conflict }.thenBy { it.key }))
 }
 
 /** Human-readable backup JSON; a null entry means the setting will return to its default. */

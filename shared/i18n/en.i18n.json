@@ -2978,6 +2978,7 @@
     "cancel": "Cancel",
     "blocked": "Blocked: ${reason}",
     "conflictWinner": "Conflict — ${winner} wins",
+    "keptHere": "Your change, kept here until you push: ${change}",
     "enterToken": "Enter an access token.",
     "connectionSuccessful": "Connection successful",
     "pushedChanges": "Pushed ${count} changes",

@@ -95,6 +95,7 @@ internal fun SettingsSyncPage(app: AppSession) {
                         when {
                             blocked != null -> Text(T.settingsSync.blocked(blocked))
                             row.conflict -> Text(T.settingsSync.conflictWinner(row.winner.orEmpty()))
+                            row.outgoing -> Text(T.settingsSync.keptHere("${row.from} → ${row.to}"))
                             else -> Text("${row.from} → ${row.to}")
                         }
                     }
