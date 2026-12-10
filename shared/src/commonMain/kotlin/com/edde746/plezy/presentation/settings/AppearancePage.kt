@@ -272,9 +272,10 @@ internal class AppearancePage(
         )
         return listOf(
             SettingsGroup("display", T.settings.display, display),
-            SettingsGroup("sizes", T.sizes.title, sizes + textAndLayout.filter { it.id.startsWith("text_scale_") }),
+            // Fork: every size control, Home's included, sits in Sizes with its live preview.
+            SettingsGroup("sizes", T.sizes.title, sizes + textAndLayout.filter { it.id.startsWith("text_scale_") } + home.filter { it.id in HOME_SIZE_ROWS }),
             SettingsGroup("library", T.settings.libraryAndCards, library),
-            SettingsGroup("home", T.settings.homeScreen, home),
+            SettingsGroup("home", T.settings.homeScreen, home.filterNot { it.id in HOME_SIZE_ROWS }),
             SettingsGroup("navigation", T.settings.navigation, navigation),
             SettingsGroup("live_tv", T.settings.liveTv, liveTv),
             SettingsGroup("text_layout", T.settings.textAndLayout, textAndLayout.filterNot { it.id.startsWith("text_scale_") }),
@@ -307,6 +308,7 @@ internal class AppearancePage(
     }
 
     companion object {
+        val HOME_SIZE_ROWS = setOf("home_card_size", "home_focus_info_size", "home_focus_info_title_size")
         const val THEME = "theme"
         const val APP_ICON = "app_icon"
         const val VISUAL_EFFECTS = "visual_effects"

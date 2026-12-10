@@ -770,10 +770,15 @@ internal fun SettingsDialogsContent(dialogs: SettingsDialogs, app: AppSession, s
 private fun RowOverlay(row: SettingRow, store: SettingsPageStore, close: () -> Unit) {
     when (row) {
         is SettingChoiceRow -> ModalOverlay(row.title, close) {
+            // Fork: a visual setting previews the option under focus before it is chosen.
+            var previewed by remember(row.id) { mutableStateOf(row.options.firstOrNull { it.selected }?.id) }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 row.options.forEach { option ->
-                    PlezyButton(option.label, { store.choose(row.id, option.id); close() }, style = if (option.selected) ButtonStyle.PRIMARY else ButtonStyle.TEXT)
+                    PlezyButton(option.label, { store.choose(row.id, option.id); close() },
+                        Modifier.onFocusChanged { if (it.isFocused) previewed = option.id },
+                        style = if (option.selected) ButtonStyle.PRIMARY else ButtonStyle.TEXT)
                 }
+                SettingPreview(row.id, previewed, null, Modifier.padding(top = 12.dp))
             }
             PlezyButton(T.common.cancel, close, style = ButtonStyle.TEXT)
         }
@@ -1023,18 +1028,7 @@ private fun SliderOverlay(row: SettingSliderRow, onChange: (Double) -> Unit, onD
         PlezySlider(value, { value = it; onChange(it.toDouble()) }, row.min.toFloat()..row.max.toFloat(),
             steps = (row.steps - 1).coerceAtLeast(0), label = row.title, modifier = Modifier.focusRequester(sliderFocus))
         Text(row.valueLabel ?: value.toInt().toString(), color = PlezyColors.MutedContent)
-        if (row.id.startsWith("size/")) {
-            val factor = value / 100f
-            val landscape = row.id.endsWith(".landscape")
-            Box(Modifier.width((if (landscape) 160.dp else 72.dp) * factor)
-                .height((if (landscape) 90.dp else 108.dp) * factor)
-                .background(PlezyColors.SurfaceHigh, MaterialTheme.shapes.medium)
-                .border(2.dp, PlezyColors.PrimaryText, MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) {
-                Text(T.sizes.preview, Modifier.padding(8.dp), style = MaterialTheme.typography.labelSmall)
-            }
-        } else if (row.id.startsWith("text_scale_")) {
-            Text(T.sizes.preview, style = MaterialTheme.typography.bodyLarge.scaledBy(value / 100f))
-        }
+        SettingPreview(row.id, null, value)
         PlezyButton(T.common.close, onDismiss, style = ButtonStyle.TEXT)
     }
 }
@@ -1071,6 +1065,8 @@ private fun FocusInspector(row: SettingRow, detail: SettingInspector, store: Set
             else -> null
         }
         description?.let { Text(it, color = PlezyColors.TextMuted, style = MaterialTheme.typography.bodyMedium) }
+        // Fork: what a visual setting does, drawn at its current value.
+        SettingPreviews.current(row).let { (option, value) -> SettingPreview(row.id, option, value) }
         Text(T.settingsSections.actsOn(detail.area), style = MaterialTheme.typography.labelLarge)
         detail.reason?.let { reason ->
             Text(T.settingsSections.inactive(reason), color = PlezyColors.Warning)

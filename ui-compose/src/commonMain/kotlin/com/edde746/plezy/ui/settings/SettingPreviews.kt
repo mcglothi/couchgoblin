@@ -1,0 +1,169 @@
+package com.edde746.plezy.ui.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.edde746.plezy.strings.T
+import com.edde746.plezy.presentation.settings.SettingChoiceRow
+import com.edde746.plezy.presentation.settings.SettingRow
+import com.edde746.plezy.presentation.settings.SettingSliderRow
+import com.edde746.plezy.ui.theme.PlezyColors
+import com.edde746.plezy.ui.theme.scaledBy
+
+/**
+ * Fork: live miniatures for settings that change how things look. Each is a few static boxes and one line of text,
+ * cheap enough to recompose on every slider step on a 2 GB TV; no images are decoded.
+ *
+ * [option] is the choice's id (an enum name, or `sizeN` for Home card size); [value] a slider's value.
+ */
+internal object SettingPreviews {
+    private val sliders = setOf(
+        "library_density", "home_focus_info_size", "home_focus_info_title_size",
+        "text_scale_sidebar", "text_scale_descriptions", "text_scale_cards",
+    )
+    private val choices = setOf("view_mode", "grid_spacing", "episode_poster_mode", "home_card_size", "sidebar_position")
+
+    fun has(id: String): Boolean = id in sliders || id in choices || id.startsWith("size/") || id.startsWith("text_scale_")
+
+    /** The value [row] holds now, as [Preview] takes it. */
+    fun current(row: SettingRow): Pair<String?, Float?> = when (row) {
+        is SettingSliderRow -> null to row.value.toFloat()
+        is SettingChoiceRow -> row.options.firstOrNull { it.selected }?.id to null
+        else -> null to null
+    }
+}
+
+private val Card = RoundedCornerShape(4.dp)
+
+/** A card silhouette; the focused one carries the accent ring the app uses. */
+@Composable
+private fun MiniCard(width: Dp, height: Dp, focused: Boolean = false) {
+    Box(
+        Modifier.size(width, height).background(PlezyColors.SurfaceHighest, Card)
+            .then(if (focused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, Card) else Modifier),
+    )
+}
+
+/** A screen-shaped frame (16:9) that the miniature is drawn in. */
+@Composable
+private fun Screen(content: @Composable () -> Unit) {
+    Box(
+        Modifier.width(240.dp).height(135.dp).background(PlezyColors.Surface, RoundedCornerShape(8.dp))
+            .border(1.dp, PlezyColors.Hairline, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp)).padding(8.dp),
+    ) { content() }
+}
+
+@Composable
+private fun Bar(width: Dp, height: Dp = 6.dp, color: Color = PlezyColors.MutedContent.copy(alpha = 0.5f)) {
+    Box(Modifier.size(width, height).background(color, RoundedCornerShape(3.dp)))
+}
+
+/** Fork: the miniature for setting [id] at [option] or [value]; nothing for settings without one. */
+@Composable
+internal fun SettingPreview(id: String, option: String?, value: Float?, modifier: Modifier = Modifier) {
+    if (!SettingPreviews.has(id)) return
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(T.sizes.previewLabel, style = MaterialTheme.typography.labelMedium, color = PlezyColors.MutedContent)
+        when {
+            id.startsWith("size/") -> {
+                val factor = (value ?: 100f) / 100f
+                val landscape = id.endsWith(".landscape")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                    repeat(3) { i ->
+                        MiniCard((if (landscape) 96.dp else 48.dp) * factor, (if (landscape) 54.dp else 72.dp) * factor, focused = i == 0)
+                    }
+                }
+            }
+            id == "text_scale_descriptions" -> Text(
+                T.sizes.previewDescription, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(260.dp),
+                style = MaterialTheme.typography.bodyMedium.scaledBy((value ?: 100f) / 100f),
+            )
+            id == "text_scale_headers" -> Text(T.sizes.previewHeader, style = MaterialTheme.typography.titleMedium.scaledBy((value ?: 100f) / 100f))
+            id == "text_scale_sidebar" -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(T.common.search, T.settings.homeScreen).forEach {
+                    Text(it, style = MaterialTheme.typography.titleSmall.scaledBy((value ?: 100f) / 100f))
+                }
+            }
+            id.startsWith("text_scale_") -> Text(T.sizes.previewTitle, style = MaterialTheme.typography.bodyLarge.scaledBy((value ?: 100f) / 100f))
+            id == "home_focus_info_title_size" -> Screen {
+                Text(T.sizes.previewTitle, style = MaterialTheme.typography.titleLarge.scaledBy((value ?: 100f) / 100f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            id == "home_focus_info_size" -> Screen {
+                val share = ((value ?: 45f) / 100f).coerceIn(0.2f, 0.7f)
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.fillMaxWidth().height(119.dp * share), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Bar(90.dp, 10.dp, PlezyColors.PrimaryText.copy(alpha = 0.8f))
+                        Bar(150.dp); Bar(130.dp)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { repeat(5) { MiniCard(40.dp, 24.dp, it == 0) } }
+                }
+            }
+            id == "library_density" -> Screen {
+                val columns = 9 - (value ?: 3f).toInt().coerceIn(1, 5)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    repeat(2) { r -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val width = (224.dp - 4.dp * (columns - 1)) / columns
+                        repeat(columns) { c -> MiniCard(width, width * 1.45f, r == 0 && c == 0) }
+                    } }
+                }
+            }
+            id == "grid_spacing" -> Screen {
+                val gap = when (option) { "TIGHT" -> 2.dp; "SPACIOUS" -> 12.dp; else -> 6.dp }
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    repeat(2) { r -> Row(horizontalArrangement = Arrangement.spacedBy(gap)) { repeat(5) { c -> MiniCard(36.dp, 50.dp, r == 0 && c == 0) } } }
+                }
+            }
+            id == "view_mode" -> Screen {
+                if (option == "LIST") Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    repeat(4) { i -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MiniCard(18.dp, 24.dp, i == 0); Bar(120.dp); Bar(40.dp)
+                    } }
+                } else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(5) { MiniCard(38.dp, 56.dp, it == 0) } }
+            }
+            id == "episode_poster_mode" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                repeat(3) {
+                    if (option == "EPISODE_THUMBNAIL") MiniCard(96.dp, 54.dp, it == 0) else MiniCard(48.dp, 72.dp, it == 0)
+                }
+            }
+            id == "home_card_size" -> Screen {
+                val index = option?.removePrefix("size")?.toIntOrNull() ?: 3
+                val factor = listOf(0.85f, 0.6f, 0.75f, 0.9f, 1.1f, 1.3f).getOrElse(index) { 1f }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Bar(70.dp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { repeat(6) { MiniCard(40.dp * factor, 58.dp * factor, it == 0) } }
+                }
+            }
+            id == "sidebar_position" -> Screen {
+                Row(Modifier.fillMaxHeight()) {
+                    Column(
+                        Modifier.width(28.dp).fillMaxHeight().background(PlezyColors.SurfaceHigh, RoundedCornerShape(4.dp)).padding(5.dp),
+                        verticalArrangement = if (option == "TOP") Arrangement.spacedBy(5.dp, Alignment.Top) else Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
+                    ) { repeat(4) { Box(Modifier.size(18.dp, 8.dp).background(if (it == 1) MaterialTheme.colorScheme.primary else PlezyColors.MutedContent.copy(alpha = 0.5f), RoundedCornerShape(2.dp))) } }
+                    Column(Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Bar(90.dp, 10.dp); Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { repeat(5) { MiniCard(30.dp, 44.dp) } }
+                    }
+                }
+            }
+        }
+    }
+}

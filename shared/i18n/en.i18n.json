@@ -2937,6 +2937,10 @@
     "headers": "Row and section headers",
     "metadata": "Metadata",
     "settings": "Settings text",
-    "preview": "Live size preview"
+    "preview": "Live size preview",
+    "previewTitle": "The Grand Budapest Hotel",
+    "previewHeader": "Popular in your libraries",
+    "previewDescription": "A writer recounts his stay at a once-grand hotel and the concierge who took a lobby boy under his wing.",
+    "previewLabel": "Preview"
   }
 }
