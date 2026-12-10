@@ -30,7 +30,7 @@ internal class GeneralPage(
         follow(InterfaceLocale.tag) {}
         follow(session.remoteControl) { remoteControl = it }
         start(
-            listOf(AppSettings.appLocale, AppSettings.startupSection, AppSettings.requireProfileSelectionOnOpen, AppSettings.keepParentServers, AppSettings.forceTvMode, AppSettings.startInFullscreen, AppSettings.remoteControl, AppSettings.remoteControlName),
+            listOf(AppSettings.appLocale, AppSettings.startupSection, AppSettings.requireProfileSelectionOnOpen, AppSettings.forceTvMode, AppSettings.startInFullscreen, AppSettings.remoteControl, AppSettings.remoteControlName),
         )
     }
 
@@ -49,8 +49,6 @@ internal class GeneralPage(
                         choices(StartupSection.entries, { NavigationTabs.startupOf(it).label }),
                         SettingIcon.HOME,
                     ),
-                    // Fork: PMS remains the authority for ratings and library access.
-                    rows.toggle("keep_parent_servers", AppSettings.keepParentServers, T.settings.keepParentServers, T.settings.keepParentServersDescription, SettingIcon.GROUP),
                     if (profileCount > 1) {
                         rows.toggle(
                             REQUIRE_PROFILE_SELECTION,

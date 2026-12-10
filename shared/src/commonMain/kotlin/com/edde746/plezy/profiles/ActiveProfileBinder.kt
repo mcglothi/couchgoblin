@@ -75,8 +75,6 @@ class ActiveProfileBinder(
     private val shouldDeferInitialBind: suspend (Profile) -> Boolean,
     scope: CoroutineScope,
     private val clock: Clock,
-    /** Fork: never substitute owner credentials when inheriting membership. */
-    private val keepParentServers: suspend () -> Boolean = { true },
 ) {
     private val work = scope.childScope()
     private val state = MutableStateFlow(ProfileBindState())
@@ -157,7 +155,7 @@ class ActiveProfileBinder(
         val account = stored.plexAccount() ?: return
         if (!isCurrentBind(bound.profileId, bound.generation)) return
         Log.i(TAG) { "Fetching the Plex servers of ${bound.profileLabel} again after a failed reconnect" }
-        val outcome = scopedOutcome(fetchServers(plexAuth(), bound.token, bound.profileLabel), account, bound.token, bound.inheritOwnerServers)
+        val outcome = fetchServers(plexAuth(), bound.token, bound.profileLabel)
         awaitBindingSettle()
         applyResourceRefresh(outcome, stored, account, bound.profileId, bound.profileLabel, bound.generation, bound.invalidateCachedToken)
     }
@@ -384,7 +382,6 @@ class ActiveProfileBinder(
                 bindings.upsert(ProfileConnection(profile.id, parentId, token, homeUuid, tokenAcquiredAt = now()))
             },
             markUsed = null,
-            inheritOwnerServers = !profile.plexAdmin && keepParentServers(),
         )
     }
 
@@ -480,7 +477,6 @@ class ActiveProfileBinder(
         mintToken: suspend () -> PlexHomeSwitchResult?,
         persistMintedToken: suspend (String) -> Unit,
         markUsed: (suspend () -> Unit)?,
-        inheritOwnerServers: Boolean = false,
     ): BindResult {
         var userToken = cachedToken
         var usingCachedToken = !userToken.isNullOrEmpty()
@@ -500,11 +496,10 @@ class ActiveProfileBinder(
                 if (!isCurrentBind(profileId, generation)) return BindResult.EMPTY
             }
             val token = checkNotNull(userToken)
-            plexBindTokens[account.id] = PlexBindToken(token, profileId, profileLabel, generation, invalidateCachedToken, inheritOwnerServers,
-                token == account.accountToken || (provider.active.value as? PlexHomeProfile)?.let { it.id == profileId && it.parentConnectionId == account.id && it.plexAdmin } == true)
-            val fetch = work.async { scopedOutcome(fetchServers(auth, token, profileLabel), account, token, inheritOwnerServers) }
+            plexBindTokens[account.id] = PlexBindToken(token, profileId, profileLabel, generation, invalidateCachedToken)
+            val fetch = work.async { fetchServers(auth, token, profileLabel) }
             var optimistic: BindResult? = null
-            if (usingCachedToken && !inheritOwnerServers) {
+            if (usingCachedToken) {
                 optimistic = bindOptimisticallyFromCache(account, token, profileId, profileLabel)
                 if (!isCurrentBind(profileId, generation)) return BindResult.EMPTY
                 if (optimistic != null && optimistic.visible == account.servers.map { it.serverId }.toSet()) {
@@ -519,8 +514,7 @@ class ActiveProfileBinder(
                 FetchStatus.SUCCESS -> {
                     val fresh = outcome.servers
                     Log.i(TAG) { "Using the ${if (usingCachedToken) "kept" else "fresh"} token of $profileLabel (${fresh.size} servers)" }
-                    // Fork: a child's resources must never replace the owner's saved membership or tokens.
-                    if (plexBindTokens[account.id]?.ownerSession == true) work.launch { persistRefreshedServers(stored, account, fresh) }
+                    work.launch { persistRefreshedServers(stored, account, fresh) }
                     val result = connectFromServers(account, fresh, profileLabel, profileId)
                     if (!isCurrentBind(profileId, generation)) return BindResult.EMPTY
                     markUsed?.invoke()
@@ -555,7 +549,7 @@ class ActiveProfileBinder(
                         if (optimistic.visible.isNotEmpty()) markUsed?.invoke()
                         return optimistic
                     }
-                    val compatible = if (inheritOwnerServers) restrictedProfileServers(account.servers, emptyList(), token) else cachedServersCompatibleWith(account, token, profileLabel)
+                    val compatible = cachedServersCompatibleWith(account, token, profileLabel)
                     val result = connectFromServers(account, compatible, profileLabel, profileId)
                     if (!isCurrentBind(profileId, generation)) return BindResult.EMPTY
                     if (result.visible.isNotEmpty()) markUsed?.invoke()
@@ -590,12 +584,9 @@ class ActiveProfileBinder(
 
     private suspend fun connectFromServers(account: PlexAccountConnection, list: List<PlexServer>, profileLabel: String, profileId: String): BindResult {
         if (list.isEmpty()) return BindResult.EMPTY
-        val scopedAccount = account.copy(servers = list, accountToken = plexBindTokens[account.id]?.token ?: account.accountToken)
-        val bound = manager.refreshTokensForProfile(scopedAccount, profileId)
+        val bound = manager.refreshTokensForProfile(account.copy(servers = list), profileId)
         Log.i(TAG) { "Bound ${bound.size}/${list.size} Plex servers of $profileLabel" }
-        // Fork: refused inherited servers stay visible so the UI explains the Plex sharing limit.
-        val expected = list.map { it.serverId }.toSet()
-        return BindResult(visible = bound + (manager.refusedServerIds intersect expected), expected = expected)
+        return BindResult(visible = bound, expected = list.map { it.serverId }.toSet())
     }
 
     /** Connects the stored servers usable with [userToken] while plex.tv is asked; null when none are stored. */
@@ -604,13 +595,6 @@ class ActiveProfileBinder(
         val compatible = cachedServersCompatibleWith(account, userToken, profileLabel)
         if (compatible.isEmpty()) return BindResult.EMPTY
         return connectFromServers(account, compatible, profileLabel, profileId)
-    }
-
-    // Fork: an empty cloud list is not evidence that a restricted profile lost the owner's server addresses.
-    private fun scopedOutcome(outcome: FetchOutcome, account: PlexAccountConnection, token: String, inherit: Boolean): FetchOutcome {
-        if (!inherit || outcome.status !in setOf(FetchStatus.SUCCESS, FetchStatus.EMPTY)) return outcome
-        val servers = restrictedProfileServers(account.servers, outcome.servers, token)
-        return FetchOutcome(if (servers.isEmpty()) FetchStatus.EMPTY else FetchStatus.SUCCESS, servers)
     }
 
     private suspend fun fetchServers(auth: PlexAuthService, token: String, profileLabel: String): FetchOutcome = try {
@@ -701,13 +685,7 @@ class ActiveProfileBinder(
             }
         }
         val fresh = outcome.servers
-        val policy = plexBindTokens[account.id]?.takeIf { it.profileId == profileId && it.generation == generation } ?: return
-        if (policy.inheritOwnerServers) {
-            // Fork: scoped lists live on the binding, not the owner's account. Rebind without another PIN.
-            if (isCurrentBind(profileId, generation)) { markPlexHomePreVerified(profileId); rebindIfActive(profileId) }
-            return
-        }
-        if (policy.ownerSession) persistRefreshedServers(stored, account, fresh)
+        persistRefreshedServers(stored, account, fresh)
         if (!isCurrentBind(profileId, generation)) return
         if (fresh.map { it.serverId }.toSet() != account.servers.map { it.serverId }.toSet()) {
             Log.i(TAG) { "The servers of $profileLabel changed: binding again" }
@@ -716,7 +694,7 @@ class ActiveProfileBinder(
             rebindIfActive(profileId)
             return
         }
-        connectFromServers(account, fresh, profileLabel, profileId)
+        manager.refreshTokensForProfile(account.copy(servers = fresh), profileId)
     }
 
     private suspend fun bindMediaBrowser(connection: JellyfinConnection, profileId: String, generation: Int): BindResult {
@@ -772,8 +750,6 @@ class ActiveProfileBinder(
         val profileLabel: String,
         val generation: Int,
         val invalidateCachedToken: suspend () -> Unit,
-        val inheritOwnerServers: Boolean,
-        val ownerSession: Boolean,
     )
 
     private companion object {

@@ -124,7 +124,6 @@ class ProfileServices(
         shouldDeferInitialBind = { !startupClaimed && requiresSelectionOnOpen() },
         scope = scope,
         clock = clock,
-        keepParentServers = { data.deviceSettings.value(com.edde746.plezy.settings.AppSettings.keepParentServers) },
     )
     private var starting = false
     private val started = CompletableDeferred<Unit>()

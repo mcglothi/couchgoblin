@@ -1552,8 +1552,8 @@ class AppSession(
      * open for an expired server, the banner above it doesn't offer it again for that server.
      */
     val authErrorBanner: StateFlow<AuthErrorBannerUi?> = run {
-        fun banner() = authErrorBanner(servers.store.state.value, reauthOpenFor(), (profiles.active.value as? com.edde746.plezy.profiles.PlexHomeProfile)?.plexAdmin == false)
-        combine(servers.store.state, navigator.stacks, reauth, profiles.active) { _, _, _, _ -> banner() }
+        fun banner() = authErrorBanner(servers.store.state.value, reauthOpenFor())
+        combine(servers.store.state, navigator.stacks, reauth) { _, _, _ -> banner() }
             .stateIn(scope, SharingStarted.Eagerly, banner())
     }
 

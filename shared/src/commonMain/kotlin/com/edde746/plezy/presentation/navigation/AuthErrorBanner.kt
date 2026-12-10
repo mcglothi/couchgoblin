@@ -14,12 +14,10 @@ import com.edde746.plezy.strings.T
 data class AuthErrorBannerUi(val sessionExpired: String?, val accessDenied: String?, val signInAgain: Boolean = sessionExpired != null)
 
 /** The banner for [state]'s refused servers, [reauthOpen] those whose Sign in again is open; null when none refuses. */
-fun authErrorBanner(state: MultiServerState, reauthOpen: Set<ServerId> = emptySet(), restrictedProfile: Boolean = false): AuthErrorBannerUi? {
+fun authErrorBanner(state: MultiServerState, reauthOpen: Set<ServerId> = emptySet()): AuthErrorBannerUi? {
     val expired = state.authErrorServers
     val denied = state.accessDeniedServers
     if (expired.isEmpty() && denied.isEmpty()) return null
-    // Fork: a valid Home user can be refused by the parent's shared server; another owner login cannot grant sharing.
-    if (restrictedProfile) return AuthErrorBannerUi(null, T.connections.restrictedProfileAccess, signInAgain = false)
     return AuthErrorBannerUi(
         sessionExpired = when (expired.size) {
             0 -> null

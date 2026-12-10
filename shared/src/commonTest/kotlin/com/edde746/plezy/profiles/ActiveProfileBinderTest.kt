@@ -58,65 +58,6 @@ class ActiveProfileBinderTest {
     }
 
     @Test
-    fun aRestrictedProfileKeepsParentServersWithItsOwnTokenWhenResourcesAreEmpty() = profileTest { h ->
-        val child = homeUser().copy(admin = false, restricted = true)
-        val owner = plexAccount(servers = listOf(plexServer(accessToken = "owner-server-token")))
-        h.store(owner)
-        h.cacheHomeUsers(owner.id, child)
-        val childId = plexHomeProfileId(owner.id, child.uuid)
-        h.bindings.upsert(ProfileConnection(childId, owner.id, "child-token", child.uuid))
-        h.identity.setActiveProfileId(childId)
-        h.plexTv = { request ->
-            assertEquals("child-token", request.headers["X-Plex-Token"])
-            plexTvAnswer(request, resourcesBody = "[]")
-        }
-
-        assertTrue(h.startAndSettle())
-        assertEquals(setOf(srv1), h.manager.visibleServerIds)
-        assertEquals("child-token", h.plex.clients.getValue(srv1).token)
-        assertFalse(h.manager.isOwnerOrAdmin(srv1))
-        assertEquals(owner.servers, h.connections.get(owner.id)?.plexAccount()?.servers)
-        assertTrue(h.requestsTo("/switch").isEmpty())
-    }
-
-    @Test
-    fun aChildResourceRefreshCannotOverwriteTheOwnersServersOrTokens() = profileTest { h ->
-        val child = homeUser().copy(admin = false, restricted = true)
-        val owner = plexAccount(servers = listOf(plexServer("srv-1", "owner-one"), plexServer("srv-2", "owner-two")))
-        h.store(owner)
-        h.cacheHomeUsers(owner.id, child)
-        val childId = plexHomeProfileId(owner.id, child.uuid)
-        h.bindings.upsert(ProfileConnection(childId, owner.id, "child-token", child.uuid))
-        h.identity.setActiveProfileId(childId)
-        h.plexTv = { plexTvAnswer(it, resourcesBody = resources(serverJson("srv-1", "child-server-token"))) }
-
-        assertTrue(h.startAndSettle())
-        assertEquals(setOf(srv1, ServerId("srv-2")), h.manager.visibleServerIds)
-        assertEquals("child-server-token", h.plex.clients.getValue(srv1).token)
-        assertEquals("child-token", h.plex.clients.getValue(ServerId("srv-2")).token)
-        h.services.rebindActive()
-        assertEquals(owner.servers, h.connections.get(owner.id)?.plexAccount()?.servers)
-        assertFalse(h.manager.isOwnerOrAdmin(ServerId("srv-2")))
-    }
-
-    @Test
-    fun disablingParentInheritanceStillPreservesTheOwnersStoredList() = profileTest { h ->
-        val child = homeUser().copy(admin = false, restricted = true)
-        val owner = plexAccount(servers = listOf(plexServer("srv-1", "owner-one"), plexServer("srv-2", "owner-two")))
-        h.store(owner)
-        h.cacheHomeUsers(owner.id, child)
-        val childId = plexHomeProfileId(owner.id, child.uuid)
-        h.bindings.upsert(ProfileConnection(childId, owner.id, "child-token", child.uuid))
-        h.identity.setActiveProfileId(childId)
-        h.data.deviceSettings.set(AppSettings.keepParentServers, false)
-        h.plexTv = { plexTvAnswer(it, resourcesBody = resources(serverJson("srv-1", "child-server-token"))) }
-
-        assertTrue(h.startAndSettle())
-        assertEquals(setOf(srv1), h.manager.visibleServerIds)
-        assertEquals(owner.servers, h.connections.get(owner.id)?.plexAccount()?.servers)
-    }
-
-    @Test
     fun aLocalProfileWithoutConnectionsBindsNoServer() = profileTest { h ->
         h.data.profiles.upsert(local("local-a"))
         h.identity.setActiveProfileId("local-a")
