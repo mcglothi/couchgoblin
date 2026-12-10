@@ -715,7 +715,8 @@ class AppSession(
     /** Fork: every visible library, in order: what the sidebar may pin ([AppSettings.sidebarLibraryPins]). */
     private val sidebarLibraryChoices: StateFlow<List<LibraryShortcutUi>> by lazy {
         combine(servers.libraries.state, servers.hiddenLibraries.state) { libraries, hidden ->
-            libraryShortcuts(libraries.libraries, hidden.hiddenLibraryKeys)
+            // Fork: nothing until the hidden and locked libraries are read, so a locked one never flashes up.
+            if (!hidden.isInitialized) emptyList() else libraryShortcuts(libraries.libraries, hidden.hiddenLibraryKeys)
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
     }
 
@@ -1477,7 +1478,8 @@ class AppSession(
                 mediaActions,
                 navigator,
                 libraries = combine(servers.libraries.state, servers.hiddenLibraries.state) { libraries, hidden ->
-                    libraryShortcuts(libraries.libraries, hidden.hiddenLibraryKeys)
+                    // Fork: nothing until the hidden and locked libraries are read, so a locked one never flashes up.
+                    if (!hidden.isInitialized) emptyList() else libraryShortcuts(libraries.libraries, hidden.hiddenLibraryKeys)
                 },
                 shortcutsSettled = combine(servers.libraries.state, servers.store.state, profiles.bindState, ::shortcutsSettled),
                 // As the sidebar's library rows.
