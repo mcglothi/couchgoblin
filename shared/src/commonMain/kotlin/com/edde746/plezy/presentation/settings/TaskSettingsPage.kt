@@ -165,7 +165,7 @@ internal fun taskSection(id: String, group: String): String = when {
     // Fork: every external connection in one place; what uses a connection stays with the behaviour it changes.
     id in setOf("add_connection", "account_preferences", "services") -> "connections"
     group == "integrations" -> "playback"
-    id in setOf("media_manager_sidebar", "search_seerr", "seerr_requests", "home_ready_to_watch", "show_explore_tab") -> "requests"
+    id in setOf("media_manager_sidebar", "search_seerr", "seerr_requests", "streaming_services", "home_ready_to_watch", "show_explore_tab") -> "requests"
     id in setOf("theme", "base16_accent", "background_texture", "corner_glow", "focus_glow", "app_icon", "visual_effects", "library_density", "grid_spacing", "home_card_size", "home_focus_info_title_size", "text_scale_sidebar", "text_scale_descriptions", "text_scale_cards") -> "appearance"
     id.startsWith("remote_control") || id == "voice_play" || group in setOf("controls", "casting", "remoteControl") -> "remote"
     id == "require_profile_selection_on_open" || group in setOf("connections", "logout", "downloads") -> "profiles"

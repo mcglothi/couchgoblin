@@ -143,6 +143,13 @@ class SeerrClient(
         return mediaPage("/discover/${if (movie) "movies" else "tv"}/$filter/$id", page, if (movie) "movie" else "tv")
     }
 
+    /** Fork: the popular titles one streaming service carries (TMDB watch provider [providerId] in [region]). */
+    suspend fun discoverProvider(movie: Boolean, providerId: Int, region: String, page: Int = 1): SeerrPage<SeerrMedia> = confined {
+        require(providerId > 0 && page > 0)
+        val query = linkedMapOf<String, Any?>("page" to page, "language" to language(), "watchProviders" to providerId, "watchRegion" to region)
+        parseMediaPage(request(HttpMethod.Get, "/discover/${if (movie) "movies" else "tv"}", query = query), if (movie) "movie" else "tv")
+    }
+
     /** Fills a missing `mediaType` with [mediaType] (single-type routes); entries that aren't a movie or show are left out. */
     private fun parseMediaPage(data: JsonElement?, mediaType: String?): SeerrPage<SeerrMedia> =
         SeerrPage.fromJson(requireObject(data, "a media page")) { item ->

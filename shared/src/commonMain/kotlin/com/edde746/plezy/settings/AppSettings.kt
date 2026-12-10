@@ -223,6 +223,8 @@ object AppSettings {
 
     /** Fork: the libraries (global keys) the sidebar shortcuts to; empty for every visible one. All stay in Libraries. */
     val sidebarLibraryPins = setting("sidebar_library_pins", emptyList<String>(), stringList, R_E)
+    /** Fork: TMDB watch-provider ids whose catalogs Explore's Seerr source shows, in order ([StreamingServices]). */
+    val streamingServices = setting("streaming_services", com.edde746.plezy.catalog.seerr.StreamingServices.DEFAULT, stringList, R_E)
 
     /** Fork: shows the power-user rows (text sizes, sidebar layout) in Settings → Appearance (off upstream). */
     val advancedSettings = bool("advanced_settings", true, R_E)
@@ -627,7 +629,7 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
             visualEffects, autoCheckUpdatesOnStartup, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, sidebarLibraryPins, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, sidebarLibraries, sidebarLibraryPins, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
             surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, mediaManagerSidebar, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,

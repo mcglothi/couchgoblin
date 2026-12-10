@@ -388,7 +388,9 @@ class ExploreStore internal constructor(
                 val page = rows[row]?.takeIf { it.items.isNotEmpty() } ?: continue
                 add(
                     ExploreRow(
-                        hub = page.toHub(id = "explore:${source.id.id}:${row.id}", identifier = "explore.${row.id}", title = rowTitle(row)),
+                        // Fork: Seerr's fixed rows are TMDB-wide; say so beside the per-service rows.
+                        hub = page.toHub(id = "explore:${source.id.id}:${row.id}", identifier = "explore.${row.id}",
+                            title = if (source.id == com.edde746.plezy.catalog.CatalogSourceId.SEERR) T.explore.acrossServices(rowTitle(row)) else rowTitle(row)),
                         icon = rowIcon(row),
                         row = row,
                         totalResults = page.totalResults,

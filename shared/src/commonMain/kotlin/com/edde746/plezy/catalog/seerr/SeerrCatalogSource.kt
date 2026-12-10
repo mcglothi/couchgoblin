@@ -46,7 +46,32 @@ import kotlinx.coroutines.flow.emptyFlow
  * never disposed here. Seerr has no watchlist; beyond discovery its part is the request flow, which reaches [client]
  * directly.
  */
-class SeerrCatalogSource(val client: SeerrClient) : CatalogSource {
+class SeerrCatalogSource(
+    val client: SeerrClient,
+    /** Fork: the streaming services to browse, as TMDB watch-provider ids. */
+    private val services: suspend () -> List<Int> = { StreamingServices.DEFAULT.map(String::toInt) },
+) : CatalogSource, com.edde746.plezy.catalog.CatalogHubSource {
+    /** Fork: a row of movies and one of shows per chosen streaming service, after the fixed rows. */
+    override suspend fun fetchHubs(limit: Int): List<com.edde746.plezy.catalog.CatalogHub> = coroutineScope {
+        val origin = async { imageOrigin() }
+        services().flatMap { id -> listOf(true, false).map { movie -> Triple(id, movie, async {
+            try { client.discoverProvider(movie, id, StreamingServices.REGION) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        }) } }.mapNotNull { (id, movie, call) ->
+            val page = call.await() ?: return@mapNotNull null
+            val name = StreamingServices.named(id)
+            com.edde746.plezy.catalog.CatalogHub(StreamingServices.hubId(id, movie),
+                if (movie) com.edde746.plezy.strings.T.explore.onServiceMovies(name) else com.edde746.plezy.strings.T.explore.onServiceShows(name),
+                toPage(page, origin.await()))
+        }
+    }
+
+    override suspend fun fetchHub(id: String, page: Int, limit: Int): CatalogPage = coroutineScope {
+        val (service, movie) = requireNotNull(StreamingServices.parseHub(id)) { "Unknown Seerr hub $id" }
+        val results = async { client.discoverProvider(movie, service, StreamingServices.REGION, page) }
+        val origin = async { imageOrigin() }
+        toPage(results.await(), origin.await())
+    }
+
     override val id: CatalogSourceId get() = CatalogSourceId.SEERR
 
     override val supportedRows: List<CatalogRowId> = listOf(

@@ -585,7 +585,10 @@
     "playerScopeLibrary": "Per library",
     "playerScopeTitle": "Per show or movie",
     "cancel": "Cancel",
-    "audioNormalizationDescription": "Playback audio: evens out loud and quiet passages. Encoded audio passthrough is inactive while this is on."
+    "audioNormalizationDescription": "Playback audio: evens out loud and quiet passages. Encoded audio passthrough is inactive while this is on.",
+    "streamingServices": "Streaming Services in Explore",
+    "streamingServicesDescription": "Seerr's Explore shows popular movies and shows from each checked service. No subscription needed to browse; anything can be requested.",
+    "streamingServicesNone": "None"
   },
   "themeEditor": {
     "builtIn": "Built-in",
@@ -1657,7 +1660,10 @@
       "one": "${n} result",
       "other": "${n} results"
     },
-    "sourceExplanation": "This row is supplied by ${source}. Its titles, ranking and availability come from that provider. Streaming availability depends on your region and provider preferences; it does not mean the title is in your libraries."
+    "sourceExplanation": "This row is supplied by ${source}. Its titles, ranking and availability come from that provider. Streaming availability depends on your region and provider preferences; it does not mean the title is in your libraries.",
+    "onServiceMovies": "Popular movies on ${service}",
+    "onServiceShows": "Popular shows on ${service}",
+    "acrossServices": "${title} · all services"
   },
   "liveTv": {
     "title": "Live TV",

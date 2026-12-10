@@ -45,7 +45,7 @@ internal class AppearancePage(
                 AppSettings.alwaysKeepSidebarOpen, AppSettings.groupLibrariesByServer, AppSettings.showNavBarLabels,
                 AppSettings.showUnwatchedCount, AppSettings.liveTvDefaultFavorites,
                 AppSettings.homeBackdrop, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries, AppSettings.sidebarLibraryPins, AppSettings.downloadsInSidebar,
-                AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions, AppSettings.searchSeerr, AppSettings.seerrRequests, AppSettings.homeReadyToWatch,
+                AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions, AppSettings.searchSeerr, AppSettings.seerrRequests, AppSettings.streamingServices, AppSettings.homeReadyToWatch,
                 AppSettings.homeFocusInfoTitleSize, AppSettings.homeCardSize,
                 AppSettings.advancedSettings, AppSettings.voicePlay, AppSettings.sidebarPosition, AppSettings.textScaleSidebar,
                 AppSettings.textScaleDescriptions, AppSettings.textScaleCards, AppSettings.mediaManagerSidebar, AppSettings.surfaceCardSizes,
@@ -145,6 +145,7 @@ internal class AppearancePage(
             if (compose) rows.toggle(FULL_SCREEN_DESCRIPTIONS, AppSettings.fullScreenDescriptions, T.settings.fullScreenDescriptions, T.settings.fullScreenDescriptionsDescription, SettingIcon.ARTICLE) else null,
             if (compose) rows.toggle(SEARCH_SEERR, AppSettings.searchSeerr, T.settings.searchSeerr, T.settings.searchSeerrDescription, SettingIcon.EXPLORE) else null,
             if (compose) rows.toggle(SEERR_REQUESTS, AppSettings.seerrRequests, T.settings.seerrRequests, T.settings.seerrRequestsDescription, SettingIcon.DOWNLOAD) else null,
+            if (compose) streamingServicesRow(rows) else null,
             if (compose) rows.toggle(HOME_READY_TO_WATCH, AppSettings.homeReadyToWatch, T.settings.homeReadyToWatch, T.settings.homeReadyToWatchDescription, SettingIcon.CHECK_CIRCLE) else null,
             if (tv) rows.toggle(TV_FULL_CARDS, AppSettings.tvFullCardLayout, T.settings.tvFullCardLayout, T.settings.tvFullCardLayoutDescription, SettingIcon.GRID) else null,
         )
@@ -274,6 +275,16 @@ internal class AppearancePage(
         )
     }
 
+    /** Fork: the streaming services Explore's Seerr source shows a movie row and a show row for. */
+    private fun streamingServicesRow(rows: Rows): SettingChecklistRow {
+        val chosen = value(AppSettings.streamingServices)
+        val options = com.edde746.plezy.catalog.seerr.StreamingServices.ALL.map { SettingCheckOption(it.id.toString(), it.name, checked = it.id.toString() in chosen) }
+        val label = options.filter { it.checked }.joinToString(", ") { it.label }.ifEmpty { T.settings.streamingServicesNone }
+        return rows.checklist(STREAMING_SERVICES, T.settings.streamingServices, label, T.settings.streamingServicesDescription, options, SettingIcon.TV) { checked ->
+            write(AppSettings.streamingServices, checked)
+        }
+    }
+
     /**
      * Fork: which libraries the sidebar shortcuts to: all checked means every visible one (nothing stored, so new
      * libraries join); none checked turns the sidebar's libraries off. Every library stays in Libraries.
@@ -320,6 +331,7 @@ internal class AppearancePage(
         const val HOME_FOCUS_INFO = "home_focus_info"
         const val SIDEBAR_LIBRARIES = "sidebar_libraries"
         const val SIDEBAR_LIBRARY_PINS = "sidebar_library_pins"
+        const val STREAMING_SERVICES = "streaming_services"
         const val SHOW_EXPLORE_TAB = "show_explore_tab"
         const val ALWAYS_KEEP_SIDEBAR_OPEN = "always_keep_sidebar_open"
         const val GROUP_LIBRARIES_BY_SERVER = "group_libraries_by_server"

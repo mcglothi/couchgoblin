@@ -377,7 +377,9 @@ class AppSession(
         isTv = appearance.value.tv,
         trackerSource = ::trackerCatalogSource,
         plexSource = { session, imageVariants -> PlexCatalogSource(PlexDiscoverClient(session, graph.http, ::serviceLanguage), imageVariants) },
-        seerrSource = ::SeerrCatalogSource,
+        seerrSource = { client -> SeerrCatalogSource(client) {
+            graph.data.deviceSettings.observe(AppSettings.streamingServices).first().mapNotNull(String::toIntOrNull)
+        } },
         parentScope = scope,
     )
 
