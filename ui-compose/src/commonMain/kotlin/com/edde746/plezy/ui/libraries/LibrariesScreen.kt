@@ -43,6 +43,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -147,6 +148,7 @@ import com.edde746.plezy.ui.components.dropdownChipWidths
 import com.edde746.plezy.ui.components.menuGestures
 import com.edde746.plezy.ui.components.rowArtworkWidth
 import com.edde746.plezy.ui.focus.FocusMemory
+import com.edde746.plezy.ui.focus.LocalScreenFocus
 import com.edde746.plezy.ui.focus.RestoreFocus
 import com.edde746.plezy.ui.focus.rememberFocus
 import com.edde746.plezy.ui.focus.focusReach
@@ -299,24 +301,32 @@ fun LibrariesScreen(app: AppSession, modifier: Modifier = Modifier) {
     // Fork: Right or Select from the sidebar lands on the library's cards (an item it showed before, else its first),
     // never on the tab chips: it waits for the first item to attach instead of settling on a chip that came first.
     val sidebarEntry = com.edde746.plezy.ui.navigation.LocalSidebarEntry.current
+    val screen = LocalScreenFocus.current
+    val onView by remember(screen) { derivedStateOf { screen?.onView?.invoke() != false } }
     val currentFocus by rememberUpdatedState(focus)
     val currentTab by rememberUpdatedState(state.tab)
     val entryScope = rememberCoroutineScope()
-    DisposableEffect(sidebarEntry, focus) {
+    DisposableEffect(sidebarEntry, focus, onView) {
         val enter: () -> Boolean = {
-            entryScope.launch {
-                repeat(com.edde746.plezy.ui.focus.FOCUS_RETRY_FRAMES) {
-                    withFrameNanos { }
-                    val f = currentFocus
-                    val last = f.memory.lastFocused?.takeIf { it.startsWith("item/") }
-                    if (last != null && f.memory.focus(last)) return@launch
-                    if (f.firstItem(currentTab)) return@launch
-                }
-                currentFocus.chip(currentTab)
+            fun tryFocus(): Boolean {
+                val f = currentFocus
+                val last = f.memory.lastFocused?.takeIf { it.startsWith("item/") }
+                return (last != null && f.memory.focus(last)) || f.firstItem(currentTab)
             }
-            true
+            if (tryFocus()) {
+                true
+            } else {
+                entryScope.launch {
+                    repeat(com.edde746.plezy.ui.focus.FOCUS_RETRY_FRAMES) {
+                        withFrameNanos { }
+                        if (tryFocus()) return@launch
+                    }
+                    if (!currentFocus.chip(currentTab)) sidebarEntry?.fallback?.invoke()
+                }
+                true
+            }
         }
-        sidebarEntry?.enter = enter
+        if (onView) sidebarEntry?.enter = enter
         onDispose { if (sidebarEntry?.enter === enter) sidebarEntry.enter = null }
     }
 }

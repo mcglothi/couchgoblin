@@ -220,6 +220,7 @@ fun NavigationScaffold(
     manager: RailExtra? = null,
     /** Fork: the app lock's icon (lock now, or unlock with the PIN). */
     lock: RailExtra? = null,
+    onLeaveNavigation: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     // The content keeps one call site whatever the layout, so neither hiding the chrome (entering the player) nor a
@@ -250,6 +251,7 @@ fun NavigationScaffold(
     val nav = remember { SideFocus() }
     val entry = nav.entry
     val tv = side != null && kind == NavigationKind.TV_SIDE
+    val currentOnLeaveNavigation by rememberUpdatedState(onLeaveNavigation)
     // Back on the desktop's rail and the TV column (a screen's own Back, a stack's pop, comes first): from the screen it
     // focuses the navigation, on the item focused there last while it is still shown, else the selected one; from the
     // navigation, a destination other than the first shows the first and focuses its item; at the first, the app's Back
@@ -312,8 +314,8 @@ fun NavigationScaffold(
             // Focus that sat on the navigation as an overlay opened goes to the screen as it closes.
             CompositionLocalProvider(LocalOverlayOpeners provides false) {
                 when (kind) {
-                    NavigationKind.RAIL -> Rail(destinations, selected, onSelect, railExtra, footer, nav, barLabels, shortcuts, requests, manager, lock)
-                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, railExtra, footer, nav, sideLibraries, shortcuts, requests, manager, lock)
+                    NavigationKind.RAIL -> Rail(destinations, selected, onSelect, railExtra, footer, nav, barLabels, shortcuts, requests, manager, lock, currentOnLeaveNavigation)
+                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, railExtra, footer, nav, atRoot, sideLibraries, shortcuts, requests, manager, lock, currentOnLeaveNavigation)
                     NavigationKind.BAR -> Unit
                 }
             }
@@ -322,7 +324,10 @@ fun NavigationScaffold(
 }
 
 /** Fork: a screen may choose the deliberate Right entry target instead of its last geometric child. */
-internal class SidebarEntry { var enter: (() -> Boolean)? = null }
+internal class SidebarEntry {
+    var enter: (() -> Boolean)? = null
+    var fallback: (() -> Boolean)? = null
+}
 
 internal val LocalSidebarEntry = staticCompositionLocalOf<SidebarEntry?> { null }
 
@@ -340,8 +345,17 @@ private class SideFocus {
 
     /** The screen's place: [screenGroup], left to the navigation and returned to from it. */
     val screen = FocusRequester()
-    val paneEntry = SidebarEntry()
+    val paneEntry = SidebarEntry().also { it.fallback = ::focusScreenFallback }
     var refocus by mutableIntStateOf(0)
+
+    /** Fallback when a screen's custom entry cannot focus a specific item: restore saved child or enter the group. */
+    fun focusScreenFallback(): Boolean = screen.restoreFocusedChild() || screen.requestFocus(FocusDirection.Enter)
+
+    /** Moves focus from the navigation back into the screen's content. */
+    fun returnToScreen(): Boolean {
+        held = false
+        return paneEntry.enter?.invoke() == true || focusScreenFallback()
+    }
 
     /** Back showed the first destination with focus on its item: the screen's own first focus doesn't take it. */
     var held by mutableStateOf(false)
@@ -663,6 +677,7 @@ private fun Rail(
     manager: RailExtra? = null,
     /** Fork: the app lock's icon (lock now, or unlock with the PIN). */
     lock: RailExtra? = null,
+    onLeaveNavigation: () -> Unit = {},
 ) {
     val destinations = if (footer != null) all.filter { it != TopLevelDestination.SETTINGS } else all
     // While the keyboard is up the window is short (a fold's inner screen in landscape): the rail drops its footer and
@@ -685,7 +700,11 @@ private fun Rail(
     val dense by remember(window, roomy) { derivedStateOf { window.value.height < roomy } }
     val spacing = if (dense || keyboard) RailSpacing.DENSE else RailSpacing.ROOMY
     Column(
-        Modifier.width(RailWidth).fillMaxHeight().padding(vertical = spacing.margin).onFocusChanged { nav.focused = it.hasFocus }.focusEntry(nav.entry.takeIf { selected != null }).backToScreen(nav),
+        Modifier.width(RailWidth).fillMaxHeight().padding(vertical = spacing.margin).onFocusChanged {
+            val wasFocused = nav.focused
+            nav.focused = it.hasFocus
+            if (wasFocused && !it.hasFocus) onLeaveNavigation()
+        }.focusEntry(nav.entry.takeIf { selected != null }).backToScreen(nav),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // As tall as the footer, so the group sits in the middle of the rail.
@@ -825,12 +844,14 @@ private fun TvSideNavigation(
     extra: RailExtra?,
     footer: (@Composable (expanded: Boolean, selected: Boolean) -> Unit)?,
     nav: SideFocus,
+    atRoot: Boolean = true,
     libraries: List<SideLibrary> = emptyList(),
     shortcuts: List<RailExtra> = emptyList(),
     requests: RailExtra? = null,
     manager: RailExtra? = null,
     /** Fork: the app lock's icon (lock now, or unlock with the PIN). */
     lock: RailExtra? = null,
+    onLeaveNavigation: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
     // Read while measuring: the widening re-lays the column out on each frame without composing it again.
@@ -852,8 +873,10 @@ private fun TvSideNavigation(
                 .border(1.dp, PlezyColors.Hairline, RoundedCornerShape(20.dp))
                 .padding(horizontal = 12.dp, vertical = TvSafeVertical)
                 .onFocusChanged {
+                    val wasFocused = nav.focused
                     open = it.hasFocus
                     nav.focused = it.hasFocus
+                    if (wasFocused && !it.hasFocus) onLeaveNavigation()
                 }
                 // Fork: Left from the screen lands on the item of the screen showing, not the one level with focus.
                 .focusEntry(nav.entry.takeIf { selected != null }, current = nav.current)
@@ -878,9 +901,15 @@ private fun TvSideNavigation(
                 val extraCurrent = manager?.selected == true || lock?.selected == true || requests?.selected == true || shortcuts.any { it.selected }
                 for ((index, destination) in destinations.sortedBy { if (it == TopLevelDestination.SEARCH) -1 else it.ordinal }.withIndex()) {
                     if (destination == TopLevelDestination.LIBRARIES && extra != null) TvItem(extra.label, extra.probe, extra.icon, selected = false, open, Modifier, extra.subtitle, extra.onClick)
-                    if (destination == TopLevelDestination.SETTINGS && manager != null) TvItem(manager.label, manager.probe, manager.icon, manager.selected, open, nav.currentModifier(manager.selected), manager.subtitle, manager.onClick)
+                    if (destination == TopLevelDestination.SETTINGS && manager != null) TvItem(manager.label, manager.probe, manager.icon, manager.selected, open, nav.currentModifier(manager.selected), manager.subtitle) {
+                        manager.onClick()
+                        if (manager.selected) nav.returnToScreen()
+                    }
                     if (destination == TopLevelDestination.SETTINGS && lock != null) TvItem(lock.label, lock.probe, lock.icon, lock.selected, open, nav.currentModifier(lock.selected), lock.subtitle, lock.onClick)
-                    if (destination == TopLevelDestination.SETTINGS && requests != null) TvItem(requests.label, requests.probe, requests.icon, requests.selected, open, nav.currentModifier(requests.selected), requests.subtitle, requests.onClick)
+                    if (destination == TopLevelDestination.SETTINGS && requests != null) TvItem(requests.label, requests.probe, requests.icon, requests.selected, open, nav.currentModifier(requests.selected), requests.subtitle) {
+                        requests.onClick()
+                        if (requests.selected) nav.returnToScreen()
+                    }
                     if (destination == TopLevelDestination.LIBRARIES && libraries.isNotEmpty()) {
                         val home = libraries.firstOrNull { it.current }?.key ?: "all"
                         for (library in libraries) {
@@ -888,16 +917,26 @@ private fun TvSideNavigation(
                                 { tint -> Icon(library.icon, contentDescription = null, Modifier.size(20.dp), tint = tint) },
                                 library.key == home && destination == selected, open,
                                 (if (library.key == home) nav.itemModifier(destination, entered) else Modifier).then(nav.currentModifier(!extraCurrent && library.key == home && destination == selected)),
-                                library.subtitle, library.onClick)
+                                library.subtitle,
+                            ) {
+                                library.onClick()
+                                if (library.current && destination == selected && !extraCurrent && atRoot) nav.returnToScreen()
+                            }
                         }
                     } else TvItem(
                         destination.label, "nav.${destination.probeName}",
                         { tint -> Icon(destination.icon(), contentDescription = null, Modifier.size(24.dp), tint = tint) },
                         destination == selected, open, nav.itemModifier(destination, entered).then(nav.currentModifier(!extraCurrent && destination == selected)),
-                    ) { onSelect(destination) }
+                    ) {
+                        onSelect(destination)
+                        if (destination == selected && !extraCurrent && atRoot) nav.returnToScreen()
+                    }
                 }
                 // Fork: optional shortcuts follow the primary destination list in saved order.
-                for (shortcut in shortcuts) TvItem(shortcut.label, shortcut.probe, shortcut.icon, shortcut.selected, open, nav.currentModifier(shortcut.selected), shortcut.subtitle, shortcut.onClick)
+                for (shortcut in shortcuts) TvItem(shortcut.label, shortcut.probe, shortcut.icon, shortcut.selected, open, nav.currentModifier(shortcut.selected), shortcut.subtitle) {
+                    shortcut.onClick()
+                    if (shortcut.selected) nav.returnToScreen()
+                }
             }
             }
 
@@ -921,8 +960,7 @@ private fun Modifier.screenGroup(nav: SideFocus): Modifier =
 private fun Modifier.backToScreen(nav: SideFocus): Modifier {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     return onPreviewKeyEvent { event ->
-        event.type == KeyEventType.KeyDown && event.key == (if (rtl) Key.DirectionLeft else Key.DirectionRight) &&
-            (nav.paneEntry.enter?.invoke() == true || nav.screen.restoreFocusedChild() || nav.screen.requestFocus(FocusDirection.Enter))
+        event.type == KeyEventType.KeyDown && event.key == (if (rtl) Key.DirectionLeft else Key.DirectionRight) && nav.returnToScreen()
     }
 }
 

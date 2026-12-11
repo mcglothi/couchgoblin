@@ -455,13 +455,18 @@ fun RestoreFocus(memory: FocusMemory, ready: Boolean, fallback: String?, remembe
     DisposableEffect(entry, memory, ready, onView, sidebarEntry) {
         // Fork: Right follows the same focus memory and fallback as opening this screen with Select.
         val enter: () -> Boolean = {
-            entryScope.launch {
-                repeat(FOCUS_RETRY_FRAMES) {
-                    withFrameNanos { }
-                    if (memory.restore(currentFallback)) return@launch
+            if (memory.restore(currentFallback)) {
+                true
+            } else {
+                entryScope.launch {
+                    repeat(FOCUS_RETRY_FRAMES) {
+                        withFrameNanos { }
+                        if (memory.restore(currentFallback)) return@launch
+                    }
+                    entry?.fallback?.invoke()
                 }
+                true
             }
-            true
         }
         if (sidebarEntry && ready && onView) entry?.enter = enter
         onDispose { if (entry?.enter === enter) entry.enter = null }
