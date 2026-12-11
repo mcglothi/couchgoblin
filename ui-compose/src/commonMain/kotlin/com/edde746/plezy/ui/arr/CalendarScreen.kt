@@ -57,7 +57,10 @@ import com.edde746.plezy.ui.components.PlezyButton
 import com.edde746.plezy.ui.components.PlezyChip
 import com.edde746.plezy.ui.components.PlezySurface
 import com.edde746.plezy.ui.components.ScreenHeader
+import com.edde746.plezy.model.FormFactor
+import com.edde746.plezy.ui.adaptive.LocalWindowLayout
 import com.edde746.plezy.ui.focus.RestoreFocus
+import com.edde746.plezy.ui.focus.enterSelected
 import com.edde746.plezy.ui.focus.rememberFocus
 import com.edde746.plezy.ui.focus.rememberFocusMemory
 import com.edde746.plezy.ui.navigation.statusBarOverlap
@@ -169,7 +172,8 @@ private fun CalendarEmptyConnection(app: AppSession, memory: com.edde746.plezy.u
 private fun CalendarGrid(month: LocalDate, selected: LocalDate, today: LocalDate, events: List<CalendarEvent>, memory: com.edde746.plezy.ui.focus.FocusMemory, onSelect: (LocalDate) -> Unit, onOpen: (LocalDate) -> Unit, modifier: Modifier) {
     val range = visibleCalendarRange(month)
     val byDay = events.groupBy { it.date }
-    Column(modifier.layoutProbe("calendar.grid", reportsFocus = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // Fork: Left from events returns to the day that opened them, not the row beside the event.
+    Column(modifier.enterSelected(memory, { "calendar.day.$selected" }, enabled = LocalWindowLayout.current.formFactor == FormFactor.TV).layoutProbe("calendar.grid", reportsFocus = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(monthLabel(month), style = MaterialTheme.typography.titleLarge)
         Row(Modifier.fillMaxWidth()) { sundayFirstDays.forEach { day -> Text(dayLabel(day), style = MaterialTheme.typography.labelSmall, color = PlezyColors.TextMuted, modifier = Modifier.weight(1f), maxLines = 1) } }
         repeat(6) { week ->
