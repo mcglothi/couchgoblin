@@ -873,6 +873,9 @@ private fun TvSideNavigation(
                 verticalArrangement = if (atTop) Arrangement.spacedBy(if (listed) 4.dp else 8.dp) else Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             ) {
                 val entered = selected ?: destinations.first()
+                // Fork: a pushed screen with its own item (Media Manager, a pinned shortcut) is the current one; the
+                // destination under it still shows selected but must not hold [SideFocus.current] too, or Left lands on it.
+                val extraCurrent = manager?.selected == true || lock?.selected == true || requests?.selected == true || shortcuts.any { it.selected }
                 for ((index, destination) in destinations.sortedBy { if (it == TopLevelDestination.SEARCH) -1 else it.ordinal }.withIndex()) {
                     if (destination == TopLevelDestination.LIBRARIES && extra != null) TvItem(extra.label, extra.probe, extra.icon, selected = false, open, Modifier, extra.subtitle, extra.onClick)
                     if (destination == TopLevelDestination.SETTINGS && manager != null) TvItem(manager.label, manager.probe, manager.icon, manager.selected, open, nav.currentModifier(manager.selected), manager.subtitle, manager.onClick)
@@ -884,13 +887,13 @@ private fun TvSideNavigation(
                             TvItem(library.label, "nav.library.${library.key}",
                                 { tint -> Icon(library.icon, contentDescription = null, Modifier.size(20.dp), tint = tint) },
                                 library.key == home && destination == selected, open,
-                                (if (library.key == home) nav.itemModifier(destination, entered) else Modifier).then(nav.currentModifier(library.key == home && destination == selected)),
+                                (if (library.key == home) nav.itemModifier(destination, entered) else Modifier).then(nav.currentModifier(!extraCurrent && library.key == home && destination == selected)),
                                 library.subtitle, library.onClick)
                         }
                     } else TvItem(
                         destination.label, "nav.${destination.probeName}",
                         { tint -> Icon(destination.icon(), contentDescription = null, Modifier.size(24.dp), tint = tint) },
-                        destination == selected, open, nav.itemModifier(destination, entered).then(nav.currentModifier(destination == selected)),
+                        destination == selected, open, nav.itemModifier(destination, entered).then(nav.currentModifier(!extraCurrent && destination == selected)),
                     ) { onSelect(destination) }
                 }
                 // Fork: optional shortcuts follow the primary destination list in saved order.
