@@ -15,6 +15,9 @@ import com.edde746.plezy.ui.focus.remoteLeavesField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.onFocusChanged
@@ -545,7 +548,31 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
             OutlinedTextField(state = query, readOnly = keyboard.readOnly, lineLimits = TextFieldLineLimits.SingleLine,
                 label = { Text(T.settingsSections.search) }, modifier = Modifier.fillMaxWidth().padding(start = LocalPlezyDimens.current.screenPadding, end = 16.dp).then(keyboard.modifier).remoteLeavesField(query))
         }
-        Row(Modifier.weight(1f).fillMaxWidth()) {
+        // Fork: Left from the section beside the hub lands on the hub row that opened it, not the row level with focus.
+        val selectedKey = selection?.let { if (stack.size > 1) selectedSection ?: it.id else HubGeneral }
+        val enterSelected = Modifier.focusProperties {
+            onEnter = {
+                if (tv && selectedKey != null && requestedFocusDirection == FocusDirection.Left && !memory.focus(selectedKey)) {
+                    var index = if (state.header != null) 1 else 0
+                    for ((group, rows) in shown) {
+                        if (rows.isEmpty()) continue
+                        val position = rows.indexOfFirst { it.id == selectedKey }
+                        if (position >= 0) {
+                            index += 1 + position
+                            cancelFocusChange()
+                            coroutine.launch {
+                                list.scrollToItem(index)
+                                withFrameNanos { }
+                                memory.focus(selectedKey)
+                            }
+                            break
+                        }
+                        index += 1 + rows.size + if (group.footer != null) 1 else 0
+                    }
+                }
+            }
+        }
+        Row(Modifier.weight(1f).fillMaxWidth().then(enterSelected)) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 val empty = state.empty
                 when {
