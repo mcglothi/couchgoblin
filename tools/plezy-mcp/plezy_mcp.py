@@ -384,6 +384,12 @@ def set_sidebar(pinned: list[str], device: str | None = None) -> dict:
     return _call(device, "POST", "/sidebar", {"pinned": pinned})
 
 
+@_route("POST", "/sidebar/pins")
+def reorder_sidebar_pins(order: list[str], device: str | None = None) -> dict:
+    """Reorder pinned sidebar library keys without dropping offline pins."""
+    return _call(device, "POST", "/sidebar/pins", {"order": order})
+
+
 @_route("POST", "/sidebar/pin")
 def pin_sidebar(id: str, device: str | None = None) -> dict:
     """Pin sidebar shortcut ``id``."""

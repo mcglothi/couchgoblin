@@ -57,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -122,10 +123,13 @@ import com.edde746.plezy.ui.adaptive.LocalWindowLayout
 import com.edde746.plezy.ui.adaptive.LocalWindowSize
 import com.edde746.plezy.ui.adaptive.NavigationKind
 import com.edde746.plezy.ui.components.LocalOverlayOpeners
+import com.edde746.plezy.ui.components.ItemMenu
+import com.edde746.plezy.ui.components.ItemMenuEntry
 import com.edde746.plezy.ui.components.PlezySurface
 import com.edde746.plezy.ui.components.SystemBackHandler
 import com.edde746.plezy.ui.components.appArea
 import com.edde746.plezy.ui.components.fadeStops
+import com.edde746.plezy.ui.components.menuGestures
 import com.edde746.plezy.ui.focus.focusEntry
 import com.edde746.plezy.ui.focus.isFocusVisible
 import com.edde746.plezy.ui.icons.PlezyIcons
@@ -368,9 +372,9 @@ private class SideFocus {
  */
 /** Fork: a library row in the TV sidebar, under Libraries ([com.edde746.plezy.settings.AppSettings.sidebarLibraries]). */
 /** Fork: [current] marks the library the Libraries screen shows: it is highlighted and Left/Back return to it. */
-class SideLibrary(val key: String, val label: String, val subtitle: String?, val icon: ImageVector, val current: Boolean = false, val onClick: () -> Unit)
+class SideLibrary(val key: String, val label: String, val subtitle: String?, val icon: ImageVector, val current: Boolean = false, val onClick: () -> Unit, val onMove: ((Int) -> Unit)? = null)
 
-class RailExtra(val label: String, val probe: String, val icon: @Composable (tint: Color) -> Unit, val onClick: () -> Unit, val subtitle: String? = null, val selected: Boolean = false)
+class RailExtra(val label: String, val probe: String, val icon: @Composable (tint: Color) -> Unit, val onClick: () -> Unit, val subtitle: String? = null, val selected: Boolean = false, val onMove: ((Int) -> Unit)? = null)
 
 /** How far the top of a phone's top-level screen lies under the status bar. */
 class StatusBarOverlap internal constructor(val height: Dp)
@@ -833,6 +837,7 @@ private fun TvSideNavigation(
     lock: RailExtra? = null,
 ) {
     var open by remember { mutableStateOf(false) }
+    var movingPin by remember { mutableStateOf<String?>(null) }
     // Read while measuring: the widening re-lays the column out on each frame without composing it again.
     val width = animateDpAsState(if (open) TvExpandedWidth else TvCollapsedWidth, tween(effectMillis(180)), label = "tvNav")
     // Fork: The rounded panel stays visible while its labels expand.
@@ -883,21 +888,27 @@ private fun TvSideNavigation(
                     if (destination == TopLevelDestination.SETTINGS && requests != null) TvItem(requests.label, requests.probe, requests.icon, requests.selected, open, nav.currentModifier(requests.selected), requests.subtitle, requests.onClick)
                     if (destination == TopLevelDestination.LIBRARIES && libraries.isNotEmpty()) {
                         val home = libraries.firstOrNull { it.current }?.key ?: "all"
-                        for (library in libraries) {
+                        for (library in libraries) key(library.key) {
                             TvItem(library.label, "nav.library.${library.key}",
                                 { tint -> Icon(library.icon, contentDescription = null, Modifier.size(20.dp), tint = tint) },
                                 library.key == home && destination == selected, open,
                                 (if (library.key == home) nav.itemModifier(destination, entered) else Modifier).then(nav.currentModifier(!extraCurrent && library.key == home && destination == selected)),
-                                library.subtitle, library.onClick)
+                                library.subtitle, library.onClick,
+                                moving = movingPin == "library:${library.key}",
+                                onMove = library.onMove,
+                                onStartMove = { if (library.onMove != null) movingPin = "library:${library.key}" },
+                                onFinishMove = { movingPin = null })
                         }
                     } else TvItem(
                         destination.label, "nav.${destination.probeName}",
                         { tint -> Icon(destination.icon(), contentDescription = null, Modifier.size(24.dp), tint = tint) },
                         destination == selected, open, nav.itemModifier(destination, entered).then(nav.currentModifier(!extraCurrent && destination == selected)),
-                    ) { onSelect(destination) }
+                    onClick = { onSelect(destination) })
                 }
                 // Fork: optional shortcuts follow the primary destination list in saved order.
-                for (shortcut in shortcuts) TvItem(shortcut.label, shortcut.probe, shortcut.icon, shortcut.selected, open, nav.currentModifier(shortcut.selected), shortcut.subtitle, shortcut.onClick)
+                for (shortcut in shortcuts) TvItem(shortcut.label, shortcut.probe, shortcut.icon, shortcut.selected, open, nav.currentModifier(shortcut.selected), shortcut.subtitle, shortcut.onClick,
+                    moving = movingPin == "shortcut:${shortcut.probe}", onMove = shortcut.onMove,
+                    onStartMove = { if (shortcut.onMove != null) movingPin = "shortcut:${shortcut.probe}" }, onFinishMove = { movingPin = null })
             }
             }
 
@@ -952,18 +963,33 @@ private fun TvItem(
     modifier: Modifier,
     subtitle: String? = null,
     onClick: () -> Unit,
+    moving: Boolean = false,
+    onMove: ((Int) -> Unit)? = null,
+    onStartMove: () -> Unit = {},
+    onFinishMove: () -> Unit = {},
 ) {
+    var menu by remember { mutableStateOf(false) }
+    val moveKeys = Modifier.onPreviewKeyEvent { event ->
+        if (event.type != KeyEventType.KeyDown || onMove == null) return@onPreviewKeyEvent false
+        when {
+            moving && event.key == Key.DirectionUp -> { onMove(-1); true }
+            moving && event.key == Key.DirectionDown -> { onMove(1); true }
+            moving && event.key in setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Back, Key.ButtonB) -> { onFinishMove(); true }
+            else -> false
+        }
+    }.then(if (onMove != null) Modifier.menuGestures { menu = true } else Modifier)
     PlezySurface(
         onClick = onClick,
         // Collapsed, the column shows no label: the destination's name is its description.
-        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).layoutProbe(probe).then(if (open) Modifier else Modifier.semantics { contentDescription = label }),
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).layoutProbe(probe).then(moveKeys).then(if (open) Modifier else Modifier.semantics { contentDescription = label }),
         shape = RoundedCornerShape(14.dp),
-        color = if (selected) PlezyColors.SurfaceHigh else Color.Transparent,
-        contentColor = if (selected) PlezyColors.Text else PlezyColors.TextMuted,
+        color = if (moving) PlezyColors.Primary else if (selected) PlezyColors.SurfaceHigh else Color.Transparent,
+        contentColor = if (moving || selected) PlezyColors.Text else PlezyColors.TextMuted,
         role = Role.Tab,
         selected = selected,
         contentAlignment = Alignment.CenterStart,
         grows = false,
+        onLongClick = onMove?.let { { menu = true } },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The icon keeps its place (the middle of the collapsed column) as the column widens.
@@ -981,6 +1007,17 @@ private fun TvItem(
             }
         }
     }
+    if (onMove != null) ItemMenu(
+        expanded = menu,
+        onDismiss = { menu = false },
+        entries = listOf(
+            ItemMenuEntry(T.libraries.move, "move") { menu = false; onStartMove() },
+            ItemMenuEntry(T.libraries.moveUp, "up") { onMove(-1) },
+            ItemMenuEntry(T.libraries.moveDown, "down") { onMove(1) },
+        ),
+        probe = "$probe.menu",
+        title = label,
+    )
 }
 
 /** [this] destination's icon in the bar, the rail and the TV column. */

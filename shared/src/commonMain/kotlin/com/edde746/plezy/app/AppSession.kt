@@ -139,6 +139,8 @@ import com.edde746.plezy.presentation.navigation.TopLevelDestination
 import com.edde746.plezy.presentation.navigation.blocksRoute
 import com.edde746.plezy.presentation.navigation.closesPlayback
 import com.edde746.plezy.presentation.navigation.pinnedSidebarShortcuts
+import com.edde746.plezy.presentation.navigation.moveSidebarPin
+import com.edde746.plezy.presentation.navigation.reorderSidebarPins
 import com.edde746.plezy.presentation.onboarding.AddConnectionOption
 import com.edde746.plezy.presentation.onboarding.AddMediaBrowserStore
 import com.edde746.plezy.presentation.onboarding.AddPlexAccountStore
@@ -781,16 +783,34 @@ class AppSession(
     /** Fork: the visible libraries, in their order, for the TV sidebar's rows ([AppSettings.sidebarLibraries]). */
     val sidebarLibraries: StateFlow<List<LibraryShortcutUi>> by lazy {
         combine(sidebarLibraryChoices, graph.data.deviceSettings.observe(AppSettings.sidebarLibraryPins)) { all, pins ->
-            if (pins.isEmpty()) all else all.filter { it.globalKey in pins }
+            if (pins.isEmpty()) all else pins.mapNotNull { key -> all.firstOrNull { it.globalKey == key } }
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
     }
 
     /** Fork: every visible library, in order: what the sidebar may pin ([AppSettings.sidebarLibraryPins]). */
-    private val sidebarLibraryChoices: StateFlow<List<LibraryShortcutUi>> by lazy {
+    val sidebarLibraryChoices: StateFlow<List<LibraryShortcutUi>> by lazy {
         combine(servers.libraries.state, servers.hiddenLibraries.state) { libraries, hidden ->
             // Fork: nothing until the hidden and locked libraries are read, so a locked one never flashes up.
             if (!hidden.isInitialized) emptyList() else libraryShortcuts(libraries.libraries, hidden.hiddenLibraryKeys)
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    }
+
+    /** Reorders the stored library pins immediately; unknown/offline keys remain stored. */
+    fun moveSidebarLibraryPin(key: String, delta: Int) {
+        scope.launch {
+            val saved = graph.data.deviceSettings.value(AppSettings.sidebarLibraryPins)
+            val base = if (saved.isEmpty()) sidebarLibraryChoices.value.map { it.globalKey } else saved
+            graph.data.deviceSettings.set(AppSettings.sidebarLibraryPins, moveSidebarPin(base, key, delta))
+        }
+    }
+
+    /** Applies a control API ordering without silently dropping offline library pins. */
+    suspend fun reorderSidebarLibraryPins(order: List<String>): List<String> {
+        val saved = graph.data.deviceSettings.value(AppSettings.sidebarLibraryPins)
+        val base = if (saved.isEmpty()) sidebarLibraryChoices.value.map { it.globalKey } else saved
+        val next = reorderSidebarPins(base, order)
+        graph.data.deviceSettings.set(AppSettings.sidebarLibraryPins, next)
+        return next
     }
 
     fun pickLibrary(globalKey: String) {
@@ -1002,6 +1022,12 @@ class AppSession(
         scope.launch {
             val current = sidebarShortcutIds.value
             graph.data.deviceSettings.set(AppSettings.sidebarShortcuts, if (shortcut.name in current) current - shortcut.name else current + shortcut.name)
+        }
+    }
+
+    fun moveSidebarShortcut(shortcut: SidebarShortcut, delta: Int) {
+        scope.launch {
+            graph.data.deviceSettings.set(AppSettings.sidebarShortcuts, moveSidebarPin(sidebarShortcutIds.value, shortcut.name, delta))
         }
     }
 

@@ -116,7 +116,7 @@ class PlezyMcpSmokeTest(unittest.TestCase):
             (b.list_profiles, "GET", "/profiles", None, (), {}), (b.switch_profile, "POST", "/profiles/switch", {"id": "kids", "pin": "1234"}, ("kids", "1234"), {}), (b.list_libraries, "GET", "/libraries", None, (), {}),
             (b.update_libraries, "POST", "/libraries", {"hidden": {"movies": True}, "order": ["tv"]}, ({"movies": True}, ["tv"]), {}), (b.on_deck, "GET", "/on-deck", None, (), {}), (b.item, "POST", "/item", {"key": "server:item"}, ("server:item",), {}), (b.mark_watched, "POST", "/item/watched", {"key": "server:item", "watched": True}, ("server:item", True), {}),
             (b.navigate, "POST", "/navigate", {"to": "settings_page", "tab": "connections", "page": "APPEARANCE", "key": "server:item"}, ("settings_page", "connections", "APPEARANCE", "server:item"), {}),
-            (b.sidebar, "GET", "/sidebar", None, (), {}), (b.set_sidebar, "POST", "/sidebar", {"pinned": ["HOME"]}, (["HOME"],), {}), (b.pin_sidebar, "POST", "/sidebar/pin", {"id": "HOME"}, ("HOME",), {}), (b.unpin_sidebar, "POST", "/sidebar/unpin", {"id": "HOME"}, ("HOME",), {}),
+            (b.sidebar, "GET", "/sidebar", None, (), {}), (b.set_sidebar, "POST", "/sidebar", {"pinned": ["HOME"]}, (["HOME"],), {}), (b.reorder_sidebar_pins, "POST", "/sidebar/pins", {"order": ["a"]}, (["a"],), {}), (b.pin_sidebar, "POST", "/sidebar/pin", {"id": "HOME"}, ("HOME",), {}), (b.unpin_sidebar, "POST", "/sidebar/unpin", {"id": "HOME"}, ("HOME",), {}),
             (b.diagnostics, "GET", "/diagnostics", None, (), {}), (b.logs, "POST", "/logs", {"lines": 10}, (10,), {}),
         ]
         for function, method, path, body, args, kwargs in cases:

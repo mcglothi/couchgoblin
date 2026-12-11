@@ -22,6 +22,18 @@ class ControlNavigationTest {
         } finally { app.close(); Dispatchers.resetMain() }
     }
 
+    @Test fun sidebarPinsApiReordersSavedLibraryPinsWithoutDroppingOfflineKeys(): Unit = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val data = testData().also { it.deviceSettings.set(AppSettings.sidebarLibraryPins, listOf("offline", "movies", "shows")) }
+        val app = AppSession(testGraph(data), FakeAppPlatform())
+        try {
+            runCurrent()
+            val result = AppControl(app).handle(ControlRequest("POST", "/sidebar/pins", "{\"order\":[\"shows\",\"movies\"]}"))
+            assertEquals(200, result.status)
+            assertEquals(listOf("shows", "movies", "offline"), data.deviceSettings.value(AppSettings.sidebarLibraryPins))
+        } finally { app.close(); Dispatchers.resetMain() }
+    }
+
     @Test fun lockedSettingsNavigationLeavesCurrentRouteUntouched(): Unit = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val data = testData().also {
