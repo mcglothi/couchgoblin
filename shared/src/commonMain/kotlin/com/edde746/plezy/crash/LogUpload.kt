@@ -13,17 +13,18 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * Plezy's log relay: it takes up to [MAX_BYTES] of plain text and answers with a short Log ID the user quotes in a
+ * The configured log relay: it takes up to [MAX_BYTES] of plain text and answers with a short Log ID the user quotes in a
  * report. What is sent must already be redacted; nothing here sanitises it.
  */
 object LogUpload {
-    const val ENDPOINT = "https://ice.plezy.app/logs"
+    /** Fork: `<relay>/logs` on this build's own relay ([BuildTrackerConfig]); null when it has none. */
+    val ENDPOINT: String? get() = com.edde746.plezy.trackers.BuildTrackerConfig.config.relayBaseUrl.trimEnd('/').takeIf { it.isNotBlank() }?.let { "$it/logs" }
     const val MAX_BYTES = 1024 * 1024
 
     /** Uploads [text] on a client of its own (the startup failure screen has no app to borrow one from). */
     @Throws(Exception::class)
-    suspend fun upload(text: String, appVersion: String): String =
-        PlezyHttpClient.create(appVersion).use { upload(text, it) }
+    suspend fun upload(text: String, appVersion: String, endpoint: String? = ENDPOINT): String =
+        PlezyHttpClient.create(appVersion).use { upload(text, it, endpoint) }
 
     /**
      * Posts [text], cut to its first [MAX_BYTES] bytes (never inside a character), as `text/plain`; the Log ID.
@@ -31,8 +32,8 @@ object LogUpload {
      * @throws IllegalStateException when the relay refuses it or answers without an id.
      */
     @Throws(Exception::class)
-    suspend fun upload(text: String, http: HttpClient): String {
-        val response = http.post(ENDPOINT) {
+    suspend fun upload(text: String, http: HttpClient, endpoint: String? = ENDPOINT): String {
+        val response = http.post(endpoint ?: error("This build has no log relay")) {
             contentType(ContentType.Text.Plain)
             setBody(fit(text))
         }

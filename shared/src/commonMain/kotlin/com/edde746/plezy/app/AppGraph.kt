@@ -26,6 +26,7 @@ import com.edde746.plezy.settings.ScopedPlayerPref
 import com.edde746.plezy.settings.ScopedPlayerPrefs
 import com.edde746.plezy.settings.parseMpvConfigText
 import com.edde746.plezy.trackers.BuildTrackerConfig
+import com.edde746.plezy.trackers.TrackerConfig
 import com.edde746.plezy.trackers.TrackerHub
 import com.edde746.plezy.trackers.TrackerTokenStore
 import com.edde746.plezy.trackers.devTrackerRedirect
@@ -145,9 +146,8 @@ class AppGraph internal constructor(
      * Makes [trackers] with the services' calls, the OAuth relay's and the anime mappings' download going through
      * [serviceHttp] (a development session's redirect to a fake tracker server). Once, before the first use.
      */
-    private fun installTrackers(serviceHttp: HttpClient): TrackerHub {
+    private fun installTrackers(serviceHttp: HttpClient, config: TrackerConfig = BuildTrackerConfig.config): TrackerHub {
         check(trackerHub == null) { "the trackers are already installed" }
-        val config = BuildTrackerConfig.config
         val mappings = AnimeMappings(serviceHttp, filesDirectory, data.deviceSettings, scope).also { trackerMappings = it }
         return TrackerHub(
             accountRepository = data.trackerAccounts,
@@ -162,6 +162,9 @@ class AppGraph internal constructor(
             scope = scope,
         ).also { trackerHub = it }
     }
+
+    /** Installs trackers with explicit registrations, for a development session or an isolated integration test. */
+    fun installTrackers(config: TrackerConfig): TrackerHub = installTrackers(http, config)
 
     /**
      * Makes [trackers] against the fake tracker server at [baseUrl] (a development session's `--dev-trackers`): every

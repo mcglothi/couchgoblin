@@ -33,6 +33,9 @@ import kotlin.time.Instant
 
 class DiscordRulesTest {
     private val now = 1_800_000_000_000L
+    private companion object {
+        const val RELAY = "https://relay.example/posters"
+    }
 
     private fun item(kind: MediaKind, title: String = "Pilot", configure: MediaItem.() -> MediaItem = { this }) =
         MediaItem(id = "1", backend = BackendKind.PLEX, kind = kind, title = title, serverId = "srv").configure()
@@ -122,12 +125,25 @@ class DiscordRulesTest {
 
     @Test
     fun `hosted poster URLs are absolute http or a posters path`() {
-        val upload = DiscordPosters.UPLOAD_URL
+        val upload = RELAY
         assertEquals("https://cdn.example/p.jpg", DiscordPosters.hostedUrl("https://cdn.example/p.jpg", upload))
-        assertEquals("https://ice.plezy.app/posters/abc.jpg", DiscordPosters.hostedUrl("/posters/abc.jpg", upload))
+        assertEquals("https://relay.example/posters/abc.jpg", DiscordPosters.hostedUrl("/posters/abc.jpg", upload))
         assertNull(DiscordPosters.hostedUrl("/other/abc.jpg", upload))
         assertNull(DiscordPosters.hostedUrl("ftp://x/p.jpg", upload))
         assertNull(DiscordPosters.hostedUrl("", upload))
+    }
+
+    @Test
+    fun `a blank relay never uploads posters`() = runTest {
+        val requests = mutableListOf<HttpMethod>()
+        val http = HttpClient(MockEngine { request ->
+            requests += request.method
+            respond(byteArrayOf(1, 2, 3), HttpStatusCode.OK)
+        }) { install(HttpTimeout) }
+        val posters = DiscordPosters(http, Clock.System, uploadUrl = "")
+
+        assertNull(posters.posterFor(item(MediaKind.MOVIE) { copy(thumbPath = "/poster") }, FakeMediaBackend("srv")))
+        assertEquals(listOf(HttpMethod.Get), requests)
     }
 
     @Test
@@ -159,17 +175,17 @@ class DiscordRulesTest {
             override fun thumbnailUrl(path: String?, width: Int?, height: Int?, cover: Boolean): String =
                 if (path.orEmpty().startsWith("https://")) path.orEmpty() else "https://server.example${path.orEmpty()}"
         }.apply { streamHeaders = mapOf("X-Plex-Token" to "tok") }
-        val posters = DiscordPosters(http, Clock.System)
+        val posters = DiscordPosters(http, Clock.System, RELAY)
         val movie = item(MediaKind.MOVIE) { copy(thumbPath = "/thumb") }
-        assertEquals("https://ice.plezy.app/posters/abc.jpg", posters.posterFor(movie, backend))
-        assertEquals("https://ice.plezy.app/posters/abc.jpg", posters.posterFor(movie, backend))
+        assertEquals("https://relay.example/posters/abc.jpg", posters.posterFor(movie, backend))
+        assertEquals("https://relay.example/posters/abc.jpg", posters.posterFor(movie, backend))
         posters.posterFor(item(MediaKind.MOVIE) { copy(thumbPath = "https://image.example/poster.jpg") }, backend)
         assertEquals(
             listOf<Pair<String, String?>>(
                 "GET https://server.example/thumb" to "tok",
-                "POST https://ice.plezy.app/posters" to "application/octet-stream",
+                "POST https://relay.example/posters" to "application/octet-stream",
                 "GET https://image.example/poster.jpg" to null,
-                "POST https://ice.plezy.app/posters" to "application/octet-stream",
+                "POST https://relay.example/posters" to "application/octet-stream",
             ),
             requests,
         )
@@ -241,14 +257,14 @@ class DiscordRulesTest {
                 respond("""{"url":"/posters/abc.jpg","expiresIn":600}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
             }
         }
-        val posters = DiscordPosters(HttpClient(engine) { install(HttpTimeout) }, Clock.System)
+        val posters = DiscordPosters(HttpClient(engine) { install(HttpTimeout) }, Clock.System, RELAY)
         val backend = FakeMediaBackend("srv")
         assertNull(posters.posterFor(item(MediaKind.MOVIE) { copy(thumbPath = "/empty") }, backend))
         image = ByteArray(DiscordPosters.MAX_BYTES + 1)
         assertNull(posters.posterFor(item(MediaKind.MOVIE) { copy(thumbPath = "/huge") }, backend))
         assertEquals(listOf<Pair<String, Long?>>("GET" to 10_000, "GET" to 10_000), requests, "nothing posted")
         image = ByteArray(DiscordPosters.MAX_BYTES)
-        assertEquals("https://ice.plezy.app/posters/abc.jpg", posters.posterFor(item(MediaKind.MOVIE) { copy(thumbPath = "/max") }, backend))
+        assertEquals("https://relay.example/posters/abc.jpg", posters.posterFor(item(MediaKind.MOVIE) { copy(thumbPath = "/max") }, backend))
         assertEquals(listOf<Pair<String, Long?>>("GET" to 10_000, "POST" to 15_000), requests.drop(2))
     }
 
@@ -268,27 +284,27 @@ class DiscordRulesTest {
                 respond("""{"url":"/posters/${fetched.size}.jpg","expiresIn":$expiresIn}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
             }
         }
-        val posters = DiscordPosters(HttpClient(engine) { install(HttpTimeout) }, clock)
+        val posters = DiscordPosters(HttpClient(engine) { install(HttpTimeout) }, clock, RELAY)
         val movie = item(MediaKind.MOVIE) { copy(thumbPath = "https://server.example/thumb") }
         val backend = FakeMediaBackend("srv")
-        assertEquals("https://ice.plezy.app/posters/1.jpg", posters.posterFor(movie, backend))
+        assertEquals("https://relay.example/posters/1.jpg", posters.posterFor(movie, backend))
         nowAt += 599.seconds
-        assertEquals("https://ice.plezy.app/posters/1.jpg", posters.posterFor(movie, backend), "a hit within the expiry")
-        assertEquals("https://ice.plezy.app/posters/2.jpg", posters.posterFor(movie.copy(serverId = "other"), backend), "another server's same path")
+        assertEquals("https://relay.example/posters/1.jpg", posters.posterFor(movie, backend), "a hit within the expiry")
+        assertEquals("https://relay.example/posters/2.jpg", posters.posterFor(movie.copy(serverId = "other"), backend), "another server's same path")
         nowAt += 1.seconds
-        assertEquals("https://ice.plezy.app/posters/3.jpg", posters.posterFor(movie, backend), "evicted at its expiry")
+        assertEquals("https://relay.example/posters/3.jpg", posters.posterFor(movie, backend), "evicted at its expiry")
 
         expiresIn = "0"
         val episode = item(MediaKind.EPISODE) { copy(thumbPath = "https://server.example/ep") }
-        assertEquals("https://ice.plezy.app/posters/4.jpg", posters.posterFor(episode, backend))
-        assertEquals("https://ice.plezy.app/posters/5.jpg", posters.posterFor(episode, backend), "not cached")
+        assertEquals("https://relay.example/posters/4.jpg", posters.posterFor(episode, backend))
+        assertEquals("https://relay.example/posters/5.jpg", posters.posterFor(episode, backend), "not cached")
 
         expiresIn = "null"
         val track = item(MediaKind.TRACK) { copy(thumbPath = "https://server.example/album") }
-        assertEquals("https://ice.plezy.app/posters/6.jpg", posters.posterFor(track, backend))
+        assertEquals("https://relay.example/posters/6.jpg", posters.posterFor(track, backend))
         nowAt += 3.hours - 1.seconds
-        assertEquals("https://ice.plezy.app/posters/6.jpg", posters.posterFor(track, backend), "a missing expiry keeps it three hours")
+        assertEquals("https://relay.example/posters/6.jpg", posters.posterFor(track, backend), "a missing expiry keeps it three hours")
         nowAt += 1.seconds
-        assertEquals("https://ice.plezy.app/posters/7.jpg", posters.posterFor(track, backend))
+        assertEquals("https://relay.example/posters/7.jpg", posters.posterFor(track, backend))
     }
 }

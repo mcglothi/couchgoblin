@@ -32,7 +32,7 @@ import kotlin.time.Instant
 /**
  * The posters Discord shows beside Rich Presence. Discord fetches its image itself from a public URL, and a media
  * server's artwork is private (behind the server's token, often on a LAN), so the app fetches the poster from the server
- * and hands its bytes to Plezy's poster host, which answers the public URL and how long it keeps it.
+ * and hands its bytes to this build's configured poster host, which answers the public URL and how long it keeps it.
  *
  * The poster is a track's own art (its album's, never the artist's portrait), an episode's series poster (else the
  * episode's thumbnail), anything else's own poster, sized for Discord at one pixel per pixel: a 512×512 square, a
@@ -75,6 +75,7 @@ class DiscordPosters(private val http: HttpClient, private val clock: Clock, pri
             Log.d(TAG) { "Discord poster skipped: the image is ${bytes.size} bytes" }
             return null
         }
+        if (uploadUrl.isBlank()) return null // Fork: no relay of this build's own, no poster hosting.
         val response = http.post(uploadUrl) {
             contentType(ContentType.Application.OctetStream)
             setBody(bytes)
@@ -91,7 +92,8 @@ class DiscordPosters(private val http: HttpClient, private val clock: Clock, pri
     }
 
     companion object {
-        const val UPLOAD_URL = "https://ice.plezy.app/posters"
+        /** Fork: `<relay>/posters` on this build's own relay; blank (no uploads) when it has none. */
+        val UPLOAD_URL: String get() = com.edde746.plezy.trackers.BuildTrackerConfig.config.relayBaseUrl.trimEnd('/').takeIf { it.isNotBlank() }?.let { "$it/posters" }.orEmpty()
         const val MAX_BYTES = 5 * 1024 * 1024
         private const val TAG = "discord"
         private val FETCH_TIMEOUT = 10.seconds

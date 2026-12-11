@@ -16,6 +16,7 @@ import com.edde746.plezy.profiles.ProfileConnectionRegistry
 import com.edde746.plezy.profiles.ProfileIdentity
 import com.edde746.plezy.secrets.MemorySecretStore
 import com.edde746.plezy.trackers.TrackerService
+import com.edde746.plezy.trackers.TrackerConfig
 import com.edde746.plezy.trackers.TrackerSession
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -99,6 +100,7 @@ class AppCastTrackersTest {
         )
         ProfileIdentity(data).setActiveProfileId("profile-1")
         val graph = testGraph(data, http = server.http, secrets = secrets)
+        graph.installTrackers(TrackerConfig(traktClientId = "test-trakt-client", traktClientSecret = "test-trakt-secret"))
         val app = AppSession(graph, platform)
         app.servers.libraries.state.first { it.hasLoaded }
         graph.trackers.accounts.connect(

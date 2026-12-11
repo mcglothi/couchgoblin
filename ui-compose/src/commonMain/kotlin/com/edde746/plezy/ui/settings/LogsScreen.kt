@@ -94,7 +94,8 @@ internal fun LogsPage(store: LogsStore, toasts: SettingsToasts, onBack: () -> Un
         if (state.uploading) {
             LoadingIndicator(Modifier.size(24.dp))
         } else {
-            PlezyIconButton(SettingIcon.UPLOAD.vector, T.logs.uploadLogs, store::upload, Modifier.layoutProbe("settings.logs.upload"), style = IconButtonStyle.PLAIN, enabled = state.hasLogs)
+            // Fork: uploads need this build's own log relay.
+            if (com.edde746.plezy.crash.LogUpload.ENDPOINT != null) PlezyIconButton(SettingIcon.UPLOAD.vector, T.logs.uploadLogs, store::upload, Modifier.layoutProbe("settings.logs.upload"), style = IconButtonStyle.PLAIN, enabled = state.hasLogs)
         }
         PlezyIconButton(SettingSymbols.Delete, T.logs.clearLogs, store::clear, Modifier.layoutProbe("settings.logs.clear"), style = IconButtonStyle.PLAIN, enabled = state.hasLogs)
     }) {
