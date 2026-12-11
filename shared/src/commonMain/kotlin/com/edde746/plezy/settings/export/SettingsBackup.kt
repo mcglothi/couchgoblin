@@ -50,6 +50,23 @@ class NoActiveProfileException : SettingsBackupException("No profile is active")
  * settings, without the profile's scope, are in it; credentials, paths, history and other profiles' settings never are.
  */
 class SettingsBackup internal constructor(private val db: Db) {
+    /** Fork: portable device keys, shared by file backup, settings sync, and the remote control registry. */
+    internal fun portableKeys(): Set<String> = portableSettings.keys
+
+    /** Fork: converts a serializer-shaped value into the entry accepted by [applyEntriesAccepted], or null for an unknown key. */
+    internal fun controlEntry(key: String, value: JsonElement): JsonObject? =
+        portableSettings[key]?.let { setting -> exportEntry(setting, value) }
+
+    /** Fork: checks remote-control entries before the caller starts the all-or-nothing import transaction. */
+    internal fun controlEntriesAccepted(writes: Map<String, JsonObject>): Boolean = writes.all { (key, raw) ->
+        val setting = portableSettings[key] ?: return@all false
+        val type = (raw["type"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return@all false
+        val value = raw["value"] ?: return@all false
+        type == setting.entryType() && value.isOfType(type) &&
+            (key != AppSettings.globalShaderPreset.key || isBuiltInShaderPreset((value as? JsonPrimitive)?.content ?: "")) &&
+            acceptedValue(setting, type, value) != null
+    }
+
     /** The stored device entries used by settings sync. Profile settings deliberately do not sync. */
     internal suspend fun deviceEntries(): Map<String, JsonObject> {
         val device = db.read { deviceSettingQueries.selectAll().executeAsList().associate { it.setting_key to it.value_json } }

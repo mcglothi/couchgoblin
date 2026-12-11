@@ -187,6 +187,16 @@ enum class LibraryUnlockResult {
     NOT_SET_UP,
 }
 
+/** Fork: non-interactive unlock result for a paired remote; it never asks the TV for a PIN. */
+sealed class RemoteUnlockResult {
+    data object Unlocked : RemoteUnlockResult()
+    data class Incorrect(val attemptsLeft: Int?) : RemoteUnlockResult()
+    data class LockedOut(val retryAfterSeconds: Long) : RemoteUnlockResult()
+    data object NotOwner : RemoteUnlockResult()
+    data object NotSetUp : RemoteUnlockResult()
+    data object NotEligible : RemoteUnlockResult()
+}
+
 /** The PIN dialogs the lock asks through: the profile PIN pad. */
 interface LockPinPad {
     /** Asks for and checks [profile]'s own PIN. */
@@ -305,6 +315,9 @@ class LibraryLockStore(
 
     suspend fun ensureInitialized() = initJob.join()
 
+    /** Fork: remaining persisted PIN lockout, rounded up for a remote status response. */
+    suspend fun lockoutSeconds(): Long = ((remainingLockoutMillis() + 999) / 1_000)
+
     /** Whether [gate] keeps its feature closed now. */
     fun blocks(gate: LockGate): Boolean = snapshot().blocks(gate)
 
@@ -376,6 +389,70 @@ class LibraryLockStore(
             }
             incorrect = true
         }
+    }
+
+    /**
+     * Fork: verifies [pin] once without displaying a prompt. This deliberately uses the same persisted attempt guard as
+     * the interactive flow, including profile PIN retries which are reported by [LockPinPad]'s guarded prompt.
+     */
+    suspend fun unlockWithPin(pin: String): RemoteUnlockResult = remotePinChecks.withLock { unlockWithPinNow(pin) }
+
+    /** Fork: one remote PIN check at a time, so parallel guesses can't all pass the lockout check before any failure lands. */
+    private val remotePinChecks = Mutex()
+
+    private suspend fun unlockWithPinNow(pin: String): RemoteUnlockResult {
+        ensureInitialized()
+        val remaining = remainingLockoutMillis()
+        if (remaining > 0) return RemoteUnlockResult.LockedOut((remaining + 999) / 1_000)
+        val profile = activeProfile.value ?: return RemoteUnlockResult.NotEligible
+        val current = snapshot()
+        if (!current.config.isSetUp) return RemoteUnlockResult.NotSetUp
+        val eligibility = libraryLockEligibility(profile)
+        if (eligibility == LibraryLockEligibility.NOT_ADMIN || eligibility == LibraryLockEligibility.NO_PROFILE) {
+            return RemoteUnlockResult.NotEligible
+        }
+        if (current.unlocked) return RemoteUnlockResult.Unlocked
+        val owner = current.config.ownerProfileId
+        if (owner != null) {
+            val takeover = owner != profile.id && current.ownerMissing && profile is PlexHomeProfile &&
+                eligibility == LibraryLockEligibility.PROFILE_PIN
+            if (owner != profile.id && !takeover) return RemoteUnlockResult.NotOwner
+            var supplied = false
+            var recordedFailure = false
+            val result = pins.checkProfilePin(profile) { incorrect, _ ->
+                if (incorrect) {
+                    recordPinFailure()
+                    recordedFailure = true
+                }
+                if (supplied) null else {
+                    supplied = true
+                    pin
+                }
+            }
+            if (result == LockPinResult.VERIFIED) {
+                resetPinAttempts()
+                return if (opened(profile) { if (takeover) update { it.copy(ownerProfileId = profile.id) } } == LibraryUnlockResult.UNLOCKED) {
+                    RemoteUnlockResult.Unlocked
+                } else {
+                    RemoteUnlockResult.NotEligible
+                }
+            }
+            // Production profile verification asks again after a wrong PIN; that guarded second ask records it.
+            // Simpler implementations can return FAILED directly, where a submitted PIN is still an incorrect result.
+            if (!recordedFailure) recordPinFailure()
+            val after = remainingLockoutMillis()
+            return if (after > 0) RemoteUnlockResult.LockedOut((after + 999) / 1_000)
+            else RemoteUnlockResult.Incorrect(attemptsLeft())
+        }
+        val hash = storage.appPinHash() ?: return RemoteUnlockResult.Incorrect(attemptsLeft())
+        if (verifyPin(pin, hash)) {
+            resetPinAttempts()
+            return if (opened(profile) {} == LibraryUnlockResult.UNLOCKED) RemoteUnlockResult.Unlocked else RemoteUnlockResult.NotEligible
+        }
+        recordPinFailure()
+        val after = remainingLockoutMillis()
+        return if (after > 0) RemoteUnlockResult.LockedOut((after + 999) / 1_000)
+        else RemoteUnlockResult.Incorrect(attemptsLeft())
     }
 
     /** The lock icon: closes an open lock, else asks the PIN (or sets the lock up). */
@@ -540,6 +617,11 @@ class LibraryLockStore(
 
     private suspend fun resetPinAttempts() = attemptWrites.withLock {
         if (attemptGuard.snapshot() != PinAttempts()) storage.setAttempts(attemptGuard.reset())
+    }
+
+    /** Attempts before the first lockout, when the counter is usable and the lock isn't currently timed. */
+    private suspend fun attemptsLeft(): Int? = attemptWrites.withLock {
+        (5 - attemptGuard.snapshot().failures).coerceAtLeast(0)
     }
 
     private fun formatLockout(remainingMillis: Long): String {
