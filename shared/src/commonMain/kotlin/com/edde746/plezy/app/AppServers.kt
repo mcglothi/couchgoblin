@@ -199,8 +199,23 @@ class AppServers internal constructor(
         override suspend fun checkProfilePin(profile: com.edde746.plezy.profiles.Profile) =
             profiles.checkOwnPin(profile, profiles.pinPrompt ?: { _, _ -> null })
 
+        override suspend fun checkProfilePin(
+            profile: com.edde746.plezy.profiles.Profile,
+            prompt: suspend (incorrect: Boolean, ask: suspend (error: String?) -> String?) -> String?,
+        ) = profiles.checkOwnPin(profile) { requested, incorrect ->
+            prompt(incorrect) { error ->
+                lockPinPad?.ask(
+                    requested.displayName,
+                    error ?: if (incorrect) com.edde746.plezy.strings.T.profiles.incorrectPinTryAgain else null,
+                )
+            }
+        }
+
         override suspend fun askAppPin(incorrect: Boolean): String? =
             lockPinPad?.ask(com.edde746.plezy.strings.T.libraries.locks.pinTitle, if (incorrect) com.edde746.plezy.strings.T.profiles.incorrectPinTryAgain else null)
+
+        override suspend fun askAppPin(error: String?): String? =
+            lockPinPad?.ask(com.edde746.plezy.strings.T.libraries.locks.pinTitle, error)
 
         override suspend fun askNewAppPin(): String? = lockPinPad?.askNew {}
     }

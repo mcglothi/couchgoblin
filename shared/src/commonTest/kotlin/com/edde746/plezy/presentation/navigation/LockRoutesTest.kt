@@ -115,6 +115,14 @@ class LockRoutesTest {
     }
 
     @Test
+    fun unknownLibraryIsExcludedOnlyWhenAPinLibraryIsLocked() {
+        assertTrue(excludedFromPlay("s1:9", setOf("s1:9"), emptySet()))
+        assertFalse(excludedFromPlay("s1:3", setOf("s1:9"), emptySet()))
+        assertFalse(excludedFromPlay(null, emptySet(), emptySet()))
+        assertTrue(excludedFromPlay(null, emptySet(), setOf("s1:9")))
+    }
+
+    @Test
     fun aRelockClosesOnlyAVideoFromALibraryOutOfSight() {
         val locked = LibraryLockState(
             config = LibraryLockConfig(lockedKeys = setOf("s1:9"), ownerProfileId = "owner"),

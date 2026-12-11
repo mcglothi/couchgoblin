@@ -7,6 +7,7 @@ import com.edde746.plezy.model.ServerId
 import com.edde746.plezy.model.buildGlobalKey
 import com.edde746.plezy.profiles.Profile
 import com.edde746.plezy.profiles.ProfileSwitchResult
+import com.edde746.plezy.presentation.navigation.excludedFromPlay
 import com.edde746.plezy.servers.OfflineWatchDownloads
 import com.edde746.plezy.strings.T
 import kotlinx.coroutines.CoroutineScope
@@ -119,7 +120,13 @@ class AppLinks internal constructor(private val scope: CoroutineScope) {
                                 resolvePlexHash = if (plex == null) null else { target -> plex.resolveItemIds(target.kind, target.ids)?.plex },
                                 searchTitles = { words -> voiceSearchTitles(servers, words) },
                                 // Fork: hidden and locked libraries stay out of voice and link plays.
-                                isExcluded = { item -> item.libraryGlobalKey?.let { it in servers.hiddenLibraries.hiddenLibraryKeys } == true },
+                                isExcluded = { item ->
+                                    excludedFromPlay(
+                                        item.libraryGlobalKey,
+                                        servers.hiddenLibraries.hiddenLibraryKeys,
+                                        servers.hiddenLibraries.lockedOutKeys,
+                                    )
+                                },
                             ),
                             serverWait = if (isOffline()) Duration.ZERO else PlayLinkResolver.SERVER_WAIT,
                         )
@@ -152,6 +159,9 @@ class AppLinks internal constructor(private val scope: CoroutineScope) {
  */
 internal suspend fun voiceSearchTitles(servers: AppServers, words: String, limit: Int = 20): List<com.edde746.plezy.model.MediaItem> {
     servers.hiddenLibraries.ensureInitialized()
-    return servers.aggregation.searchAcrossServers(words, limit = limit, hiddenLibraryKeys = servers.hiddenLibraries.hiddenLibraryKeys)
+    val hidden = servers.hiddenLibraries.hiddenLibraryKeys
+    val lockedOut = servers.hiddenLibraries.lockedOutKeys
+    return servers.aggregation.searchAcrossServers(words, limit = limit, hiddenLibraryKeys = hidden)
         .hits.filterIsInstance<SearchHit.Media>().map { it.item }
+        .filterNot { excludedFromPlay(it.libraryGlobalKey, hidden, lockedOut) }
 }

@@ -40,6 +40,7 @@ class ControlServer(
     private val token: suspend () -> String?,
     private val handle: suspend (ControlRequest) -> ControlResponse,
     private val port: Int = PORT,
+    private val authRateLimiter: AuthRateLimiter = AuthRateLimiter(now = { kotlin.time.Clock.System.now().toEpochMilliseconds() }),
 ) {
     private var server: ServerSocket? = null
     private var acceptJob: Job? = null
@@ -52,6 +53,7 @@ class ControlServer(
     /** Listens on [port] (else a free one); returns the port. */
     suspend fun open(): Int {
         close()
+        // Plain HTTP on every interface, protected only by the bearer token; LAN use only.
         val bound = try {
             aSocket(selector).tcp().bind("0.0.0.0", port) { reuseAddress = true }
         } catch (e: CancellationException) {
@@ -93,11 +95,19 @@ class ControlServer(
             val input = socket.openReadChannel()
             val output = socket.openWriteChannel(autoFlush = false)
             val head = withTimeoutOrNull(READ_TIMEOUT_MS) { WebSocketWire.readRequest(input) } ?: return
-            val expected = token()
-            val given = head.headers["authorization"]?.removePrefix("Bearer ")?.trim()
-            if (expected.isNullOrEmpty() || given == null || !sameToken(given, expected)) {
-                return write(output, ControlResponse.error(401, "Missing or wrong token"))
+            val source = WebSocketWire.ipOf(socket.remoteAddress)
+            if (!authRateLimiter.tryBegin(source)) return write(output, ControlResponse.error(429, "Too many attempts"))
+            val authorized = try {
+                val expected = token()
+                val given = head.headers["authorization"]?.removePrefix("Bearer ")?.trim()
+                !expected.isNullOrEmpty() && given != null && sameToken(given, expected)
+            } catch (e: Throwable) {
+                // The reservation is settled even when cancelled; a check that threw counts as no failure.
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { authRateLimiter.finish(source, failed = false) }
+                throw e
             }
+            authRateLimiter.finish(source, failed = !authorized)
+            if (!authorized) return write(output, ControlResponse.error(401, "Missing or wrong token"))
             val length = head.headers["content-length"]?.toIntOrNull() ?: 0
             if (length < 0 || length > MAX_BODY) return write(output, ControlResponse.error(413, "Body too large"))
             val body = if (length > 0) withTimeoutOrNull(READ_TIMEOUT_MS) { input.readByteArray(length).decodeToString() } ?: return else null
@@ -153,6 +163,7 @@ class ControlServer(
             405 -> "Method Not Allowed"
             409 -> "Conflict"
             413 -> "Payload Too Large"
+            429 -> "Too Many Requests"
             else -> "Error"
         }
     }

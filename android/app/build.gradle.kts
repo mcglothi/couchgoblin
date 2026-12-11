@@ -34,10 +34,13 @@ plugins {
 
 // Release signing: key.properties in this directory (storeFile, relative to this directory, storePassword, keyAlias,
 // keyPassword) names the upload keystore. The release workflow writes both files from its
-// ANDROID_* secrets (.github/workflows/build.yml); git ignores them. Without key.properties, release builds are
-// debug-signed, so the minified build still installs for device tests.
+// ANDROID_* secrets (.github/workflows/build.yml); git ignores them. Fork: without key.properties a release build
+// fails (checkReleaseSigning, below) rather than ship debug-signed; the harness build is the debug-signed minified
+// build for device tests. -Pplezy.allowDebugSignedRelease=true lets CI's assembleRelease (a build check, never
+// shipped) sign with the debug key.
 val uploadKeystore = providers.fileContents(layout.projectDirectory.file("key.properties")).asText.orNull
     ?.let { text -> Properties().apply { load(text.reader()) } }
+val allowDebugSignedRelease = providers.gradleProperty("plezy.allowDebugSignedRelease").map(String::toBoolean).getOrElse(false)
 
 // Version codes, one scheme per channel, from CURRENT_PROJECT_VERSION (N, version.xcconfig, through
 // settings.gradle.kts), so the channels' codes never collide and a newer build always outranks an older one, the
@@ -112,7 +115,11 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.getByName(if (uploadKeystore != null) "upload" else "debug")
+            signingConfig = when {
+                uploadKeystore != null -> signingConfigs.getByName("upload")
+                allowDebugSignedRelease -> signingConfigs.getByName("debug")
+                else -> null // checkReleaseSigning fails the release packaging tasks
+            }
             // Full native symbols in the bundle, so Play symbolicates native crashes, of the libraries that carry them:
             // the prebuilt ones (mpv-android's libmpv, FFmpeg and JNI glue, Sentry's, AndroidX's) come stripped and add
             // none.
@@ -349,8 +356,29 @@ dependencies { add(mpvAar.name, project.extra["mpv.aar"] as String) }
 // A per-ABI APK's versionCode thousands (onVariants, below; the scheme at the top).
 val abiThousands = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 4)
 
+// Fork: a release APK or bundle never comes out debug-signed or unsigned by accident. Fails at execution, only when
+// a release packaging task runs, so configuring the build (debug, harness, tests, lint) never needs a keystore.
+val releaseSigningMissing = uploadKeystore == null && !allowDebugSignedRelease
+val checkReleaseSigning = tasks.register("checkReleaseSigning") {
+    val missing = releaseSigningMissing
+    doLast {
+        if (missing) {
+            throw GradleException(
+                "Release builds need the upload keystore: android/app/key.properties is missing. " +
+                    "Use assembleHarness for a debug-signed minified test build, or pass " +
+                    "-Pplezy.allowDebugSignedRelease=true for a build check that is never shipped.",
+            )
+        }
+    }
+}
+
 androidComponents {
     onVariants { variant ->
+        if (variant.buildType == "release") {
+            val name = variant.name.replaceFirstChar(Char::uppercase)
+            val guarded = setOf("package$name", "package${name}Bundle", "sign${name}Bundle", "assemble$name", "bundle$name")
+            tasks.matching { it.name in guarded }.configureEach { dependsOn(checkReleaseSigning) }
+        }
         // A per-ABI APK's versionCode is its ABI's thousands + N; the bundle and the one-APK builds have no ABI
         // outputs and keep defaultConfig's.
         for (output in variant.outputs) {
