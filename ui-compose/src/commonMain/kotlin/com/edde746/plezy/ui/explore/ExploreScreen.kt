@@ -119,7 +119,7 @@ fun ExploreScreen(app: AppSession, modifier: Modifier = Modifier) {
             retry = store::retry,
             openSearch = { app.navigator.navigate(Route.CatalogSearch(it)) },
             openViewAll = { app.navigator.navigate(Route.ExploreRow(it.hub.id, it.hub.title)) },
-            openArr = { app.navigator.navigate(Route.Arr) },
+            openArr = { app.navigator.navigate(Route.Arr()) },
             openRequests = if (requestsShown) ({ app.navigator.navigate(Route.SeerrRequests) }) else null,
         )
     }

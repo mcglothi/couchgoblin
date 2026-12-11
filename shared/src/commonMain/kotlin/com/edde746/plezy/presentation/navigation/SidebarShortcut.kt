@@ -6,7 +6,7 @@ import com.edde746.plezy.servers.LibraryLockState
 /** Fork: optional routes a viewer may pin below the app's primary destinations. */
 enum class SidebarShortcut(val route: Route, val gate: LockGate?) {
     CALENDAR(Route.Calendar, LockGate.CALENDAR),
-    MEDIA_MANAGER(Route.Arr, LockGate.MEDIA_MANAGER),
+    MEDIA_MANAGER(Route.Arr(), LockGate.MEDIA_MANAGER),
     REQUESTS(Route.SeerrRequests, null),
     SERVER_HEALTH(Route.ServerHealth, null),
     ;

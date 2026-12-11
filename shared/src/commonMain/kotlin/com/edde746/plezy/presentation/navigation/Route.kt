@@ -164,8 +164,8 @@ sealed interface Route {
     /** Fork: Seerr's newest requests with their approval and download progress. */
     data object SeerrRequests : Route
 
-    /** Fork: direct Sonarr and Radarr queue, calendar and secure connections. */
-    data object Arr : Route
+    /** Fork: the Media Manager opens on activity except from Settings > Services, which starts on connections. */
+    data class Arr(val initialTab: ArrTab = ArrTab.ACTIVITY) : Route
 
     /** Fork: a standalone, PIN-optional month calendar merged from Sonarr and Radarr. */
     data object Calendar : Route
@@ -206,6 +206,9 @@ sealed interface Route {
     /** A server playlist's items. */
     data class PlaylistDetail(val serverId: ServerId, val playlistId: String) : Route
 }
+
+/** Fork: the Media Manager's two explicit entry points keep service setup discoverable without changing its sidebar default. */
+enum class ArrTab { ACTIVITY, CONNECTIONS }
 
 /**
  * The screen a playlist opens, wherever it is picked: an audio playlist ([playlistType] `audio`) the music playlist page,
@@ -344,7 +347,7 @@ enum class TopLevelDestination(
             Route.Libraries, is Route.Person, is Route.PlaylistDetail, is Route.MusicArtist, is Route.MusicAlbum,
             is Route.MusicPlaylist, is Route.MetadataEdit, is Route.PlexMatch,
             -> LIBRARIES
-            Route.Explore, is Route.CatalogDetail, is Route.CatalogSearch, is Route.ExploreRow, is Route.SeerrPerson, Route.SeerrRequests, Route.Arr, Route.Calendar -> EXPLORE
+            Route.Explore, is Route.CatalogDetail, is Route.CatalogSearch, is Route.ExploreRow, is Route.SeerrPerson, Route.SeerrRequests, is Route.Arr, Route.Calendar -> EXPLORE
             Route.Search -> SEARCH
             Route.Settings, is Route.SettingsPage, Route.Services, Route.ServerHealth, is Route.TrackerSettings, is Route.TrackerLibraryFilter,
             Route.SeerrConnect, Route.SeerrSettings, Route.AddProfile, is Route.ProfileDetail, is Route.AddConnection,

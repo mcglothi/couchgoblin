@@ -30,8 +30,8 @@ class MonitoringTvTest {
             PlezyTheme {
                 AdaptiveLayout(formFactor = FormFactor.TV) {
                     Column(Modifier.size(960.dp, 540.dp).arrowKeyFocus(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        DownloadItemRow(item, false) { item = item.copy(paused = !item.paused) }
-                        DownloadItemRow(item.copy(id = "2", name = "Second"), false) { otherSelected = true }
+                        DownloadItemRow(item, false, onToggle = { item = item.copy(paused = !item.paused) })
+                        DownloadItemRow(item.copy(id = "2", name = "Second"), false, onToggle = { otherSelected = true })
                     }
                 }
             }

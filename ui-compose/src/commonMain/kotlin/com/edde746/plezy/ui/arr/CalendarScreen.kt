@@ -144,7 +144,7 @@ private fun CalendarFilterChip(label: String, kinds: Set<CalendarEventKind>, sta
 private fun CalendarEmptyConnection(app: AppSession, memory: com.edde746.plezy.ui.focus.FocusMemory, padding: androidx.compose.ui.unit.Dp) {
     Column(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(T.arr.calendarNotConnected, color = PlezyColors.TextMuted)
-        PlezyButton(T.arr.openMediaManager, { app.navigator.navigate(Route.Arr) }, Modifier.rememberFocus(memory, "calendar.manager").layoutProbe("calendar.manager"))
+        PlezyButton(T.arr.openMediaManager, { app.navigator.navigate(Route.Arr()) }, Modifier.rememberFocus(memory, "calendar.manager").layoutProbe("calendar.manager"))
     }
 }
 

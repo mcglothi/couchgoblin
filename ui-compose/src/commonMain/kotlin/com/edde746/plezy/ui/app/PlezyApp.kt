@@ -630,7 +630,7 @@ private fun RouteContent(app: AppSession, route: Route) {
     val surface = when (route) {
         Route.Home -> "home"
         Route.Explore, is Route.ExploreRow, is Route.CatalogSearch -> "explore"
-        Route.SeerrRequests, Route.Arr, Route.Calendar, is Route.SeerrPerson -> "seerr"
+        Route.SeerrRequests, is Route.Arr, Route.Calendar, is Route.SeerrPerson -> "seerr"
         Route.Search -> "search"
         else -> "library"
     }
@@ -655,7 +655,7 @@ private fun RouteContent(app: AppSession, route: Route) {
         is Route.SeerrPerson -> SeerrPersonScreen(app, route)
         Route.SeerrConnect -> SeerrConnectScreen(app)
         Route.SeerrSettings -> SeerrSettingsScreen(app)
-        Route.Arr -> com.edde746.plezy.ui.arr.ArrScreen(app)
+        is Route.Arr -> com.edde746.plezy.ui.arr.ArrScreen(app, route)
         Route.Calendar -> com.edde746.plezy.ui.arr.CalendarScreen(app)
         Route.ServerHealth -> com.edde746.plezy.ui.settings.ServerHealthScreen(app)
         Route.SeerrRequests -> com.edde746.plezy.ui.seerr.SeerrRequestsScreen(app)
