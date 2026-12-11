@@ -17,10 +17,11 @@ import kotlin.test.assertTrue
 
 /** Fork: the remote-control API's HTTP server, over a real loopback socket. */
 class ControlServerTest {
-    private fun call(port: Int, method: String, path: String, token: String?, body: String? = null): Pair<Int, String> {
+    private fun call(port: Int, method: String, path: String, token: String?, body: String? = null, origin: String? = null): Pair<Int, String> {
         val connection = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
         connection.requestMethod = method
         token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+        origin?.let { connection.setRequestProperty("Origin", it) }
         if (body != null) {
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
@@ -31,14 +32,14 @@ class ControlServerTest {
         return status to text
     }
 
-    private fun <T> withServer(block: (port: Int, seen: MutableList<ControlRequest>, server: ControlServer) -> T): T {
+    private fun <T> withServer(webUiEnabled: Boolean = false, block: (port: Int, seen: MutableList<ControlRequest>, server: ControlServer) -> T): T {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val selector = SelectorManager(Dispatchers.IO)
         val seen = mutableListOf<ControlRequest>()
         val server = ControlServer(selector, scope, token = { "good-token" }, handle = { request ->
             seen += request
             if (request.path == "/echo") ControlResponse(200, request.body ?: "{}") else ControlResponse.error(404, "nope")
-        }, port = 0)
+        }, port = 0, webUiEnabled = { webUiEnabled })
         return try {
             val port = runBlocking { server.open() }
             block(port, seen, server)
@@ -103,7 +104,7 @@ class ControlServerTest {
     }
 
     @Test
-    fun `web configuration page is public but API routes still require a bearer token`(): Unit = withServer { port, seen, _ ->
+    fun `web configuration page is public but API routes still require a bearer token`(): Unit = withServer(webUiEnabled = true) { port, seen, _ ->
         val (status, page) = call(port, "GET", "/", null)
         assertEquals(200, status)
         assertTrue(page.contains("CouchGoblin"))
@@ -114,10 +115,29 @@ class ControlServerTest {
         Unit
     }
 
+    @Test
+    fun `web configuration page is gated while the API remains available`(): Unit = withServer { port, seen, _ ->
+        assertEquals(404, call(port, "GET", "/", null).first)
+        assertEquals(404, call(port, "GET", "/ui", null).first)
+        assertEquals(200, call(port, "GET", "/echo", "good-token").first)
+        assertTrue(seen.isNotEmpty())
+    }
+
+    @Test
+    fun `CORS only permits private IPv4 web origins`() {
+        assertTrue(ControlServer.isPrivateLanOrigin("http://10.0.0.7:48650"))
+        assertTrue(ControlServer.isPrivateLanOrigin("http://172.16.2.9"))
+        assertTrue(ControlServer.isPrivateLanOrigin("http://192.168.1.9:8080"))
+        assertFalse(ControlServer.isPrivateLanOrigin("http://172.15.2.9"))
+        assertFalse(ControlServer.isPrivateLanOrigin("http://8.8.8.8:48650"))
+        assertFalse(ControlServer.isPrivateLanOrigin("https://192.168.1.9"))
+    }
+
     /** Fork: provisioning has exactly the same bearer-token gate as playback and navigation. */
     @Test
     fun `connection provisioning without a token never reaches the handler`(): Unit = withServer { port, seen, _ ->
         assertEquals(401, call(port, "GET", "/connections", null).first)
+        assertEquals(401, call(port, "GET", "/peers", null).first)
         assertEquals(401, call(port, "POST", "/connections", "wrong", "{}" ).first)
         assertTrue(seen.isEmpty())
     }

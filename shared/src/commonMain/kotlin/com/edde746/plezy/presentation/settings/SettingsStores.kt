@@ -170,7 +170,7 @@ internal interface SettingsSession {
 }
 
 /** Fork: where the remote-control API listens and the token it wants. */
-data class RemoteControlInfo(val port: Int, val token: String, val host: String = "127.0.0.1") {
+data class RemoteControlInfo(val port: Int, val token: String, val host: String = "127.0.0.1", val error: String? = null) {
     /** Fork: an explicit pairing payload; tokens are shared only through the local settings dialog. */
     fun pairingJson(): String = kotlinx.serialization.json.buildJsonObject {
         put("host", kotlinx.serialization.json.JsonPrimitive(host))

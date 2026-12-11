@@ -1,5 +1,7 @@
 package com.edde746.plezy.app
 
+import kotlinx.serialization.json.jsonPrimitive
+
 import com.edde746.plezy.control.ControlResponse
 import com.edde746.plezy.settings.AppSetting
 import com.edde746.plezy.settings.AppSettings
@@ -12,6 +14,7 @@ import com.edde746.plezy.settings.sync.decode
 import com.edde746.plezy.settings.sync.encode
 import com.edde746.plezy.settings.sync.gateEntry
 import com.edde746.plezy.settings.sync.syncableGates
+import com.edde746.plezy.strings.T
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.SerialKind
@@ -84,15 +87,44 @@ internal class SettingsControl(private val control: AppControl) {
         val default = json.encodeToJsonElement(setting.serializer, setting.default)
         val fields = linkedMapOf<String, Any?>(
             "key" to setting.key,
+            "title" to titleOf(setting.key),
+            "description" to descriptionOf(setting.key),
             "type" to typeOf(setting),
             "value" to current,
             "default" to default,
-            "section" to SettingsSections.page(setting.key).name,
+            "section" to sectionTitle(setting.key),
             "gate" to ControlGate.Settings(SettingsSections.gate(setting.key)).describe(),
         )
-        allowed(setting)?.let { fields["allowed"] = it }
+        allowed(setting)?.let {
+            fields["allowed"] = it
+            fields["optionLabels"] = JsonObject(it.associate { element ->
+                val option = element.jsonPrimitive.content
+                option to JsonPrimitive(option.replace('_', ' ').replaceFirstChar(Char::uppercase))
+            })
+        }
         AppSettings.numericBounds(setting)?.let { bounds -> fields["min"] = bounds.start; fields["max"] = bounds.endInclusive }
         return obj(*fields.map { it.key to it.value }.toTypedArray())
+    }
+
+    /** Stable display grouping mirrors the TV page order; the key remains available as secondary web-page text. */
+    private fun sectionTitle(key: String): String = when (SettingsSections.page(key)) {
+        com.edde746.plezy.presentation.settings.SettingsPageId.GENERAL -> "General"
+        com.edde746.plezy.presentation.settings.SettingsPageId.APPEARANCE -> "Appearance"
+        com.edde746.plezy.presentation.settings.SettingsPageId.VIDEO_PLAYBACK -> "Video playback"
+        com.edde746.plezy.presentation.settings.SettingsPageId.SUBTITLE_STYLING -> "Subtitle styling"
+        else -> "General"
+    }
+
+    // These are the same localized strings used by the TV row. Older settings without a row-specific description
+    // retain a readable generated title rather than exposing an implementation key as their primary label.
+    private fun titleOf(key: String): String = when (key) {
+        AppSettings.remoteControlPort.key -> T.settings.remoteControlPort
+        else -> key.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
+    }
+
+    private fun descriptionOf(key: String): String? = when (key) {
+        AppSettings.remoteControlPort.key -> T.settings.remoteControlPortDescription
+        else -> null
     }
 
     private fun typeOf(setting: AppSetting<*>): String = when {

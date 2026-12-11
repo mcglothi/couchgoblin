@@ -200,7 +200,9 @@ Desktop distributables use the display name CouchGoblin. Existing internal stora
 
 ## Remote-control API
 
-Enable **Settings → Remote, Voice & Casting → Remote Control**, then select **Connection**. It shows a **Web configuration** QR code plus the existing remote-client pairing JSON QR. Scan the Web configuration code from a phone or laptop to open `http://<device-host>:<port>/#t=<token>`; the fragment keeps the token out of HTTP requests and server logs, and the page saves it only in that browser's local storage. Open the same URL manually if needed. Its Status, Connections, Settings and Backup pages call the existing authenticated API, and **Forget this device** removes that browser's saved token. **Revoke paired remotes** replaces the token. The default port is **48650**; use the port shown in settings if it changes. Each API request needs `Authorization: Bearer <token>`; only `GET /` and `GET /ui` are public static-page routes.
+Enable **Settings → Remote, Voice & Casting → Remote Control**, then turn on **Web configuration** and select **Connection**. The web toggle is off by default, depends on Remote Control, and makes `GET /` and `GET /ui` return 404 while off; it never disables the API. The screen shows the LAN URL and a QR code for `http://<device-host>:<port>/#t=<token>`; the fragment keeps the token out of HTTP requests and server logs, and the page saves it only in that browser's local storage. **Control port** defaults to **48650** and accepts 1024–65535. Changing it restarts the API/web listener; an occupied port is reported on the Remote Control screen and the previous port is kept. The port is exported with device settings but is not Settings Sync data, so another device cannot silently change it.
+
+The web page's **Devices** view lists paired browser devices and LAN peers exposed by CouchGoblin discovery. Scan each device's QR (or paste its address and token) to pair it; tokens are stored separately per host:port. You can apply connection saves or setting changes to all paired devices and compare the first two paired devices' differing settings. Cross-device browser calls use CORS only for `http://<private-RFC1918-IPv4>:<port>` origins (10/8, 172.16/12, or 192.168/16); preflight is answered, wildcard origins are never used, and bearer authentication still applies. **Forget this device** removes this browser's saved token. **Revoke paired remotes** replaces the token. Each API request needs `Authorization: Bearer <token>`.
 
 All arguments are JSON bodies: the server drops query strings, so reads with arguments are `POST`. Errors are `{"error":"…"}`. A lock denial is HTTP 403 with `{"error":"Locked: unlock CouchGoblin first","gate":"<gate>"}`; it never opens a TV PIN prompt. PINs, tokens, API keys, passwords and PIN hashes are write-only: the API never returns or logs them. Mutations return their new state. A list longer than 200 items is cut and the response carries `"truncated": true`.
 
@@ -221,6 +223,7 @@ Gate keys: N = no gate; S = settings; S:X = settings section X; F:X = feature X;
 | --- | --- | --- | --- |
 | `GET /` or `GET /ui` | — | N (static only) | Web configuration page; bearer token comes from its pairing URL fragment |
 | `GET /status` | — | N | Device name, app version, screen, back stack, active profile and playback |
+| `GET /peers` | — | N | Authenticated LAN-discovered CouchGoblin peer names, hosts, ports and web-UI state |
 | `POST /play` | `{query}` | N | Playback result |
 | `POST /search` | `{query}` | N | Matching titles; locked libraries are omitted |
 | `POST /player` | `{command, seconds?, percent?}` | N | Playback state |

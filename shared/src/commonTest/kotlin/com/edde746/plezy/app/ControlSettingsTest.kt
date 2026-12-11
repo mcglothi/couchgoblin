@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.test.resetMain
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.test.Test
@@ -29,6 +30,25 @@ class ControlSettingsTest {
         }.forEach { setting ->
             assertNotNull(SettingsSections.page(setting.key))
         }
+    }
+
+    @Test
+    fun `control port has the documented bounded range`() {
+        val bounds = AppSettings.numericBounds(AppSettings.remoteControlPort)
+        assertEquals(1024.0, bounds?.start)
+        assertEquals(65535.0, bounds?.endInclusive)
+    }
+
+    @Test
+    fun `settings response includes labels for web clients`(): Unit = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val app = AppSession(testGraph(), FakeAppPlatform())
+        try {
+            runCurrent()
+            val setting = responseJson(AppControl(app).call("GET", "/settings").body)["settings"]!!.jsonArray.first().jsonObject
+            assertTrue(setting["title"]!!.jsonPrimitive.content.isNotBlank())
+            assertTrue(setting["section"]!!.jsonPrimitive.content.isNotBlank())
+        } finally { app.close(); Dispatchers.resetMain() }
     }
 
     @Test

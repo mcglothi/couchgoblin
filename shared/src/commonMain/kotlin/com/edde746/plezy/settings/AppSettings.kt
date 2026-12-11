@@ -269,6 +269,12 @@ object AppSettings {
     /** Fork: the remote-control API (an agent, a script or Home Assistant drives Plezy over the LAN). Device-local. */
     val remoteControl = bool("remote_control", false, R)
 
+    /** The browser configuration page is separately opt-in; the API can remain on without it. */
+    val webUiEnabled = bool("web_ui_enabled", false, R)
+
+    /** API/web listener port. It exports with a backup but is excluded from settings sync as device-local state. */
+    val remoteControlPort = int("remote_control_port", 48650, R_E, 1024..65535)
+
     /** Fork: this device's name to remote-control clients ("Bedroom"), so they tell several apart. Device-local. */
     val remoteControlName = string("remote_control_name", "", R)
 
@@ -690,7 +696,7 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
             visualEffects, autoCheckUpdatesOnStartup, mergeDuplicateCopies, friendsActivity, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homePreviewDelay, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, homeBecauseYouWatched, homeTopRated, homeMoreFromPerson, homeFinishCollection, showOriginalTitles, libraryQuickFilters, sidebarLibraries, sidebarLibraryPins, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, remoteControlName, sidebarPosition, textScaleSidebar,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homePreviewDelay, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, homeBecauseYouWatched, homeTopRated, homeMoreFromPerson, homeFinishCollection, showOriginalTitles, libraryQuickFilters, sidebarLibraries, sidebarLibraryPins, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, webUiEnabled, remoteControlPort, remoteControlName, sidebarPosition, textScaleSidebar,
             surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, downloadClientsEnabled, tautulliActivityEnabled, mediaManagerSidebar, sidebarShortcuts, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,
@@ -742,6 +748,7 @@ object AppSettings {
 
     /** The range the settings screens offer for a number setting, or null for one without. */
     fun numericBounds(setting: DeviceSetting<*>): ClosedFloatingPointRange<Double>? = when (setting.key) {
+        "remote_control_port" -> 1024.0..65535.0
         "seek_time_small", "seek_time_large" -> 1.0..120.0
         "rewind_on_resume", "display_switch_delay" -> 0.0..10.0
         "sleep_timer_duration" -> 5.0..240.0

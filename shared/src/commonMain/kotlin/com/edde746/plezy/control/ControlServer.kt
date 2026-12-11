@@ -23,7 +23,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 data class ControlRequest(val method: String, val path: String, val body: String?)
 
 /** Fork: the control API's answer: [status] and a JSON [body]. */
-data class ControlResponse(val status: Int, val body: String, val contentType: String = "application/json") {
+data class ControlResponse(val status: Int, val body: String, val contentType: String = "application/json", val headers: Map<String, String> = emptyMap()) {
     companion object {
         fun error(status: Int, message: String) = ControlResponse(status, """{"error":${kotlinx.serialization.json.JsonPrimitive(message)}}""")
     }
@@ -42,6 +42,7 @@ class ControlServer(
     private val token: suspend () -> String?,
     private val handle: suspend (ControlRequest) -> ControlResponse,
     private val port: Int = PORT,
+    private val webUiEnabled: suspend () -> Boolean = { false },
     private val authRateLimiter: AuthRateLimiter = AuthRateLimiter(now = { kotlin.time.Clock.System.now().toEpochMilliseconds() }),
 ) {
     private var server: ServerSocket? = null
@@ -56,14 +57,8 @@ class ControlServer(
     suspend fun open(): Int {
         close()
         // Plain HTTP on every interface, protected only by the bearer token; LAN use only.
-        val bound = try {
-            aSocket(selector).tcp().bind("0.0.0.0", port) { reuseAddress = true }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, e) { "Port $port is taken; using a free one" }
-            aSocket(selector).tcp().bind("0.0.0.0", 0)
-        }
+        // A requested port is part of the pairing address. Never silently substitute a different one.
+        val bound = aSocket(selector).tcp().bind("0.0.0.0", port) { reuseAddress = true }
         server = bound
         boundPort = bound.port
         acceptJob = scope.launch {
@@ -97,7 +92,9 @@ class ControlServer(
             val input = socket.openReadChannel()
             val output = socket.openWriteChannel(autoFlush = false)
             val head = withTimeoutOrNull(READ_TIMEOUT_MS) { WebSocketWire.readRequest(input) } ?: return
-            if (isPublicUiRequest(head.method, head.path)) return write(output, webConfigResponse())
+            val origin = head.headers["origin"]
+            if (head.method == "OPTIONS") return write(output, preflight(origin))
+            if (isPublicUiRequest(head.method, head.path)) return write(output, webConfigResponse(webUiEnabled()))
             val source = WebSocketWire.ipOf(socket.remoteAddress)
             if (!authRateLimiter.tryBegin(source)) return write(output, ControlResponse.error(429, "Too many attempts"))
             val authorized = try {
@@ -122,7 +119,7 @@ class ControlServer(
                 Log.w(TAG, e) { "Control request ${head.method} ${head.path} failed" }
                 ControlResponse.error(500, e.message ?: "Failed")
             }
-            write(output, response)
+            write(output, withCors(response, origin))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -135,12 +132,15 @@ class ControlServer(
 
     private suspend fun write(output: ByteWriteChannel, response: ControlResponse) {
         val bytes = response.body.encodeToByteArray()
-        output.writeStringUtf8(
-            "HTTP/1.1 ${response.status} ${reason(response.status)}\r\ncontent-type: ${response.contentType}\r\ncontent-length: ${bytes.size}\r\nconnection: close\r\n\r\n",
-        )
+        val extra = response.headers.entries.joinToString("") { (name, value) -> "$name: $value\r\n" }
+        output.writeStringUtf8("HTTP/1.1 ${response.status} ${reason(response.status)}\r\ncontent-type: ${response.contentType}\r\n$extra" +
+            "content-length: ${bytes.size}\r\nconnection: close\r\n\r\n")
         output.writeFully(bytes)
         output.flush()
     }
+
+    private fun withCors(response: ControlResponse, origin: String?): ControlResponse =
+        if (isPrivateLanOrigin(origin)) response.copy(headers = response.headers + corsHeaders(origin!!)) else response
 
     companion object {
         const val PORT: Int = 48650
@@ -173,8 +173,28 @@ class ControlServer(
         internal fun isPublicUiRequest(method: String, path: String): Boolean =
             method == "GET" && (path == "/" || path == "/ui")
 
-        internal fun webConfigResponse(): ControlResponse = webConfigHtml()?.let {
+        internal fun webConfigResponse(enabled: Boolean): ControlResponse = if (!enabled) ControlResponse.error(404, "Web configuration is disabled") else webConfigHtml()?.let {
             ControlResponse(200, it, "text/html; charset=utf-8")
         } ?: ControlResponse.error(404, "Web configuration is unavailable")
+
+        internal fun isPrivateLanOrigin(origin: String?): Boolean {
+            val match = origin?.let { Regex("^http://(\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})(?::\\d{1,5})?$").matchEntire(it) } ?: return false
+            val octets = match.groupValues[1].split('.').map { it.toIntOrNull() ?: return false }
+            if (octets.any { it !in 0..255 }) return false
+            return octets[0] == 10 || (octets[0] == 172 && octets[1] in 16..31) || (octets[0] == 192 && octets[1] == 168)
+        }
+
+        private fun corsHeaders(origin: String) = mapOf(
+            "access-control-allow-origin" to origin,
+            "access-control-allow-methods" to "GET, POST, OPTIONS",
+            "access-control-allow-headers" to "Authorization, Content-Type",
+            "access-control-max-age" to "600",
+            "vary" to "Origin",
+        )
+
+        private fun preflight(origin: String?): ControlResponse = if (!isPrivateLanOrigin(origin))
+            ControlResponse.error(403, "Cross-device origin is not a private LAN IPv4 address")
+        else ControlResponse(200, "", headers = corsHeaders(origin!!))
+
     }
 }

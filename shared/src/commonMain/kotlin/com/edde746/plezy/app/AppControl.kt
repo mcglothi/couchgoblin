@@ -66,6 +66,7 @@ internal class AppControl(internal val app: AppSession) {
 
     private fun coreRoutes() = listOf(
         ControlRoute("GET", "/status", "The screen, the back stack, the active profile and what plays") { ok(status()) },
+        ControlRoute("GET", "/peers", "CouchGoblin peers discovered on this LAN") { ok(peers()) },
         ControlRoute("POST", "/play", "Plays a title by name, as a voice request does", body = "{query}") { play(it) },
         ControlRoute("POST", "/search", "The libraries' matches for a query", body = "{query}") { search(it) },
         ControlRoute(
@@ -118,12 +119,27 @@ internal class AppControl(internal val app: AppSession) {
         return obj(
             "device" to deviceName,
             "version" to app.graph.appVersion,
+            "port" to app.settingsRemoteInfo()?.port,
+            "url" to app.settingsRemoteInfo()?.let { "http://${it.host}:${it.port}/" },
             "screen" to routeName(navigator.current),
             "backStack" to JsonArray(navigator.backStack.value.map { JsonPrimitive(routeName(it)) }),
             "profile" to app.servers.profiles.active.value?.displayName,
             "playing" to (playing ?: JsonNull),
         )
     }
+
+    private fun peers(): JsonObject = obj(
+        "peers" to app.controlPeers().mapNotNull { peer ->
+            val host = peer.hosts.firstOrNull() ?: return@mapNotNull null
+            obj(
+                "name" to (peer.txt["name"] ?: peer.instance),
+                "host" to host,
+                // Control peers that do not advertise an override retain the documented default.
+                "port" to (peer.txt["controlPort"]?.toIntOrNull() ?: com.edde746.plezy.control.ControlServer.PORT),
+                "webUiEnabled" to (peer.txt["webUiEnabled"] == "true"),
+            )
+        },
+    )
 
     private fun play(body: JsonObject?): ControlResponse {
         val query = body?.string("query")?.trim()?.takeIf { it.isNotEmpty() } ?: return ControlResponse.error(400, "query is required")

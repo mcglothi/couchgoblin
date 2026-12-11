@@ -2372,27 +2372,49 @@ class AppSession(
     // ---- Fork: the remote-control API ----
 
     private val remoteControlInfo = MutableStateFlow<com.edde746.plezy.presentation.settings.RemoteControlInfo?>(null)
+    private val discoveredControlPeers = MutableStateFlow<List<com.edde746.plezy.cast.CastService>>(emptyList())
     private var controlServer: com.edde746.plezy.control.ControlServer? = null
     private val controlSelector by lazy { io.ktor.network.selector.SelectorManager(kotlinx.coroutines.Dispatchers.IO) }
     private val control by lazy { AppControl(this) }
 
     init {
+        platform.castDiscovery?.let { discovery ->
+            scope.launch { discovery.browse().collect { discoveredControlPeers.value = it } }
+        }
         scope.launch {
-            graph.data.deviceSettings.observe(AppSettings.remoteControl).distinctUntilChanged().collect { on ->
-                controlServer?.close()
-                controlServer = null
-                remoteControlInfo.value = null
-                if (!on) return@collect
-                val server = com.edde746.plezy.control.ControlServer(controlSelector, scope, token = ::controlToken, handle = control::handle)
+            combine(
+                graph.data.deviceSettings.observe(AppSettings.remoteControl),
+                graph.data.deviceSettings.observe(AppSettings.remoteControlPort),
+            ) { on, port -> on to port }.distinctUntilChanged().collect { (on, requestedPort) ->
+                if (!on) {
+                    controlServer?.close(); controlServer = null; remoteControlInfo.value = null
+                    return@collect
+                }
+                // A rejected edit is written back to the live port below; do not try to bind over that listener.
+                if (controlServer?.boundPort == requestedPort) {
+                    remoteControlInfo.value = remoteControlInfo.value?.copy(error = null)
+                    return@collect
+                }
+                // Bind the replacement before retiring a healthy listener. A failed port change therefore leaves the
+                // existing control endpoint reachable and returns the persisted setting to its known-good value.
+                val server = com.edde746.plezy.control.ControlServer(
+                    controlSelector, scope, token = ::controlToken, handle = control::handle, port = requestedPort,
+                    webUiEnabled = { graph.data.deviceSettings.value(AppSettings.webUiEnabled) },
+                )
                 try {
                     val port = server.open()
+                    controlServer?.close()
                     controlServer = server
                     remoteControlInfo.value = com.edde746.plezy.presentation.settings.RemoteControlInfo(port, controlToken(), kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.edde746.plezy.control.controlPairingHost() } ?: "127.0.0.1")
                     Log.i("RemoteControl") { "Remote control API listening on port $port" }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.w("RemoteControl", e) { "The remote control API couldn't listen" }
+                    server.close()
+                    val previous = controlServer?.boundPort
+                    remoteControlInfo.value = remoteControlInfo.value?.copy(error = "Could not use port $requestedPort: ${e.message ?: "port is in use"}")
+                    if (previous != null && previous != requestedPort) graph.data.deviceSettings.update(AppSettings.remoteControlPort) { previous }
+                    Log.w("RemoteControl", e) { "The remote control API couldn't listen on $requestedPort" }
                 }
             }
         }
@@ -2400,6 +2422,9 @@ class AppSession(
 
     /** Fork: refreshes the pairing address on demand after DHCP or a network change. */
     fun settingsRemoteInfo() = remoteControlInfo.value
+
+    /** LAN peers from the same DNS-SD browser used by CouchGoblin casting. The endpoint deliberately exposes no token. */
+    internal fun controlPeers(): List<com.edde746.plezy.cast.CastService> = discoveredControlPeers.value
 
     suspend fun refreshPairingHost() {
         val host = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.edde746.plezy.control.controlPairingHost() } ?: return
