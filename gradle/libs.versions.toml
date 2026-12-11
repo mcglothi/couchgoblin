@@ -42,6 +42,8 @@ zxing = "3.5.4"
 # -- tracker ids --
 # Streaming reads of the anime mapping datasets (trackers/ids); the kotlinx-io Ktor 3.6 already brings.
 kotlinx-io = "0.9.1"
+# Fork: calendar events keep a true local date and convert Sonarr instants in the device time zone.
+kotlinx-datetime = "0.7.1"
 
 # -- watch together --
 # Open Watch Party's Kotlin SDK (rooms, sync, matching), on Kotlin 2.4.10, coroutines, serialization and Ktor as above;
@@ -124,6 +126,7 @@ zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 # -- tracker ids --
 kotlinx-io-core = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "kotlinx-io" }
 kotlinx-serialization-json-io = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json-io", version.ref = "serialization" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
 
 # -- watch together --
 openwatchparty = { module = "party.openwatch:openwatchparty", version.ref = "openwatchparty" }

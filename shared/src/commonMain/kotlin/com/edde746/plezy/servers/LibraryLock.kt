@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.edde746.plezy.strings.T
 
 /**
  * Fork: what the app lock's PIN protects. One entry per gate: [defaultOn] is the fresh setting, [alwaysOn] gates can't be
@@ -47,6 +48,9 @@ enum class LockGate(val defaultOn: Boolean, val alwaysOn: Boolean = false, val s
 
     /** Media Manager: Sonarr/Radarr queues and the download clients. */
     MEDIA_MANAGER(defaultOn = true),
+
+    /** Fork: the standalone Sonarr/Radarr release calendar, private only when a household opts in. */
+    CALENDAR(defaultOn = false),
 
     /** Deleting media from a server, and removing downloads. */
     DELETE_MEDIA(defaultOn = true),
@@ -82,6 +86,52 @@ interface LibraryLockStorage {
     suspend fun appPinHash(): String?
 
     suspend fun setAppPinHash(hash: String?)
+
+    suspend fun attempts(): PinAttempts
+
+    suspend fun setAttempts(attempts: PinAttempts)
+}
+
+/** Persisted, device-wide state for PIN failures. */
+data class PinAttempts(val failures: Int = 0, val lockedUntilMillis: Long = 0)
+
+/** Pure PIN lockout policy. Callers persist [snapshot] after a state-changing operation. */
+class PinAttemptGuard(initial: PinAttempts = PinAttempts()) {
+    private var attempts = initial.takeIf { it.failures >= 0 && it.lockedUntilMillis >= 0 } ?: PinAttempts()
+
+    fun snapshot(): PinAttempts = attempts
+
+    /** Also fixes a clock rollback that would otherwise leave the device locked for longer than the policy permits. */
+    fun remainingMillis(now: Long): Long {
+        val remaining = attempts.lockedUntilMillis - now
+        if (remaining <= 0) return 0
+        if (remaining > MAX_LOCKOUT_MILLIS) {
+            attempts = attempts.copy(lockedUntilMillis = now + MAX_LOCKOUT_MILLIS)
+            return MAX_LOCKOUT_MILLIS
+        }
+        return remaining
+    }
+
+    /** Records one checked, wrong PIN. Calls during an active lockout deliberately do nothing. */
+    fun recordFailure(now: Long): PinAttempts {
+        if (remainingMillis(now) > 0) return attempts
+        val failures = if (attempts.failures == Int.MAX_VALUE) Int.MAX_VALUE else attempts.failures + 1
+        attempts = attempts.copy(failures = failures, lockedUntilMillis = lockoutMillis(failures)?.let(now::plus) ?: 0)
+        return attempts
+    }
+
+    fun reset(): PinAttempts = PinAttempts().also { attempts = it }
+
+    companion object {
+        const val MAX_LOCKOUT_MILLIS = 15 * 60_000L
+        private const val FIRST_LOCKOUT_MILLIS = 30_000L
+
+        fun lockoutMillis(failures: Int): Long? = when {
+            failures < 5 -> null
+            failures >= 10 -> MAX_LOCKOUT_MILLIS
+            else -> FIRST_LOCKOUT_MILLIS shl (failures - 5)
+        }
+    }
 }
 
 /** Which PIN a profile unlocks with. */
@@ -142,8 +192,20 @@ interface LockPinPad {
     /** Asks for and checks [profile]'s own PIN. */
     suspend fun checkProfilePin(profile: Profile): LockPinResult
 
+    /**
+     * Gives a profile PIN implementation a guarded prompt. The default preserves simpler implementations, while the
+     * production implementation uses it to wrap ProfileServices' internal retry loop.
+     */
+    suspend fun checkProfilePin(
+        profile: Profile,
+        prompt: suspend (incorrect: Boolean, ask: suspend (error: String?) -> String?) -> String?,
+    ): LockPinResult = checkProfilePin(profile)
+
     /** Asks for the app PIN; [incorrect]: the last one was wrong. Null when cancelled. */
     suspend fun askAppPin(incorrect: Boolean): String?
+
+    /** A custom error is used for the lockout countdown; the default keeps existing PIN pads source-compatible. */
+    suspend fun askAppPin(error: String?): String? = askAppPin(error != null)
 
     /** Asks for a new app PIN, typed twice; null when cancelled or the two differ. */
     suspend fun askNewAppPin(): String?
@@ -195,7 +257,7 @@ class LibraryLockStore(
     private val profiles: StateFlow<List<Profile>>,
     private val pins: LockPinPad,
     private val foreground: StateFlow<Boolean>,
-    private val nowMillis: () -> Long,
+    private val nowMillis: () -> Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
     private val scope: CoroutineScope,
 ) {
     private val config = MutableStateFlow<LibraryLockConfig?>(null)
@@ -203,6 +265,8 @@ class LibraryLockStore(
     private var lastActivity = 0L
     private var idleJob: Job? = null
     private val writes = Mutex()
+    private val attemptWrites = Mutex()
+    private lateinit var attemptGuard: PinAttemptGuard
 
     val state: StateFlow<LibraryLockState> = combine(config, activeProfile, profiles, unlockedBy) { cfg, active, all, by ->
         snapshotOf(cfg, active, all, by)
@@ -227,7 +291,10 @@ class LibraryLockStore(
         )
     }
 
-    private val initJob = scope.launch { config.value = storage.load() }
+    private val initJob = scope.launch {
+        config.value = storage.load()
+        attemptGuard = PinAttemptGuard(storage.attempts())
+    }
 
     init {
         // Any change of profile closes the lock: an unlock never carries over to another profile.
@@ -257,7 +324,7 @@ class LibraryLockStore(
         val profile = activeProfile.value ?: return LibraryUnlockResult.NOT_ELIGIBLE
         if (snapshot().config.isSetUp) return unlock()
         return when (libraryLockEligibility(profile)) {
-            LibraryLockEligibility.PROFILE_PIN -> when (pins.checkProfilePin(profile)) {
+            LibraryLockEligibility.PROFILE_PIN -> when (checkProfilePin(profile)) {
                 LockPinResult.CANCELLED -> LibraryUnlockResult.CANCELLED
                 LockPinResult.FAILED -> LibraryUnlockResult.FAILED
                 LockPinResult.VERIFIED -> opened(profile) { update { it.copy(ownerProfileId = profile.id, appPin = false) } }
@@ -290,7 +357,7 @@ class LibraryLockStore(
             val takeover = owner != profile.id && current.ownerMissing && profile is PlexHomeProfile &&
                 eligibility == LibraryLockEligibility.PROFILE_PIN
             if (owner != profile.id && !takeover) return LibraryUnlockResult.NOT_OWNER
-            return when (pins.checkProfilePin(profile)) {
+            return when (checkProfilePin(profile)) {
                 LockPinResult.CANCELLED -> LibraryUnlockResult.CANCELLED
                 LockPinResult.FAILED -> LibraryUnlockResult.FAILED
                 LockPinResult.VERIFIED -> opened(profile) { if (takeover) update { it.copy(ownerProfileId = profile.id) } }
@@ -300,8 +367,13 @@ class LibraryLockStore(
         val hash = storage.appPinHash() ?: return LibraryUnlockResult.FAILED
         var incorrect = false
         while (true) {
-            val pin = pins.askAppPin(incorrect) ?: return LibraryUnlockResult.CANCELLED
-            if (verifyPin(pin, hash)) return opened(profile) {}
+            if (incorrect) recordPinFailure()
+            val pin = askWhileLocked { error -> pins.askAppPin(error ?: if (incorrect) T.profiles.incorrectPinTryAgain else null) }
+                ?: return LibraryUnlockResult.CANCELLED
+            if (verifyPin(pin, hash)) {
+                resetPinAttempts()
+                return opened(profile) {}
+            }
             incorrect = true
         }
     }
@@ -413,7 +485,7 @@ class LibraryLockStore(
         if (!isOpen()) return if (snapshot().config.isSetUp) LibraryUnlockResult.CANCELLED else LibraryUnlockResult.NOT_SET_UP
         val profile = activeProfile.value ?: return LibraryUnlockResult.NOT_ELIGIBLE
         if (libraryLockEligibility(profile) != LibraryLockEligibility.PROFILE_PIN) return LibraryUnlockResult.NOT_ELIGIBLE
-        return when (pins.checkProfilePin(profile)) {
+        return when (checkProfilePin(profile)) {
             LockPinResult.CANCELLED -> LibraryUnlockResult.CANCELLED
             LockPinResult.FAILED -> LibraryUnlockResult.FAILED
             LockPinResult.VERIFIED -> {
@@ -438,6 +510,41 @@ class LibraryLockStore(
         lastActivity = nowMillis()
         watchIdle()
         return LibraryUnlockResult.UNLOCKED
+    }
+
+    private suspend fun checkProfilePin(profile: Profile): LockPinResult = ensureInitialized().let { _ -> pins.checkProfilePin(profile) { incorrect, ask ->
+        if (incorrect) recordPinFailure()
+        askWhileLocked { error -> ask(error ?: if (incorrect) T.profiles.incorrectPinTryAgain else null) }
+    }.also { result -> if (result == LockPinResult.VERIFIED) resetPinAttempts() } }
+
+    /** Keeps the dialog open during a lockout, discarding every submitted PIN until the clock reaches its deadline. */
+    private suspend fun askWhileLocked(ask: suspend (error: String?) -> String?): String? {
+        while (true) {
+            val remaining = remainingLockoutMillis()
+            if (remaining <= 0) return ask(null)
+            ask(T.libraries.locks.tooManyWrongPins(formatLockout(remaining))) ?: return null
+        }
+    }
+
+    private suspend fun remainingLockoutMillis(): Long = attemptWrites.withLock {
+        val before = attemptGuard.snapshot()
+        val remaining = attemptGuard.remainingMillis(nowMillis())
+        if (attemptGuard.snapshot() != before) storage.setAttempts(attemptGuard.snapshot())
+        remaining
+    }
+
+    private suspend fun recordPinFailure() = attemptWrites.withLock {
+        attemptGuard.recordFailure(nowMillis())
+        storage.setAttempts(attemptGuard.snapshot())
+    }
+
+    private suspend fun resetPinAttempts() = attemptWrites.withLock {
+        if (attemptGuard.snapshot() != PinAttempts()) storage.setAttempts(attemptGuard.reset())
+    }
+
+    private fun formatLockout(remainingMillis: Long): String {
+        val seconds = (remainingMillis + 999) / 1_000
+        return if (seconds < 60) "$seconds s" else "${seconds / 60} m ${seconds % 60} s"
     }
 
     private suspend fun update(change: (LibraryLockConfig) -> LibraryLockConfig) = writes.withLock {
@@ -506,7 +613,19 @@ class DeviceLibraryLockStorage(
         if (hash == null) secrets.delete(APP_PIN_KEY) else secrets.put(APP_PIN_KEY, hash.encodeToByteArray())
     }
 
+    override suspend fun attempts(): PinAttempts = secrets.get(ATTEMPTS_KEY)?.decodeToString()?.let { encoded ->
+        val parts = encoded.split(':', limit = 2)
+        val failures = parts.getOrNull(0)?.toIntOrNull()
+        val until = parts.getOrNull(1)?.toLongOrNull()
+        if (failures == null || failures < 0 || until == null || until < 0) PinAttempts() else PinAttempts(failures, until)
+    } ?: PinAttempts()
+
+    override suspend fun setAttempts(attempts: PinAttempts) {
+        secrets.put(ATTEMPTS_KEY, "${attempts.failures}:${attempts.lockedUntilMillis}".encodeToByteArray())
+    }
+
     private companion object {
         const val APP_PIN_KEY = "app_lock.pin_hash"
+        const val ATTEMPTS_KEY = "app_lock.pin_attempts"
     }
 }

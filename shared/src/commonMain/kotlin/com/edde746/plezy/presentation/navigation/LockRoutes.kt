@@ -36,7 +36,8 @@ fun routeLock(route: Route): RouteLock? = when (route) {
     -> RouteLock.Settings(LockGate.SETTINGS_CONNECTIONS)
     is Route.ProfileDetail, Route.AddProfile -> RouteLock.Feature(LockGate.SETTINGS_PROFILES_AND_LOCK)
     is Route.ProfilePicker -> if (route.manage) RouteLock.Feature(LockGate.SETTINGS_PROFILES_AND_LOCK) else null
-    Route.Arr -> RouteLock.Feature(LockGate.MEDIA_MANAGER)
+    is Route.Arr -> RouteLock.Feature(LockGate.MEDIA_MANAGER)
+    Route.Calendar -> RouteLock.Feature(LockGate.CALENDAR)
     else -> null
 }
 
@@ -55,7 +56,12 @@ fun LibraryLockState.blocksRoute(route: Route): Boolean = when (val lock = route
 fun LibraryLockState.closesPlayback(playing: PlayRequest?): Boolean {
     val item = playing as? PlayRequest.Item ?: return false
     val out = lockedOutKeys
-    if (out.isEmpty()) return false
-    val library = item.item?.libraryGlobalKey ?: return true
-    return library in out
+    return excludedFromPlay(item.item?.libraryGlobalKey, emptySet(), out)
 }
+
+/**
+ * Whether an item must stay out of a play request. A missing library is safe only while no PIN-protected library is
+ * locked: Jellyfin and Emby cannot always supply the library key, so keeping an unknown item then could bypass it.
+ */
+fun excludedFromPlay(libraryKey: String?, hidden: Set<String>, lockedOut: Set<String>): Boolean =
+    if (libraryKey == null) lockedOut.isNotEmpty() else libraryKey in hidden || libraryKey in lockedOut

@@ -16,13 +16,22 @@ import com.edde746.plezy.ui.probe.layoutProbe
 import com.edde746.plezy.ui.theme.LocalPlezyDimens
 import com.edde746.plezy.ui.theme.PlezyColors
 
-/** Fork: the download tab owns its monitor so leaving it stops even in-flight refreshes. */
+/** Fork: callers choose one foreground-polling surface; a status-only Connections view refreshes once instead. */
+@Composable
+internal fun rememberMonitor(app: AppSession, services: List<MonitorService>, pollWhileVisible: Boolean): MonitorStore? {
+    val profile by app.profiles.active.collectAsState()
+    val store = remember(app, profile?.id, services) { app.serviceMonitor(services) } ?: return null
+    DisposableEffect(store) { onDispose { store.close() } }
+    LaunchedEffect(store, pollWhileVisible) {
+        if (pollWhileVisible) store.pollWhileVisible() else store.refresh()
+    }
+    return store
+}
+
+/** Fork: the standalone Downloads surface retains the same visible-only polling behavior as Media Manager Activity. */
 @Composable
 internal fun DownloadsContent(app: AppSession, modifier: Modifier = Modifier) {
-    val profile by app.profiles.active.collectAsState()
-    val store = remember(app, profile?.id) { app.serviceMonitor(MonitorService.downloadClients) } ?: return
-    DisposableEffect(store) { onDispose { store.close() } }
-    LaunchedEffect(store) { store.pollWhileVisible() }
+    val store = rememberMonitor(app, MonitorService.downloadClients, pollWhileVisible = true) ?: return
     DownloadsList(store, modifier)
 }
 
@@ -33,6 +42,7 @@ internal fun DownloadsList(store: MonitorStore, modifier: Modifier = Modifier) {
     val state by store.state.collectAsState()
     var editing by remember { mutableStateOf<MonitorService?>(null) }
     var disconnecting by remember { mutableStateOf<MonitorService?>(null) }
+    var removing by remember { mutableStateOf<Pair<MonitorService, DownloadItem>?>(null) }
     val memory = rememberFocusMemory()
     LazyColumn(modifier.layoutProbe("downloads", reportsFocus = false), contentPadding = PaddingValues(LocalPlezyDimens.current.screenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(key = "total") {
@@ -48,7 +58,7 @@ internal fun DownloadsList(store: MonitorStore, modifier: Modifier = Modifier) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PlezyButton(if (row.connected) T.arr.editConnection else T.arr.connect, { editing = row.service }, Modifier.rememberFocus(memory, "${row.service.id}.connect").layoutProbe("downloads.${row.service.id}.connect"))
                         if (row.connected) PlezyButton(T.arr.disconnect, { disconnecting = row.service }, Modifier.rememberFocus(memory, "${row.service.id}.disconnect"), style = ButtonStyle.TEXT)
-                        row.queue?.paused?.let { paused ->
+                        row.queue?.paused?.takeIf { row.capabilities?.globalPause == true }?.let { paused ->
                             PlezyButton(if (paused) T.monitoring.resumeQueue else T.monitoring.pauseQueue, { store.setPaused(row.service, null, !paused) }, Modifier.rememberFocus(memory, "${row.service.id}.queue").layoutProbe("downloads.${row.service.id}.queue"), enabled = !state.busy)
                         }
                     }
@@ -60,9 +70,10 @@ internal fun DownloadsList(store: MonitorStore, modifier: Modifier = Modifier) {
             val items = row.queue?.items.orEmpty()
             items(items.size, key = { "${row.service.id}/${items[it].id}" }) { index ->
                 val entry = items[index]
-                DownloadItemRow(entry, state.busy, Modifier.rememberFocus(memory, "${row.service.id}/${entry.id}").layoutProbe("downloads.${row.service.id}.${entry.id}")) {
-                    store.setPaused(row.service, entry.id, !entry.paused)
-                }
+                DownloadItemRow(entry, state.busy || row.capabilities?.itemPause != true, Modifier.rememberFocus(memory, "${row.service.id}/${entry.id}").layoutProbe("downloads.${row.service.id}.${entry.id}"),
+                    { store.setPaused(row.service, entry.id, !entry.paused) },
+                    { removing = row.service to entry },
+                    Modifier.rememberFocus(memory, "${row.service.id}/${entry.id}.remove").layoutProbe("downloads.${row.service.id}.${entry.id}.remove"))
             }
             if (row.connected && row.service == MonitorService.SABNZBD) {
                 item(key = "history") {
@@ -83,21 +94,26 @@ internal fun DownloadsList(store: MonitorStore, modifier: Modifier = Modifier) {
     editing?.let { service -> ServiceConnectDialog(service, { url, key, user, password -> store.connect(service, url, key, user, password); editing = null }, { editing = null }) }
     disconnecting?.let { service -> ConfirmDialog(T.arr.disconnect, T.arr.disconnectConfirm(service.title), confirmLabel = T.arr.disconnect, probe = "downloads.disconnect",
         onConfirm = { store.disconnect(service); disconnecting = null }, onCancel = { disconnecting = null }) }
+    removing?.let { (service, entry) -> DownloadRemoveDialog(entry, { store.remove(service, entry.id, false); removing = null }, { store.remove(service, entry.id, true); removing = null }, { removing = null }) }
     state.message?.let { ModalOverlay(T.monitoring.downloads, store::messageShown) { Text(it); PlezyButton(T.common.close, store::messageShown) } }
 }
 
 /** Fork: the whole card is a visible, focusable pause/resume button, with a progress indicator and full title. */
 @Composable
-internal fun DownloadItemRow(entry: DownloadItem, busy: Boolean, modifier: Modifier = Modifier, onToggle: () -> Unit) {
+internal fun DownloadItemRow(entry: DownloadItem, busy: Boolean, modifier: Modifier = Modifier, onToggle: () -> Unit, onRemove: (() -> Unit)? = null, removeModifier: Modifier = Modifier) {
     PlezySurface({ if (!busy) onToggle() }, modifier.fillMaxWidth(), grows = false, color = PlezyColors.SurfaceHigh) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(entry.name, style = MaterialTheme.typography.titleMedium)
-            val status = if (entry.paused) T.monitoring.paused else when (entry.status) {
-                "1", "2" -> T.monitoring.checking
-                "3", "5" -> T.monitoring.waiting
-                "4" -> T.monitoring.downloading
-                "6" -> T.monitoring.seeding
-                else -> entry.status
+            val status = when (entry.state) {
+                DownloadState.PAUSED -> T.monitoring.paused
+                DownloadState.CHECKING -> T.monitoring.checking
+                DownloadState.QUEUED -> T.monitoring.waiting
+                DownloadState.DOWNLOADING -> T.monitoring.downloading
+                DownloadState.SEEDING -> T.monitoring.seeding
+                DownloadState.COMPLETED -> T.monitoring.completed
+                DownloadState.ERROR -> T.monitoring.error
+                DownloadState.STALLED -> T.monitoring.stalled
+                DownloadState.OTHER -> entry.status
             }
             Text(listOfNotNull(status, entry.progress?.let { "${(it * 100).toInt()}%" },
                 entry.bytesPerSecond?.let { T.monitoring.speed((it / 1024).toString()) },
@@ -107,6 +123,15 @@ internal fun DownloadItemRow(entry: DownloadItem, busy: Boolean, modifier: Modif
             if (progress != null) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
             else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             Text(if (entry.paused) T.monitoring.resume else T.monitoring.pause, color = PlezyColors.MutedContent, style = MaterialTheme.typography.labelLarge)
+            onRemove?.let { PlezyButton(T.monitoring.remove, it, removeModifier, style = ButtonStyle.TEXT) }
         }
     }
+}
+
+/** Fork: an item has separate confirmed paths for queue removal and irreversible file deletion. */
+@Composable
+private fun DownloadRemoveDialog(entry: DownloadItem, onRemove: () -> Unit, onRemoveWithData: () -> Unit, onDismiss: () -> Unit) {
+    var deletingFiles by remember(entry.id) { mutableStateOf(false) }
+    if (deletingFiles) ConfirmDialog(T.monitoring.removeWithData, T.monitoring.removeWithDataConfirm(entry.name), T.monitoring.removeWithData, onRemoveWithData, { deletingFiles = false }, "downloads.delete")
+    else ConfirmDialog(T.monitoring.remove, T.monitoring.removeConfirm(entry.name), T.monitoring.remove, onRemove, onDismiss, "downloads.remove") { PlezyButton(T.monitoring.removeWithData, { deletingFiles = true }, style = ButtonStyle.DESTRUCTIVE) }
 }

@@ -5,6 +5,7 @@ import com.edde746.plezy.data.settings.DeviceSettingsRepository
 import com.edde746.plezy.model.EpisodePosterMode
 import com.edde746.plezy.presentation.theme.AppTheme
 import com.edde746.plezy.presentation.theme.Palette
+import com.edde746.plezy.presentation.navigation.SidebarShortcut
 import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.settings.ContinueWatchingAction
 import com.edde746.plezy.settings.EpisodeAction
@@ -30,6 +31,7 @@ internal class AppearancePage(
     private var hasCatalog = false
     private var hasPlex = false
     private var libraryChoices: List<com.edde746.plezy.presentation.home.LibraryShortcutUi> = emptyList()
+    private var availableSidebarShortcuts: Set<SidebarShortcut> = emptySet()
 
     init {
         follow(facts) {}
@@ -37,6 +39,7 @@ internal class AppearancePage(
         follow(session.hasCatalog) { hasCatalog = it }
         follow(session.plexConnected) { hasPlex = it }
         follow(session.sidebarLibraryChoices) { libraryChoices = it }
+        follow(session.availableSidebarShortcuts) { availableSidebarShortcuts = it }
         start(
             listOf(
                 AppSettings.ambientScreensaverMinutes, AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Installed, AppSettings.base16Accent, AppSettings.backgroundTexture, AppSettings.cornerGlow, AppSettings.customThemePalette, AppSettings.visualEffects, AppSettings.viewMode,
@@ -51,7 +54,7 @@ internal class AppearancePage(
                 AppSettings.homeFocusInfoTitleSize, AppSettings.homeCardSize,
                 AppSettings.homeBecauseYouWatched, AppSettings.homeTopRated, AppSettings.homeMoreFromPerson, AppSettings.homeFinishCollection, AppSettings.showOriginalTitles, AppSettings.libraryQuickFilters,
                 AppSettings.advancedSettings, AppSettings.voicePlay, AppSettings.sidebarPosition, AppSettings.textScaleSidebar,
-                AppSettings.textScaleDescriptions, AppSettings.textScaleCards, AppSettings.mediaManagerSidebar, AppSettings.surfaceCardSizes,
+                AppSettings.textScaleDescriptions, AppSettings.textScaleCards, AppSettings.sidebarShortcuts, AppSettings.surfaceCardSizes,
                 AppSettings.textScaleTitles, AppSettings.textScaleHeaders, AppSettings.textScaleMetadata, AppSettings.textScaleSettings,
             ),
         )
@@ -210,7 +213,6 @@ internal class AppearancePage(
         )
         val sideNavigation = !facts.handheld
         val navigation = listOfNotNull(
-            if (compose) rows.toggle("media_manager_sidebar", AppSettings.mediaManagerSidebar, T.arr.sidebar, T.arr.sidebarDescription, SettingIcon.DOWNLOAD) else null,
             rows.choice("downloads_in_sidebar", AppSettings.downloadsInSidebar, T.settingsSections.downloadsInSidebar,
                 listOf(Choice<Boolean?>(false, "always", T.settingsSections.downloadsAlways), Choice<Boolean?>(true, "hideEmpty", T.settingsSections.downloadsHideEmpty)),
                 SettingIcon.DOWNLOAD, shown = value(AppSettings.downloadsInSidebar) ?: tv),
@@ -223,6 +225,7 @@ internal class AppearancePage(
             if (facts.navBarLabelsSupported) rows.toggle(SHOW_NAV_BAR_LABELS, AppSettings.showNavBarLabels, T.settings.showNavBarLabels, T.settings.showNavBarLabelsDescription, SettingIcon.LABEL) else null,
             rows.toggle(SHOW_UNWATCHED_COUNT, AppSettings.showUnwatchedCount, T.settings.showUnwatchedCount, T.settings.showUnwatchedCountDescription, SettingIcon.NUMBERS),
         )
+        val sidebar = if (!compose) emptyList() else listOf(sidebarShortcutsRow(rows))
         // Fork: task sections filter advanced rows; legacy routes keep every supported row available.
         val textAndLayout = if (!compose) {
             emptyList()
@@ -299,6 +302,7 @@ internal class AppearancePage(
             SettingsGroup("library", T.settings.libraryAndCards, library),
             SettingsGroup("home", T.settings.homeScreen, home.filterNot { it.id in HOME_SIZE_ROWS }),
             SettingsGroup("navigation", T.settings.navigation, navigation),
+            SettingsGroup("sidebar", T.settings.sidebar, sidebar),
             SettingsGroup("live_tv", T.settings.liveTv, liveTv),
             SettingsGroup("text_layout", T.settings.textAndLayout, textAndLayout.filterNot { it.id.startsWith("text_scale_") }),
             SettingsGroup("advanced", T.settings.advanced, advancedRows),
@@ -339,6 +343,26 @@ internal class AppearancePage(
         }
     }
 
+    /** Fork: each connected optional service has a Pin to sidebar switch; list order is the rail order. */
+    private fun sidebarShortcutsRow(rows: Rows): SettingChecklistRow {
+        val stored = value(AppSettings.sidebarShortcuts)
+        val available = SidebarShortcut.entries.filter { it in availableSidebarShortcuts }
+        val options = (stored.mapNotNull(SidebarShortcut::fromId).filter { it in available } + available.filter { it.name !in stored }).distinct().map { shortcut ->
+            SettingCheckOption(shortcut.name, shortcutLabel(shortcut), checked = shortcut.name in stored)
+        }
+        val label = options.filter { it.checked }.joinToString(", ") { it.label }.ifEmpty { T.settings.sidebarNone }
+        return rows.checklist(SIDEBAR_SHORTCUTS, T.settings.sidebarShortcuts, label, T.settings.sidebarShortcutsDescription, options, SettingIcon.NAVIGATION) { checked ->
+            write(AppSettings.sidebarShortcuts, checked)
+        }
+    }
+
+    private fun shortcutLabel(shortcut: SidebarShortcut): String = when (shortcut) {
+        SidebarShortcut.CALENDAR -> T.arr.calendarTitle
+        SidebarShortcut.MEDIA_MANAGER -> T.arr.mediaManager
+        SidebarShortcut.REQUESTS -> T.seerr.requestsTitle
+        SidebarShortcut.SERVER_HEALTH -> T.serverHealth.title
+    }
+
     companion object {
         val HOME_SIZE_ROWS = setOf("home_card_size", "home_focus_info_size", "home_focus_info_title_size")
         const val THEME = "theme"
@@ -361,6 +385,7 @@ internal class AppearancePage(
         const val HOME_FOCUS_INFO = "home_focus_info"
         const val SIDEBAR_LIBRARIES = "sidebar_libraries"
         const val SIDEBAR_LIBRARY_PINS = "sidebar_library_pins"
+        const val SIDEBAR_SHORTCUTS = "sidebar_shortcuts"
         const val STREAMING_SERVICES = "streaming_services"
         const val SHOW_EXPLORE_TAB = "show_explore_tab"
         const val ALWAYS_KEEP_SIDEBAR_OPEN = "always_keep_sidebar_open"

@@ -6,8 +6,13 @@ import com.edde746.plezy.model.*
 import com.edde746.plezy.strings.T
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.*
 
@@ -172,28 +177,38 @@ class SmartHomeRows(
             SmartRow.COLLECTION -> {
                 val remaining = mutableListOf<MediaItem>()
                 val checkedCollections = mutableSetOf<String>()
-                for (library in libraries) {
-                    val backend = client(library) ?: continue
-                    val collections = safe { backend.fetchCollectionsPage(library.id, 0, 20).items }.orEmpty()
-                    for (collection in collections) {
-                        if (!checkedCollections.add(collection.globalKey)) continue
-                        val members = mutableListOf<MediaItem>()
-                        // Stop once both states are proven; huge box sets never trigger an unbounded drain.
-                        for (page in 0 until 5) {
-                            val part = safe { backend.fetchCollectionPage(collection.id, page * 100, 100, library.id, library.title) } ?: break
-                            members += part.items.filter { it.kind in VIDEO_TITLES }
-                            if (members.any { it.isWatched } && members.any { !it.isWatched }) break
-                            if ((page + 1) * 100 >= part.totalCount || part.items.isEmpty()) break
-                        }
-                        if (members.any { it.isWatched }) remaining += members.filter { !it.isWatched }
-                            .map {
-                                // Plex collections belong to their section. MediaBrowser box sets are global;
-                                // leave their members unstamped so libraryItems verifies actual visible ancestors.
-                                if (backend.backend == BackendKind.PLEX) it.copy(libraryId = library.id, libraryTitle = library.title) else it
-                            }
-                        if (remaining.distinctBy { it.globalKey }.size >= LIMIT) break
+                val requests = Semaphore(4)
+                data class Collection(val library: MediaLibrary, val backend: MediaBackend, val item: MediaItem)
+                val collections = coroutineScope {
+                    libraries.map { library -> async {
+                        val backend = client(library) ?: return@async emptyList()
+                        requests.withPermit { safe { backend.fetchCollectionsPage(library.id, 0, 20).items }.orEmpty() }
+                            .map { Collection(library, backend, it) }
+                    } }.awaitAll().flatten()
+                }.filter { checkedCollections.add(it.item.globalKey) }
+
+                suspend fun members(collection: Collection): List<MediaItem> {
+                    val members = mutableListOf<MediaItem>()
+                    // Stop once both states are proven; huge box sets never trigger an unbounded drain.
+                    for (page in 0 until 5) {
+                        val part = requests.withPermit {
+                            safe { collection.backend.fetchCollectionPage(collection.item.id, page * 100, 100, collection.library.id, collection.library.title) }
+                        } ?: break
+                        members += part.items.filter { it.kind in VIDEO_TITLES }
+                        if (members.any { it.isWatched } && members.any { !it.isWatched }) break
+                        if ((page + 1) * 100 >= part.totalCount || part.items.isEmpty()) break
                     }
-                    if (remaining.size >= LIMIT) break
+                    return if (members.any { it.isWatched }) members.filter { !it.isWatched }.map {
+                        // Plex collections belong to their section. MediaBrowser box sets are global;
+                        // leave their members unstamped so libraryItems verifies actual visible ancestors.
+                        if (collection.backend.backend == BackendKind.PLEX) it.copy(libraryId = collection.library.id, libraryTitle = collection.library.title) else it
+                    } else emptyList()
+                }
+
+                for (wave in collections.chunked(4)) {
+                    val found = coroutineScope { wave.map { collection -> async { members(collection) } }.awaitAll() }
+                    found.forEach { remaining += it }
+                    if (remaining.distinctBy { it.globalKey }.size >= LIMIT) break
                 }
                 hub(row, T.smartHome.finishCollection, libraryItems(remaining))
             }

@@ -165,12 +165,13 @@ internal fun NumberOverlay(row: SettingNumberRow, onSave: (String) -> String?, v
 @Composable
 internal fun ChecklistSheet(row: SettingChecklistRow, onSave: (List<String>) -> Unit, onDismiss: () -> Unit) {
     var checked by remember { mutableStateOf(row.options.filter { it.checked || it.locked }.map(SettingCheckOption::id).toSet()) }
-    val first = row.options.indexOfFirst { !it.locked }
+    var ordered by remember(row) { mutableStateOf(row.options) }
+    val first = ordered.indexOfFirst { !it.locked }
     val focus = remember { FocusRequester() }
     PlezySheet(onDismiss = onDismiss, title = row.title, initialFocus = focus.takeIf { first >= 0 }, probe = "settings.checklist") {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
             RowGroup {
-                row.options.forEachIndexed { index, option ->
+                ordered.forEachIndexed { index, option ->
                     val on = option.locked || option.id in checked
                     PlezyToggleSurface(
                         on,
@@ -179,7 +180,7 @@ internal fun ChecklistSheet(row: SettingChecklistRow, onSave: (List<String>) -> 
                             .fillMaxWidth()
                             .then(if (index == first) Modifier.focusRequester(focus) else Modifier)
                             .layoutProbe("settings.checklist.option.$index"),
-                        shape = groupShape(index, row.options.size),
+                        shape = groupShape(index, ordered.size),
                         enabled = !option.locked,
                         role = androidx.compose.ui.semantics.Role.Checkbox,
                     ) {
@@ -187,7 +188,15 @@ internal fun ChecklistSheet(row: SettingChecklistRow, onSave: (List<String>) -> 
                             Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            TextAndTrailing(text = { RowText(option.label, option.subtitle) }, trailing = { RowCheckbox(on) }, modifier = Modifier.weight(1f))
+                            TextAndTrailing(text = { RowText(option.label, option.subtitle) }, trailing = {
+                                if (row.id == "sidebar_shortcuts") {
+                                    Row {
+                                        PlezyButton(T.libraries.moveUp, { if (index > 0) ordered = ordered.toMutableList().also { list -> list.add(index - 1, list.removeAt(index)) } }, style = ButtonStyle.TEXT, enabled = index > 0)
+                                        PlezyButton(T.libraries.moveDown, { if (index < ordered.lastIndex) ordered = ordered.toMutableList().also { list -> list.add(index + 1, list.removeAt(index)) } }, style = ButtonStyle.TEXT, enabled = index < ordered.lastIndex)
+                                    }
+                                }
+                                RowCheckbox(on)
+                            }, modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -197,7 +206,7 @@ internal fun ChecklistSheet(row: SettingChecklistRow, onSave: (List<String>) -> 
             PlezyButton(
                 T.common.save,
                 {
-                    onSave(row.options.filter { it.locked || it.id in checked }.map(SettingCheckOption::id))
+                    onSave(ordered.filter { it.locked || it.id in checked }.map(SettingCheckOption::id))
                     onDismiss()
                 },
                 Modifier.layoutProbe("settings.checklist.save"),

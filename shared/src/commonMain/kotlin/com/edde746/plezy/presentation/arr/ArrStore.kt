@@ -7,15 +7,12 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
 
-/** Fork: each manager's results and errors are independent, including its queue and calendar endpoints. */
+/** Fork: each manager's results and errors are independent; calendar loading belongs to CalendarStore. */
 data class ArrServiceUi(
     val service: ArrService,
     val connected: Boolean = false,
     val queue: List<ArrQueueItem> = emptyList(),
-    val calendar: List<ArrCalendarItem> = emptyList(),
     val error: String? = null,
 )
 
@@ -28,7 +25,6 @@ class ArrStore(
     private val http: HttpClient,
     parent: CoroutineScope,
     private val parseDispatcher: CoroutineDispatcher = Dispatchers.Default,
-    private val clock: Clock = Clock.System,
     /** Fork: Sonarr and Radarr as the connected Seerr is set up with them; null without Seerr. */
     private val seerrImport: (suspend () -> Map<ArrService, ArrConnection>)? = null,
 ) {
@@ -66,23 +62,11 @@ class ArrStore(
                 else -> T.arr.unreachable(io.ktor.http.Url(connection.url).let { "${it.host}:${it.port}" })
             }
         }
-        // Fork: independent endpoints settle together, so an unreachable host costs one timeout, not two.
-        return coroutineScope {
-            val queue = async {
-                try { client.queue() to null } catch (e: CancellationException) { throw e }
-                catch (e: Exception) { emptyList<ArrQueueItem>() to reason(e, T.arr.queueFailed) }
-            }
-            val calendar = async {
-                val start = clock.now()
-                try { client.calendar(start.toString(), (start + 30.days).toString()) to null }
-                catch (e: CancellationException) { throw e }
-                catch (e: Exception) { emptyList<ArrCalendarItem>() to reason(e, T.arr.calendarFailed) }
-            }
-            val (queued, queueError) = queue.await()
-            val (upcoming, calendarError) = calendar.await()
-            ArrServiceUi(service, true, queued, upcoming,
-                listOfNotNull(queueError, calendarError).distinct().takeIf { it.isNotEmpty() }?.joinToString("\n"))
-        }
+        // Fork: the manager overview only needs its queue; the Calendar route owns a month-sized request.
+        return try {
+            ArrServiceUi(service, true, client.queue())
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) { ArrServiceUi(service, true, error = reason(e, T.arr.queueFailed)) }
     }
 
     /** Fork: blank input never replaces a working key; validation runs before any secret store write. */

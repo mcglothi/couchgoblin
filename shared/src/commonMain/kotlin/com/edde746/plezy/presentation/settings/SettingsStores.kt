@@ -9,6 +9,7 @@ import com.edde746.plezy.model.AccountPreferenceTarget
 import com.edde746.plezy.model.AccountPreferencesSource
 import com.edde746.plezy.model.FormFactor
 import com.edde746.plezy.playback.players.ExternalPlayerService
+import com.edde746.plezy.presentation.navigation.SidebarShortcut
 import com.edde746.plezy.profiles.Profile
 import com.edde746.plezy.servers.childScope
 import com.edde746.plezy.settings.AccountPreferencesController
@@ -157,6 +158,9 @@ internal interface SettingsSession {
 
     /** Fork: the libraries the TV sidebar can show, in order ([AppSettings.sidebarLibraryPins] picks among them). */
     val sidebarLibraryChoices: Flow<List<com.edde746.plezy.presentation.home.LibraryShortcutUi>> get() = flowOf(emptyList())
+
+    /** Fork: optional routes the active profile can currently pin. */
+    val availableSidebarShortcuts: Flow<Set<SidebarShortcut>> get() = flowOf(emptySet())
 
     /** Fork: the remote-control API while it listens (its port and token); null while off. */
     val remoteControl: Flow<RemoteControlInfo?> get() = flowOf(null)

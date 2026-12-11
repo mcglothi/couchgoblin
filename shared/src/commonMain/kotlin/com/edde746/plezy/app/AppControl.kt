@@ -10,6 +10,8 @@ import com.edde746.plezy.presentation.navigation.TopLevelDestination
 import com.edde746.plezy.presentation.navigation.routeName
 import com.edde746.plezy.settings.AppSetting
 import com.edde746.plezy.settings.AppSettings
+import com.edde746.plezy.servers.LibraryLockState
+import com.edde746.plezy.servers.LockGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -51,11 +53,22 @@ internal class AppControl(private val app: AppSession) {
             "POST" to "/search" -> search(body)
             "POST" to "/player" -> player(body)
             "POST" to "/navigate" -> navigate(body)
-            "GET" to "/connections" -> secureConnectionOperation { connections() }
-            "POST" to "/connections" -> secureConnectionOperation { setConnection(body) }
-            "GET" to "/settings" -> ok(settings())
-            "POST" to "/settings" -> setSetting(body)
+            "GET" to "/connections" -> ifLocked(request) { secureConnectionOperation { connections() } }
+            "POST" to "/connections" -> ifLocked(request) { secureConnectionOperation { setConnection(body) } }
+            "GET" to "/settings" -> ifLocked(request) { ok(settings()) }
+            "POST" to "/settings" -> ifLocked(request, body?.string("key")) { setSetting(body) }
             else -> ControlResponse.error(404, "No endpoint ${request.method} ${request.path}")
+        }
+    }
+
+    /** The remote must never trigger a TV PIN prompt; it only observes the lock's current state. */
+    private suspend fun ifLocked(request: ControlRequest, settingKey: String? = null, block: suspend () -> ControlResponse): ControlResponse {
+        app.servers.libraryLocks.ensureInitialized()
+        val state = app.servers.libraryLocks.snapshot()
+        return if (controlEndpointBlocked(request.method, request.path, state, settingKey)) {
+            ControlResponse.error(403, "Locked: unlock CouchGoblin to change ${if (request.path.trimEnd('/') == "/connections") "connections" else "settings"}")
+        } else {
+            block()
         }
     }
 
@@ -231,4 +244,13 @@ internal class AppControl(private val app: AppSession) {
             }
         },
     )
+}
+
+/** Pure lock rule for remote endpoints, kept separate from PIN prompting and storage access. */
+internal fun controlEndpointBlocked(method: String, path: String, state: LibraryLockState, settingKey: String? = null): Boolean = when (method to path.trimEnd('/')) {
+    "GET" to "/connections", "POST" to "/connections" -> state.blocksSettings(LockGate.SETTINGS_CONNECTIONS)
+    "GET" to "/settings" -> state.blocksSettings(null)
+    "POST" to "/settings" -> state.blocksSettings(null) ||
+        (settingKey?.startsWith("library_lock") == true && state.blocks(LockGate.SETTINGS_PROFILES_AND_LOCK))
+    else -> false
 }
