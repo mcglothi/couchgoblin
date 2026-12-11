@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -59,6 +60,7 @@ import com.edde746.plezy.ui.components.PlezySurface
 import com.edde746.plezy.ui.components.menuGestures
 import com.edde746.plezy.ui.components.widestLook
 import com.edde746.plezy.ui.focus.FocusMemory
+import com.edde746.plezy.ui.focus.enterOnSelected
 import com.edde746.plezy.ui.focus.rememberFocus
 import com.edde746.plezy.ui.focus.tvRow
 import com.edde746.plezy.ui.icons.PlezyIcons
@@ -94,6 +96,7 @@ internal fun SeasonChips(
     if (seasons.isEmpty()) return
     val selected = state.selectedSeason
     val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     // The selected chip clear of the edge fades, past the row's own padding.
     val room = with(LocalDensity.current) { (scrollRowFade() - (nameStart - ChipInset)).coerceAtLeast(0.dp).roundToPx() }
     LaunchedEffect(Unit) { list.showWhole(selected, room) }
@@ -102,7 +105,11 @@ internal fun SeasonChips(
         modifier = modifier
             .fillMaxWidth()
             .layoutProbe("detail.seasons", reportsFocus = false)
-            .tvRow(up = up) { focus.focus(seasonFocusKey(seasons[state.selectedSeason].id)) },
+            // Fork: the selected chip scrolled out of the row is scrolled back first, so the move still lands on it.
+            .tvRow(up = up) {
+                val selectedIndex = state.selectedSeason
+                enterOnSelected(scope, { focus.focus(seasonFocusKey(seasons[selectedIndex].id)) }, selectedIndex) { list.scrollToItem(it) }
+            },
         contentPadding = PaddingValues(horizontal = nameStart - ChipInset, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.Bottom,

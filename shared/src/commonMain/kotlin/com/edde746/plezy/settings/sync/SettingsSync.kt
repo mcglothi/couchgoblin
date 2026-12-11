@@ -43,6 +43,12 @@ class SettingsSync(
         attachedScope?.let(stamper::start)
     }
 
+    /** Fork: replaces the write-only access token without exposing it to callers. */
+    suspend fun setToken(token: String) {
+        if (token.isBlank()) throw SyncError.Invalid("A token is required")
+        secrets.put(TOKEN, token.trim().encodeToByteArray())
+    }
+
     /** Disables sync and removes its local configuration, history, and token. */
     suspend fun disable() {
         stamper.stop()

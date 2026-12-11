@@ -48,8 +48,8 @@ class SettingsSyncStore(
 
     /** Validates and saves the sync configuration. */
     fun save(provider: String, baseUrl: String, owner: String, repo: String, branch: String, pathPrefix: String, token: String?) = runBusy {
-        val error = validate(provider, baseUrl, owner, repo)
-        if (error != null) return@runBusy fail(error)
+        val error = validateSettingsSyncConfig(provider, baseUrl, owner, repo)
+        if (error != null) return@runBusy fail(error.message())
         if (token.isNullOrBlank() && !state.value.hasToken) return@runBusy fail(T.settingsSync.enterToken)
         sync.configure(SyncConfig(provider, baseUrl.trim().ifBlank { null }, owner.trim(), repo.trim(), branch.trim().ifBlank { "main" }, pathPrefix.trim().ifBlank { "couchgoblin" }), token)
         prepared = null
@@ -121,13 +121,26 @@ class SettingsSyncStore(
 
     private fun fail(message: String) { mutableState.value = state.value.copy(error = message) }
 
-    private fun validate(provider: String, baseUrl: String, owner: String, repo: String): String? = when {
-        provider !in setOf("github", "forgejo") -> T.settingsSync.chooseProvider
-        owner.isBlank() -> T.settingsSync.ownerRequired
-        repo.isBlank() -> T.settingsSync.repositoryRequired
-        provider == "forgejo" && baseUrl.isBlank() -> T.settingsSync.forgejoUrlRequired
-        else -> null
+}
+
+/** Fork: shared configuration validation for the Sync page and non-interactive remote API. */
+enum class SettingsSyncConfigError {
+    PROVIDER, OWNER, REPOSITORY, FORGEJO_URL;
+
+    fun message(): String = when (this) {
+        PROVIDER -> T.settingsSync.chooseProvider
+        OWNER -> T.settingsSync.ownerRequired
+        REPOSITORY -> T.settingsSync.repositoryRequired
+        FORGEJO_URL -> T.settingsSync.forgejoUrlRequired
     }
+}
+
+fun validateSettingsSyncConfig(provider: String, baseUrl: String, owner: String, repo: String): SettingsSyncConfigError? = when {
+    provider !in setOf("github", "forgejo") -> SettingsSyncConfigError.PROVIDER
+    owner.isBlank() -> SettingsSyncConfigError.OWNER
+    repo.isBlank() -> SettingsSyncConfigError.REPOSITORY
+    provider == "forgejo" && baseUrl.isBlank() -> SettingsSyncConfigError.FORGEJO_URL
+    else -> null
 }
 
 /** Renderable state for the settings sync page. */

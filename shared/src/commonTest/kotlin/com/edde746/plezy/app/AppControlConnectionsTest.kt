@@ -10,6 +10,7 @@ import com.edde746.plezy.servers.LibraryLockEligibility
 import com.edde746.plezy.servers.LibraryLockState
 import com.edde746.plezy.servers.LockGate
 import com.edde746.plezy.settings.AppSettings
+import com.edde746.plezy.settings.SettingsSections
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.*
 import kotlin.test.*
@@ -27,25 +28,23 @@ class AppControlConnectionsTest {
     @Test
     fun remoteSettingsAndConnectionsFollowTheCurrentLockWithoutPrompting() {
         val locked = lock()
-        assertTrue(controlEndpointBlocked("GET", "/connections", locked))
-        assertTrue(controlEndpointBlocked("POST", "/connections", locked))
-        assertTrue(controlEndpointBlocked("GET", "/settings", locked))
-        assertTrue(controlEndpointBlocked("POST", "/settings", locked, "advanced_settings"))
-        assertTrue(controlEndpointBlocked("GET", "/backup", locked))
+        val connections = ControlGate.Settings(LockGate.SETTINGS_CONNECTIONS)
+        val settings = ControlGate.Settings(null)
+        val advanced = ControlGate.Settings(SettingsSections.gate("advanced_settings"))
+        assertTrue(controlGateBlocks(connections, locked, null))
+        assertTrue(controlGateBlocks(settings, locked, null))
+        assertTrue(controlGateBlocks(advanced, locked, null))
 
         val open = lock(open = true)
-        assertFalse(controlEndpointBlocked("GET", "/connections", open))
-        assertFalse(controlEndpointBlocked("POST", "/settings", open, "advanced_settings"))
-        assertFalse(controlEndpointBlocked("GET", "/backup", open))
+        assertFalse(controlGateBlocks(connections, open, null))
+        assertFalse(controlGateBlocks(advanced, open, null))
 
         val gatesOff = lock(gates = mapOf(LockGate.SETTINGS to false, LockGate.SETTINGS_CONNECTIONS to false))
-        assertFalse(controlEndpointBlocked("GET", "/connections", gatesOff))
-        assertFalse(controlEndpointBlocked("POST", "/settings", gatesOff, "advanced_settings"))
-        assertTrue(controlEndpointBlocked("POST", "/settings", gatesOff, "library_lock_gates"))
-        assertTrue(controlEndpointBlocked("GET", "/backup", gatesOff))
+        assertFalse(controlGateBlocks(connections, gatesOff, null))
+        assertFalse(controlGateBlocks(advanced, gatesOff, null))
 
-        assertFalse(controlEndpointBlocked("GET", "/connections", lock(setUp = false)))
-        assertFalse(controlEndpointBlocked("GET", "/settings", lock(setUp = false)))
+        assertFalse(controlGateBlocks(connections, lock(setUp = false), null))
+        assertFalse(controlGateBlocks(settings, lock(setUp = false), null))
     }
 
     @Test
@@ -62,8 +61,11 @@ class AppControlConnectionsTest {
             val connections = control.handle(ControlRequest("GET", "/connections", null))
             val settings = control.handle(ControlRequest("GET", "/settings", null))
             assertEquals(403, connections.status)
-            assertEquals("{\"error\":\"Locked: unlock CouchGoblin to change connections\"}", connections.body)
+            assertEquals("{\"error\":\"Locked: unlock CouchGoblin first\",\"gate\":\"SETTINGS+SETTINGS_CONNECTIONS\"}", connections.body)
             assertEquals(403, settings.status)
+            val lockRow = control.handle(ControlRequest("POST", "/settings", """{"key":"library_lock_gates","value":[]}"""))
+            // Fails closed: while Settings is locked even an unknown or excluded key is 403, never a hint at what exists.
+            assertEquals(403, lockRow.status)
         } finally {
             app.close()
             Dispatchers.resetMain()

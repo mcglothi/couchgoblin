@@ -280,6 +280,9 @@ class AppSession(
     /** Fork: production stays unavailable until a reliable Plex friends feed is established. */
     private val friendsFeed: com.edde746.plezy.plex.tv.PlexFriendsActivityFeed = com.edde746.plezy.plex.tv.UnavailablePlexFriendsActivityFeed,
 ) {
+    /** Fork: platform facts exposed to the remote diagnostics endpoint, never platform actions. */
+    internal val controlPlatform: AppPlatform get() = platform
+
     private val scope = graph.scope.childScope()
     private val duplicateCopies = com.edde746.plezy.model.DuplicateCopies()
     private val storedAppearance: StateFlow<AppearanceSettings> =
