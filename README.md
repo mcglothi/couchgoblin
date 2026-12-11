@@ -198,6 +198,10 @@ Find the APK under `android/app/build/outputs/apk/harness/`. Gradle can resolve 
 
 Desktop distributables use the display name CouchGoblin. Existing internal storage paths, package identifiers and script filenames retain `plezy` for compatibility. Apple builds use `apple/project.yml` (XcodeGen) and the retained native targets; they are not validated by the JVM/Android commands above.
 
+### Build identity
+
+`gradle.properties` is the single source of CouchGoblin's release version (`couchgoblin.version`, initially `0.1.0`). Android derives its version code from that semantic version with a `10_000_000` floor, safely above every historical Plezy channel/ABI code; the existing Amazon and ABI offsets are then applied. Builds embed the short Git commit (`unknown` outside a Git checkout) and UTC build date, and show them in About, logs, exports, and `/status`.
+
 ## Remote-control API
 
 Enable **Settings → Remote, Voice & Casting → Remote Control**, then select **Connection** to scan its QR code or copy the pairing JSON. **Revoke paired remotes** replaces the token. The default port is **48650**; use the port shown in settings if it changes. Each request needs `Authorization: Bearer <token>`.
@@ -219,7 +223,7 @@ Gate keys: N = no gate; S = settings; S:X = settings section X; F:X = feature X;
 
 | Method + path | Body | Gate | Returns |
 | --- | --- | --- | --- |
-| `GET /status` | — | N | Screen, back stack, active profile and playback |
+| `GET /status` | — | N | Version, commit, build date, flavor, screen, back stack, active profile and playback |
 | `POST /play` | `{query}` | N | Playback result |
 | `POST /search` | `{query}` | N | Matching titles; locked libraries are omitted |
 | `POST /player` | `{command, seconds?, percent?}` | N | Playback state |

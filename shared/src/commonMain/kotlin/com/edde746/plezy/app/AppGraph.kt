@@ -78,14 +78,15 @@ enum class BuildFlavor {
  * main-thread scope: stores and sessions run in it. [requestDispatcher] is where a play's start reads the database and
  * asks its server, off the main thread ([com.edde746.plezy.playback.session.PlaybackEnvironment.requests]).
  *
- * @param appVersion as About shows it ("2.26.0"); sent as `User-Agent: Plezy/<version>` by the HTTP client and the
+ * @param appVersion sent as `User-Agent: CouchGoblin/<version>` by the HTTP client and the
  *   player.
  */
 class AppGraph internal constructor(
     val data: LocalData,
     val secrets: SecretStore,
     val flavor: BuildFlavor,
-    val appVersion: String,
+    appVersion: String,
+    val buildInfo: BuildInfo = BuildInfo.unknown(appVersion, flavor),
     val http: HttpClient,
     val scope: CoroutineScope,
     internal val clock: Clock,
@@ -105,6 +106,8 @@ class AppGraph internal constructor(
     /** The build as a failed start's record names it (`AppBootstrap.product`'s `buildLabel`): `version+build`. */
     internal val buildLabel: String = appVersion,
 ) : AutoCloseable {
+    /** The release-tag version used by update checks and service user agents. */
+    val appVersion: String get() = buildInfo.version
     constructor(
         database: DatabaseFactory,
         secrets: SecretStore,
@@ -113,7 +116,8 @@ class AppGraph internal constructor(
         http: HttpClient = PlezyHttpClient.create(appVersion),
         scope: CoroutineScope,
         clock: Clock = Clock.System,
-    ) : this(LocalData(database), secrets, flavor, appVersion, http, scope, clock, database.filesDirectory())
+        buildInfo: BuildInfo = BuildInfo.unknown(appVersion, flavor),
+    ) : this(LocalData(database), secrets, flavor, appVersion, buildInfo, http, scope, clock, database.filesDirectory())
 
     /** The last failed start's record, kept beside the database; the Logs screen shows it. */
     val startupFailures: StartupFailures = StartupFailures(filesDirectory)

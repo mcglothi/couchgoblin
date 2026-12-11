@@ -122,8 +122,9 @@ class AppBootstrap private constructor(
             earlierRelease: EarlierReleaseLocations? = null,
             downloadTempDirectory: String? = null,
             buildLabel: String = appVersion,
+            buildInfo: BuildInfo = BuildInfo.unknown(appVersion, flavor),
         ): AppBootstrap = product(
-            database.filesDirectory(), secrets, flavor, appVersion, development, earlierRelease, downloadTempDirectory, buildLabel,
+            database.filesDirectory(), secrets, flavor, appVersion, development, earlierRelease, downloadTempDirectory, buildLabel, buildInfo,
         ) {
             val data = LocalData(database) { startup.begin(StartupStep.MIGRATION) }
             // Its schema is checked here too, before anything reads it; Android's opens in RootSession, off the main
@@ -165,6 +166,7 @@ class AppBootstrap private constructor(
             earlierRelease: EarlierReleaseLocations?,
             downloadTempDirectory: String?,
             buildLabel: String = appVersion,
+            buildInfo: BuildInfo = BuildInfo.unknown(appVersion, flavor),
             openDatabase: suspend () -> LocalData,
         ): AppBootstrap {
             SystemInputs.requireReported()
@@ -185,7 +187,7 @@ class AppBootstrap private constructor(
                 // The core over the app's files directory: downloads, image cache and earlier releases' data under it.
                 val graph = startupPhase(StartupPhase.STORAGE) {
                     AppGraph(
-                        data, secrets, flavor, appVersion, http, MainScope() + failures, Clock.System, filesDirectory,
+                        data, secrets, flavor, appVersion, buildInfo, http, MainScope() + failures, Clock.System, filesDirectory,
                         earlierRelease = earlierRelease, downloadTempDirectory = downloadTempDirectory, development = development,
                         buildLabel = buildLabel,
                     )

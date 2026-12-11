@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.pm.PackageInfoCompat
 import com.edde746.plezy.app.AppBootstrap
 import com.edde746.plezy.app.BuildFlavor
+import com.edde746.plezy.app.BuildInfo
 import com.edde746.plezy.app.DevicePlatform
 import com.edde746.plezy.app.RootScreen
 import com.edde746.plezy.app.RootSession
@@ -33,12 +34,12 @@ import kotlinx.coroutines.launch
 internal class ProductApp(
     context: Context,
     platform: AndroidPlatform,
-    version: String,
     flavor: BuildFlavor,
     network: ProcessNetwork,
     slowStartMillis: Long,
 ) {
     private val startup = Startup(slowStartMillis).also { StartupMarks.mark(StartupMark.APP_START) }
+    private val buildInfo = BuildInfo(BuildConfig.BUILD_VERSION, BuildConfig.GIT_COMMIT, BuildConfig.BUILD_DATE, flavor)
 
     /**
      * The shared core: the activity tells it when the app comes to the foreground, the process when the network changes.
@@ -46,10 +47,10 @@ internal class ProductApp(
      * the process.
      */
     val boot = AppBootstrap.product(
-        DatabaseFactory(context), AndroidSecretStore(context), flavor, version, startup, development = BuildConfig.DEBUG,
+        DatabaseFactory(context), AndroidSecretStore(context), flavor, buildInfo.version, startup, buildInfo = buildInfo, development = BuildConfig.DEBUG,
         earlierRelease = EarlierReleaseLocations.android(context), downloadTempDirectory = AndroidDownloads.tempDirectory(context),
         // As a failed start's record names the build: the installed versionCode, an ABI split's own.
-        buildLabel = "$version+${PackageInfoCompat.getLongVersionCode(context.packageManager.getPackageInfo(context.packageName, 0))}",
+        buildLabel = "${buildInfo.version}+${PackageInfoCompat.getLongVersionCode(context.packageManager.getPackageInfo(context.packageName, 0))}",
     ).also { boot ->
         network.tell(boot)
         // The APK is the same on phones and TVs, and so is its channel.

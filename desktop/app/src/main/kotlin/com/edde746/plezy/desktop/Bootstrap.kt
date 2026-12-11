@@ -2,6 +2,7 @@ package com.edde746.plezy.desktop
 
 import com.edde746.plezy.app.AppBootstrap
 import com.edde746.plezy.app.BuildFlavor
+import com.edde746.plezy.app.BuildInfo
 import com.edde746.plezy.app.DevicePlatform
 import com.edde746.plezy.app.Startup
 import com.edde746.plezy.app.SystemInputs
@@ -52,8 +53,9 @@ internal object Bootstrap {
      */
     fun product(version: String, startup: Startup, dataDir: Path? = null): AppBootstrap {
         val device = Device(dataDir)
+        val buildInfo = BuildInfo(version, commit, buildDate, flavor)
         return AppBootstrap.product(
-            device.database, device.secrets, flavor, version, startup, earlierRelease = earlierRelease(dataDir),
+            device.database, device.secrets, flavor, version, startup, buildInfo = buildInfo, earlierRelease = earlierRelease(dataDir),
             downloadTempDirectory = device.downloadTemp, buildLabel = build?.let { "$version+$it" } ?: version,
         )
     }
@@ -94,12 +96,9 @@ internal object Bootstrap {
      */
     val flavor: BuildFlavor by lazy { manifestAttribute("Plezy-Flavor")?.let(BuildFlavor::valueOf) ?: BuildFlavor.SIDELOADED }
 
-    /**
-     * This build's number (version.xcconfig's CURRENT_PROJECT_VERSION, which the update feed's releases are compared
-     * by): the app jar manifest's Plezy-Build, or null when the app runs from class directories.
-     */
-    val build: Long? by lazy { manifestAttribute("Plezy-Build")?.toLong() }
-
+    /** Build metadata is absent for class-directory runs and source archives. */
+    val commit: String by lazy { manifestAttribute("CouchGoblin-Commit") ?: "unknown" }
+    val buildDate: String by lazy { manifestAttribute("CouchGoblin-Build-Date") ?: "unknown" }
     /** [name] in the app jar's manifest; null when the app runs from class directories. */
     private fun manifestAttribute(name: String): String? {
         val location = File(Bootstrap::class.java.protectionDomain.codeSource.location.toURI())

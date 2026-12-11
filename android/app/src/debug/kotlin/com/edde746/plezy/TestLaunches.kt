@@ -168,7 +168,7 @@ private class DebugLaunch(private val application: PlezyApplication, private val
     override val boot: AppBootstrap? = session?.let { launch ->
         AppBootstrap.local(
             launch.data?.let { DatabaseFactory.named(application, "$DEV_DATABASE_PREFIX$it.db") } ?: DatabaseFactory.inMemory(application),
-            application.flavor, application.version, launch.httpClient(application.version),
+            application.flavor, BuildConfig.BUILD_VERSION, launch.httpClient(BuildConfig.BUILD_VERSION),
         )
     }
 

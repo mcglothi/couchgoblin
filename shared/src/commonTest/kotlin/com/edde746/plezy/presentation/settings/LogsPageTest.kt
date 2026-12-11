@@ -1,5 +1,7 @@
 package com.edde746.plezy.presentation.settings
 
+import com.edde746.plezy.app.BuildFlavor
+import com.edde746.plezy.app.BuildInfo
 import com.edde746.plezy.crash.StartupFailureRecord
 import com.edde746.plezy.image.ArtworkDiagnosticsLog
 import com.edde746.plezy.log.Log
@@ -95,7 +97,7 @@ class LogsPageTest {
         assertEquals(listOf("ERROR", "INFO"), logs.state.entries.map { it.level })
         assertTrue(logs.state.entries.first().error!!.contains("boom"))
         assertTrue(logs.state.hasLogs)
-        assertTrue(logs.state.header.startsWith("${T.app.title} v"))
+        assertTrue(logs.state.header.startsWith("CouchGoblin "))
         assertTrue("\nVideo decoders: " in logs.state.header)
 
         val text = logs.store.text()
@@ -174,7 +176,7 @@ class LogsPageTest {
                 respond("""{"id":"k7m2q"}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
             },
         )
-        val store = LogsPage(http, "1.0", fixture.platform, fixture.graph.startupFailures, backgroundScope)
+        val store = LogsPage(http, BuildInfo.unknown("1.0", BuildFlavor.SIDELOADED), fixture.platform, fixture.graph.startupFailures, backgroundScope)
         val logs = Logs(fixture, store).also { runCurrent() }
 
         store.upload()

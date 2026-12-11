@@ -95,11 +95,11 @@ internal class JellyfinAccountPreferences(private val core: JellyfinCore) {
         const val DISPLAY_PREFERENCES_ID = "usersettings"
 
         /**
-         * Plezy's own client namespace, never `emby`: a POST replaces the whole row and resets any scalar the body
+         * CouchGoblin's own client namespace, never `emby`: a POST replaces the whole row and resets any scalar the body
          * omits, which would wipe the first-party clients' settings. The row has no device component, so the value
          * follows the account across devices.
          */
-        const val DISPLAY_PREFERENCES_CLIENT = "Plezy"
+        const val DISPLAY_PREFERENCES_CLIENT = "CouchGoblin"
 
         /** jellyfin-web's own key for the same switch. Values are the strings `true`/`false`. */
         const val REWATCHING_IN_NEXT_UP_KEY = "enableRewatchingInNextUp"

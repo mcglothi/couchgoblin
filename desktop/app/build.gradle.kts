@@ -52,8 +52,8 @@ val appJvmFlags = listOf(
 } else {
     listOf("--add-exports=java.desktop/sun.awt.windows=ALL-UNNAMED", "-Djava.net.useSystemProxies=true")
 }
-// version.xcconfig, through settings.gradle.kts.
-val appVersion = project.extra["plezy.version"] as String
+// CouchGoblin's independent version, through settings.gradle.kts.
+val appVersion = project.extra["couchgoblin.version"] as String
 
 // mpv-jvm's extracted libmpv artifact, passed to the app as -Dplezy.mpv.dir, and packaged with the app (below).
 val mpvNatives = configurations.dependencyScope("mpvNatives")
@@ -297,14 +297,15 @@ tasks.withType<AbstractJPackageTask>().configureEach {
     inputs.files(appResourcesDir).withPropertyName("appResources").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
-// About's version (Main.kt reads it from the jar's manifest), the build number the update feed is compared with
-// (Bootstrap.kt reads it), and the BuildFlavor's name from -Pplezy.flavor (settings.gradle.kts; Bootstrap.kt reads it):
+// About's version and build identity (Main.kt/Bootstrap.kt read these from the jar manifest), and the BuildFlavor's
+// name from -Pplezy.flavor (settings.gradle.kts; Bootstrap.kt reads it):
 // the release workflow builds the MSIX as store, the Flatpaks as sideloaded.
 tasks.jar {
     manifest {
         attributes(
             "Implementation-Version" to appVersion,
-            "Plezy-Build" to project.extra["plezy.build"].toString(),
+            "CouchGoblin-Commit" to project.extra["couchgoblin.commit"] as String,
+            "CouchGoblin-Build-Date" to project.extra["couchgoblin.buildDate"] as String,
             "Plezy-Flavor" to project.extra["plezy.flavor"] as String,
         )
     }

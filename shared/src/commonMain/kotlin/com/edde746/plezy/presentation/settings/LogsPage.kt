@@ -2,6 +2,7 @@ package com.edde746.plezy.presentation.settings
 
 import com.edde746.plezy.crash.StartupFailures
 import com.edde746.plezy.app.AppPlatform
+import com.edde746.plezy.app.BuildInfo
 import com.edde746.plezy.image.ArtworkDiagnosticsLog
 import com.edde746.plezy.log.Log
 import com.edde746.plezy.log.LogBuffer
@@ -37,7 +38,7 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 internal class LogsPage(
     private val http: HttpClient,
-    appVersion: String,
+    buildInfo: BuildInfo,
     private val platform: AppPlatform,
     private val startupFailures: StartupFailures,
     parentScope: CoroutineScope,
@@ -48,7 +49,7 @@ internal class LogsPage(
 
     private val deviceBlock = buildString {
         val device = platform.device
-        appendLine("${T.app.title} v$appVersion")
+        appendLine(buildInfo.displayName)
         val diagnostics = platform.diagnostics()
         if (diagnostics.isEmpty()) {
             appendLine("${device.platform} ${device.platformVersion}")

@@ -146,7 +146,7 @@ fun main(args: Array<String>) {
     val cli = try {
         Cli.parse(args)
     } catch (e: Cli.Error) {
-        System.err.println("plezy: ${e.message}\n\n${Cli.USAGE}")
+        System.err.println("CouchGoblin: ${e.message}\n\n${Cli.USAGE}")
         exitProcess(2)
     }
     runApp(cli, test = null)
@@ -166,7 +166,7 @@ internal fun runApp(cli: Cli, test: TestLaunch?) {
         try {
             SingleInstance.claim(directory, cli.link) ?: exitProcess(0)
         } catch (e: IOException) {
-            System.err.println("plezy: ${e.message}")
+            System.err.println("CouchGoblin: ${e.message}")
             exitProcess(1)
         }
     }
@@ -194,7 +194,7 @@ internal fun runApp(cli: Cli, test: TestLaunch?) {
     // The product's portable copy opens goblin:// links from now on (the packages register them themselves).
     if (session == null) Thread(LinkRegistration::register, "link-registration").apply { isDaemon = true }.start()
     if (isLinux && !System.getProperty("java.vm.vendor").orEmpty().contains("JetBrains")) {
-        System.err.println("plezy: warning: not running on JetBrains Runtime; without its Wayland toolkit there is no video, and window resizes by the window manager may be missed. Start CouchGoblin with JetBrains Runtime 25, which the Flatpak bundles.")
+        System.err.println("CouchGoblin: warning: not running on JetBrains Runtime; without its Wayland toolkit there is no video, and window resizes by the window manager may be missed. Start CouchGoblin with JetBrains Runtime 25, which the Flatpak bundles.")
     }
     // The system's languages, region and caption settings, before the window's title or the core reads them.
     Bootstrap.reportSystemInputs()
@@ -216,7 +216,7 @@ private fun startCore(cli: Cli, test: TestLaunch?, instance: SingleInstance?, st
     val boot = try {
         session?.boot(version) ?: Bootstrap.product(version, checkNotNull(startup), test?.dataDir)
     } catch (e: StartupFailedException) {
-        System.err.println("plezy: start failed: ${e.record.headline}")
+        System.err.println("CouchGoblin: start failed: ${e.record.headline}")
         val again = { Thread({ startCore(cli, test, instance, startup, version, window) }, "bootstrap").start() }
         // Saved data the start couldn't use is reset once the user confirms, and the start runs again as a first run.
         val reset: (suspend () -> Unit)? = if (session != null) null else ({
@@ -665,7 +665,7 @@ private class DesktopApp(
         override fun exit() = close(0)
 
         /** The product's updates ([desktopUpdates]); a test launch has none. */
-        override val updates = if (test == null) desktopUpdates(boot.graph.http, Bootstrap.build) { close(0) } else null
+        override val updates = if (test == null) desktopUpdates() else null
     }
 
     private val displayMatching = if (isWindows) WindowsDisplayMatching({ (window as ComposeWindow).windowHandle }) { name, detail -> test?.event(name, detail) } else null
@@ -704,7 +704,7 @@ private class DesktopApp(
         val product: @Composable () -> Unit = if (session != null) {
             // A step of the session's launch that fails ends the launch, as a refused option does (exit 2).
             val app = session.app(boot, platform) { reason ->
-                System.err.println("plezy: the development launch failed: $reason")
+                System.err.println("CouchGoblin: the development launch failed: $reason")
                 close(2)
             }
             this.app = app
@@ -794,7 +794,7 @@ private class DesktopApp(
         test?.event("close")
         Thread({
             Thread.sleep(EXIT_DEADLINE.inWholeMilliseconds)
-            System.err.println("plezy: the shutdown took longer than $EXIT_DEADLINE; exiting")
+            System.err.println("CouchGoblin: the shutdown took longer than $EXIT_DEADLINE; exiting")
             test?.finish("exit-deadline")
             Runtime.getRuntime().halt(code)
         }, "shutdown-deadline").apply { isDaemon = true; start() }
@@ -821,7 +821,7 @@ private class DesktopApp(
             app?.close()
             val start = System.nanoTime()
             val released = engines.all { it.awaitReleased(TERMINATE_BUDGET) }
-            if (!released) System.err.println("plezy: mpv did not terminate within $TERMINATE_BUDGET")
+            if (!released) System.err.println("CouchGoblin: mpv did not terminate within $TERMINATE_BUDGET")
             if (plane) SwingUtilities.invokeAndWait(window::dispose)
             displayMatching?.close()
             mediaControls?.close()

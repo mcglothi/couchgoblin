@@ -117,7 +117,7 @@
                 <data android:scheme="plezy" />
             </intent-filter>
         </activity>
-        <!-- Fork: "play <title> on Plezy" from the Assistant and the remote's voice search, played as
+        <!-- Fork: "play <title> on CouchGoblin" from the Assistant and the remote's voice search, played as
              goblin://play?query=<title>. Disabled until the Voice Requests setting enables it (PlezyActivity). -->
         <activity-alias
             android:name=".VoicePlay"

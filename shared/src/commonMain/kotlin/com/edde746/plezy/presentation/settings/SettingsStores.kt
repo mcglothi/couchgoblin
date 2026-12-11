@@ -221,7 +221,7 @@ class SettingsStores internal constructor(
         SettingsPageId.VIDEO_PLAYBACK -> VideoPlaybackPage(graph.data.deviceSettings, factsFlow, scope)
         SettingsPageId.SUBTITLE_STYLING -> SubtitleStylingPage(graph.data.deviceSettings, factsFlow, platform.subtitleFonts != null, scope)
         SettingsPageId.SUBTITLE_FONT -> SubtitleFontPage(graph.data.deviceSettings, checkNotNull(platform.subtitleFonts) { "No subtitle fonts here" }, scope)
-        SettingsPageId.ABOUT -> AboutPage(graph.data.deviceSettings, graph.appVersion, scope)
+        SettingsPageId.ABOUT -> AboutPage(graph.data.deviceSettings, graph.buildInfo, scope)
         SettingsPageId.ACCOUNT_PREFERENCES -> AccountPreferencesPage(graph.data.deviceSettings, session, arg, scope)
         else -> throw IllegalArgumentException("$id isn't a row page")
     }
@@ -249,7 +249,7 @@ class SettingsStores internal constructor(
 
     fun keyboardShortcuts(): KeyboardShortcutsPage = KeyboardShortcutsPage(graph.data.deviceSettings, factsFlow.value.macos, scope)
 
-    fun logs(): LogsStore = LogsPage(graph.http, graph.appVersion, platform, graph.startupFailures, scope)
+    fun logs(): LogsStore = LogsPage(graph.http, graph.buildInfo, platform, graph.startupFailures, scope)
 
     /** Open source licenses: the list, or with [name] one component's licence texts. */
     fun licenses(name: String? = null): LicensesStore = LicensesStore(SettingsFacts.osOf(platform.device), name, platform::bundledTexts, scope)

@@ -1,6 +1,7 @@
 package com.edde746.plezy.presentation.settings
 
 import com.edde746.plezy.data.settings.DeviceSettingsRepository
+import com.edde746.plezy.app.BuildInfo
 import com.edde746.plezy.strings.T
 import kotlinx.coroutines.CoroutineScope
 
@@ -10,14 +11,14 @@ import kotlinx.coroutines.CoroutineScope
  */
 internal class AboutPage(
     settings: DeviceSettingsRepository,
-    private val version: String,
+    private val buildInfo: BuildInfo,
     parentScope: CoroutineScope,
 ) : RowPageStore(settings, parentScope, { T.about.title }) {
     init {
         start(emptyList())
     }
 
-    override fun header(): String = "${T.about.versionLabel(version)}\n${T.about.appDescription}"
+    override fun header(): String = "${buildInfo.displayName}\n${T.about.appDescription}"
 
     override fun build(rows: Rows): List<SettingsGroup> = listOf(
         SettingsGroup(

@@ -214,6 +214,8 @@ final class AppLaunch {
                     secrets: KeychainSecretStore(),
                     flavor: ApplePlatform.flavor,
                     appVersion: version,
+                    // TODO(couchgoblin-build-info): pass CouchGoblin's commit and UTC build date once Apple packaging
+                    // is detached from upstream version.xcconfig; shared code falls back to "unknown" meanwhile.
                     startup: productStart.value,
                     development: development,
                     earlierRelease: EarlierReleaseLocations.companion.apple(),
