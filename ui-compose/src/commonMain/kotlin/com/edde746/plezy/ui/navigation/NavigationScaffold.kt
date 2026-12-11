@@ -332,6 +332,12 @@ private class SideFocus {
     var focused by mutableStateOf(false)
     val entry = FocusRequester()
 
+    /** Fork: the TV column's item for the screen showing (a destination, a library, a pinned shortcut). */
+    val current = FocusRequester()
+
+    /** Fork: [current] on the item that is [selected]. */
+    fun currentModifier(selected: Boolean): Modifier = if (selected) Modifier.focusRequester(current) else Modifier
+
     /** The screen's place: [screenGroup], left to the navigation and returned to from it. */
     val screen = FocusRequester()
     val paneEntry = SidebarEntry()
@@ -849,7 +855,8 @@ private fun TvSideNavigation(
                     open = it.hasFocus
                     nav.focused = it.hasFocus
                 }
-                .focusEntry(nav.entry.takeIf { selected != null })
+                // Fork: Left from the screen lands on the item of the screen showing, not the one level with focus.
+                .focusEntry(nav.entry.takeIf { selected != null }, current = nav.current)
                 .backToScreen(nav),
         ) {
             // Fork: the profile avatar heads the TV sidebar beside the app title.
@@ -868,26 +875,26 @@ private fun TvSideNavigation(
                 val entered = selected ?: destinations.first()
                 for ((index, destination) in destinations.sortedBy { if (it == TopLevelDestination.SEARCH) -1 else it.ordinal }.withIndex()) {
                     if (destination == TopLevelDestination.LIBRARIES && extra != null) TvItem(extra.label, extra.probe, extra.icon, selected = false, open, Modifier, extra.subtitle, extra.onClick)
-                    if (destination == TopLevelDestination.SETTINGS && manager != null) TvItem(manager.label, manager.probe, manager.icon, manager.selected, open, Modifier, manager.subtitle, manager.onClick)
-                    if (destination == TopLevelDestination.SETTINGS && lock != null) TvItem(lock.label, lock.probe, lock.icon, lock.selected, open, Modifier, lock.subtitle, lock.onClick)
-                    if (destination == TopLevelDestination.SETTINGS && requests != null) TvItem(requests.label, requests.probe, requests.icon, requests.selected, open, Modifier, requests.subtitle, requests.onClick)
+                    if (destination == TopLevelDestination.SETTINGS && manager != null) TvItem(manager.label, manager.probe, manager.icon, manager.selected, open, nav.currentModifier(manager.selected), manager.subtitle, manager.onClick)
+                    if (destination == TopLevelDestination.SETTINGS && lock != null) TvItem(lock.label, lock.probe, lock.icon, lock.selected, open, nav.currentModifier(lock.selected), lock.subtitle, lock.onClick)
+                    if (destination == TopLevelDestination.SETTINGS && requests != null) TvItem(requests.label, requests.probe, requests.icon, requests.selected, open, nav.currentModifier(requests.selected), requests.subtitle, requests.onClick)
                     if (destination == TopLevelDestination.LIBRARIES && libraries.isNotEmpty()) {
                         val home = libraries.firstOrNull { it.current }?.key ?: "all"
                         for (library in libraries) {
                             TvItem(library.label, "nav.library.${library.key}",
                                 { tint -> Icon(library.icon, contentDescription = null, Modifier.size(20.dp), tint = tint) },
                                 library.key == home && destination == selected, open,
-                                if (library.key == home) nav.itemModifier(destination, entered) else Modifier,
+                                (if (library.key == home) nav.itemModifier(destination, entered) else Modifier).then(nav.currentModifier(library.key == home && destination == selected)),
                                 library.subtitle, library.onClick)
                         }
                     } else TvItem(
                         destination.label, "nav.${destination.probeName}",
                         { tint -> Icon(destination.icon(), contentDescription = null, Modifier.size(24.dp), tint = tint) },
-                        destination == selected, open, nav.itemModifier(destination, entered),
+                        destination == selected, open, nav.itemModifier(destination, entered).then(nav.currentModifier(destination == selected)),
                     ) { onSelect(destination) }
                 }
                 // Fork: optional shortcuts follow the primary destination list in saved order.
-                for (shortcut in shortcuts) TvItem(shortcut.label, shortcut.probe, shortcut.icon, shortcut.selected, open, Modifier, shortcut.subtitle, shortcut.onClick)
+                for (shortcut in shortcuts) TvItem(shortcut.label, shortcut.probe, shortcut.icon, shortcut.selected, open, nav.currentModifier(shortcut.selected), shortcut.subtitle, shortcut.onClick)
             }
             }
 
