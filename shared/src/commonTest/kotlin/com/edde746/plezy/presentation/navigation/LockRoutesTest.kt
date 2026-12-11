@@ -35,7 +35,7 @@ class LockRoutesTest {
     ).map { Route.SettingsPage(it) }
     private val profiles = listOf(
         Route.ProfileDetail("p"), Route.AddProfile, Route.ProfilePicker(required = false, manage = true),
-        Route.SettingsPage(SettingsPageId.PIN_LOCK),
+        Route.SettingsPage(SettingsPageId.PIN_LOCK), Route.SettingsPage(SettingsPageId.SETTINGS_SYNC),
     )
 
     @Test
@@ -47,6 +47,7 @@ class LockRoutesTest {
         profiles.filterNot { it is Route.SettingsPage }
             .forEach { assertEquals(RouteLock.Feature(LockGate.SETTINGS_PROFILES_AND_LOCK), routeLock(it), "$it") }
         assertEquals(RouteLock.Settings(LockGate.SETTINGS_PROFILES_AND_LOCK), routeLock(Route.SettingsPage(SettingsPageId.PIN_LOCK)))
+        assertEquals(RouteLock.Settings(LockGate.SETTINGS_PROFILES_AND_LOCK), routeLock(Route.SettingsPage(SettingsPageId.SETTINGS_SYNC)))
         assertEquals(RouteLock.Feature(LockGate.MEDIA_MANAGER), routeLock(Route.Arr()))
         assertEquals(RouteLock.Feature(LockGate.CALENDAR), routeLock(Route.Calendar))
         // Switching profile, sign-in, browsing and playing stay open: no one is locked out of the app.

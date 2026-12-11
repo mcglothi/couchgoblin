@@ -18,7 +18,7 @@ fun settingsSection(page: SettingsPageId): LockGate? = when (page) {
     SettingsPageId.VIDEO_PLAYBACK, SettingsPageId.SUBTITLE_STYLING, SettingsPageId.SUBTITLE_FONT, SettingsPageId.MPV_CONFIG,
     SettingsPageId.EXTERNAL_PLAYER -> LockGate.SETTINGS_PLAYBACK
     SettingsPageId.ACCOUNT_PREFERENCES -> LockGate.SETTINGS_CONNECTIONS
-    SettingsPageId.PIN_LOCK -> LockGate.SETTINGS_PROFILES_AND_LOCK
+    SettingsPageId.PIN_LOCK, SettingsPageId.SETTINGS_SYNC -> LockGate.SETTINGS_PROFILES_AND_LOCK
     SettingsPageId.HUB, SettingsPageId.GENERAL, SettingsPageId.ABOUT, SettingsPageId.KEYBOARD_SHORTCUTS, SettingsPageId.LOGS,
     SettingsPageId.MANAGE_LIBRARIES, SettingsPageId.LICENSES -> null
 }

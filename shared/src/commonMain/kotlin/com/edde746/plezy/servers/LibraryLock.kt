@@ -420,6 +420,19 @@ class LibraryLockStore(
         return true
     }
 
+    /**
+     * Fork: settings sync's gate choices, all at once: while the lock is open, or not set up (no PIN protects anything
+     * yet, and the choices take effect once one is). Refused while set up and closed; [LockGate.alwaysOn] gates are
+     * ignored. A gate [gates] leaves out keeps its choice.
+     */
+    suspend fun applySyncedGates(gates: Map<LockGate, Boolean>): Boolean {
+        ensureInitialized()
+        if (snapshot().isLocked) return false
+        val allowed = gates.filterKeys { !it.alwaysOn }
+        update { it.copy(gates = it.gates + allowed) }
+        return true
+    }
+
     /** How long without input before it relocks; only while open. */
     suspend fun setIdleMinutes(minutes: Int): Boolean {
         if (minutes < 0 || !isOpen()) return false

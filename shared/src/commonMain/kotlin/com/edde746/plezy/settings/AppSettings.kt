@@ -562,6 +562,12 @@ object AppSettings {
     /** 2 once the stored download paths were normalized. */
     val downloadPathsNormalizedVersion = int("download_paths_normalized_version", 0, SettingPolicy.NONE)
 
+    // CouchGoblin settings sync is local control-plane state, never a portable preference.
+    val settingsSyncEnabled = bool("settings_sync_enabled", false, SettingPolicy.NONE)
+    val settingsSyncConfig = AppSetting<JsonObject?>("settings_sync_config", null, JsonObject.serializer().nullable)
+    val settingsSyncLedger = AppSetting<JsonObject?>("settings_sync_ledger", null, JsonObject.serializer().nullable)
+    val settingsSyncStamps = AppSetting<JsonObject?>("settings_sync_stamps", null, JsonObject.serializer().nullable)
+
     // ---- Trackers ----------------------------------------------------------------------------------------------------
 
     val enableTraktWatchedSync = bool("enable_trakt_watched_sync", true, R_E)

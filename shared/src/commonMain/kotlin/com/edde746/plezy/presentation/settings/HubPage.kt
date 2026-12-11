@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * The Settings hub: the pages, then Connections, Downloads, Controls, Advanced, Updates, Backup and About,
@@ -78,6 +80,7 @@ internal class HubPage(
                 AppSettings.watchPartyRelayUrl, AppSettings.crashReporting, AppSettings.enableDebugLogging, AppSettings.showPlaybackInfo,
                 AppSettings.autoHidePlaybackInfo,
                 AppSettings.autoCheckUpdatesOnStartup, AppSettings.downloadClientsEnabled, AppSettings.tautulliActivityEnabled,
+                AppSettings.settingsSyncEnabled, AppSettings.settingsSyncConfig,
             ),
         )
     }
@@ -100,7 +103,7 @@ internal class HubPage(
             SettingsGroup("casting", T.cast.settings.group, castingRows(rows, facts)),
             SettingsGroup("advanced", T.settings.advanced, advancedRows(rows)),
             updates?.takeIf { it.available }?.let { SettingsGroup("updates", T.settings.updates, updateRows(rows, it)) },
-            if (facts.hasFileDialogs) SettingsGroup("backup", T.settings.backup, backupRows(rows)) else null,
+            SettingsGroup("backup", T.settings.backup, backupRows(rows, facts.hasFileDialogs)),
             SettingsGroup("about", null, listOf(rows.page(ABOUT, T.settings.about, T.settings.aboutDescription, SettingIcon.INFO, SettingsPageId.ABOUT))),
         )
     }
@@ -335,14 +338,24 @@ internal class HubPage(
 
     private fun ReleaseUpdate.event() = SettingsEvent.UpdateAvailable(latestVersion, releaseNotes.ifBlank { null }, releaseUrl)
 
-    private fun backupRows(rows: Rows): List<SettingRow> = listOf(
-        rows.link(EXPORT_SETTINGS, T.settings.exportSettings, T.settings.exportSettingsDescription, SettingIcon.UPLOAD) { export() },
-        rows.link(IMPORT_SETTINGS, T.settings.importSettings, T.settings.importSettingsDescription, SettingIcon.DOWNLOAD) {
+    private fun backupRows(rows: Rows, hasFileDialogs: Boolean): List<SettingRow> = listOfNotNull(
+        if (hasFileDialogs) rows.link(EXPORT_SETTINGS, T.settings.exportSettings, T.settings.exportSettingsDescription, SettingIcon.UPLOAD) { export() } else null,
+        if (hasFileDialogs) rows.link(IMPORT_SETTINGS, T.settings.importSettings, T.settings.importSettingsDescription, SettingIcon.DOWNLOAD) {
             confirmFirst(IMPORT_SETTINGS, T.settings.importSettings, T.settings.importSettingsConfirm, T.settings.importSettings, destructive = false) {
                 emit(SettingsEvent.OpenFile)
             }
-        },
+        } else null,
+        rows.page(SYNC, T.settings.sync, syncSubtitle(), SettingIcon.SYNC, SettingsPageId.SETTINGS_SYNC),
     )
+
+    private fun syncSubtitle(): String {
+        if (!value(AppSettings.settingsSyncEnabled)) return T.settings.syncOff
+        val config = value(AppSettings.settingsSyncConfig) ?: return T.settings.syncOff
+        val provider = config["provider"]?.jsonPrimitive?.contentOrNull ?: return T.settings.syncOff
+        val owner = config["owner"]?.jsonPrimitive?.contentOrNull
+        val repo = config["repo"]?.jsonPrimitive?.contentOrNull
+        return if (owner.isNullOrBlank() || repo.isNullOrBlank()) T.settings.syncOff else "$provider · $owner/$repo"
+    }
 
     /** Export: the settings file for the user to save as `plezy-settings-YYYYMMDD.json`. */
     private fun export() {
@@ -454,6 +467,7 @@ internal class HubPage(
         const val AUTO_CHECK_UPDATES = "auto_check_updates_on_startup"
         const val EXPORT_SETTINGS = "export_settings"
         const val IMPORT_SETTINGS = "import_settings"
+        const val SYNC = "settings_sync"
         const val ABOUT = "about"
     }
 }
