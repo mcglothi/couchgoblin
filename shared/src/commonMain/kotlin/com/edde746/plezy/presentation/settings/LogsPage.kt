@@ -41,6 +41,7 @@ internal class LogsPage(
     private val platform: AppPlatform,
     private val startupFailures: StartupFailures,
     parentScope: CoroutineScope,
+    private val uploadUrl: String? = UPLOAD_URL,
 ) : LogsStore {
     private val scope = parentScope.childScope()
     private val mutableEvents = Channel<SettingsEvent>(Channel.BUFFERED)
@@ -125,7 +126,7 @@ internal class LogsPage(
 
     /** Posts [payload] as plain text and returns the id the relay answers (`{"id": …}`). */
     private suspend fun post(payload: String): String {
-        val response = http.post(UPLOAD_URL) {
+        val response = http.post(uploadUrl ?: error("This build has no log relay")) {
             contentType(ContentType.Text.Plain)
             setBody(payload)
         }
@@ -157,7 +158,8 @@ internal class LogsPage(
     )
 
     companion object {
-        const val UPLOAD_URL = "https://ice.plezy.app/logs"
+        /** Fork: the log endpoint of this build's own relay; null leaves uploads out. */
+        val UPLOAD_URL: String? get() = com.edde746.plezy.crash.LogUpload.ENDPOINT
 
         /** What the log relay takes: 1 MiB. */
         const val MAX_UPLOAD_BYTES = 1024 * 1024

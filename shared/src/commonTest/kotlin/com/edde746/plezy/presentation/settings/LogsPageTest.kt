@@ -31,6 +31,10 @@ import kotlin.test.assertTrue
  * clearing), the page's records newest first under the device block, the copied and uploaded text and its limits.
  */
 class LogsPageTest {
+    private companion object {
+        const val RELAY = "https://relay.example/logs"
+    }
+
     private var level = Log.minLevel
 
     @BeforeTest
@@ -174,7 +178,7 @@ class LogsPageTest {
                 respond("""{"id":"k7m2q"}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
             },
         )
-        val store = LogsPage(http, "1.0", fixture.platform, fixture.graph.startupFailures, backgroundScope)
+        val store = LogsPage(http, "1.0", fixture.platform, fixture.graph.startupFailures, backgroundScope, RELAY)
         val logs = Logs(fixture, store).also { runCurrent() }
 
         store.upload()
@@ -182,7 +186,7 @@ class LogsPageTest {
         runCurrent()
         val request = requests.single()
         assertEquals(HttpMethod.Post, request.method)
-        assertEquals(LogsPage.UPLOAD_URL, request.url.toString())
+        assertEquals(RELAY, request.url.toString())
         val body = request.body as TextContent
         assertEquals(ContentType.Text.Plain, body.contentType.withoutParameters())
         assertEquals(store.text(), body.text)

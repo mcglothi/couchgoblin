@@ -128,7 +128,8 @@ fun StartupFailureScreen(failure: StartupFailureRecord, onRetry: () -> Unit, onR
                         T.startup.copyDetails, { clipboard.setText(AnnotatedString(failure.describe())) },
                         Modifier.layoutProbe("startup.copy"), icon = PlezyIcons.ContentCopy,
                     )
-                    PlezyButton(
+                    // Fork: uploads need this build's own log relay.
+                    if (LogUpload.ENDPOINT != null) PlezyButton(
                         T.startup.uploadDetails,
                         {
                             uploading = true

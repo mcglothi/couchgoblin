@@ -186,7 +186,7 @@ fun registrations(
 }
 
 // The tracker services. The client IDs (and Trakt's secret, which its device flow sends) are public (every app sends
-// them to the service) and default to Plezy's registrations, the relay to Plezy's server; a fork can point at its own.
+// them to the service). Fork: CouchGoblin ships none of Plezy's; a build without its own leaves that service out.
 val generateTrackerConfig = registrations(
     task = "generateTrackerConfig",
     objectName = "com.edde746.plezy.trackers.BuildTrackerConfig",
@@ -204,19 +204,12 @@ val generateTrackerConfig = registrations(
         "relayBaseUrl" to "PLEZY_TRACKER_RELAY_URL",
     ),
     defaults = mapOf(
-        "traktClientId" to "9861e686e95c13409dd321736f903973cb9b8e5c6abd0634bec8962f52ea30f4",
-        "traktClientSecret" to "acfa17b9d77fabd7e51175b7da6631aea69423530a6d49b3b3c38cd107cbd207",
-        "simklClientId" to "ec68bc6a9d04b3c50af8cc495f9c9bf478c2371b979aed7e3385bdb771b9b18d",
-        "simklLegacyClientId" to "ac97718a469c33eab948b63f92226106157e58fdcdd70c1b5857f1779b1d3a6a",
-        "mdblistClientId" to "xOUwKUPdGEbHif6aKwW2gCxCAvFx7m0Q3jX0ZxXZ",
-        "malClientId" to "463b1c92992505e4bdfcef6aab3aedbe",
-        "relayBaseUrl" to "https://ice.plezy.app",
+        // Fork: no upstream registrations; each comes from ~/.gradle/gradle.properties or CI env, blank leaves it out.
     ),
 )
 
-// Plezy's application on Discord, which Rich Presence's handshake names and Discord shows the activity as ("Watching
-// Plezy"). The ID is public (every client sends it) and defaults to Plezy's; a fork can point at its own, and a
-// blank one leaves Rich Presence out: no Discord switch, nothing connects (DiscordConfig).
+// This build's Discord application, which Rich Presence's handshake names and Discord shows the activity as. The ID
+// is public (every client sends it); blank leaves Rich Presence out: no Discord switch, nothing connects (DiscordConfig).
 val generateDiscordConfig = registrations(
     task = "generateDiscordConfig",
     objectName = "com.edde746.plezy.presentation.player.BuildDiscordConfig",
@@ -225,7 +218,7 @@ val generateDiscordConfig = registrations(
     doc = "This build's Discord application; a blank one leaves Rich Presence out.",
     prefix = "plezy.discord",
     fields = mapOf("applicationId" to "PLEZY_DISCORD_APPLICATION_ID"),
-    defaults = mapOf("applicationId" to "1453773470306402439"),
+    // Fork: no upstream Discord application; set plezy.discord.applicationId to enable Rich Presence.
 )
 
 // Crash reports' Sentry DSN: blank by default, so only a build given one sends reports. The release workflow passes

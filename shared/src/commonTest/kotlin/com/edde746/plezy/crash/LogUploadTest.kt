@@ -12,9 +12,19 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LogUploadTest {
+    private companion object {
+        const val RELAY = "https://relay.example/logs"
+    }
+
+    @Test
+    fun `a build without a relay has no log upload endpoint`() {
+        assertNull(LogUpload.ENDPOINT)
+    }
+
     @Test
     fun `the text goes to the log relay as plain text and its log id comes back`() = runTest {
         var method: HttpMethod? = null
@@ -31,10 +41,10 @@ class LogUploadTest {
             },
         )
 
-        assertEquals("ab12cd", LogUpload.upload("Plezy could not start\nphase: database", http))
+        assertEquals("ab12cd", LogUpload.upload("Plezy could not start\nphase: database", http, RELAY))
 
         assertEquals(HttpMethod.Post, method)
-        assertEquals("https://ice.plezy.app/logs", url)
+        assertEquals(RELAY, url)
         assertEquals(ContentType.Text.Plain, type?.withoutParameters())
         assertEquals("Plezy could not start\nphase: database", sent)
     }
@@ -43,7 +53,7 @@ class LogUploadTest {
     fun `a refused upload or an answer without an id fails`() = runTest {
         for ((status, body) in listOf(HttpStatusCode.PayloadTooLarge to "too large", HttpStatusCode.OK to """{"error":"x"}""")) {
             val http = HttpClient(MockEngine { respond(body, status) })
-            assertFailsWith<IllegalStateException> { LogUpload.upload("text", http) }
+            assertFailsWith<IllegalStateException> { LogUpload.upload("text", http, RELAY) }
         }
     }
 
