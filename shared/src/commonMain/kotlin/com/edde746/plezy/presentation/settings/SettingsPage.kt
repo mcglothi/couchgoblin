@@ -43,7 +43,7 @@ enum class SettingsPageId(val rows: Boolean) {
     /** Fork: the PIN lock: [com.edde746.plezy.ui.settings] PinLockPage. */
     PIN_LOCK(false),
 
-    /** Fork: Git-backed settings backup and restore: SettingsSyncPage. */
+    /** Fork: guided Backup & Sync (snapshots, restores, destinations and optional Git sync): BackupSyncPage. */
     SETTINGS_SYNC(false),
 
     /** Open source licenses ([ThirdPartyNotices]); `arg` the package for its detail. */

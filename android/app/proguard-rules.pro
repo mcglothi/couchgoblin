@@ -4,3 +4,5 @@
 -keep class org.bouncycastle.** { *; }
 -dontwarn javax.**
 -dontwarn org.slf4j.**
+# Kerberos (SPNEGO/GSS) is an optional smbj path; backups sign in with NTLM user/password only.
+-dontwarn org.ietf.jgss.**

@@ -196,6 +196,7 @@ import com.edde746.plezy.settings.sync.LibraryLockSyncGates
 import com.edde746.plezy.settings.sync.SettingsSync
 import com.edde746.plezy.settings.sync.SyncDeviceClass
 import com.edde746.plezy.presentation.settings.SettingsSyncStore
+import com.edde746.plezy.presentation.settings.BackupStore
 import com.edde746.plezy.strings.InterfaceLocale
 import com.edde746.plezy.trackers.TrackerHub
 import com.edde746.plezy.strings.Locales
@@ -1998,6 +1999,11 @@ class AppSession(
 
     /** The Git sync settings store is only made when its page opens. */
     val settingsSyncStore by lazy { SettingsSyncStore(settingsSync, ::reloadLibraries, scope) }
+
+    /** Fork: the guided Backup & Sync page's UI-neutral store. */
+    val backupStore by lazy {
+        BackupStore(backupDestinations, backupService, backupScheduler, graph.data.deviceSettings, settingsSync, settingsSyncStore, ::reloadLibraries, scope)
+    }
 
     /** The settings pages' stores. */
     val settings: SettingsStores = SettingsStores(graph, platform, SessionSettings(), scope, externalPlayers = externalPlayers)

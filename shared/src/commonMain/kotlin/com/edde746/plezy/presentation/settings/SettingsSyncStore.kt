@@ -153,15 +153,16 @@ data class SyncPreviewRow(val key: String, val label: String, val from: String, 
     /** This device's change, which a pull keeps and leaves for the next push: not applied by Apply. */
     val outgoing: Boolean = false)
 
-private fun MergePlan.preview(): SyncPreview {
+/** Turns a merge plan into plain-language rows suitable for both Git Sync and snapshot restore previews. */
+fun MergePlan.preview(): SyncPreview {
     val rows = linkedMapOf<String, SyncPreviewRow>()
-    applies.forEach { rows[it.key] = SyncPreviewRow(it.key, it.key, it.from.pretty(), it.to.pretty()) }
-    pushes.forEach { rows[it.key] = SyncPreviewRow(it.key, it.key, it.from.pretty(), it.to.pretty(), outgoing = true) }
+    applies.forEach { rows[it.key] = SyncPreviewRow(it.key, it.key.humanizeSettingKey(), it.from.pretty(), it.to.pretty()) }
+    pushes.forEach { rows[it.key] = SyncPreviewRow(it.key, it.key.humanizeSettingKey(), it.from.pretty(), it.to.pretty(), outgoing = true) }
     conflicts.forEach { conflict ->
         val existing = rows[conflict.key]
-        rows[conflict.key] = existing?.copy(conflict = true, winner = conflict.winner) ?: SyncPreviewRow(conflict.key, conflict.key, conflict.remoteValue.pretty(), conflict.localValue.pretty(), conflict = true, winner = conflict.winner)
+        rows[conflict.key] = existing?.copy(conflict = true, winner = conflict.winner) ?: SyncPreviewRow(conflict.key, conflict.key.humanizeSettingKey(), conflict.remoteValue.pretty(), conflict.localValue.pretty(), conflict = true, winner = conflict.winner)
     }
-    blocked.forEach { rows[it.key] = SyncPreviewRow(it.key, it.key, "", "", blockedReason = it.reason) }
+    blocked.forEach { rows[it.key] = SyncPreviewRow(it.key, it.key.humanizeSettingKey(), "", "", blockedReason = it.reason) }
     // What Apply changes first, then this device's own changes it keeps.
     return SyncPreview(rows.values.sortedWith(compareBy<SyncPreviewRow> { it.outgoing && !it.conflict }.thenBy { it.key }))
 }
@@ -171,15 +172,21 @@ fun JsonObject?.pretty(): String {
     if (this == null) return T.settingsSync.defaultValue
     val value = this["value"] ?: return toString()
     return when (value) {
-        is JsonArray, is JsonObject -> value.toString()
+        is JsonArray -> "${value.size} items"
+        is JsonObject -> "changed"
         is JsonPrimitive -> when {
-            value.isString -> "\"${value.content}\""
-            value.booleanOrNull != null -> value.booleanOrNull.toString()
+            value.isString -> value.content
+            value.booleanOrNull != null -> if (value.booleanOrNull == true) "On" else "Off"
             value.longOrNull != null -> value.longOrNull.toString()
             else -> value.contentOrNull ?: value.toString()
         }
         else -> value.toString()
     }
+}
+
+private fun String.humanizeSettingKey(): String = when (this) {
+    "pin_lock_gates" -> "PIN Lock: protected screens"
+    else -> split('_').joinToString(" ") { word -> word.replaceFirstChar(Char::uppercase) }
 }
 
 private fun errorMessage(error: SyncError): String = when (error) {

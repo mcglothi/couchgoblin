@@ -174,7 +174,7 @@ fun SettingsScreen(app: AppSession, route: Route, modifier: Modifier = Modifier)
                 SettingsPageId.LOGS -> LogsScreen(app, route)
                 SettingsPageId.MANAGE_LIBRARIES -> ManageLibrariesPage(app)
                 SettingsPageId.PIN_LOCK -> PinLockPage(app)
-                SettingsPageId.SETTINGS_SYNC -> SettingsSyncPage(app)
+                SettingsPageId.SETTINGS_SYNC -> BackupSyncPage(app)
                 SettingsPageId.LICENSES -> LicensesScreen(app, route, arg)
             }
         }

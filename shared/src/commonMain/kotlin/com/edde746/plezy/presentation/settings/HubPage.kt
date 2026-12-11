@@ -80,7 +80,7 @@ internal class HubPage(
                 AppSettings.watchPartyRelayUrl, AppSettings.crashReporting, AppSettings.enableDebugLogging, AppSettings.showPlaybackInfo,
                 AppSettings.autoHidePlaybackInfo,
                 AppSettings.autoCheckUpdatesOnStartup, AppSettings.downloadClientsEnabled, AppSettings.tautulliActivityEnabled,
-                AppSettings.settingsSyncEnabled, AppSettings.settingsSyncConfig,
+                AppSettings.settingsSyncEnabled, AppSettings.settingsSyncConfig, AppSettings.backupLast,
             ),
         )
     }
@@ -349,12 +349,15 @@ internal class HubPage(
     )
 
     private fun syncSubtitle(): String {
-        if (!value(AppSettings.settingsSyncEnabled)) return T.settings.syncOff
+        value(AppSettings.backupLast)?.get("at")?.jsonPrimitive?.contentOrNull?.let { at ->
+            return T.backup.lastBackupShort(at.removeSuffix("Z").replace('T', ' ').take(16))
+        }
+        if (!value(AppSettings.settingsSyncEnabled)) return T.backup.notSetUp
         val config = value(AppSettings.settingsSyncConfig) ?: return T.settings.syncOff
         val provider = config["provider"]?.jsonPrimitive?.contentOrNull ?: return T.settings.syncOff
         val owner = config["owner"]?.jsonPrimitive?.contentOrNull
         val repo = config["repo"]?.jsonPrimitive?.contentOrNull
-        return if (owner.isNullOrBlank() || repo.isNullOrBlank()) T.settings.syncOff else "$provider · $owner/$repo"
+        return if (owner.isNullOrBlank() || repo.isNullOrBlank()) T.backup.notSetUp else "$provider · $owner/$repo"
     }
 
     /** Export: the settings file for the user to save as `plezy-settings-YYYYMMDD.json`. */
