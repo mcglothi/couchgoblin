@@ -18,6 +18,7 @@ import com.edde746.plezy.presentation.settings.SettingToggleRow
 import com.edde746.plezy.presentation.settings.SettingsEvent
 import com.edde746.plezy.presentation.settings.SettingsPageId
 import com.edde746.plezy.servers.LOCK_IDLE_CHOICES
+import com.edde746.plezy.servers.LibraryLockConfig
 import com.edde746.plezy.servers.LibraryLockEligibility
 import com.edde746.plezy.servers.LibraryLockState
 import com.edde746.plezy.servers.LibraryUnlockResult
@@ -151,10 +152,16 @@ internal fun PinLockPane(lock: PinLockUi, libraries: List<MediaLibrary>, list: L
             T.libraries.locks.protectedFeatures,
             LockGate.entries.filter { it != LockGate.LIBRARIES }.map { gate ->
                 SettingsItem("pinLock.gate.${gate.name}") { shape ->
+                    val gateState = pinLockGateRowState(state.config, open, gate)
                     SettingToggleItem(
                         SettingToggleRow(
-                            "gate.${gate.name}", gateLabel(gate), if (gate.alwaysOn) T.libraries.locks.always else null,
-                            checked = state.config.gateOn(gate), enabled = open && !gate.alwaysOn,
+                            "gate.${gate.name}", gateLabel(gate),
+                            when {
+                                gate.alwaysOn -> T.libraries.locks.always
+                                gateState.coveredByAllSettings -> T.libraries.locks.coveredByAllSettings
+                                else -> null
+                            },
+                            checked = gateState.checked, enabled = gateState.enabled,
                         ),
                         { checked -> lock.onGate(gate, checked) }, shape,
                         Modifier.layoutProbe("settings.pinLock.gate.${gate.name.lowercase()}"),
@@ -164,6 +171,29 @@ internal fun PinLockPane(lock: PinLockUi, libraries: List<MediaLibrary>, list: L
             footer = if (on) null else T.libraries.locks.suggested,
         )
     }
+}
+
+/**
+ * The state a protected-feature row displays. All of Settings temporarily covers its Settings sections without
+ * changing their stored values, which become visible again as soon as that gate is off.
+ */
+internal data class PinLockGateRowState(
+    val checked: Boolean,
+    val enabled: Boolean,
+    val coveredByAllSettings: Boolean,
+)
+
+internal fun pinLockGateRowState(
+    config: LibraryLockConfig,
+    unlocked: Boolean,
+    gate: LockGate,
+): PinLockGateRowState {
+    val coveredByAllSettings = gate.section && !gate.alwaysOn && config.gateOn(LockGate.SETTINGS)
+    return PinLockGateRowState(
+        checked = coveredByAllSettings || config.gateOn(gate),
+        enabled = unlocked && !gate.alwaysOn && !coveredByAllSettings,
+        coveredByAllSettings = coveredByAllSettings,
+    )
 }
 
 /**

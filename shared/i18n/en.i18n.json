@@ -1502,6 +1502,7 @@
         "deleteMedia": "Deleting media and downloads"
       },
       "always": "Always",
+      "coveredByAllSettings": "Covered by All of Settings",
       "hubDescription": "Choose what needs a PIN, if anything",
       "statusOff": "Off",
       "statusClosed": "On · Locked",
