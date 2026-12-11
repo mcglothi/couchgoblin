@@ -116,7 +116,7 @@ works; the list below is what this fork adds or changes.
 - **Sidebar library shortcuts** per device, collections as their own library section, more sort options, and filter
   sheets with explicit Apply/Cancel.
 - **Focus that stays put.** Entering a library lands on its cards; Back returns to where you were, not to the top.
-- **Remote-control HTTP API and MCP bridge** for playback, search, navigation and settings, paired by QR code, plus
+- **Remote-control HTTP API and MCP bridge** for playback, content, lock, sync, connections, media management, navigation and diagnostics, paired by QR code, plus
   play-by-name voice links that resume the copy you were watching.
 
 ### Under the hood
@@ -131,7 +131,7 @@ The fork adds and develops:
 
 - Seerr movie and TV requests from search, with season/4K selection and a confirmation summary. Recent searches are saved per profile; server failures stay visible with Retry.
 - A Ready to Watch shelf for requests that have arrived, with request progress and admin approval/decline controls.
-- A local remote-control HTTP API and an MCP bridge for playback, search, navigation and settings, with QR pairing from the Connection row.
+- A local remote-control HTTP API and an MCP bridge for playback, content, lock, sync, connections, media management, navigation and diagnostics, with QR pairing from the Connection row.
 - Per-device library shortcuts in the TV sidebar, collections in their own library section, additional sort options, and filter sheets with explicit Apply/Cancel.
 - An offline Base16 theme gallery, accent selection and optional background patterns/corner glows. **Plezy Amber** (`plezy-amber`) is the default theme.
 - Task-based settings sections, Basic/Advanced visibility (Advanced by default), and a focused-setting inspector.
@@ -183,32 +183,117 @@ Desktop distributables use the display name CouchGoblin. Existing internal stora
 
 Enable **Settings → Remote, Voice & Casting → Remote Control**, then select **Connection** to scan its QR code or copy the pairing JSON. **Revoke paired remotes** replaces the token. The default port is **48650**; use the port shown in settings if it changes. Each request needs `Authorization: Bearer <token>`.
 
+All arguments are JSON bodies: the server drops query strings, so reads with arguments are `POST`. Errors are `{"error":"…"}`. A lock denial is HTTP 403 with `{"error":"Locked: unlock CouchGoblin first","gate":"<gate>"}`; it never opens a TV PIN prompt. PINs, tokens, API keys, passwords and PIN hashes are write-only: the API never returns or logs them. Mutations return their new state. A list longer than 200 items is cut and the response carries `"truncated": true`.
+
+A few rules worth knowing before scripting against it:
+
+- Locked endpoints fail closed: while Settings is locked, `POST /settings` answers 403 even for an unknown key, and a body mixing `key` with `values` is a 400.
+- Grouped writes (`{values:{…}}`, `POST /libraries`, `POST /lock/libraries`) validate everything first and write all or nothing.
+- PIN entry (`/lock/unlock`, `/profiles/switch`) shares the TV's persisted lockout: wrong PINs return 403, then 429 with `retryAfterSeconds`.
+- A sync preview's `planId` is good once, for ten minutes; reusing or letting it expire gives 410. `keys` on pull must be a list of strings.
+- Removing a queue item or download needs an explicit `deleteData` boolean.
+- Top-level `/navigate` targets (home, libraries, …) land on that destination's root, not the stack it kept.
+
+Gate keys: N = no gate; S = settings; S:X = settings section X; F:X = feature X; U = unlocked; D = determined from the target setting or route.
+
+### Core and discovery
+
+| Method + path | Body | Gate | Returns |
+| --- | --- | --- | --- |
+| `GET /status` | — | N | Screen, back stack, active profile and playback |
+| `POST /play` | `{query}` | N | Playback result |
+| `POST /search` | `{query}` | N | Matching titles; locked libraries are omitted |
+| `POST /player` | `{command, seconds?, percent?}` | N | Playback state |
+| `GET /schema` | — | N | API endpoints, settings, gates, services, screens and sidebar shortcuts |
+
+### Settings
+
+| Method + path | Body | Gate | Returns |
+| --- | --- | --- | --- |
+| `GET /settings` | — | S | Portable settings with current/default values |
+| `POST /settings/get` | `{keys:[...]}` | S | Selected settings and unknown keys |
+| `POST /settings` | `{key,value}` or `{values:{key:value}}` | D | Changed setting(s); grouped writes are atomic |
+| `GET /settings/export` | — | S | Portable settings-sync document |
+| `POST /settings/import` | `{document}` | S + each affected section | Applied and skipped keys |
+
+### PIN lock and settings sync
+
+| Method + path | Body | Gate | Returns |
+| --- | --- | --- | --- |
+| `GET /lock` | — | N | Lock setup/state, gates, protected libraries when allowed, idle choices |
+| `POST /lock/lock` | — | N | New lock state |
+| `POST /lock/unlock` | `{pin}` | N | Lock state; incorrect PIN is 403, lockout is 429 |
+| `POST /lock/gates` | `{gates:{NAME:boolean}}` | U | New lock state |
+| `POST /lock/libraries` | `{libraries:{key:boolean}}` | U | New lock state |
+| `POST /lock/idle` | `{minutes}` | U | New lock state |
+| `GET /sync` | — | S:SETTINGS_PROFILES_AND_LOCK | Sync config and status, never token |
+| `POST /sync/config` | `{provider,baseUrl?,owner,repo,branch?,pathPrefix?,token?}` | S:SETTINGS_PROFILES_AND_LOCK | New sync state |
+| `POST /sync/token` | `{token}` | S:SETTINGS_PROFILES_AND_LOCK | New sync state (`hasToken`) |
+| `POST /sync/test` | — | S:SETTINGS_PROFILES_AND_LOCK | Connection test result |
+| `POST /sync/preview` | — | S:SETTINGS_PROFILES_AND_LOCK | Pull plan, conflicts and blocked keys |
+| `POST /sync/pull` | `{planId,keys?}` | S:SETTINGS_PROFILES_AND_LOCK | Applied/blocked result (410 if expired) |
+| `POST /sync/push` | — | S:SETTINGS_PROFILES_AND_LOCK | Pushed changes and conflicts |
+| `POST /sync/disable` | — | S:SETTINGS_PROFILES_AND_LOCK | New sync state with token removed |
+
+### Connections and media manager
+
+| Method + path | Body | Gate | Returns |
+| --- | --- | --- | --- |
+| `GET /connections` | — | S:SETTINGS_CONNECTIONS | Configured service URLs and flags, never credentials |
+| `POST /connections` | `{service,url,apiKey?,username?,password?}` | S:SETTINGS_CONNECTIONS | Changed connection |
+| `POST /connections/remove` | `{service}` | S:SETTINGS_CONNECTIONS | Removed connection state |
+| `POST /connections/test` | `{service}` | S:SETTINGS_CONNECTIONS | Connection test result |
+| `POST /connections/seerr-import` | — | S:SETTINGS_CONNECTIONS | Imported Sonarr/Radarr connections |
+| `POST /calendar` | `{from,to,services?,kinds?,missingOnly?}` | F:CALENDAR | Calendar events (ISO range, maximum 62 days) |
+| `GET /arr/queue` | — | F:MEDIA_MANAGER | Sonarr/Radarr queues |
+| `POST /arr/queue/remove` | `{service,id,deleteData,blocklist?}` | F:MEDIA_MANAGER + F:DELETE_MEDIA | Queue removal result |
+| `GET /downloads/clients` | — | F:MEDIA_MANAGER | Download-client queues and Tautulli activity |
+| `POST /downloads/pause` | `{service,id?,paused}` | F:MEDIA_MANAGER | Changed client state |
+| `POST /downloads/remove` | `{service,id,deleteData}` | F:MEDIA_MANAGER + F:DELETE_MEDIA | Changed client state; `deleteData` is required |
+
+### Content and navigation
+
+| Method + path | Body | Gate | Returns |
+| --- | --- | --- | --- |
+| `GET /profiles` | — | N | Profiles and protection state |
+| `POST /profiles/switch` | `{id,pin?}` | N | Profile list with active profile changed |
+| `GET /libraries` | — | N | Visible libraries in saved order |
+| `POST /libraries` | `{hidden?,order?}` | S | Updated libraries |
+| `GET /on-deck` | — | N | Continue Watching items |
+| `POST /item` | `{key}` | N | Item details |
+| `POST /item/watched` | `{key,watched}` | N | Updated watched state |
+| `POST /navigate` | `{to,tab?,page?,key?}` | D | New screen; `to` supports `back`, home, libraries, live_tv, downloads, explore, search, settings, requests, calendar, media_manager, server_health, settings_page, library and item |
+| `GET /sidebar` | — | N | Pinned and available shortcuts |
+| `POST /sidebar` | `{pinned:[ids]}` | S:SETTINGS_APPEARANCE | Updated sidebar |
+| `POST /sidebar/pin` | `{id}` | S:SETTINGS_APPEARANCE | Updated sidebar |
+| `POST /sidebar/unpin` | `{id}` | S:SETTINGS_APPEARANCE | Updated sidebar |
+
+### Diagnostics
+
+| Method + path | Body | Gate | Returns |
+| --- | --- | --- | --- |
+| `GET /diagnostics` | — | N | App/device/server-health diagnostics |
+| `POST /logs` | `{lines?}` | S | Redacted recent logs (default 200, maximum 500) |
+
+### Settings sync example: Forgejo
+
+Use placeholders only, and keep the values local. This follows the normal unlock → configure → token → test → preview → pull flow.
+
 ```sh
-# Set these locally; never commit tokens.
-export COUCHGOBLIN_HOST='192.168.1.50:48650'
-read -r -s COUCHGOBLIN_TOKEN
-export COUCHGOBLIN_TOKEN
-curl -H "Authorization: Bearer $COUCHGOBLIN_TOKEN" \
-  "http://$COUCHGOBLIN_HOST/status"
-curl -H "Authorization: Bearer $COUCHGOBLIN_TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"query":"Alien"}' "http://$COUCHGOBLIN_HOST/play"
-curl -H "Authorization: Bearer $COUCHGOBLIN_TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"command":"pause"}' "http://$COUCHGOBLIN_HOST/player"
+export COUCHGOBLIN_HOST='DEVICE-LAN-ADDRESS:48650'
+export COUCHGOBLIN_TOKEN='DEVICE_REMOTE_CONTROL_TOKEN'
+api() { curl --fail-with-body -sS -H "Authorization: Bearer $COUCHGOBLIN_TOKEN" -H 'Content-Type: application/json' -d "$2" "http://$COUCHGOBLIN_HOST$1"; }
+
+api /lock/unlock '{"pin":"DEVICE_PIN"}'
+api /sync/config '{"provider":"forgejo","baseUrl":"https://forgejo.example.invalid","owner":"FORGEJO_OWNER","repo":"SETTINGS_REPOSITORY","branch":"main","pathPrefix":"couchgoblin"}'
+api /sync/token '{"token":"FORGEJO_ACCESS_TOKEN"}'
+api /sync/test '{}'
+api /sync/preview '{}'
+# Copy planId from the preview response; optionally add "keys":[...] to pull a subset.
+api /sync/pull '{"planId":"PREVIEW_PLAN_ID"}'
 ```
 
-| Endpoint | Purpose |
-| --- | --- |
-| `GET /status` | Screen, profile and current playback |
-| `POST /search` | Search libraries with `{"query":"…"}` |
-| `POST /play` | Play by title with `{"query":"…"}` |
-| `POST /player` | Pause, play, toggle, stop, seek, volume, next/previous |
-| `POST /navigate` | Navigate to a supported route |
-| `GET /settings` | Inspect settings and available values |
-| `POST /settings` | Change a setting |
-
-See [AppControl.kt](shared/src/commonMain/kotlin/com/edde746/plezy/app/AppControl.kt) and the MCP tools for exact request bodies. This API is plain HTTP on the LAN and sends its bearer token in the clear; keep it on a trusted network and never expose its port beyond it.
+This API is plain HTTP on the LAN and sends its bearer token in the clear; keep it on a trusted network and never expose its port beyond it.
 
 ## MCP bridge
 
@@ -222,7 +307,7 @@ uv run tools/plezy-mcp/plezy_mcp.py
 
 In an MCP client's server configuration, use command `uv` with arguments `run` and the absolute path to `tools/plezy-mcp/plezy_mcp.py`. Supply `COUCHGOBLIN_DEVICES` through the client's private environment configuration. The server display name is **CouchGoblin**. `PLEZY_DEVICES` remains a legacy environment alias.
 
-Multiple entries are comma-separated `name=host[:port]=token` values. The first device is the default; tools accept an optional `device`. Tools include device status/discovery, search, play, player controls, navigation and settings. Ask the connected client to “play Alien on living_room” or “pause the TV”. Discovery does not provide a token; authorize each device in its own settings.
+Multiple entries are comma-separated `name=host[:port]=token` values. The first device is the default; tools accept an optional `device`. Tools cover status/discovery; schema; settings import/export and atomic updates; PIN lock; settings sync; service connections; calendar, Arr and downloads; profiles, libraries and item state; navigation/sidebar; diagnostics and redacted logs. Ask the connected client to “play Alien on living_room” or “pause the TV”. Discovery does not provide a token; authorize each device in its own settings. Sync push/pull/tests and connection tests allow up to 60 seconds; other requests allow 20 seconds.
 
 ## Deep links
 

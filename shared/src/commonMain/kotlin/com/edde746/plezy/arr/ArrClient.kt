@@ -6,6 +6,7 @@ import com.edde746.plezy.secrets.SecretStore
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.header
+import io.ktor.client.request.delete
 import io.ktor.client.request.prepareGet
 import io.ktor.http.URLBuilder
 import io.ktor.http.URLProtocol
@@ -107,6 +108,23 @@ class ArrClient(private val http: HttpClient, private val connection: ArrConnect
             if (page * 100 >= total || records.isEmpty()) break
         }
         return rows.distinctBy { it.id }
+    }
+
+    /** Fork: removes one Arr queue item, optionally blocklisting its release and removing downloaded data. */
+    suspend fun removeQueueItem(id: Int, deleteData: Boolean, blocklist: Boolean) {
+        withTimeoutOrNull(30_000) {
+            val target = URLBuilder("${connection.url}/api/v3/queue/$id").apply {
+                parameters.append("removeFromClient", "true")
+                parameters.append("blocklist", blocklist.toString())
+                parameters.append("skipRedownload", blocklist.toString())
+                parameters.append("changeCategory", "false")
+                parameters.append("deleteData", deleteData.toString())
+            }.buildString()
+            http.delete(target) {
+                expectSuccess = false
+                header("X-Api-Key", connection.apiKey)
+            }.also { response -> check(response.status.value in 200..299) { "Arr HTTP ${response.status.value}" } }
+        } ?: error("Arr request timed out")
     }
 
     /** Fork: fetch a local calendar-date range; Radarr's date-only values never cross a timezone boundary. */
