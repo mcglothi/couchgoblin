@@ -224,6 +224,8 @@ Gate keys: N = no gate; S = settings; S:X = settings section X; F:X = feature X;
 | `POST /search` | `{query}` | N | Matching titles; locked libraries are omitted |
 | `POST /player` | `{command, seconds?, percent?}` | N | Playback state |
 | `GET /schema` | — | N | API endpoints, settings, gates, services, screens and sidebar shortcuts |
+| `GET /updates` | — | N | Current version, latest sideloaded version and availability |
+| `POST /updates/install` | — | S | Downloads and starts installation of the available sideloaded APK |
 
 ### Settings
 

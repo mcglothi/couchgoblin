@@ -21,6 +21,7 @@ import com.edde746.plezy.presentation.player.PlayerStore
 import com.edde746.plezy.presentation.settings.DeviceFeatures
 import com.edde746.plezy.supporter.SupporterPlatform
 import com.edde746.plezy.updates.Installation
+import com.edde746.plezy.updates.UpdateInstallerControl
 
 /** The platforms without music's OS glue ([AppPlatform.musicSystem]). */
 private object NoMusicSystem : MusicSystem
@@ -215,6 +216,9 @@ interface AppPlatform {
      * for updates (development builds, tests, tools).
      */
     val installation: Installation? get() = null
+
+    /** The sideload installer exposed to a paired remote; null for store and desktop builds. */
+    val updateInstaller: UpdateInstallerControl? get() = null
 
     /**
      * Every file under [folder] (a path such as `licenses/ktor`) in the app's bundled resources, at any depth: Android's

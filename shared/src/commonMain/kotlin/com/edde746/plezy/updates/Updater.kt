@@ -30,6 +30,9 @@ sealed interface Installation {
 
     /** Linux, Android, iOS: the GitHub check is the only updater there. */
     data object Other : Installation
+
+    /** An Android APK installed outside a store: PackageInstaller replaces it in place. */
+    data object Android : Installation
 }
 
 /**
@@ -49,6 +52,22 @@ fun updaterFor(flavor: BuildFlavor, installation: Installation): Updater {
         }
         is Installation.Mac ->
             if ("/Caskroom/" in installation.bundlePath || "/homebrew/" in installation.bundlePath) Updater.GITHUB else Updater.NATIVE
+        Installation.Android -> Updater.NATIVE
         Installation.Other -> Updater.GITHUB
     }
+}
+
+/** A release attachment needed to install an Android APK. */
+data class ReleaseAsset(val name: String, val url: String, val size: Long)
+
+/**
+ * Chooses the APK for the first ABI Android says it supports; a universal APK is the safe fallback. Release names
+ * use the ABI verbatim (`arm64-v8a`, `armeabi-v7a`, `x86_64`) and include `universal` for the fallback.
+ */
+fun selectApkAsset(assets: List<ReleaseAsset>, supportedAbis: List<String>): ReleaseAsset? {
+    val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+    for (abi in supportedAbis) {
+        apks.firstOrNull { "-${abi.lowercase()}" in it.name.lowercase() || "_${abi.lowercase()}" in it.name.lowercase() }?.let { return it }
+    }
+    return apks.firstOrNull { "universal" in it.name.lowercase() }
 }

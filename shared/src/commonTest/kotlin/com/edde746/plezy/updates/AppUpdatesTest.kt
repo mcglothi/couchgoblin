@@ -27,6 +27,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.edde746.plezy.app.BuildFlavor
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
@@ -77,6 +78,22 @@ class AppUpdatesTest {
 
         assertTrue(noRequests().isDue())
         assertNull(lastCheck())
+    }
+
+    @Test
+    fun `APK selection prefers the device ABI then universal`() {
+        val arm = ReleaseAsset("couchgoblin-arm64-v8a.apk", "arm", 10)
+        val universal = ReleaseAsset("couchgoblin-universal.apk", "all", 20)
+        assertEquals(arm, selectApkAsset(listOf(universal, arm), listOf("arm64-v8a", "armeabi-v7a")))
+        assertEquals(universal, selectApkAsset(listOf(universal), listOf("x86_64")))
+        assertNull(selectApkAsset(listOf(ReleaseAsset("SHA256SUMS", "sum", 1)), listOf("arm64-v8a")))
+    }
+
+    @Test
+    fun `only sideloaded Android installs use the package installer`() {
+        assertEquals(Updater.NATIVE, updaterFor(BuildFlavor.SIDELOADED, Installation.Android))
+        assertEquals(Updater.NONE, updaterFor(BuildFlavor.STORE, Installation.Android))
+        assertEquals(Updater.NONE, updaterFor(BuildFlavor.AMAZON, Installation.Android))
     }
 
     @Test

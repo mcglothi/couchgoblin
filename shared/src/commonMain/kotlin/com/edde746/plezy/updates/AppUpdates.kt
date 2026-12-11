@@ -192,7 +192,7 @@ private fun parseCheckTime(value: String): Instant? =
  * Whether [candidate] is a later version than [current]: their dot-separated parts compared as numbers, each without a
  * `+` or `-` suffix, an unreadable or missing part as 0 ("2.26" equals "2.26.0").
  */
-internal fun isNewerVersion(candidate: String, current: String): Boolean {
+fun isNewerVersion(candidate: String, current: String): Boolean {
     val next = versionParts(candidate)
     val now = versionParts(current)
     for (i in 0 until maxOf(next.size, now.size)) {

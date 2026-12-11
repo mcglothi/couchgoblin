@@ -28,6 +28,8 @@
     <!-- The audio output's settings (passthrough, the audio focus of playback) and moving the app's task to the front. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.REORDER_TASKS" />
+    <!-- Sideloaded builds resolve this placeholder to REQUEST_INSTALL_PACKAGES; store manifests receive a no-op name. -->
+    <uses-permission android:name="${installPackagesPermission}" />
     <!-- No library brings storage or media permissions: downloads go to the app's folders or a folder the user picked
          through the system's picker. -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove" />
@@ -86,6 +88,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Plezy">
+        <receiver android:name=".updates.UpdateInstallReceiver" android:exported="false" />
         <uses-library android:name="android.car" android:required="false" />
         <!-- One activity holds the whole app: configuration changes (rotation, folding, resizing, dark mode, entering and
              leaving picture-in-picture) don't recreate it, and a launch while it runs brings it back as it was.

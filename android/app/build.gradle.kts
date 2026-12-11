@@ -52,6 +52,7 @@ val allowDebugSignedRelease = providers.gradleProperty("plezy.allowDebugSignedRe
 //   N + 3000.
 val build = project.extra["plezy.build"] as Int
 val amazon = project.extra["plezy.flavor"] == "AMAZON"
+val sideloaded = project.extra["plezy.flavor"] == "SIDELOADED"
 val abiSplits = providers.gradleProperty("plezy.abiSplits").map(String::toBoolean).getOrElse(false)
 require(!(amazon && abiSplits)) { "The Amazon build is one APK: no -Pplezy.abiSplits" }
 // The build type the device tests (src/androidTest) instrument: -Pplezy.testBuildType=<name>, debug by default.
@@ -76,6 +77,8 @@ android {
         buildConfigField("String", "BUILD_FLAVOR", "\"${project.extra["plezy.flavor"]}\"")
         // The launcher's label (the manifest's android:label); the test builds' own below.
         manifestPlaceholders["appLabel"] = "CouchGoblin"
+        // A manifest cannot conditionally omit an element; store channels receive a private no-op permission instead.
+        manifestPlaceholders["installPackagesPermission"] = if (sideloaded) "android.permission.REQUEST_INSTALL_PACKAGES" else "net.timmcg.couchgoblin.permission.NO_INSTALL_PACKAGES"
         if (amazon) ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
         // Device tests (src/androidTest).
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -102,7 +105,7 @@ android {
             isEnable = abiSplits
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
-            isUniversalApk = false
+            isUniversalApk = true
         }
     }
     buildTypes {
