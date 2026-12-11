@@ -208,7 +208,7 @@ curl -H "Authorization: Bearer $COUCHGOBLIN_TOKEN" \
 | `GET /settings` | Inspect settings and available values |
 | `POST /settings` | Change a setting |
 
-See [AppControl.kt](shared/src/commonMain/kotlin/com/edde746/plezy/app/AppControl.kt) and the MCP tools for exact request bodies. This API controls playback and settings over local HTTP; keep it on a trusted network and do not expose its port to the internet.
+See [AppControl.kt](shared/src/commonMain/kotlin/com/edde746/plezy/app/AppControl.kt) and the MCP tools for exact request bodies. This API is plain HTTP on the LAN and sends its bearer token in the clear; keep it on a trusted network and never expose its port beyond it.
 
 ## MCP bridge
 

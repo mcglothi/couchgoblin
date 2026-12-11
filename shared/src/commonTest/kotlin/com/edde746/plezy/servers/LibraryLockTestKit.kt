@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 class FakeLibraryLockStorage(var config: LibraryLockConfig = LibraryLockConfig(), var pinHash: String? = null) : LibraryLockStorage {
     var saves = 0
+    var pinAttempts = PinAttempts()
 
     override suspend fun appPinHash(): String? = pinHash
 
@@ -20,6 +21,12 @@ class FakeLibraryLockStorage(var config: LibraryLockConfig = LibraryLockConfig()
     override suspend fun save(config: LibraryLockConfig) {
         saves++
         this.config = config
+    }
+
+    override suspend fun attempts(): PinAttempts = pinAttempts
+
+    override suspend fun setAttempts(attempts: PinAttempts) {
+        pinAttempts = attempts
     }
 }
 
@@ -74,6 +81,9 @@ class LockHarness(
     val pinAskedFor = mutableListOf<String>()
     val appPins = ArrayDeque<String?>()
     val appPinAsks = mutableListOf<Boolean>()
+    val appPinErrors = mutableListOf<String?>()
+    val profilePins = ArrayDeque<String?>()
+    val profilePinErrors = mutableListOf<String?>()
     var newAppPin: String? = null
     var onProfilePin: () -> Unit = {}
     var onNewAppPin: () -> Unit = {}
@@ -85,9 +95,32 @@ class LockHarness(
             return pinAnswer
         }
 
+        override suspend fun checkProfilePin(
+            profile: Profile,
+            prompt: suspend (incorrect: Boolean, ask: suspend (error: String?) -> String?) -> String?,
+        ): LockPinResult {
+            if (profilePins.isEmpty()) return checkProfilePin(profile)
+            pinAskedFor += profile.id
+            var incorrect = false
+            while (true) {
+                val pin = prompt(incorrect) { error ->
+                    profilePinErrors += error
+                    profilePins.removeFirstOrNull()
+                } ?: return LockPinResult.CANCELLED
+                val hash = (profile as? LocalProfile)?.pinHash
+                if (hash != null && com.edde746.plezy.profiles.verifyPin(pin, hash)) return LockPinResult.VERIFIED
+                incorrect = true
+            }
+        }
+
         override suspend fun askAppPin(incorrect: Boolean): String? {
             appPinAsks += incorrect
             return appPins.removeFirstOrNull()
+        }
+
+        override suspend fun askAppPin(error: String?): String? {
+            appPinErrors += error
+            return askAppPin(error != null)
         }
 
         override suspend fun askNewAppPin(): String? {

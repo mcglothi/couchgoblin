@@ -40,6 +40,7 @@ class ControlServer(
     private val token: suspend () -> String?,
     private val handle: suspend (ControlRequest) -> ControlResponse,
     private val port: Int = PORT,
+    private val authRateLimiter: AuthRateLimiter = AuthRateLimiter(now = { kotlin.time.Clock.System.now().toEpochMilliseconds() }),
 ) {
     private var server: ServerSocket? = null
     private var acceptJob: Job? = null
@@ -52,6 +53,7 @@ class ControlServer(
     /** Listens on [port] (else a free one); returns the port. */
     suspend fun open(): Int {
         close()
+        // Plain HTTP on every interface, protected only by the bearer token; LAN use only.
         val bound = try {
             aSocket(selector).tcp().bind("0.0.0.0", port) { reuseAddress = true }
         } catch (e: CancellationException) {
@@ -93,9 +95,12 @@ class ControlServer(
             val input = socket.openReadChannel()
             val output = socket.openWriteChannel(autoFlush = false)
             val head = withTimeoutOrNull(READ_TIMEOUT_MS) { WebSocketWire.readRequest(input) } ?: return
+            val source = WebSocketWire.ipOf(socket.remoteAddress)
+            if (authRateLimiter.isBlocked(source)) return write(output, ControlResponse.error(429, "Too many attempts"))
             val expected = token()
             val given = head.headers["authorization"]?.removePrefix("Bearer ")?.trim()
             if (expected.isNullOrEmpty() || given == null || !sameToken(given, expected)) {
+                authRateLimiter.recordFailure(source)
                 return write(output, ControlResponse.error(401, "Missing or wrong token"))
             }
             val length = head.headers["content-length"]?.toIntOrNull() ?: 0
@@ -153,6 +158,7 @@ class ControlServer(
             405 -> "Method Not Allowed"
             409 -> "Conflict"
             413 -> "Payload Too Large"
+            429 -> "Too Many Requests"
             else -> "Error"
         }
     }

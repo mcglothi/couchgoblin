@@ -1483,6 +1483,7 @@
       "notOwner": "This lock uses another profile's PIN.",
       "notAdmin": "Only the Plex Home admin can unlock.",
       "unlockFailed": "Couldn't check the PIN. Everything stays locked.",
+      "tooManyWrongPins": "Too many wrong PINs. Try again in ${wait}",
       "idle": "Relock when idle",
       "idleNever": "Only when the app closes",
       "idleMinutes": "After ${minutes} min",

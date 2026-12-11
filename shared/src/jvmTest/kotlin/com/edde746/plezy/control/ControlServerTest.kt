@@ -50,6 +50,29 @@ class ControlServerTest {
     }
 
     @Test
+    fun `failed tokens are limited per IP until the window expires`() = kotlinx.coroutines.runBlocking {
+        var now = 0L
+        val limiter = AuthRateLimiter(now = { now })
+        repeat(10) {
+            assertFalse(limiter.isBlocked("192.0.2.1"))
+            limiter.recordFailure("192.0.2.1")
+        }
+        assertTrue(limiter.isBlocked("192.0.2.1"))
+        assertFalse(limiter.isBlocked("192.0.2.2"))
+        now += 60_000
+        assertFalse(limiter.isBlocked("192.0.2.1"))
+    }
+
+    @Test
+    fun `a correct token is refused after ten failures from the same IP`(): Unit = withServer { port, seen, _ ->
+        repeat(10) { assertEquals(401, call(port, "GET", "/echo", "wrong-$it").first) }
+        val (status, body) = call(port, "GET", "/echo", "good-token")
+        assertEquals(429, status)
+        assertEquals("{\"error\":\"Too many attempts\"}", body)
+        assertTrue(seen.isEmpty())
+    }
+
+    @Test
     fun `a request without the token is refused before the handler`() = withServer { port, seen, _ ->
         assertEquals(401, call(port, "GET", "/echo", null).first)
         assertEquals(401, call(port, "GET", "/echo", "wrong").first)

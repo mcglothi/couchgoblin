@@ -194,6 +194,30 @@ class SmartHomeRowsTest {
         assertEquals(listOf("remaining"), rows.rows.value.single().items.map { it.id })
     }
 
+    @Test fun collectionRowsFetchOrderedWavesWithAtMostFourRequests() = runTest {
+        val server = Server()
+        server.collections = (0 until 10).map { item("collection$it") }
+        var inFlight = 0
+        var maxInFlight = 0
+        server.members = { id, _ ->
+            inFlight++
+            maxInFlight = maxOf(maxInFlight, inFlight)
+            try {
+                kotlinx.coroutines.delay(1)
+                listOf(item("watched$id", true), item("remaining$id"))
+            } finally {
+                inFlight--
+            }
+        }
+        val rows = rows(server, MutableStateFlow(settled()), MutableStateFlow(SmartHomeOptions(false, finishCollection = true)))
+        runCurrent()
+        advanceTimeBy(100)
+        runCurrent()
+        assertTrue(maxInFlight > 1)
+        assertTrue(maxInFlight <= 4)
+        assertEquals((0 until 10).map { "remainingcollection$it" }, rows.rows.value.single().items.map { it.id })
+    }
+
     @Test fun slowRelatedRequestTimesOutWithoutPreventingOtherRows() = runTest {
         val server = Server().apply {
             related = { CompletableDeferred<Unit>().await(); emptyList() }
