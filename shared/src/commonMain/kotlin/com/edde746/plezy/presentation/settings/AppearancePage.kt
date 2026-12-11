@@ -326,7 +326,9 @@ internal class AppearancePage(
     private fun sidebarPinsRow(rows: Rows): SettingChecklistRow {
         val pins = value(AppSettings.sidebarLibraryPins).toSet()
         val showsAll = pins.isEmpty() || libraryChoices.all { it.globalKey in pins }
-        val options = libraryChoices.map { library ->
+        // Stored pins lead the checklist as well as the sidebar, so the sheet's D-pad arrows reorder what the user sees.
+        val orderedChoices = if (pins.isEmpty()) libraryChoices else pins.mapNotNull { key -> libraryChoices.firstOrNull { it.globalKey == key } } + libraryChoices.filter { it.globalKey !in pins }
+        val options = orderedChoices.map { library ->
             SettingCheckOption(library.globalKey, library.title, checked = showsAll || library.globalKey in pins, subtitle = library.serverName)
         }
         val shown = options.filter { it.checked }
@@ -337,7 +339,9 @@ internal class AppearancePage(
                     write(AppSettings.sidebarLibraryPins, emptyList())
                     write(AppSettings.sidebarLibraries, false)
                 }
-                checked.size == libraryChoices.size -> write(AppSettings.sidebarLibraryPins, emptyList())
+                // Keep an explicit full list after the user changes its order. An empty value remains the untouched
+                // "show every new library" default.
+                checked.size == libraryChoices.size -> write(AppSettings.sidebarLibraryPins, checked)
                 else -> write(AppSettings.sidebarLibraryPins, checked)
             }
         }

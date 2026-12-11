@@ -189,7 +189,7 @@ internal fun ChecklistSheet(row: SettingChecklistRow, onSave: (List<String>) -> 
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             TextAndTrailing(text = { RowText(option.label, option.subtitle) }, trailing = {
-                                if (row.id == "sidebar_shortcuts") {
+                                if (row.id == "sidebar_shortcuts" || row.id == "sidebar_library_pins") {
                                     Row {
                                         PlezyButton(T.libraries.moveUp, { if (index > 0) ordered = ordered.toMutableList().also { list -> list.add(index - 1, list.removeAt(index)) } }, style = ButtonStyle.TEXT, enabled = index > 0)
                                         PlezyButton(T.libraries.moveDown, { if (index < ordered.lastIndex) ordered = ordered.toMutableList().also { list -> list.add(index + 1, list.removeAt(index)) } }, style = ButtonStyle.TEXT, enabled = index < ordered.lastIndex)

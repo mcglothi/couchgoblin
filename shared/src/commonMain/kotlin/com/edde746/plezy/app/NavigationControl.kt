@@ -27,6 +27,7 @@ internal class NavigationControl(private val control: AppControl) {
         ControlRoute("POST", "/navigate", "Opens a screen", body = "{to}") { navigate(it) },
         ControlRoute("GET", "/sidebar", "Pinned and available sidebar shortcuts") { sidebar() },
         ControlRoute("POST", "/sidebar", "Sets the ordered sidebar shortcut ids", body = "{pinned}", gate = ControlGate.Settings(LockGate.SETTINGS_APPEARANCE)) { setSidebar(it) },
+        ControlRoute("POST", "/sidebar/pins", "Reorders pinned sidebar libraries", body = "{order}", gate = ControlGate.Settings(LockGate.SETTINGS_APPEARANCE)) { reorderLibraryPins(it) },
         ControlRoute("POST", "/sidebar/pin", "Pins one sidebar shortcut", body = "{id}", gate = ControlGate.Settings(LockGate.SETTINGS_APPEARANCE)) { changePin(it, true) },
         ControlRoute("POST", "/sidebar/unpin", "Unpins one sidebar shortcut", body = "{id}", gate = ControlGate.Settings(LockGate.SETTINGS_APPEARANCE)) { changePin(it, false) },
     )
@@ -85,8 +86,9 @@ internal class NavigationControl(private val control: AppControl) {
         if (navigator.current != destination.route) navigator.pick(destination)
     }
 
-    private fun sidebar(): ControlResponse = ok(obj(
+    private suspend fun sidebar(): ControlResponse = ok(obj(
         "pinned" to app.pinnedShortcuts.value.map { it.name },
+        "libraryPins" to app.graph.data.deviceSettings.value(AppSettings.sidebarLibraryPins),
         "available" to SidebarShortcut.entries.map { shortcut ->
             obj("id" to shortcut.name, "title" to shortcut.name.lowercase().replace('_', ' '), "gate" to shortcut.gate?.name, "available" to (shortcut in app.availableSidebarShortcuts.value && shortcut.gate?.let { !control.app.servers.libraryLocks.snapshot().blocks(it) } != false))
         },
@@ -97,6 +99,16 @@ internal class NavigationControl(private val control: AppControl) {
         if (ids.any { SidebarShortcut.fromId(it) == null } || ids.distinct().size != ids.size) return ControlResponse.error(400, "Invalid shortcut id")
         app.graph.data.deviceSettings.set(AppSettings.sidebarShortcuts, ids)
         return sidebar()
+    }
+
+    private suspend fun reorderLibraryPins(body: JsonObject?): ControlResponse {
+        val order = body?.strings("order") ?: return ControlResponse.error(400, "order is required")
+        if (order.distinct().size != order.size) return ControlResponse.error(400, "Duplicate library key")
+        val saved = app.graph.data.deviceSettings.value(AppSettings.sidebarLibraryPins)
+        val known = saved + app.sidebarLibraryChoices.value.map { it.globalKey }
+        if (order.any { it !in known }) return ControlResponse.error(400, "Unknown library key")
+        val next = app.reorderSidebarLibraryPins(order)
+        return ok(obj("order" to next))
     }
 
     private suspend fun changePin(body: JsonObject?, pin: Boolean): ControlResponse {

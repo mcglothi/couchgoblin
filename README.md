@@ -285,6 +285,7 @@ Gate keys: N = no gate; S = settings; S:X = settings section X; F:X = feature X;
 | `POST /navigate` | `{to,tab?,page?,key?}` | D | New screen; `to` supports `back`, home, libraries, live_tv, downloads, explore, search, settings, requests, calendar, media_manager, server_health, settings_page, library and item |
 | `GET /sidebar` | — | N | Pinned and available shortcuts |
 | `POST /sidebar` | `{pinned:[ids]}` | S:SETTINGS_APPEARANCE | Updated sidebar |
+| `POST /sidebar/pins` | `{order:[libraryKeys]}` | S:SETTINGS_APPEARANCE | Reordered pinned libraries; unavailable keys are retained |
 | `POST /sidebar/pin` | `{id}` | S:SETTINGS_APPEARANCE | Updated sidebar |
 | `POST /sidebar/unpin` | `{id}` | S:SETTINGS_APPEARANCE | Updated sidebar |
 
