@@ -569,8 +569,8 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
             },
             enabled = tv,
         )
-        Row(Modifier.weight(1f).fillMaxWidth().then(enterSelected)) {
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+        Row(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1f).fillMaxHeight().then(enterSelected)) {
                 val empty = state.empty
                 when {
                     state.loading -> LoadingState()

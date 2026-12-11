@@ -1,5 +1,6 @@
 package com.edde746.plezy.ui.focus
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
@@ -9,7 +10,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusEnterExitScope
 import androidx.compose.ui.focus.focusProperties
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** Left: the move from a right-hand pane back into the column beside it. */
@@ -27,7 +30,8 @@ val EnterSideways: Set<FocusDirection> = setOf(FocusDirection.Left, FocusDirecti
  * [focus] moves focus to the selected item and is true if it did. When the item isn't composed (a lazy list scrolled
  * it away), [index] gives its index in [scrollTo]'s list: the move is cancelled, the list scrolls to the item and
  * focus goes to it a frame later. [index] null (nothing selected, or the item not in the list) leaves the move to
- * Compose. Applies to [directions] only, while [enabled] (typically TV, where focus moves by D-pad).
+ * Compose. Applies to [directions] only, while [enabled] (typically TV, where focus moves by D-pad). Makes the element
+ * a focus group: put it on the column itself, not on a container that also holds the pane beside it.
  */
 @Composable
 fun Modifier.enterSelected(
@@ -42,20 +46,29 @@ fun Modifier.enterSelected(
     val currentFocus by rememberUpdatedState(focus)
     val currentIndex by rememberUpdatedState(index)
     val currentScroll by rememberUpdatedState(scrollTo)
+    // A group, so onEnter runs only for a move from outside the column, not for moves between its own items.
     return focusProperties {
-        onEnter = {
-            if (requestedFocusDirection in directions && !currentFocus()) {
-                val target = currentIndex()
-                if (target != null) {
-                    cancelFocusChange()
-                    scope.launch {
-                        currentScroll(target)
-                        withFrameNanos { }
-                        currentFocus()
-                    }
-                }
-            }
-        }
+        onEnter = { if (requestedFocusDirection in directions) enterOnSelected(scope, currentFocus, currentIndex(), currentScroll) }
+    }.focusGroup()
+}
+
+/**
+ * [enterSelected]'s move, for a group that already has its own `onEnter` ([tvRow]'s `enter`): focuses the selected
+ * item with [focus]; when it isn't composed and [index] is known, cancels the move, scrolls with [scrollTo] and
+ * focuses it a frame later. Leaves the move to Compose otherwise.
+ */
+fun FocusEnterExitScope.enterOnSelected(
+    scope: CoroutineScope,
+    focus: () -> Boolean,
+    index: Int?,
+    scrollTo: suspend (Int) -> Unit,
+) {
+    if (focus() || index == null) return
+    cancelFocusChange()
+    scope.launch {
+        scrollTo(index)
+        withFrameNanos { }
+        focus()
     }
 }
 
