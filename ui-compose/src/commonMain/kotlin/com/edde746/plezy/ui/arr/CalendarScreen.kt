@@ -1,5 +1,16 @@
 package com.edde746.plezy.ui.arr
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,6 +79,8 @@ fun CalendarScreen(app: AppSession) {
     val store = remember(app) { app.calendar(Route.Calendar) } ?: return
     val state by store.state.collectAsState()
     val memory = rememberFocusMemory()
+    // Fork: the day opened full screen (a day cell pressed), its events in large type.
+    var opened by remember { mutableStateOf<LocalDate?>(null) }
     val dimens = LocalPlezyDimens.current
     val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     val visible = filterCalendarEvents(state.events, state.kinds, state.missingOnly)
@@ -85,7 +98,7 @@ fun CalendarScreen(app: AppSession) {
             !state.loading && visible.isEmpty() -> Text(T.arr.noCalendarEvents, color = PlezyColors.TextMuted, modifier = Modifier.padding(dimens.screenPadding))
             else -> BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = dimens.screenPadding, vertical = 12.dp)) {
                 val grid: @Composable (Modifier) -> Unit = { modifier ->
-                    CalendarGrid(state.month, state.selectedDay, today, visible, memory, store::selectDay, modifier)
+                    CalendarGrid(state.month, state.selectedDay, today, visible, memory, store::selectDay, { opened = it }, modifier)
                 }
                 val list: @Composable (Modifier) -> Unit = { modifier ->
                     CalendarEventList(state.selectedDay, today, selected, upcoming, memory, modifier)
@@ -106,6 +119,9 @@ fun CalendarScreen(app: AppSession) {
     }
     // Fork: a day cell is always present once connected, so return focus after overlay and navigation changes.
     RestoreFocus(memory, ready = !state.loading, fallback = if (state.connected) "calendar.day.${state.selectedDay}" else "calendar.manager")
+    opened?.let { day ->
+        CalendarDayOverlay(day, today, visible, onDay = { next -> opened = next; store.selectDay(next) }, onClose = { opened = null })
+    }
 }
 
 /** Fork: month navigation remains in the screen header, before the day grid in D-pad order. */
@@ -150,7 +166,7 @@ private fun CalendarEmptyConnection(app: AppSession, memory: com.edde746.plezy.u
 
 /** Fork: shows all forty-two visible days; day cells remain keyboard and remote focus targets outside the month too. */
 @Composable
-private fun CalendarGrid(month: LocalDate, selected: LocalDate, today: LocalDate, events: List<CalendarEvent>, memory: com.edde746.plezy.ui.focus.FocusMemory, onSelect: (LocalDate) -> Unit, modifier: Modifier) {
+private fun CalendarGrid(month: LocalDate, selected: LocalDate, today: LocalDate, events: List<CalendarEvent>, memory: com.edde746.plezy.ui.focus.FocusMemory, onSelect: (LocalDate) -> Unit, onOpen: (LocalDate) -> Unit, modifier: Modifier) {
     val range = visibleCalendarRange(month)
     val byDay = events.groupBy { it.date }
     Column(modifier.layoutProbe("calendar.grid", reportsFocus = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -160,7 +176,7 @@ private fun CalendarGrid(month: LocalDate, selected: LocalDate, today: LocalDate
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 repeat(7) { weekday ->
                     val day = range.start.plus(week * 7 + weekday, DateTimeUnit.DAY)
-                    CalendarDay(day, month, selected, today, byDay[day].orEmpty(), memory, onSelect, Modifier.weight(1f))
+                    CalendarDay(day, month, selected, today, byDay[day].orEmpty(), memory, onSelect, onOpen, Modifier.weight(1f))
                 }
             }
         }
@@ -170,14 +186,14 @@ private fun CalendarGrid(month: LocalDate, selected: LocalDate, today: LocalDate
 
 /** Fork: each day uses at most three kind-coloured dots, with a count for events beyond that compact summary. */
 @Composable
-private fun CalendarDay(day: LocalDate, month: LocalDate, selected: LocalDate, today: LocalDate, events: List<CalendarEvent>, memory: com.edde746.plezy.ui.focus.FocusMemory, onSelect: (LocalDate) -> Unit, modifier: Modifier) {
+private fun CalendarDay(day: LocalDate, month: LocalDate, selected: LocalDate, today: LocalDate, events: List<CalendarEvent>, memory: com.edde746.plezy.ui.focus.FocusMemory, onSelect: (LocalDate) -> Unit, onOpen: (LocalDate) -> Unit, modifier: Modifier) {
     val currentMonth = day.month == month.month && day.year == month.year
     val color = when {
         day == selected -> PlezyColors.AccentRest
         day == today -> PlezyColors.SurfaceHighest
         else -> PlezyColors.SurfaceHigh
     }
-    PlezySurface({ onSelect(day) }, modifier.onFocusChanged { if (it.isFocused) onSelect(day) }.heightIn(min = 44.dp).rememberFocus(memory, "calendar.day.$day").layoutProbe("calendar.day.$day"), color = color, grows = false) {
+    PlezySurface({ onSelect(day); onOpen(day) }, modifier.onFocusChanged { if (it.isFocused) onSelect(day) }.heightIn(min = 44.dp).rememberFocus(memory, "calendar.day.$day").layoutProbe("calendar.day.$day"), color = color, grows = false) {
         // Fork: number and dots share one line so six weeks plus the legend fit a TV screen.
         Row(Modifier.padding(horizontal = 6.dp, vertical = 5.dp).then(if (currentMonth) Modifier else Modifier.alpha(0.5f)), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(day.day.toString(), style = MaterialTheme.typography.labelLarge)
@@ -206,6 +222,8 @@ private fun CalendarLegend() {
 @Composable
 private fun CalendarEventList(selectedDay: LocalDate, today: LocalDate, selected: List<CalendarEvent>, upcoming: List<CalendarEvent>, memory: com.edde746.plezy.ui.focus.FocusMemory, modifier: Modifier) {
     val list = rememberLazyListState()
+    // Fork: a new day shows its own top, wherever the list had been scrolled.
+    LaunchedEffect(selectedDay) { list.scrollToItem(0) }
     LazyColumn(modifier = modifier.layoutProbe("calendar.events", reportsFocus = false), state = list, contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item("selected.title") { Text(selectedDateLabel(selectedDay, today), style = MaterialTheme.typography.titleLarge) }
         if (selected.isEmpty()) item("selected.empty") { Text(T.arr.noEvents, color = PlezyColors.TextMuted) }
@@ -294,3 +312,57 @@ private fun longDayLabel(day: DayOfWeek): String = when (day) {
 }
 private fun timeLabel(time: kotlinx.datetime.LocalTime): String = "${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}"
 private fun eventKey(event: CalendarEvent): String = "${event.service.id}.${event.id}.${event.kind}.${event.date}"
+
+/**
+ * Fork: a pressed day full screen: every event with its synopsis in large type, readable from the couch. Down walks the
+ * events, Left and Right go to the previous and next day, Back closes.
+ */
+@Composable
+private fun CalendarDayOverlay(day: LocalDate, today: LocalDate, events: List<CalendarEvent>, onDay: (LocalDate) -> Unit, onClose: () -> Unit) {
+    val first = remember { androidx.compose.ui.focus.FocusRequester() }
+    val dayEvents = events.filter { it.date == day }
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    LaunchedEffect(day) { scroll.scrollTo(0); withFrameNanos { }; first.requestFocus() }
+    com.edde746.plezy.ui.components.TopOverlay(focus = first, onBack = onClose) {
+        Box(
+            Modifier.fillMaxSize().background(PlezyColors.Background).onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionLeft -> { onDay(day.plus(-1, DateTimeUnit.DAY)); true }
+                    Key.DirectionRight -> { onDay(day.plus(1, DateTimeUnit.DAY)); true }
+                    else -> false
+                }
+            }.layoutProbe("calendar.dayOverlay"),
+        ) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 64.dp, vertical = 40.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(selectedDateLabel(day, today), style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
+                    Text("◀ ▶", style = MaterialTheme.typography.titleMedium, color = PlezyColors.TextMuted)
+                }
+                if (dayEvents.isEmpty()) {
+                    PlezySurface({}, Modifier.fillMaxWidth().focusRequester(first), grows = false, color = PlezyColors.SurfaceHigh) {
+                        Text(T.arr.noEvents, style = MaterialTheme.typography.headlineSmall, color = PlezyColors.TextMuted, modifier = Modifier.padding(24.dp))
+                    }
+                }
+                dayEvents.forEachIndexed { index, event ->
+                    PlezySurface({}, Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(first) else Modifier).layoutProbe("calendar.dayOverlay.${eventKey(event)}"), grows = false, color = PlezyColors.SurfaceHigh) {
+                        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Box(Modifier.size(14.dp).background(kindColor(event.kind), CircleShape))
+                                Text(event.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                                Text(if (event.hasFile) T.arr.downloaded else T.arr.missing, style = MaterialTheme.typography.titleMedium, color = if (event.hasFile) PlezyColors.Success else PlezyColors.Warning)
+                            }
+                            val time = if (event.service == ArrService.SONARR) event.instant?.toLocalDateTime(TimeZone.currentSystemDefault())?.time?.let(::timeLabel) else null
+                            Text(listOfNotNull(kindLabel(event.kind), event.subtitle, time).joinToString(" · "), style = MaterialTheme.typography.titleLarge, color = PlezyColors.TextMuted)
+                            event.overview?.let { Text(it, style = MaterialTheme.typography.headlineSmall) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
