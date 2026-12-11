@@ -1098,6 +1098,13 @@ class AppSession(
         }
     }
 
+    /** Fork: whether Libraries shows [item]'s own library (not All Libraries), where the play came from. */
+    private suspend fun browsingLibraryOf(item: com.edde746.plezy.model.MediaItem): Boolean {
+        if (navigator.backStack.value.firstOrNull() != Route.Libraries) return false
+        val key = item.libraryGlobalKey ?: return false
+        return graph.data.libraryPrefs.selectedLibraryKey() == key
+    }
+
     private suspend fun chooseCopy(request: PlayRequest.Item): PlayRequest.Item? {
         val profileId = profiles.active.value?.id ?: return request
         val client = servers.manager.client(request.serverId) ?: return request
@@ -1107,6 +1114,15 @@ class AppSession(
         target = client.fetchItem(target.id)?.let {
             com.edde746.plezy.model.mergeFetchedMediaItem(it, request.serverId, original)
         } ?: target
+        // Fork: an item already under way, or the next episode of a show watched on this server (Continue Watching,
+        // a resume), carries on from the server it started on; the picker is for a first play.
+        if (request.startPosition != null || (target.viewOffsetMs ?: 0L) > 0L) return request
+        if (target.isEpisode) {
+            val show = target.grandparentId?.let { id ->
+                try { client.fetchItem(id) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+            }
+            if ((show?.viewedLeafCount ?: 0) > 0) return request
+        }
         val known = duplicateCopies.copiesOf(target).toMutableList()
         // The existing reverse lookup verifies IDs. Avoid TitleQuery's permissive title-only fallback.
         try {
@@ -1131,24 +1147,13 @@ class AppSession(
         }
         val options = com.edde746.plezy.presentation.browse.copyPlaybackOptions(target, candidates)
         if (options.size < 2) return options.firstOrNull()?.request(request) ?: request
-        // Fork: one item's own versions keep upstream's automatic version preference; ask only for real copies.
+        // Fork: one item's own versions keep upstream's automatic version preference; this is only for real copies.
         if (options.map { it.item.globalKey }.distinct().size < 2) return request
-        val keys = target.copyIdentityKeys().sorted().map { "$profileId/$it" }.ifEmpty { listOf("$profileId/${target.globalKey}") }
-        val choices = graph.data.deviceSettings.value(AppSettings.duplicateVersionChoices)
-        val saved = keys.firstNotNullOfOrNull { (choices[it] as? kotlinx.serialization.json.JsonPrimitive)?.content }
-        val selected = options.indexOfFirst { it.key == saved }.takeIf { it >= 0 }
-        // Fork: a remembered choice plays straight away (Continue Watching, remote and voice plays stay hands-free).
-        if (selected != null) return options[selected].request(request)
-        val pick = mediaActions.chooseVersion(options.map { it.label }, selected) ?: return null
-        val option = options.getOrNull(pick) ?: return null
-        graph.data.deviceSettings.update(AppSettings.duplicateVersionChoices) { old ->
-            val updated = LinkedHashMap(old)
-            keys.forEach { updated.remove(it); updated[it] = kotlinx.serialization.json.JsonPrimitive(option.key) }
-            while (updated.size > 500) updated.remove(updated.keys.first())
-            kotlinx.serialization.json.JsonObject(updated)
-        }
-        versionPreferences.save(option.item, com.edde746.plezy.model.MediaVersionPreference.forVersion(option.version, option.mediaIndex))
-        return option.request(request)
+        // Fork: local first, without asking. The copy on a server the user owns (or administers) plays, unless the
+        // play started inside that other server's library, which plays what was picked there.
+        if (servers.manager.isOwnerOrAdmin(request.serverId) || browsingLibraryOf(target)) return request
+        val local = options.firstOrNull { ServerId.tryParse(it.item.serverId)?.let(servers.manager::isOwnerOrAdmin) == true }
+        return local?.request(request) ?: request
     }
 
     private val watch = AppWatchTogether(graph, platform, servers, playbacks.active, playbacks::play, navigator, scope, playbacks.heldForProfile) {
