@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>CouchGoblin — Web Configuration</title>
+<style>
+/* CouchGoblin Web Config — Design Tokens (Plezy Amber / Base16) */
+:root {
+  color-scheme: dark;
+  --cg-bg: #0d0f13;
+  --cg-panel: #14171d;
+  --cg-raise: #1b1f27;
+  --cg-raise-2: #222733;
+  --cg-well: #0f1217;
+  --cg-line: #2a3142;
+  --cg-line-strong: #5b6780;
+  --cg-fg: #e9ecf1;
+  --cg-fg-bright: #f2f4f7;
+  --cg-muted: #9aa3b2;
+  --cg-accent: #f2b544;
+  --cg-accent-hi: #f9cf6e;
+  --cg-accent-2: #f2994a;
+  --cg-accent-soft: rgba(242,181,68,.13);
+  --cg-accent-ring: rgba(242,181,68,.44);
+  --cg-on-accent: #141007;
+  --cg-success: #7bd88f;
+  --cg-success-soft: rgba(123,216,143,.13);
+  --cg-warning: #f2994a;
+  --cg-danger: #ff7b6f;
+  --cg-danger-soft: rgba(255,107,94,.14);
+  --cg-info: #5ab0ff;
+  --cg-info-soft: rgba(90,176,255,.13);
+  --cg-r-sm: 8px;
+  --cg-r: 14px;
+  --cg-r-lg: 18px;
+  --cg-r-pill: 999px;
+  --cg-sidebar-w: 256px;
+  --cg-shadow: 0 12px 32px #0007;
+  --cg-shadow-lg: 0 24px 64px #000a;
+  --cg-font: -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif;
+  --cg-mono: "SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  --cg-ease: cubic-bezier(.2,.8,.2,1);
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:radial-gradient(620px 400px at 96% -4%,#f2b54417,transparent 70%),radial-gradient(500px 340px at -6% 100%,#f2994a0f,transparent 72%),var(--cg-bg);background-attachment:fixed;color:var(--cg-fg);font:15px/1.55 var(--cg-font);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}button,input,select{font:inherit;color:inherit}a{color:var(--cg-accent);text-decoration:none}
+code,.cg-mono{font-family:var(--cg-mono);font-size:.88em}.cg-num{font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--cg-accent);outline-offset:2px}
+.cg-skip{position:fixed;top:-60px;left:14px;z-index:99;background:var(--cg-accent);color:var(--cg-on-accent);font-weight:700;padding:10px 16px;border-radius:var(--cg-r-sm);transition:transform .16s var(--cg-ease)}.cg-skip:focus{transform:translateY(74px)}
+.cg-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+svg.cg-ic{width:16px;height:16px;flex-shrink:0;display:inline-block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* Shared Layout & Interactive Motion (transform/opacity only) */
+.cg-row,.cg-row-sb,.cg-chips,.cg-card-head,.cg-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cg-row-sb,.cg-card-head,.cg-head{justify-content:space-between;gap:10px}
+.cg-stack,.cg-grid,.cg-field{display:grid;gap:10px}.cg-grid{gap:14px}.cg-field{gap:5px}.cg-g7{gap:7px}
+.cg-well,.cg-diff-cell,.cg-list-row{background:var(--cg-well);border:1px solid var(--cg-line);border-radius:10px;padding:9px 12px}
+.cg-muted{color:var(--cg-muted);font-size:13.5px}.cg-sm{font-size:12px}.cg-mt{margin-top:14px}.cg-mb{margin-bottom:12px}.cg-p0{padding:0}.cg-f1{min-width:0;flex:1}.cg-tc{text-align:center}.cg-jc{justify-content:center}.cg-b{color:var(--cg-fg-bright)}
+.cg-btn,.cg-chip,.cg-mnav-btn,.cg-snav-btn,.cg-theme-card,.cg-swatch,.cg-dpad button,.cg-key{cursor:pointer;transition:transform .12s var(--cg-ease),opacity .12s var(--cg-ease)}
+.cg-btn:active,.cg-chip:active,.cg-mnav-btn:active,.cg-theme-card:active{transform:scale(.97)}
+
+/* App Shell */
+.cg-shell{display:flex;flex-direction:column;min-height:100dvh}
+.cg-topbar{position:sticky;top:0;z-index:30;background:#0d0f13eb;backdrop-filter:blur(12px);border-bottom:1px solid var(--cg-line);padding:10px max(14px,env(safe-area-inset-left)) 0 max(14px,env(safe-area-inset-right))}
+.cg-topbar-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px}
+.cg-topbar-row .cg-row{flex-wrap:nowrap;min-width:0;gap:6px}
+.cg-brand{display:inline-flex;align-items:center;gap:9px;font-weight:800;font-size:17px;line-height:1.1;letter-spacing:-.02em;color:var(--cg-fg-bright);flex-shrink:0}
+.cg-brand img{width:34px;height:34px;border-radius:9px;border:1px solid var(--cg-accent-ring);flex-shrink:0}
+.cg-brand span{color:var(--cg-accent)}.cg-brand-sub{display:block;font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--cg-muted);margin-top:2px}
+.cg-mnav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:10px}.cg-mnav::-webkit-scrollbar{display:none}
+.cg-mnav-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:var(--cg-r-pill);border:1px solid transparent;background:none;color:var(--cg-muted);font-size:13.5px;font-weight:600;white-space:nowrap;flex-shrink:0}
+.cg-mnav-btn[aria-current="page"],.cg-chip.active,.cg-chip[aria-pressed="true"],.cg-demo-pill.active{background:var(--cg-accent-soft);border-color:var(--cg-accent-ring);color:var(--cg-accent)}
+.cg-sidebar{display:none}
+.cg-main{flex:1;width:100%;max-width:980px;margin:0 auto;padding:16px max(14px,env(safe-area-inset-left)) 104px max(14px,env(safe-area-inset-right))}
+@media (min-width:920px){
+  .cg-shell{flex-direction:row}.cg-topbar,.cg-m-demo{display:none}
+  .cg-sidebar{display:flex;flex-direction:column;position:sticky;top:0;height:100dvh;width:var(--cg-sidebar-w);flex-shrink:0;background:#14171df0;border-right:1px solid var(--cg-line);padding:18px 14px 14px;overflow-y:auto}
+  .cg-main{max-width:1040px;padding:28px 34px 110px}
+}
+
+/* Nav & Device Switcher */
+.cg-snav{display:flex;flex-direction:column;gap:3px;margin:12px 0 auto}
+.cg-snav-label,.cg-demo-title,.cg-stat-k{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--cg-muted)}
+.cg-snav-label{padding:11px 10px 4px}.cg-demo-title{margin-bottom:7px}
+.cg-snav-btn,.cg-dev-trigger,.cg-dev-item{position:relative;display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;border-radius:10px;border:1px solid transparent;background:none;color:var(--cg-muted);font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+.cg-snav-btn{padding:9px 12px;font-size:14.5px}
+.cg-snav-btn:hover,.cg-dev-trigger:hover,.cg-dev-item:hover{background:#ffffff0a;color:var(--cg-fg)}
+.cg-snav-btn[aria-current="page"]{background:var(--cg-accent-soft);color:var(--cg-fg-bright);border-color:#f2b5443d}
+.cg-snav-btn[aria-current="page"]::before{content:"";position:absolute;left:4px;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--cg-accent)}
+.cg-snav-btn[aria-current="page"] svg,.cg-card-title svg{color:var(--cg-accent)}
+.cg-cnt{margin-left:auto;font-size:11px;font-weight:800;padding:1px 7px;border-radius:var(--cg-r-pill);background:var(--cg-raise-2);color:var(--cg-fg)}
+.cg-cnt.amber{background:var(--cg-accent);color:var(--cg-on-accent)}.cg-cnt.danger{background:var(--cg-danger-soft);color:var(--cg-danger)}
+.cg-dev-card{margin-top:14px;background:var(--cg-raise);border:1px solid var(--cg-line);border-radius:var(--cg-r);padding:8px}
+.cg-dev-name{display:block;font-weight:700;font-size:13px;color:var(--cg-fg-bright);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cg-dev-host{display:block;font:11px/1.3 var(--cg-mono);color:var(--cg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cg-dev-list{margin-top:8px;padding-top:8px;border-top:1px solid var(--cg-line);display:grid;gap:4px}
+.cg-dev-list .cg-dev-item{padding:7px 8px;gap:7px}.cg-dev-list .cg-badge{font-size:10.5px;padding:2px 6px;flex-shrink:0}
+.cg-dev-item.active{background:var(--cg-accent-soft);border-color:var(--cg-accent-ring)}
+.cg-dev-pill{display:inline-flex;align-items:center;gap:6px;max-width:136px;padding:6px 9px;border-radius:var(--cg-r-pill);border:1px solid var(--cg-line);background:var(--cg-raise);font-size:12.5px;font-weight:600;cursor:pointer;min-width:0}
+.cg-dev-pill .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cg-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:var(--cg-muted)}
+.cg-dot.online{background:var(--cg-success);box-shadow:0 0 8px #7bd88f8c}.cg-dot.unpaired{background:var(--cg-accent);box-shadow:0 0 8px var(--cg-accent-ring)}.cg-dot.offline{background:var(--cg-danger)}
+
+/* Cards, Buttons, Badges, Controls */
+.cg-head{align-items:flex-end;margin-bottom:18px}.cg-head h1{font-weight:800;font-size:clamp(22px,3vw,28px);line-height:1.15;letter-spacing:-.025em;color:var(--cg-fg-bright)}.cg-head p{color:var(--cg-muted);font-size:14px;margin-top:4px}
+.cg-card{background:linear-gradient(180deg,#1b1f27b8,var(--cg-panel));border:1px solid var(--cg-line);border-radius:var(--cg-r);padding:18px;box-shadow:inset 0 1px 0 #ffffff08}
+.cg-card+.cg-card{margin-top:14px}.cg-card-head{margin-bottom:14px}.cg-card-title{font-weight:700;font-size:16px;color:var(--cg-fg-bright);display:inline-flex;align-items:center;gap:8px}
+.cg-grid-2,.cg-grid-3,.cg-diff-vals,.cg-remote-grid{grid-template-columns:1fr}.cg-grid-4{grid-template-columns:repeat(2,1fr)}
+@media (min-width:640px){.cg-grid-2{grid-template-columns:repeat(2,1fr)}.cg-grid-3{grid-template-columns:repeat(3,1fr)}.cg-diff-vals{grid-template-columns:1fr auto 1fr;align-items:center}}
+@media (min-width:740px){.cg-remote-grid{grid-template-columns:310px 1fr;gap:16px;align-items:start}}
+@media (min-width:920px){.cg-grid-4{grid-template-columns:repeat(4,1fr)}}
+.cg-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 14px;border-radius:10px;border:1px solid var(--cg-line-strong);background:var(--cg-raise);font-weight:700;font-size:14px;line-height:1.2;white-space:nowrap}
+.cg-btn:hover{background:var(--cg-raise-2)}.cg-btn:disabled{opacity:.46;cursor:not-allowed;transform:none}
+.cg-btn-primary{background:linear-gradient(180deg,var(--cg-accent-hi),var(--cg-accent));border-color:var(--cg-accent);color:var(--cg-on-accent)}.cg-btn-primary:hover{filter:brightness(1.06)}
+.cg-btn-ghost{background:none;border-color:var(--cg-line)}.cg-btn-ghost:hover{background:#ffffff0d}
+.cg-btn-danger{background:var(--cg-danger-soft);border-color:#ff7b6f73;color:var(--cg-danger)}
+.cg-btn-sm{padding:6px 11px;font-size:13px;border-radius:8px}.cg-btn-icon{width:38px;height:38px;padding:0}
+.cg-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:var(--cg-r-pill);font-weight:700;font-size:12px;background:var(--cg-raise-2);color:var(--cg-muted);border:1px solid var(--cg-line)}
+.cg-badge.ok,.cg-svc-res.ok{background:var(--cg-success-soft);color:var(--cg-success);border-color:#7bd88f52}
+.cg-badge.amber,.cg-svc-res.testing{background:var(--cg-accent-soft);color:var(--cg-accent);border-color:var(--cg-accent-ring)}
+.cg-badge.danger,.cg-svc-res.error{background:var(--cg-danger-soft);color:var(--cg-danger);border-color:#ff7b6f5c}
+.cg-badge.info{background:var(--cg-info-soft);color:var(--cg-info);border-color:#5ab0ff52}
+.cg-chip{padding:6px 12px;border-radius:var(--cg-r-pill);border:1px solid var(--cg-line);background:var(--cg-panel);color:var(--cg-muted);font-weight:600;font-size:13px}
+.cg-notice{display:flex;align-items:flex-start;gap:11px;padding:12px 14px;border-radius:12px;background:var(--cg-accent-soft);border:1px solid #f2b54447;font-size:13.5px;margin-bottom:16px}
+.cg-notice svg{color:var(--cg-accent);margin-top:2px}.cg-notice.danger{background:var(--cg-danger-soft);border-color:#ff7b6f61}.cg-notice.danger svg{color:var(--cg-danger)}
+.cg-label{font-weight:600;font-size:13px;color:var(--cg-muted);display:flex;justify-content:space-between;gap:8px}
+.cg-input,.cg-select{width:100%;background:var(--cg-well);border:1px solid var(--cg-line-strong);border-radius:10px;padding:9px 12px;font-size:14.5px}.cg-input::placeholder{color:#717c8f}
+.cg-input-wrap{position:relative;display:flex;align-items:center}.cg-input-wrap .cg-input{padding-right:40px}
+.cg-input-eye{position:absolute;right:6px;width:30px;height:30px;border:0;border-radius:7px;background:none;color:var(--cg-muted);display:grid;place-items:center;cursor:pointer}
+.cg-switch{position:relative;width:46px;height:26px;flex-shrink:0;border-radius:var(--cg-r-pill);border:1px solid var(--cg-line-strong);background:var(--cg-well);cursor:pointer;padding:0}
+.cg-switch::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--cg-muted);transition:transform .16s var(--cg-ease)}
+.cg-switch[aria-checked="true"]{background:var(--cg-accent);border-color:var(--cg-accent)}.cg-switch[aria-checked="true"]::after{background:var(--cg-on-accent);transform:translateX(20px)}
+.cg-slider-wrap{display:flex;align-items:center;gap:12px;width:100%}
+.cg-slider{flex:1;-webkit-appearance:none;appearance:none;height:6px;border-radius:6px;background:var(--cg-line);accent-color:var(--cg-accent);cursor:pointer}
+.cg-slider::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--cg-accent);border:2px solid var(--cg-on-accent)}
+.cg-slider-val{min-width:46px;text-align:right;font-weight:700;font-size:13.5px;color:var(--cg-accent);font-variant-numeric:tabular-nums}
+.cg-stepper{display:inline-flex;align-items:center;border:1px solid var(--cg-line-strong);border-radius:10px;background:var(--cg-well);overflow:hidden}
+.cg-stepper button{width:34px;height:36px;border:0;background:none;font-weight:700;font-size:17px;cursor:pointer}.cg-stepper button:hover{background:var(--cg-raise)}
+.cg-stepper input{width:54px;border:0;border-inline:1px solid var(--cg-line);background:none;text-align:center;padding:6px 4px;font-weight:700}
+.cg-list-row{display:flex;align-items:center;gap:8px;padding:7px 10px}.cg-list-row .name{flex:1;font:13px/1.3 var(--cg-mono)}
+.cg-theme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:10px;margin-top:6px}
+.cg-theme-card{border-radius:12px;padding:11px 12px;text-align:left;border:2px solid var(--cg-line)}.cg-theme-card[aria-checked="true"]{border-color:var(--cg-accent);box-shadow:0 0 0 3px var(--cg-accent-soft)}
+.cg-theme-aa{font-weight:800;font-size:20px;line-height:1.1;display:flex;justify-content:space-between;align-items:center}
+.cg-theme-dots{display:flex;gap:4px;margin:7px 0}.cg-theme-dots i{width:10px;height:10px;border-radius:50%;display:block}
+.cg-swatches{display:flex;flex-wrap:wrap;gap:8px}
+.cg-swatch{width:30px;height:30px;border-radius:50%;border:2px solid #ffffff2e;padding:0}.cg-swatch:hover{transform:scale(1.1)}.cg-swatch[aria-checked="true"]{border-color:#fff;box-shadow:0 0 0 3px var(--cg-accent-ring)}
+
+/* Screens & Overlays */
+.cg-hero{background:linear-gradient(135deg,#f2b5441f,var(--cg-panel) 58%,#101319);border:1px solid #f2b54447;border-radius:var(--cg-r-lg);padding:20px}
+.cg-hero-avatar{width:58px;height:58px;border-radius:14px;border:1px solid var(--cg-accent-ring);flex-shrink:0}
+.cg-stat{background:var(--cg-panel);border:1px solid var(--cg-line);border-radius:var(--cg-r);padding:14px 16px}.cg-stat-v{font-weight:800;font-size:17px;color:var(--cg-fg-bright);margin-top:4px}
+.cg-progress{width:100%;height:6px;border-radius:6px;background:var(--cg-line);overflow:hidden}.cg-progress-bar{height:100%;background:linear-gradient(90deg,var(--cg-accent-2),var(--cg-accent));border-radius:6px}
+.cg-svc-icon{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:14px;background:var(--cg-raise-2);border:1px solid var(--cg-line);color:var(--cg-accent);flex-shrink:0}
+.cg-svc-res{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:10px;font-weight:600;font-size:13.5px}
+.cg-sec-head{font-weight:800;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--cg-accent);margin:16px 2px 8px;display:flex;justify-content:space-between}
+.cg-srow,.cg-diff-row{padding:15px 16px;border-top:1px solid var(--cg-line);display:grid;gap:10px}.cg-srow:first-child,.cg-diff-row:first-child{border-top:0}
+.cg-srow.dirty{background:#f2b5440d;box-shadow:inset 3px 0 0 var(--cg-accent)}
+.cg-srow-meta{font:11.5px/1.3 var(--cg-mono);color:var(--cg-muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.cg-dirty-bar{position:fixed;inset:auto 14px max(14px,env(safe-area-inset-bottom));z-index:40;max-width:780px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;border-radius:var(--cg-r);background:#14171df5;border:1px solid var(--cg-accent-ring);box-shadow:var(--cg-shadow-lg);backdrop-filter:blur(12px);transform:translateY(130%);opacity:0;pointer-events:none;transition:transform .2s var(--cg-ease),opacity .2s var(--cg-ease)}
+.cg-dirty-bar.open{transform:translateY(0);opacity:1;pointer-events:auto}
+@media (min-width:920px){.cg-dirty-bar{left:calc(var(--cg-sidebar-w) + 34px);right:34px}}
+.cg-diff-vals,.cg-remote-grid{display:grid;gap:10px}.cg-diff-cell.left{border-color:#f2b54459}.cg-diff-cell.right{border-color:#5ab0ff59}
+.cg-dpad{width:236px;height:236px;margin:6px auto;position:relative;border-radius:50%;background:radial-gradient(circle,var(--cg-raise-2),#10131a 74%);border:1px solid var(--cg-line);box-shadow:inset 0 2px 14px #0000008c,0 12px 28px #00000061}
+.cg-dpad button{position:absolute;border:0;background:none;color:var(--cg-fg);display:grid;place-items:center;border-radius:16px}.cg-dpad button:hover{color:var(--cg-accent)}.cg-dpad button:active{transform:scale(.92)}.cg-dpad svg{width:22px;height:22px}
+.cg-dp-u,.cg-dp-d{left:50%;width:74px;height:54px;margin-left:-37px}.cg-dp-u{top:8px}.cg-dp-d{bottom:8px}
+.cg-dp-l,.cg-dp-r{top:50%;width:54px;height:74px;margin-top:-37px}.cg-dp-l{left:8px}.cg-dp-r{right:8px}
+.cg-dpad .cg-dp-ok{top:50%;left:50%;width:82px;height:82px;margin:-41px 0 0 -41px;border-radius:50%;background:linear-gradient(180deg,var(--cg-accent-hi),var(--cg-accent));color:var(--cg-on-accent);font-weight:800;box-shadow:0 8px 24px #f2b5444d}.cg-dpad .cg-dp-ok:hover{color:var(--cg-on-accent);filter:brightness(1.06)}
+.cg-drop{border:2px dashed var(--cg-line-strong);border-radius:var(--cg-r);padding:24px 16px;text-align:center;background:var(--cg-well);cursor:pointer;display:grid;gap:8px;place-items:center}
+.cg-pin-dots{display:flex;justify-content:center;gap:12px;margin:12px 0}.cg-pin-dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--cg-line-strong);transition:transform .12s var(--cg-ease)}.cg-pin-dot.filled{background:var(--cg-accent);border-color:var(--cg-accent);transform:scale(1.14)}
+.cg-keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:240px;margin:0 auto}
+.cg-key{height:46px;border-radius:12px;border:1px solid var(--cg-line);background:var(--cg-raise);color:var(--cg-fg-bright);font-weight:700;font-size:17px}.cg-key:hover{background:var(--cg-raise-2)}.cg-key:active{transform:scale(.95)}
+@keyframes cg-pulse{0%,100%{opacity:.42}50%{opacity:.86}}@keyframes cg-spin{to{transform:rotate(360deg)}}
+.cg-spin{animation:cg-spin .85s linear infinite}.cg-skel{background:var(--cg-raise-2);border-radius:8px;animation:cg-pulse 1.35s ease-in-out infinite}
+.cg-empty{text-align:center;padding:36px 20px;display:grid;gap:10px;place-items:center}.cg-empty img{width:72px;height:72px;border-radius:16px;border:1px solid var(--cg-line)}.cg-empty p{color:var(--cg-muted);max-width:420px;font-size:14px}
+.cg-modal-bg{position:fixed;inset:0;z-index:60;background:#06080bc7;backdrop-filter:blur(6px);display:grid;place-items:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .18s var(--cg-ease)}.cg-modal-bg.open{opacity:1;pointer-events:auto}
+.cg-modal{width:100%;max-width:440px;max-height:90dvh;overflow-y:auto;background:var(--cg-panel);border:1px solid var(--cg-line);border-radius:var(--cg-r-lg);padding:22px;box-shadow:var(--cg-shadow-lg);transform:scale(.96);opacity:0;transition:transform .18s var(--cg-ease),opacity .18s var(--cg-ease)}.cg-modal-bg.open .cg-modal{transform:scale(1);opacity:1}
+.cg-toasts{position:fixed;bottom:18px;right:18px;z-index:80;display:grid;gap:8px;max-width:min(360px,calc(100vw - 28px));pointer-events:none}
+.cg-toast{pointer-events:auto;display:flex;align-items:center;gap:9px;padding:11px 14px;border-radius:12px;background:var(--cg-raise);border:1px solid var(--cg-line);box-shadow:var(--cg-shadow);font-size:13.5px;color:var(--cg-fg-bright);transform:translateY(8px);opacity:0;transition:transform .18s var(--cg-ease),opacity .18s var(--cg-ease)}
+.cg-toast.show{transform:translateY(0);opacity:1}.cg-toast.ok{border-color:#7bd88f73}.cg-toast.error{border-color:#ff7b6f80}.cg-toast.amber{border-color:var(--cg-accent-ring)}
+.cg-toast button{margin-left:auto;border:0;background:none;color:var(--cg-muted);cursor:pointer;font-size:17px;line-height:1}
+.cg-demo-box{margin-top:14px;padding-top:12px;border-top:1px solid var(--cg-line)}.cg-demo-pill{padding:4px 8px;border-radius:7px;font-weight:700;font-size:11.5px;border:1px solid var(--cg-line);background:none;color:var(--cg-muted);cursor:pointer}
+.cg-m-demo{margin-top:22px;padding:12px 14px;border-radius:12px;background:var(--cg-panel);border:1px dashed var(--cg-line)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<a class="cg-skip" href="#main">Skip to content</a>
+<div class="cg-shell">
+  <header class="cg-topbar" aria-label="Navigation">
+    <div class="cg-topbar-row">
+      <a class="cg-brand" href="#status" data-nav="status"><img class="js-mascot" alt=""><div>Couch<span>Goblin</span><span class="cg-brand-sub">Web Config</span></div></a>
+      <div class="cg-row"><button class="cg-dev-pill" id="m-dev-btn" aria-haspopup="dialog" aria-label="Switch Shield"></button><button class="cg-btn cg-btn-ghost cg-btn-icon" id="m-lock-btn" aria-label="PIN lock"></button></div>
+    </div>
+    <nav class="cg-mnav" id="m-nav" aria-label="Sections"></nav>
+  </header>
+  <aside class="cg-sidebar" aria-label="Sidebar">
+    <a class="cg-brand" href="#status" data-nav="status"><img class="js-mascot" alt=""><div>Couch<span>Goblin</span><span class="cg-brand-sub">LAN Web Config</span></div></a>
+    <div class="cg-dev-card" id="s-dev-box"></div>
+    <nav class="cg-snav" id="s-nav" aria-label="Sections"></nav>
+    <div class="cg-demo-box"><div class="cg-demo-title">Preview UI state</div><div class="cg-row" id="s-demo-pills"></div></div>
+  </aside>
+  <main class="cg-main" id="main" tabindex="-1">
+    <div id="view"></div>
+    <div class="cg-m-demo"><div class="cg-demo-title">Prototype state preview</div><div class="cg-row" id="m-demo-pills"></div></div>
+  </main>
+</div>
+<div class="cg-dirty-bar" id="dirty-bar" role="region" aria-label="Unsaved changes" aria-live="polite">
+  <div class="cg-row"><span class="cg-dot unpaired" aria-hidden="true"></span><strong id="dirty-count" class="cg-num"></strong></div>
+  <div class="cg-row"><button class="cg-btn cg-btn-ghost cg-btn-sm" id="dirty-discard">Discard</button><button class="cg-btn cg-btn-sm" id="dirty-save-all">Save to all Shields</button><button class="cg-btn cg-btn-primary cg-btn-sm" id="dirty-save">Save changes</button></div>
+</div>
+<div class="cg-modal-bg" id="modal-bg" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden><div class="cg-modal" id="modal-body"></div></div>
+<div class="cg-toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+<script>
+(() => {
+'use strict';
+
+/* 1. Inline Mascot WebP (3.8 KB raw) & SVG Icons */
+const MASCOT_URI = 'data:image/webp;base64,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';
+const P = {
+  status:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  plug:'<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8Z"/>',
+  sliders:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  diff:'<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
+  remote:'<rect x="6" y="2" width="12" height="20" rx="4"/><circle cx="12" cy="9" r="2.5"/><path d="M10 16h4"/>',
+  backup:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+  update:'<path d="M21 12a9 9 0 1 0-3 6.7M21 3v6h-6"/>',
+  lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  unlock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>',
+  play:'<path fill="currentColor" stroke="none" d="M6 4l15 8-15 8Z"/>',
+  pause:'<path fill="currentColor" stroke="none" d="M6 4h4.5v16H6zm7.5 0H18v16h-4.5z"/>',
+  stop:'<rect fill="currentColor" stroke="none" x="5" y="5" width="14" height="14" rx="2"/>',
+  prev:'<path d="M19 20 9 12l10-8v16ZM5 19V5"/>',next:'<path d="M5 4l10 8-10 8V4ZM19 5v14"/>',
+  back:'<path d="M19 12H5M12 19l-7-7 7-7"/>',home:'<path d="m3 10 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+  chev:'<path d="m6 9 6 6 6-6"/>',up:'<path d="m18 15-6-6-6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',left:'<path d="m15 18-6-6 6-6"/>',right:'<path d="m9 18 6-6-6-6"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',alert:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  spin:'<path d="M21 12a9 9 0 1 1-6.2-8.56"/>',vol:'<path d="M11 5 6 9H2v6h4l5 4V5ZM16 9a4 4 0 0 1 0 6"/>',
+};
+const ic = (n,c='') => `<svg class="cg-ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]||''}</svg>`;
+
+/* 2. Themes & Mock Fleet Data */
+const THEMES = [
+  ['plezy-amber','Plezy Amber','Plezy','#0d0f13','#14171d','#1b1f27','#2a3142','#e9ecf1','#f2b544','ff6b5e f2994a f2b544 7bd88f 5fd3e0 5ab0ff b18cff e88fb8'],
+  ['docket','Docket','Docket','#080808','#111115','#1c1c25','#333333','#e8e8e8','#ff2d6b','ff4d4f f97316 ffab00 39ff5a 00fff7 2979ff bf5fff ff2d6b'],
+  ['nord','Nord','arcticicestudio','#2e3440','#3b4252','#434c5e','#4c566a','#e5e9f0','#88c0d0','bf616a d08770 ebcb8b a3be8c 88c0d0 81a1c1 b48ead 5e81ac'],
+  ['catppuccin-mocha','Catppuccin Mocha','Catppuccin','#1e1e2e','#262638','#313244','#45475a','#cdd6f4','#cba6f7','f38ba8 fab387 f9e2af a6e3a1 94e2d5 89b4fa cba6f7 f5c2e7'],
+].map(([id,name,author,bg,panel,raise,line,fg,accent,d])=>({id,name,author,bg,panel,raise,line,fg,accent,dots:d.split(' ').map(x=>'#'+x)}));
+const mkSw = a => a.map(([id,label,color])=>({id,label,color}));
+const ACCENTS = mkSw([['default','Theme default','#f2b544'],['#f2994a','Tangerine','#f2994a'],['#ff6b5e','Coral','#ff6b5e'],['#7bd88f','Goblin Green','#7bd88f'],['#5fd3e0','Cyan','#5fd3e0'],['#5ab0ff','Sky Blue','#5ab0ff'],['#b18cff','Violet','#b18cff']]);
+const SUB_C = mkSw([['#ffffff','White','#ffffff'],['#f2b544','Amber','#f2b544'],['#f9e2af','Cream','#f9e2af'],['#5fd3e0','Cyan','#5fd3e0']]);
+
+const SCHEMA = [
+  ['base16_scheme','Base16 theme','Appearance','theme','plezy-amber','plezy-amber','Offline palette for TV rails and cards.','dark palette'],
+  ['accent_override','Accent swatch','Appearance','swatch','default','default','Highlight for focus halos and pills.','amber focus',{options:ACCENTS}],
+  ['visual_effects','Visual effects','Appearance','enum','Auto','Auto','Reduced mode for 2 GB Shields.','lag stutter ram',{allowed:['Auto','Full','Reduced']}],
+  ['home_card_scale','Home card size','Home & Sidebar','slider',100,100,'Scales poster tiles on Home shelves.','poster density',{min:75,max:135,step:5,unit:'%'}],
+  ['library_columns','Cards per row','Home & Sidebar','int',6,6,'Poster columns in library grids.','grid columns',{min:4,max:9}],
+  ['sidebar_pins','Pinned shortcuts','Home & Sidebar','stringList',['HOME','MOVIES_4K','TV_SHOWS','REQUESTS','MEDIA_MANAGER'],['HOME','LIBRARIES','REQUESTS'],'Order on the TV left rail.','sidebar rail order'],
+  ['night_mode_audio','Night mode audio','Playback & Audio','bool',true,false,'DRC keeps dialogue clear at night.','dialogue quiet loud'],
+  ['downmix_style','Stereo downmix','Playback & Audio','enum','Pro Logic II','Standard Stereo','Matrix for 5.1 tracks on soundbars.','surround soundbar',{allowed:['Standard Stereo','Pro Logic II','Passthrough Only']}],
+  ['seek_step_seconds','Seek step (s)','Playback & Audio','int',15,10,'Seconds jumped per D-pad press.','skip rewind',{min:5,max:60}],
+  ['refresh_rate_switch','Match frame rate','Playback & Audio','bool',true,true,'Switch Shield to 23.976 Hz for films.','judder stutter 24p'],
+  ['subtitle_scale','Subtitle size','Subtitles','slider',110,100,'Percentage scale of caption text.','captions size',{min:60,max:180,step:5,unit:'%'}],
+  ['subtitle_color','Subtitle colour','Subtitles','swatch','#f9e2af','#ffffff','Foreground ink for captions.','captions color',{options:SUB_C}],
+  ['subtitle_font','Subtitle font','Subtitles','string','Roboto Medium','System Default','System typeface for SRT tracks.','captions font'],
+  ['remote_name','Device name','Remote & Lock','string','Living Room Shield Pro','Android TV','Name in Web Config and MCP.','name device'],
+];
+const mkSets = (ov={}) => SCHEMA.map(([key,label,section,type,v,d,desc,sym,ex])=>({key,label,section,type,value:structuredClone(ov[key]??v),default:d,desc,sym,...(ex||{})}));
+
+const CONNS = [
+  ['seerr','Seerr','Requests','SR','http://192.168.1.20:5055',true,'api_key','ok','Connected · 14 ms · 3 pending requests'],
+  ['sonarr','Sonarr','TV Media','SN','http://192.168.1.20:8989',true,'api_key','ok','Connected · 19 ms · v4.0.9'],
+  ['radarr','Radarr','Movies','RD','http://192.168.1.20:7878',true,'api_key','ok','Connected · 21 ms · v5.14.0'],
+  ['sabnzbd','SABnzbd','Downloads','SB','http://192.168.1.20:8080',true,'api_key','error','401 Unauthorized — check API key in SABnzbd Config'],
+  ['transmission','Transmission','Downloads','TR','',false,'user_password','idle',''],
+  ['tautulli','Tautulli','Stats','TT','http://192.168.1.20:8181',true,'api_key','ok','Connected · 11 ms · 2 active LAN streams'],
+];
+const mkConns = (ov={}) => CONNS.map(([service,title,kind,badge,url,configured,credentials,testState,testMsg])=>({service,title,kind,badge,url,configured,credentials,testState,testMsg,...(ov[service]||{})}));
+const mkDev = (d,cOv,sOv) => ({pin:'1984',latestVersion:'3.0.0-cg.16',locked:false,playing:null,backStack:['Home'],...d,connections:mkConns(cOv),settings:mkSets({remote_name:d.name,...sOv})});
+
+const DEVICES = [
+  mkDev({id:'living',name:'Living Room Shield Pro',model:'Shield TV Pro (2019)',host:'192.168.1.50:48650',online:true,paired:true,tokenTail:'9f4c…e21a',version:'3.0.0-cg.14',profile:'Tim (Admin)',screen:'Player',backStack:['Home','Movies 4K','Dune: Part Two'],plexRoute:'Local · 4 ms · Direct Play',playing:{title:'Dune: Part Two',subtitle:'4K HDR10 · TrueHD Atmos · 2024',paused:false,positionSeconds:4392,durationSeconds:9960,volume:74,tags:['4K HDR10','TrueHD 7.1','Direct Play','23.976 Hz']}}),
+  mkDev({id:'bedroom',name:'Bedroom Shield Tube',model:'Shield TV (2019)',host:'192.168.1.54:48650',online:true,paired:true,tokenTail:'3a81…b70d',locked:true,version:'3.0.0-cg.14',profile:'Tim (Admin)',screen:'Home',plexRoute:'Local · 9 ms · Direct Play'},{sabnzbd:{testState:'ok',testMsg:'Connected · 24 ms · Idle'},tautulli:{url:'',configured:false,testState:'idle',testMsg:''}},{visual_effects:'Reduced',home_card_scale:90,library_columns:5,downmix_style:'Standard Stereo',subtitle_scale:125,subtitle_color:'#ffffff',seek_step_seconds:10,base16_scheme:'catppuccin-mocha'}),
+  mkDev({id:'den',name:'Den Shield 2019',model:'Shield TV Pro',host:'192.168.1.62:48650',online:true,paired:false,tokenTail:null,version:'3.0.0-cg.13',profile:'—',screen:'Settings → Connection',backStack:['Home','Settings'],plexRoute:'Unpaired'}),
+  mkDev({id:'basement',name:'Basement Shield',model:'Shield TV (2017)',host:'192.168.1.78:48650',online:false,paired:true,tokenTail:'7c02…441f',version:'3.0.0-cg.12',profile:'Kids & Theater',screen:'Asleep',backStack:[],plexRoute:'Offline · 2h ago'},{},{visual_effects:'Reduced',home_card_scale:110}),
+];
+
+/* 3. State & Mock API Adapter (swap for fetch() calls in production) */
+const state = {page:'status',deviceId:'living',devOpen:false,preview:'live',search:'',section:'All',changedOnly:false,drafts:{},cmpL:'living',cmpR:'bedroom',cmpFilter:'All',backupPreview:null,updProg:null,pinInput:'',pinErr:'',pinMode:'pin',remoteLog:['Connected to Living Room Shield Pro']};
+const API = {
+  device:(id=state.deviceId)=>DEVICES.find(d=>d.id===id)||DEVICES[0],
+  pairedOnline:()=>DEVICES.filter(d=>d.paired&&d.online),
+  saveConnection(dev,svc,data,all){const t=all?API.pairedOnline():[dev],u=(data.url||'').trim(); t.forEach(d=>{const c=getConn(d,svc); if(c)Object.assign(c,{url:u,configured:Boolean(u),testState:'idle',testMsg:''});}); return t.length;},
+  removeConnection(dev,svc){const c=getConn(dev,svc); if(c)Object.assign(c,{url:'',configured:false,testState:'idle',testMsg:''});},
+  testConnection(dev,svc,done){const c=getConn(dev,svc); if(!c)return; Object.assign(c,{testState:'testing',testMsg:'Contacting service…'}); render(); setTimeout(()=>{Object.assign(c,!c.url?{testState:'error',testMsg:'Enter URL & save first.'}:c.url.includes('fail')||c.service==='transmission'?{testState:'error',testMsg:'Connection refused.'}:{testState:'ok',testMsg:`Connected · ${9+Math.floor(Math.random()*22)} ms · Verified`}); done(c); render();},600);},
+  saveSettings(dev,ch,all){const t=all?API.pairedOnline():[dev]; t.forEach(d=>Object.entries(ch).forEach(([k,v])=>{const r=getSet(d,k); if(r)r.value=structuredClone(v);})); return t.length;},
+  sendPlayer(dev,cmd,arg){const p=dev.playing; if(!p)return; if(cmd==='toggle')p.paused=!p.paused; if(cmd==='seek_by')p.positionSeconds=Math.max(0,Math.min(p.durationSeconds,p.positionSeconds+arg)); if(cmd==='seek_to')p.positionSeconds=Math.max(0,Math.min(p.durationSeconds,arg)); if(cmd==='stop')dev.playing=null; if(cmd==='volume')p.volume=arg;},
+};
+
+/* 4. Helpers, UI Primitives, Theme Preview & Toasts */
+const $ = s => document.querySelector(s);
+const esc = s => String(s??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+const fmtTime = sec => { const s=Math.max(0,Math.floor(sec||0)),h=Math.floor(s/3600),m=Math.floor((s%3600)/60),r=s%60; return h?`${h}:${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`:`${m}:${String(r).padStart(2,'0')}`; };
+const fmtVal = v => Array.isArray(v)?v.join(', '):typeof v==='boolean'?(v?'On':'Off'):String(v);
+const draftsFor = (id=state.deviceId) => (state.drafts[id]||={});
+const valOf = (dev,s) => Object.hasOwn(draftsFor(dev.id),s.key)?draftsFor(dev.id)[s.key]:s.value;
+const isDirty = (dev,s) => Object.hasOwn(draftsFor(dev.id),s.key)&&JSON.stringify(draftsFor(dev.id)[s.key])!==JSON.stringify(s.value);
+const dirtyMap = (dev=API.device()) => Object.fromEntries(dev.settings.filter(s=>isDirty(dev,s)).map(s=>[s.key,draftsFor(dev.id)[s.key]]));
+
+const getSet = (dev,k) => dev.settings.find(x=>x.key===k);
+const getConn = (dev,s) => dev.connections.find(x=>x.service===s);
+const head = (t,sub,r='') => `<div class="cg-head"><div><h1>${t}</h1><p>${sub}</p></div>${r?row(r):''}</div>`;
+const bdg = (t,c='') => `<span class="cg-badge ${c}">${t}</span>`;
+const btn = (lbl,v='',a='') => `<button type="button" class="cg-btn ${v.split(' ').filter(Boolean).map(x=>'cg-btn-'+x).join(' ')}" ${a}>${lbl}</button>`;
+const chip = (lbl,on,a='') => `<button type="button" class="cg-chip ${on?'active':''}" ${a}>${lbl}</button>`;
+const row = (h,c='') => `<div class="cg-row ${c}">${h}</div>`;
+const rsb = (h,c='') => `<div class="cg-row-sb ${c}">${h}</div>`;
+const stk = (h,c='') => `<div class="cg-stack ${c}">${h}</div>`;
+const well = (h,c='') => `<div class="cg-well ${c}">${h}</div>`;
+const fld = (lbl,id,el) => `<div class="cg-field"><label class="cg-label" for="${id}">${lbl}</label>${el}</div>`;
+const tile = (k,v,sub) => `<div class="cg-stat"><div class="cg-stat-k">${k}</div><div class="cg-stat-v cg-num">${v}</div><div class="cg-muted">${sub}</div></div>`;
+const card = (t,r,body,cls='') => `<section class="cg-card ${cls}"><div class="cg-card-head"><h2 class="cg-card-title">${t}</h2>${r}</div>${body}</section>`;
+const prog = pct => `<div class="cg-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div class="cg-progress-bar" style="width:${pct}%"></div></div>`;
+const go = (msg,k) => { if(msg) toast(msg,k); render(); };
+
+function applyTheme(dev) {
+  const sid=valOf(dev,getSet(dev,'base16_scheme')), acc=valOf(dev,getSet(dev,'accent_override'));
+  const t=THEMES.find(x=>x.id===sid)||THEMES[0], a=acc&&acc!=='default'?acc:t.accent, st=document.documentElement.style;
+  [['bg',t.bg],['panel',t.panel],['raise',t.raise],['line',t.line],['fg',t.fg],['accent',a],['accent-hi',a]].forEach(([k,v])=>st.setProperty('--cg-'+k,v));
+}
+function toast(msg, kind='ok') {
+  const el=document.createElement('div'), col=kind==='ok'?'success':kind==='error'?'danger':'accent';
+  el.className=`cg-toast ${kind}`;
+  el.innerHTML=`<span style="color:var(--cg-${col});display:flex">${ic(kind==='error'?'alert':'check')}</span><span>${esc(msg)}</span><button aria-label="Dismiss">&times;</button>`;
+  const rm=()=>{el.classList.remove('show'); setTimeout(()=>el.remove(),190);};
+  el.querySelector('button').onclick=rm; $('#toasts').appendChild(el);
+  requestAnimationFrame(()=>el.classList.add('show')); setTimeout(rm,3500);
+}
+
+/* 5. Chrome & Shared States */
+const NAV = [['status','Status','status','Device'],['connections','Connections','plug','Device'],['settings','Settings','sliders','Device'],['compare','Compare','diff','Fleet'],['remote','Remote','remote','Control'],['backup','Backup','backup','System'],['updates','Updates','update','System'],['pairing','Pairing & Lock','lock','System']];
+function navBadge(id,dev) {
+  if(id==='connections'){const n=dev.connections.filter(c=>c.testState==='error').length; return n?`<span class="cg-cnt danger">${n}!</span>`:'';}
+  if(id==='settings'){const n=Object.keys(dirtyMap(dev)).length; return n?`<span class="cg-cnt amber">${n}</span>`:'';}
+  if(id==='updates'&&dev.version!==dev.latestVersion) return '<span class="cg-cnt amber">New</span>';
+  if(id==='pairing') return dev.locked?'<span class="cg-cnt danger">Locked</span>':(!dev.paired?'<span class="cg-cnt amber">Pair</span>':'');
+  return '';
+}
+const devList = () => DEVICES.map(d=>{
+  const dot=!d.online?'offline':(!d.paired?'unpaired':'online'), tag=!d.online?bdg('Offline','danger'):!d.paired?bdg('Unpaired','amber'):d.locked?bdg('PIN Lock','info'):bdg('Paired','ok');
+  return `<button class="cg-dev-item ${d.id===state.deviceId?'active':''}" data-select-dev="${d.id}" role="option" aria-selected="${d.id===state.deviceId}"><span class="cg-dot ${dot}"></span><span class="cg-f1"><span class="cg-dev-name">${esc(d.name)}</span><span class="cg-dev-host">${esc(d.host)}</span></span>${tag}</button>`;
+}).join('');
+
+function renderChrome() {
+  const dev=API.device(), dot=!dev.online?'offline':(!dev.paired?'unpaired':'online');
+  $('#m-dev-btn').innerHTML=`<span class="cg-dot ${dot}"></span><span class="lbl">${esc(dev.name)}</span>${ic('chev')}`;
+  $('#m-lock-btn').innerHTML=ic(dev.locked?'lock':'unlock');
+  $('#m-nav').innerHTML=NAV.map(([id,l,i])=>`<button class="cg-mnav-btn" data-nav="${id}" ${state.page===id?'aria-current="page"':''}>${ic(i)}<span>${l}</span>${navBadge(id,dev)}</button>`).join('');
+  let g='';
+  $('#s-nav').innerHTML=NAV.map(([id,l,i,grp])=>{const h=grp!==g?`<div class="cg-snav-label">${grp}</div>`:''; g=grp; return `${h}<button class="cg-snav-btn" data-nav="${id}" ${state.page===id?'aria-current="page"':''}>${ic(i)}<span>${l}</span>${navBadge(id,dev)}</button>`;}).join('');
+  $('#s-dev-box').innerHTML=`<button class="cg-dev-trigger" id="s-dev-toggle" aria-expanded="${state.devOpen}" aria-label="Switch Shield"><span class="cg-dot ${dot}"></span><span class="cg-f1"><span class="cg-dev-name">${esc(dev.name)}</span><span class="cg-dev-host">${esc(dev.host)}</span></span><span style="color:var(--cg-muted);display:flex">${ic('chev')}</span></button>${state.devOpen?`<div class="cg-dev-list" role="listbox">${devList()}</div>`:''}`;
+  const pills=[['live','Normal'],['loading','Skeleton'],['empty','Empty'],['error','Error'],['modal-unlock','Unlock Prompt']].map(([k,l])=>`<button class="cg-demo-pill ${state.preview===k?'active':''}" data-preview="${k}">${l}</button>`).join('');
+  $('#s-demo-pills').innerHTML=pills; $('#m-demo-pills').innerHTML=pills;
+  const n=Object.keys(dirtyMap(dev)).length;
+  $('#dirty-bar').classList.toggle('open',state.page==='settings'&&state.preview==='live'&&n>0&&dev.online&&dev.paired);
+  $('#dirty-count').textContent=`${n} unsaved ${n===1?'change':'changes'} on ${dev.name}`;
+}
+const renderSkeleton = () => `<div class="cg-head"><div><div class="cg-skel" style="width:170px;height:28px"></div><div class="cg-skel" style="width:240px;height:14px;margin-top:8px"></div></div><div class="cg-skel" style="width:116px;height:36px"></div></div><div class="cg-grid cg-grid-3">${'<div class="cg-card"><div class="cg-skel" style="width:45%;height:12px"></div><div class="cg-skel" style="width:74%;height:22px;margin-top:10px"></div></div>'.repeat(3)}</div><div class="cg-card cg-stack cg-mt">${'<div class="cg-row-sb"><div class="cg-f1"><div class="cg-skel" style="width:40%;height:16px"></div><div class="cg-skel" style="width:75%;height:12px;margin-top:7px"></div></div><div class="cg-skel" style="width:82px;height:32px"></div></div>'.repeat(3)}</div>`;
+const renderEmpty = (t,b,cta,a) => `<div class="cg-card cg-empty"><img src="${MASCOT_URI}" alt=""><h3>${esc(t)}</h3><p>${esc(b)}</p>${cta?btn(esc(cta),'primary',a):''}</div>`;
+const renderError = (t,d) => `<div class="cg-card cg-empty"><div style="width:48px;height:48px;border-radius:14px;background:var(--cg-danger-soft);color:var(--cg-danger);display:grid;place-items:center">${ic('alert')}</div><h3>${esc(t)}</h3><p>${esc(d)}</p><div class="cg-row">${btn('Retry','primary','data-preview="live"')}${btn('Switch Shield','ghost','data-open-devices')}</div></div>`;
+
+/* 6. Screen Renderers (mapped 1:1 to README.md Control API) */
+function renderStatus(dev) {
+  const p=dev.playing, pct=p?Math.round((p.positionSeconds/p.durationSeconds)*100):0;
+  const okC=dev.connections.filter(c=>c.configured&&c.testState==='ok').length, cfgC=dev.connections.filter(c=>c.configured).length;
+  return head('Status','Live Shield overview on your LAN.', btn(ic('status')+' Switch Shield','ghost sm','data-open-devices')+btn(ic('remote')+' Open Remote','primary sm','data-nav="remote"')) +
+  `<div class="cg-notice" role="note">${ic('shield')}<div><strong>Trusted LAN only:</strong> Plain HTTP (<span class="cg-mono">http://${esc(dev.host)}</span>). Token stays in local storage; credentials are write-only.</div></div>
+  <section class="cg-hero"><div class="cg-row cg-g7" style="align-items:flex-start"><img class="cg-hero-avatar" src="${MASCOT_URI}" alt=""><div class="cg-f1"><h2 class="cg-b" style="font-size:20px">${esc(dev.name)}</h2><div class="cg-muted">${esc(dev.model)} · <span class="cg-mono">${esc(dev.host)}</span></div>${row(bdg('<span class="cg-dot online"></span> Online · Paired','ok')+bdg(dev.locked?'PIN Locked':'Unlocked',dev.locked?'danger':'amber')+bdg('v'+esc(dev.version))+bdg(esc(dev.profile)),'cg-mt')}</div>${btn(ic(dev.locked?'unlock':'lock')+' '+(dev.locked?'Unlock PIN':'Lock TV'),'ghost sm','data-open-unlock')}</div></section>
+  <div class="cg-grid cg-grid-4 cg-mt">${tile('TV Screen',esc(dev.screen),esc(dev.backStack.join(' › ')||'Idle'))}${tile('Plex Route',esc(dev.plexRoute.split('·')[0]),esc(dev.plexRoute.split('·').slice(1).join('·')||'LAN'))}${tile('Services',`${okC} / ${cfgC} healthy`,cfgC-okC?`${cfgC-okC} needs attention`:'All verified')}${tile('Shield Fleet',`${DEVICES.filter(d=>d.online).length} / ${DEVICES.length} online`,`${DEVICES.filter(d=>d.paired).length} paired`)}</div>
+  <div class="cg-grid cg-grid-2 cg-mt">
+    ${card(ic('play')+' Now Playing', bdg(p?(p.paused?'Paused':'Playing'):'Idle',p?(p.paused?'amber':'ok'):''),
+      p?`<strong class="cg-b" style="font-size:18px">${esc(p.title)}</strong><div class="cg-muted cg-mb">${esc(p.subtitle)}</div>${prog(pct)}${rsb(`<span>${fmtTime(p.positionSeconds)}</span><span>${fmtTime(p.durationSeconds)} (${pct}%)</span>`,'cg-muted cg-sm cg-num cg-mb')}${row(btn('-15s','sm','data-player="seek_by:-15"')+btn(ic(p.paused?'play':'pause')+' '+(p.paused?'Resume':'Pause'),'primary sm','data-player="toggle"')+btn('+30s','sm','data-player="seek_by:30"')+btn('Remote →','ghost sm','data-nav="remote"'))}${well(row((p.tags||[]).map(t=>bdg(esc(t))).join(''))+`<div class="cg-slider-wrap">${ic('vol')}<input class="cg-slider" id="rem-vol" type="range" min="0" max="100" value="${p.volume}" aria-label="Volume"><span class="cg-slider-val" id="rem-vol-v">${p.volume}%</span></div>`,'cg-stack cg-g7 cg-mt')}`
+      :`<p class="cg-muted cg-mb">Nothing playing on ${esc(dev.name)}.</p>${btn(ic('remote')+' Play by name','sm','data-nav="remote"')}`)}
+    ${card(ic('plug')+' Connected Services', btn('Manage →','ghost sm','data-nav="connections"'),
+      stk(dev.connections.map(c=>well(rsb(`<div><strong>${esc(c.title)}</strong> <span class="cg-muted cg-sm">${esc(c.kind)}</span></div>`+bdg(!c.configured?'Not set':c.testState==='error'?'Auth error':'Connected',!c.configured?'':c.testState==='error'?'danger':'ok')))).join(''),'cg-g7'))}
+  </div>`;
+}
+
+function renderConnections(dev) {
+  const nAll=API.pairedOnline().length, dis=dev.locked?'disabled':'';
+  return head('Connections',`Write-only credentials for ${esc(dev.name)}. Saved keys are never shown.`, btn('Import from Seerr','ghost sm','id="btn-seerr-import"')+btn('Test all','sm','id="btn-test-all"')) +
+  (dev.locked?`<div class="cg-notice danger">${ic('lock')}<div><strong>PIN-locked</strong> on ${esc(dev.name)}. ${btn('Unlock PIN','primary sm','data-open-unlock')}</div></div>`:'') +
+  `<div class="cg-grid cg-grid-2">${dev.connections.map(c=>{
+    const bCls=!c.configured?'':c.testState==='error'?'danger':c.testState==='testing'?'amber':'ok';
+    const bLbl=!c.configured?'Not configured':c.testState==='error'?'Test failed':c.testState==='testing'?'Testing…':'Configured';
+    const pw=(id,nm,lb,ph)=>fld(`${lb} <span>Write-only</span>`,id,`<div class="cg-input-wrap"><input class="cg-input cg-mono" id="${id}" name="${nm}" type="password" autocomplete="new-password" placeholder="${ph}"><button type="button" class="cg-input-eye" data-toggle-pw="${id}" aria-label="Show">${ic('eye')}</button></div>`);
+    const creds=c.credentials==='user_password'?fld('Username',`u-${c.service}`,`<input class="cg-input" id="u-${c.service}" name="username" autocomplete="off" placeholder="${c.configured?'Stored — blank to keep':'rpc-user'}">`)+pw(`p-${c.service}`,'password','Password',c.configured?'•••••••• (stored)':'Password'):pw(`k-${c.service}`,'apiKey',c.credentials==='password_only'?'Password':'API key',c.configured?'•••••••••••• (stored)':'Paste key');
+    return `<form class="cg-card cg-stack" data-svc-form="${c.service}">${rsb(row(`<div class="cg-svc-icon" aria-hidden="true">${c.badge}</div><div><h2 class="cg-b" style="font-size:16px">${esc(c.title)}</h2><div class="cg-muted cg-sm">${esc(c.kind)}</div></div>`)+bdg(bLbl,bCls))}${fld('Service URL',`url-${c.service}`,`<input class="cg-input cg-mono" id="url-${c.service}" name="url" type="url" value="${esc(c.url)}" placeholder="http://192.168.1.20:port">`)}${creds}${c.testState!=='idle'?`<div class="cg-svc-res ${c.testState}" role="status">${c.testState==='testing'?ic('spin','cg-spin'):ic(c.testState==='ok'?'check':'alert')}<span>${esc(c.testMsg)}</span></div>`:''}${row(`<button type="submit" class="cg-btn cg-btn-primary cg-btn-sm" ${dis}>Save</button>`+btn(`Save to all (${nAll})`,'sm',`data-svc-all="${c.service}" ${dis}`)+btn(c.testState==='testing'?'Testing…':'Test','ghost sm',`data-svc-test="${c.service}" ${c.testState==='testing'?'disabled':''}`)+(c.configured?btn('Remove','danger sm',`style="margin-left:auto" data-svc-rm="${c.service}" ${dis}`):''))}</form>`;
+  }).join('')}</div>`;
+}
+
+function renderControl(dev, s) {
+  const v=valOf(dev,s), k=esc(s.key);
+  if(s.type==='bool') return `<button type="button" class="cg-switch" role="switch" aria-checked="${Boolean(v)}" aria-label="${esc(s.label)}" data-set-toggle="${k}"></button>`;
+  if(s.type==='enum') return `<select class="cg-select" style="max-width:210px" aria-label="${esc(s.label)}" data-set-input="${k}">${s.allowed.map(o=>`<option value="${esc(o)}" ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  if(s.type==='slider') return `<div class="cg-slider-wrap"><input class="cg-slider" type="range" min="${s.min}" max="${s.max}" step="${s.step||1}" value="${v}" aria-label="${esc(s.label)}" data-set-slider="${k}"><span class="cg-slider-val" id="sv-${k}">${v}${esc(s.unit||'')}</span></div>`;
+  if(s.type==='int') return `<div class="cg-stepper"><button type="button" aria-label="Decrease" data-step="${k}:-1">−</button><input type="number" min="${s.min}" max="${s.max}" value="${v}" aria-label="${esc(s.label)}" data-set-num="${k}" class="cg-num"><button type="button" aria-label="Increase" data-step="${k}:1">+</button></div>`;
+  if(s.type==='string') return `<input class="cg-input" type="text" value="${esc(v)}" aria-label="${esc(s.label)}" data-set-input="${k}" style="max-width:340px">`;
+  if(s.type==='swatch') return `<div class="cg-swatches" role="radiogroup" aria-label="${esc(s.label)}">${s.options.map(o=>`<button type="button" class="cg-swatch" role="radio" aria-checked="${v===o.id}" aria-label="${esc(o.label)}" title="${esc(o.label)}" style="background:${o.color}" data-set-swatch="${k}:${esc(o.id)}"></button>`).join('')}</div>`;
+  if(s.type==='theme') return `<div class="cg-theme-grid" role="radiogroup" aria-label="Themes">${THEMES.map(t=>`<button type="button" class="cg-theme-card" role="radio" aria-checked="${v===t.id}" style="background:${t.panel};color:${t.fg}" data-set-swatch="${k}:${t.id}"><div class="cg-theme-aa" style="color:${t.accent}"><span>Aa</span>${v===t.id?bdg('In use','amber'):''}</div><div class="cg-theme-dots">${t.dots.map(c=>`<i style="background:${c}"></i>`).join('')}</div><strong style="font-size:13px;display:block">${esc(t.name)}</strong><span class="cg-sm" style="opacity:.75">${esc(t.author)}</span></button>`).join('')}</div>`;
+  if(s.type==='stringList'){const arr=Array.isArray(v)?v:[]; return stk((arr.map((it,i)=>`<div class="cg-list-row">${bdg(i+1)}<span class="name">${esc(it)}</span>${btn('↑','ghost sm',`data-list-act="${k}:up:${i}" ${i===0?'disabled':''}`)}${btn('↓','ghost sm',`data-list-act="${k}:dn:${i}" ${i===arr.length-1?'disabled':''}`)}${btn('&times;','danger sm',`data-list-act="${k}:rm:${i}"`)}</div>`).join('')||'<div class="cg-muted">None.</div>')+row(`<input class="cg-input cg-mono cg-f1" id="add-${k}" placeholder="Add shortcut ID (e.g. CALENDAR)">`+btn('Add','sm',`data-list-add="${k}"`)),'cg-g7');}
+  return '';
+}
+
+function renderSettings(dev) {
+  const secs=['All',...new Set(dev.settings.map(s=>s.section))], q=state.search.trim().toLowerCase();
+  const list=dev.settings.filter(s=>(state.section==='All'||s.section===state.section)&&(!state.changedOnly||isDirty(dev,s)||JSON.stringify(valOf(dev,s))!==JSON.stringify(s.default))&&(!q||`${s.label} ${s.key} ${s.section} ${s.desc} ${s.sym||''}`.toLowerCase().includes(q)));
+  const grp={}; list.forEach(s=>(grp[s.section]||=[]).push(s));
+  return head('Settings',`TV settings for ${esc(dev.name)}. Search name, key or symptom ("judder", "dialogue", "captions").`,chip('Changed from default',state.changedOnly,`id="btn-changed-only" aria-pressed="${state.changedOnly}"`)) +
+  `<div class="cg-card cg-stack"><label class="cg-sr" for="set-search">Search</label><input class="cg-input" id="set-search" type="search" value="${esc(state.search)}" placeholder="Search settings or symptoms (judder, dialogue, captions, theme)…"><div class="cg-chips" role="tablist">${secs.map(s=>chip(esc(s),state.section===s,`role="tab" aria-selected="${state.section===s}" data-set-sec="${esc(s)}"`)).join('')}</div></div>` +
+  (Object.keys(grp).length?Object.entries(grp).map(([sec,rows])=>`<section><div class="cg-sec-head"><span>${esc(sec)}</span><span class="cg-num">${rows.length}</span></div><div class="cg-card cg-p0">${rows.map(s=>{
+    const d=isDirty(dev,s), inl=['bool','enum','int'].includes(s.type);
+    return `<div class="cg-srow ${d?'dirty':''}"><div class="cg-row-sb" style="align-items:flex-start;flex-wrap:nowrap"><div class="cg-f1">${row(`<strong class="cg-b">${esc(s.label)}</strong>`+(d?bdg('Unsaved','amber'):''))}<div class="cg-muted">${esc(s.desc)}</div></div>${inl?renderControl(dev,s):''}</div>${!inl?renderControl(dev,s):''}<div class="cg-srow-meta"><span>${esc(s.key)}</span><span>default: ${esc(fmtVal(s.default))}</span>${d?btn('Revert','ghost sm',`style="margin-left:auto" data-set-reset="${esc(s.key)}"`):''}</div></div>`;
+  }).join('')}</div></section>`).join(''):renderEmpty('No matching settings',`Nothing matched "${state.search}". Try "judder" or "dialogue".`,'Clear search','id="clear-set-search"'));
+}
+
+function renderCompare() {
+  const L=API.device(state.cmpL), R=API.device(state.cmpR), diffs=[];
+  L.settings.forEach(ls=>{const rs=getSet(R,ls.key); if(rs&&JSON.stringify(ls.value)!==JSON.stringify(rs.value)) diffs.push({k:'setting',sec:ls.section,key:ls.key,lbl:ls.label,l:ls.value,r:rs.value});});
+  L.connections.forEach(lc=>{const rc=getConn(R,lc.service); if(rc&&(lc.url!==rc.url||lc.configured!==rc.configured)) diffs.push({k:'connection',sec:'Connections',key:lc.service,lbl:lc.title+' URL',l:lc.url||'Not configured',r:rc.url||'Not configured'});});
+  const secs=['All',...new Set(diffs.map(d=>d.sec))], shown=state.cmpFilter==='All'?diffs:diffs.filter(d=>d.sec===state.cmpFilter);
+  const opts=cur=>DEVICES.map(d=>`<option value="${d.id}" ${d.id===cur?'selected':''}>${esc(d.name)}${!d.online?' (Offline)':!d.paired?' (Unpaired)':''}</option>`).join('');
+  return head('Compare devices','Diff settings and service URLs between two Shields.',diffs.length?btn(`Sync all (${diffs.length}) to ${esc(R.name)} →`,'primary sm','id="btn-sync-all"'):'') +
+  `<div class="cg-card cg-stack"><div class="cg-grid cg-grid-2">${fld('Source Shield','cmp-l',`<select class="cg-select" id="cmp-l">${opts(L.id)}</select>`)}${fld('Target Shield','cmp-r',`<select class="cg-select" id="cmp-r">${opts(R.id)}</select>`)}</div>${diffs.length?`<div class="cg-chips">${secs.map(s=>chip(esc(s)+(s==='All'?` (${diffs.length})`:''),state.cmpFilter===s,`data-cmp-filter="${esc(s)}"`)).join('')}</div>`:''}</div>` +
+  (shown.length?`<div class="cg-card cg-p0 cg-mt">${shown.map(d=>`<div class="cg-diff-row">${rsb(`<div><strong class="cg-b">${esc(d.lbl)}</strong> <span class="cg-mono cg-muted cg-sm">${esc(d.key)}</span></div>`+bdg(esc(d.sec)))}<div class="cg-diff-vals"><div class="cg-diff-cell left"><div class="cg-stat-k">${esc(L.name)}</div><div class="cg-mono cg-b">${esc(fmtVal(d.l))}</div></div>${row(btn('Copy →','ghost sm',`data-copy-diff="${d.k}:${esc(d.key)}:lr"`)+btn('← Copy','ghost sm',`data-copy-diff="${d.k}:${esc(d.key)}:rl"`),'cg-jc')}<div class="cg-diff-cell right"><div class="cg-stat-k">${esc(R.name)}</div><div class="cg-mono cg-b">${esc(fmtVal(d.r))}</div></div></div></div>`).join('')}</div>`
+  :renderEmpty('Devices match!',`${L.name} and ${R.name} have identical settings and service URLs.`));
+}
+
+function renderRemote(dev) {
+  const p=dev.playing, dis=!p?'disabled':'';
+  return head('Remote',`Couch control for ${esc(dev.name)}. Arrow keys and Enter drive the D-pad.`,bdg('Screen: '+esc(dev.screen),'ok')) +
+  `<div class="cg-remote-grid">
+    <section class="cg-card cg-tc"><div class="cg-dpad" role="group" aria-label="TV D-pad"><button class="cg-dp-u" data-nav-cmd="up" aria-label="Up">${ic('up')}</button><button class="cg-dp-d" data-nav-cmd="down" aria-label="Down">${ic('down')}</button><button class="cg-dp-l" data-nav-cmd="left" aria-label="Left">${ic('left')}</button><button class="cg-dp-r" data-nav-cmd="right" aria-label="Right">${ic('right')}</button><button class="cg-dp-ok" data-nav-cmd="select" aria-label="OK">OK</button></div>
+      <div class="cg-grid cg-mt" style="grid-template-columns:1fr 1fr">${btn(ic('back')+' Back','','data-nav-cmd="back"')}${btn(ic('home')+' Home','','data-nav-cmd="home"')}</div>
+      <div class="cg-chips cg-jc cg-mt">${[['libraries','Libraries'],['explore','Explore'],['requests','Requests'],['media_manager','Media Mgr'],['settings','Settings']].map(([t,l])=>chip(l,false,`data-nav-to="${t}"`)).join('')}</div>
+    </section>
+    ${stk(card(ic('play')+' Transport &amp; Seek', bdg(p?(p.paused?'Paused':'Playing'):'Idle',p?(p.paused?'amber':'ok'):''),
+      (p?`<strong class="cg-b" style="font-size:17px">${esc(p.title)}</strong><div class="cg-muted cg-mb">${esc(p.subtitle)}</div><div class="cg-slider-wrap"><span class="cg-muted cg-sm cg-num">${fmtTime(p.positionSeconds)}</span><input class="cg-slider" id="rem-seek" type="range" min="0" max="${p.durationSeconds}" value="${p.positionSeconds}" aria-label="Seek"><span class="cg-muted cg-sm cg-num">${fmtTime(p.durationSeconds)}</span></div>`:'<p class="cg-muted">Start playback below by title name.</p>') +
+      row(btn(ic('prev'),'icon',`data-player="previous" aria-label="Previous" ${dis}`)+btn('−15s','sm',`data-player="seek_by:-15" ${dis}`)+btn(ic(p&&!p.paused?'pause':'play'),'primary',`style="width:54px;height:54px;border-radius:50%;padding:0" data-player="toggle" aria-label="Play or pause" ${dis}`)+btn('+30s','sm',`data-player="seek_by:30" ${dis}`)+btn(ic('next'),'icon',`data-player="next" aria-label="Next" ${dis}`)+btn(ic('stop'),'danger icon',`data-player="stop" aria-label="Stop" ${dis}`),'cg-jc cg-mt') +
+      (p?`<div class="cg-slider-wrap cg-mt" style="padding-top:12px;border-top:1px solid var(--cg-line)">${ic('vol')}<input class="cg-slider" id="rem-vol" type="range" min="0" max="100" value="${p.volume}" aria-label="Volume"><span class="cg-slider-val" id="rem-vol-v">${p.volume}%</span></div>`:'')) +
+      card('Play by name','<span class="cg-mono cg-muted cg-sm">POST /play</span>',`<form id="play-form" class="cg-row"><input class="cg-input cg-f1" id="play-q" aria-label="Title" placeholder='e.g. "Alien" or "Severance S02E01"' required><button class="cg-btn cg-btn-primary">Play</button></form><div class="cg-mono cg-muted cg-sm cg-mt">Last: ${esc(state.remoteLog[0])}</div>`),'cg-grid')}
+  </div>`;
+}
+
+function renderBackup(dev) {
+  const pv=state.backupPreview;
+  return head('Backup & Restore',`Export portable settings from ${esc(dev.name)}, or upload a prior backup with a preview.`) +
+  `<div class="cg-grid cg-grid-2">
+    ${card(ic('backup')+' Download backup', bdg('Settings only','ok'), stk(`<p class="cg-muted">Exports ${dev.settings.length} settings (<span class="cg-mono">GET /settings/export</span>). Credentials and PINs excluded.</p>${well(`<div><strong>Device:</strong> ${esc(dev.name)} (v${esc(dev.version)})</div><div><strong>Credentials:</strong> <span style="color:var(--cg-success)">Excluded</span></div>`,'cg-sm')}${row(btn(ic('backup')+' Download JSON','primary','id="btn-bk-dl"')+btn('Copy JSON','ghost','id="btn-bk-cp"'))}`))}
+    ${card(ic('upload')+' Upload &amp; restore', bdg('Preview first'), stk(`<label class="cg-drop"><span style="color:var(--cg-accent)">${ic('upload')}</span><strong>Drop a CouchGoblin .json backup</strong><span class="cg-muted">or click to browse</span><input type="file" id="bk-file" accept="application/json,.json" class="cg-sr"></label>${rsb('<span class="cg-muted">No file handy?</span>'+btn('Load sample backup','ghost sm','id="btn-bk-sample"'))}`))}
+  </div>` +
+  (pv?card('Restore preview: '+esc(pv.file), bdg(`${pv.changes.length} changes`,'amber'), `<p class="cg-muted cg-mb">From <strong>${esc(pv.src)}</strong> · ${esc(pv.date)}. Cross-device sizes skipped.</p>${stk(pv.changes.map(c=>well(rsb(`<strong>${esc(c.label)}</strong><span class="cg-mono cg-sm"><span class="cg-muted">${esc(fmtVal(c.from))}</span> → <span style="color:var(--cg-accent)">${esc(fmtVal(c.to))}</span></span>`))).join(''),'cg-g7 cg-mb')}${row(btn(`Apply ${pv.changes.length} settings`,'primary','id="btn-bk-apply"')+btn('Cancel','ghost','id="btn-bk-cancel"'))}`,'cg-mt'):'');
+}
+
+function renderUpdates(dev) {
+  const has=dev.version!==dev.latestVersion, pr=state.updProg;
+  return head('Updates',`Check and install CouchGoblin releases on ${esc(dev.name)}.`,btn(ic('update')+' Check now','ghost sm','id="btn-chk-upd"')) +
+  `<div class="cg-card" style="${has?'border-color:var(--cg-accent-ring)':''}"><div class="cg-grid cg-grid-2" style="align-items:center">${stk(row(bdg(has?'Update available':'Up to date',has?'amber':'ok')+bdg('CouchGoblin channel'))+row(`<div><div class="cg-stat-k">Current</div><div class="cg-stat-v cg-mono">v${esc(dev.version)}</div></div>`+(has?`<span style="color:var(--cg-accent);font-weight:800">→</span><div><div class="cg-stat-k">Latest</div><div class="cg-stat-v cg-mono" style="color:var(--cg-accent)">v${esc(dev.latestVersion)}</div></div>`:''))+'<div class="cg-muted">APK · arm64-v8a · 48.2 MB · Dec 11, 2026 · SHA-256 <span class="cg-mono">8f3a…9c12</span></div>','cg-g7')}<div>${pr?rsb(`<strong>${esc(pr.stage)}</strong><span class="cg-num">${pr.pct}%</span>`,'cg-sm cg-mb')+prog(pr.pct):has?row(btn(ic('update')+' Install v'+esc(dev.latestVersion),'primary','id="btn-inst-upd"')+btn('Install on all paired','ghost','id="btn-inst-all"')):`<span class="cg-row" style="color:var(--cg-success);font-weight:700">${ic('check')} Running latest release.</span>`}</div></div><div class="cg-mt" style="padding-top:14px;border-top:1px solid var(--cg-line)"><h2 class="cg-card-title cg-mb">What's new in v${esc(dev.latestVersion)}</h2><ul style="margin:0;padding-left:20px;color:var(--cg-muted);display:grid;gap:6px"><li><strong class="cg-b">Web Config Manager:</strong> Connections, Settings, Backups and Remote on your LAN.</li><li><strong class="cg-b">Night Mode Audio:</strong> Smoother Pro Logic II dialogue boost.</li><li><strong class="cg-b">Backup &amp; Sync:</strong> Faster PBKDF2 derivation on Android TV.</li></ul></div></div>`;
+}
+
+function renderUnlockWidget(dev, force) {
+  if(!dev.locked&&!force) return `<div class="cg-svc-res ok cg-mb">${ic('check')}<span>Unlocked on ${esc(dev.name)}</span></div>${btn(ic('lock')+' Lock TV now','','id="btn-lock-tv"')}`;
+  return row(chip('PIN pad',state.pinMode==='pin','data-pin-mode="pin"')+chip('Password',state.pinMode==='password','data-pin-mode="password"'),'cg-jc cg-mb') +
+  (state.pinMode==='pin'?`<div class="cg-pin-dots" aria-label="PIN digits: ${state.pinInput.length} of 4">${[0,1,2,3].map(i=>`<span class="cg-pin-dot ${i<state.pinInput.length?'filled':''}"></span>`).join('')}</div><p class="cg-tc cg-mb" style="font-size:13px;color:var(--cg-${state.pinErr?'danger':'muted'})" ${state.pinErr?'role="alert"':''}>${state.pinErr?esc(state.pinErr):'Enter 4-digit TV PIN (try <strong>1984</strong>)'}</p><div class="cg-keypad" role="group" aria-label="PIN keypad">${['1','2','3','4','5','6','7','8','9','Clear','0','⌫'].map(k=>`<button type="button" class="cg-key" data-pin-key="${k}">${k}</button>`).join('')}</div>`
+  :`<form id="pw-form" class="cg-stack">${fld('PIN or passphrase','unlock-pw','<input class="cg-input" id="unlock-pw" type="password" autocomplete="current-password" placeholder="Enter PIN (1984) or passphrase" required>')}${state.pinErr?`<p style="color:var(--cg-danger);font-size:13px" role="alert">${esc(state.pinErr)}</p>`:''}<button class="cg-btn cg-btn-primary">${ic('unlock')} Unlock ${esc(dev.name)}</button></form>`);
+}
+
+function renderPairing(dev) {
+  return head('Pairing & PIN Lock','Manage browser bearer tokens and unlock CouchGoblin\'s TV PIN gate.') +
+  `<div class="cg-grid cg-grid-2">
+    ${card(ic('shield')+' Browser Pairing', bdg(dev.paired?'Token present':'Unpaired',dev.paired?'ok':'amber'),
+      dev.paired?stk(`<p class="cg-muted">Token stored in <span class="cg-mono">localStorage</span> for <strong>${esc(dev.name)}</strong>.</p>${well(`<div><strong>Endpoint:</strong> <span class="cg-mono">http://${esc(dev.host)}</span></div><div><strong>Token:</strong> <span class="cg-mono">cg_tok_${esc(dev.tokenTail)}</span></div><div><strong>Auth:</strong> <span class="cg-mono">#t=&lt;token&gt;</span> fragment</div>`,'cg-sm')}${row(btn('Forget device','danger sm','id="btn-forget"')+btn('Open Unlock Prompt','ghost sm','data-open-unlock'))}`)
+      :stk(`<p class="cg-muted">Scan the QR in <em>Settings → Remote → Connection</em> on <strong>${esc(dev.name)}</strong>, or paste the token.</p><form id="pair-form" class="cg-stack">${fld('Pairing token','pair-tok','<input class="cg-input cg-mono" id="pair-tok" placeholder="Paste token (or Simulate QR)" required>')}${row('<button class="cg-btn cg-btn-primary">Pair browser</button>'+btn('Simulate QR scan','ghost','id="btn-demo-pair"'))}</form>`))}
+    ${card(ic(dev.locked?'lock':'unlock')+' TV PIN Lock', bdg(dev.locked?'Locked':'Unlocked',dev.locked?'danger':'ok'),
+      `<p class="cg-muted cg-mb">Protected routes return 403 until unlocked via <span class="cg-mono">POST /lock/unlock</span> (demo PIN: <span class="cg-mono">1984</span>).</p>${renderUnlockWidget(dev,false)}`)}
+  </div>`;
+}
+
+/* 7. Modals, Router & Events */
+let lastFocus=null;
+function openModal(kind) {
+  const bg=$('#modal-bg'), dev=API.device();
+  if(bg.hidden) lastFocus=document.activeElement;
+  $('#modal-body').innerHTML = kind==='devices'
+    ? `<div class="cg-card-head"><h2 id="modal-title" class="cg-card-title">${ic('status')} Switch Shield</h2>${btn('&times;','ghost sm','data-close-modal aria-label="Close"')}</div><div class="cg-stack cg-g7" role="listbox">${devList()}</div><p class="cg-muted cg-mt">Discovered on LAN or paired via QR code.</p>`
+    : `<div class="cg-tc cg-mb"><img src="${MASCOT_URI}" alt="" style="width:54px;height:54px;border-radius:14px;border:1px solid var(--cg-accent-ring);margin-bottom:8px"><h2 id="modal-title" class="cg-b" style="font-size:19px">Unlock ${esc(dev.name)}</h2><div class="cg-row cg-jc" style="margin-top:6px">${bdg(dev.paired?'Token present':'Unpaired',dev.paired?'ok':'amber')}${bdg(dev.locked?'PIN Locked':'PIN / Password',dev.locked?'danger':'info')}</div></div>${renderUnlockWidget(dev,true)}<div class="cg-row cg-mt" style="justify-content:flex-end">${btn('Close','ghost sm','data-close-modal')}</div>`;
+  bg.hidden=false; requestAnimationFrame(()=>{bg.classList.add('open'); $('#modal-body button, #modal-body input')?.focus();});
+}
+function closeModal() { const bg=$('#modal-bg'); if(bg.hidden)return; bg.classList.remove('open'); setTimeout(()=>{bg.hidden=true; lastFocus?.focus?.();},180); if(state.preview==='modal-unlock'){state.preview='live'; renderChrome();} }
+
+const ROUTES = {status:renderStatus,connections:renderConnections,settings:renderSettings,compare:renderCompare,remote:renderRemote,backup:renderBackup,updates:renderUpdates,pairing:renderPairing};
+function render() {
+  const dev=API.device(), view=$('#view');
+  applyTheme(dev); renderChrome();
+  if(state.preview==='loading') return (view.innerHTML=renderSkeleton());
+  if(state.preview==='empty') return (view.innerHTML=renderEmpty('Nothing here yet',`No items to display on ${dev.name}.`,'Return to normal view','data-preview="live"'));
+  if(state.preview==='error') return (view.innerHTML=renderError(`Could not reach ${dev.name}`,`Request to http://${dev.host}/${state.page} timed out. Check LAN power.`));
+  if(state.page!=='pairing'&&state.page!=='compare') {
+    if(!dev.online) return (view.innerHTML=renderError(`${dev.name} is offline`,`Last seen at ${dev.host} two hours ago. Wake the Shield or switch devices.`));
+    if(!dev.paired) return (view.innerHTML=renderEmpty(`Pair ${dev.name} first`,`No pairing token stored for ${dev.host}.`,'Pair this Shield','data-nav="pairing"'));
+  }
+  view.innerHTML=(ROUTES[state.page]||renderStatus)(dev);
+}
+
+const saveDirty=(dev,all)=>{const ch=dirtyMap(dev),n=API.saveSettings(dev,ch,all); state.drafts[dev.id]={}; go(`Saved ${Object.keys(ch).length} to ${n>1?`all ${n} Shields`:dev.name}`,'ok');};
+const exportBk=(dev,cp)=>{const out=JSON.stringify({schema:'couchgoblin.settings.v1',device:dev.name,exportedAt:new Date().toISOString(),prefs:Object.fromEntries(dev.settings.map(s=>[s.key,s.value]))},null,2); if(cp){navigator.clipboard?.writeText(out); return toast('Backup JSON copied','ok');} const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([out],{type:'application/json'})); a.download=`couchgoblin-${dev.id}-settings.json`; a.click(); URL.revokeObjectURL(a.href); toast(`Downloaded ${a.download}`,'ok');};
+const runUpd=(dev,all)=>{const steps=[['Downloading APK…',30],['Verifying SHA-256…',68],['Installing on Shield…',94]]; let i=0; state.updProg={stage:steps[0][0],pct:steps[0][1]}; render(); const t=setInterval(()=>{if(++i<steps.length){state.updProg={stage:steps[i][0],pct:steps[i][1]}; render();}else{clearInterval(t); state.updProg=null; (all?API.pairedOnline():[dev]).forEach(d=>{d.version=d.latestVersion;}); go(`Installed v${dev.latestVersion}`,'ok');}},600);};
+const ID_ACT = {
+  's-dev-toggle':()=>{state.devOpen=!state.devOpen; renderChrome();},
+  'm-dev-btn':()=>openModal('devices'),
+  'm-lock-btn':()=>{state.pinInput=state.pinErr=''; openModal('unlock');},
+  'btn-seerr-import':()=>toast('Imported Sonarr & Radarr from Seerr','ok'),
+  'btn-test-all':dev=>{dev.connections.filter(c=>c.configured).forEach(c=>API.testConnection(dev,c.service,()=>{})); toast('Testing configured services…','amber');},
+  'btn-changed-only':()=>{state.changedOnly=!state.changedOnly; render();},
+  'clear-set-search':()=>{state.search=''; state.section='All'; state.changedOnly=false; render();},
+  'dirty-discard':dev=>{state.drafts[dev.id]={}; go('Discarded changes','amber');},
+  'dirty-save':dev=>saveDirty(dev,false),'dirty-save-all':dev=>saveDirty(dev,true),
+  'btn-sync-all':()=>{const s=API.device(state.cmpL),d=API.device(state.cmpR); s.settings.forEach(x=>{getSet(d,x.key).value=structuredClone(x.value);}); s.connections.forEach(c=>{Object.assign(getConn(d,c.service),{url:c.url,configured:c.configured});}); go(`Synced all to ${d.name}`,'ok');},
+  'btn-bk-dl':dev=>exportBk(dev,false),'btn-bk-cp':dev=>exportBk(dev,true),
+  'btn-bk-sample':dev=>{state.backupPreview={file:'couchgoblin-bedroom-2026-12-10.json',src:'Bedroom Shield Tube',date:'Dec 10, 2026 · 21:14',changes:[['subtitle_scale','Subtitle size',125],['seek_step_seconds','Seek step',10],['visual_effects','Visual effects','Reduced']].map(([key,label,to])=>({key,label,from:getSet(dev,key).value,to}))}; render();},
+  'btn-bk-apply':dev=>{const ch=Object.fromEntries(state.backupPreview.changes.map(c=>[c.key,c.to])); API.saveSettings(dev,ch,false); state.backupPreview=null; go(`Restored ${Object.keys(ch).length} settings`,'ok');},
+  'btn-bk-cancel':()=>{state.backupPreview=null; render();},
+  'btn-chk-upd':dev=>toast(`Latest release is v${dev.latestVersion}`,'ok'),
+  'btn-inst-upd':dev=>runUpd(dev,false),'btn-inst-all':dev=>runUpd(dev,true),
+  'btn-forget':dev=>{dev.paired=false; dev.tokenTail=null; go(`Forgot ${dev.name}`,'amber');},
+  'btn-demo-pair':dev=>{dev.paired=true; dev.tokenTail='6d1e…a904'; go(`Paired with ${dev.name}`,'ok');},
+  'btn-lock-tv':dev=>{dev.locked=true; state.pinInput=state.pinErr=''; go(`Locked ${dev.name}`,'amber');},
+};
+
+document.addEventListener('click', e => {
+  const el=e.target.closest('button,a'); if(!el){if(e.target.id==='modal-bg')closeModal(); return;}
+  const dev=API.device(), d=el.dataset;
+  if(d.nav){e.preventDefault(); state.page=d.nav; if(state.preview==='modal-unlock')state.preview='live'; render(); scrollTo(0,0); return;}
+  if(ID_ACT[el.id]) return ID_ACT[el.id](dev);
+  if(el.hasAttribute('data-open-devices')) return openModal('devices');
+  if(el.hasAttribute('data-open-unlock')){state.pinInput=state.pinErr=''; return openModal('unlock');}
+  if(el.hasAttribute('data-close-modal')) return closeModal();
+  if(d.selectDev){state.deviceId=d.selectDev; state.devOpen=false; state.backupPreview=state.updProg=null; closeModal(); return go(`Switched to ${API.device().name}`,'amber');}
+  if(d.preview){if(d.preview==='modal-unlock'){state.preview=d.preview; state.pinInput=state.pinErr=''; renderChrome(); openModal('unlock');}else{state.preview=d.preview; render();} return;}
+  if(d.togglePw){const i=document.getElementById(d.togglePw); if(i)i.type=i.type==='password'?'text':'password'; return;}
+  if(d.svcTest) return API.testConnection(dev,d.svcTest,c=>toast(`${c.title}: ${c.testState==='ok'?'Connected':'Failed'}`,c.testState==='ok'?'ok':'error'));
+  if(d.svcAll){const n=API.saveConnection(dev,d.svcAll,Object.fromEntries(new FormData(el.closest('form'))),true); return go(`Saved ${d.svcAll} to ${n} Shields`,'ok');}
+  if(d.svcRm){API.removeConnection(dev,d.svcRm); return go(`Removed ${d.svcRm}`,'amber');}
+  if(d.setSec){state.section=d.setSec; return render();}
+  if(d.setToggle){const s=getSet(dev,d.setToggle); draftsFor(dev.id)[s.key]=!valOf(dev,s); return render();}
+  if(d.step){const [k,dl]=d.step.split(':'),s=getSet(dev,k); draftsFor(dev.id)[k]=Math.max(s.min,Math.min(s.max,Number(valOf(dev,s))+Number(dl))); return render();}
+  if(d.setSwatch){const i=d.setSwatch.indexOf(':'); draftsFor(dev.id)[d.setSwatch.slice(0,i)]=d.setSwatch.slice(i+1); return render();}
+  if(d.setReset){delete draftsFor(dev.id)[d.setReset]; return render();}
+  if(d.listAct){const [k,a,ix]=d.listAct.split(':'),i=Number(ix),arr=[...valOf(dev,getSet(dev,k))]; if(a==='rm')arr.splice(i,1); if(a==='up'&&i>0)[arr[i-1],arr[i]]=[arr[i],arr[i-1]]; if(a==='dn'&&i<arr.length-1)[arr[i+1],arr[i]]=[arr[i],arr[i+1]]; draftsFor(dev.id)[k]=arr; return render();}
+  if(d.listAdd){const k=d.listAdd,v=(document.getElementById('add-'+k)?.value||'').trim().toUpperCase().replace(/\s+/g,'_'); if(!v)return; const arr=[...valOf(dev,getSet(dev,k))]; if(!arr.includes(v))arr.push(v); draftsFor(dev.id)[k]=arr; return render();}
+  if(d.copyDiff){const [k,key,dir]=d.copyDiff.split(':'),s=API.device(dir==='lr'?state.cmpL:state.cmpR),t=API.device(dir==='lr'?state.cmpR:state.cmpL); if(k==='setting')getSet(t,key).value=structuredClone(getSet(s,key).value); else Object.assign(getConn(t,key),{url:getConn(s,key).url,configured:getConn(s,key).configured}); return go(`Copied ${key} to ${t.name}`,'ok');}
+  if(d.cmpFilter){state.cmpFilter=d.cmpFilter; return render();}
+  if(d.player){const [c,a]=d.player.split(':'); API.sendPlayer(dev,c,a?Number(a):undefined); state.remoteLog.unshift(`POST /player {command:"${c}"${a?`,seconds:${a}`:''}}`); return go(c==='toggle'?(dev.playing?.paused?'Paused':'Resumed'):`Sent ${c}`,'ok');}
+  if(d.navCmd){if(d.navCmd==='home')dev.screen='Home'; if(d.navCmd==='back')dev.screen=dev.backStack[dev.backStack.length-2]||'Home'; state.remoteLog.unshift(`D-pad: ${d.navCmd.toUpperCase()}`); return go(`Sent ${d.navCmd.toUpperCase()}`,'amber');}
+  if(d.navTo){dev.screen=d.navTo.replace('_',' '); state.remoteLog.unshift(`POST /navigate {to:"${d.navTo}"}`); return go(`Navigated to ${dev.screen}`,'ok');}
+  if(d.pinMode){state.pinMode=d.pinMode; state.pinErr=''; return $('#modal-bg').hidden?render():openModal('unlock');}
+  if(d.pinKey){const k=d.pinKey; state.pinErr=''; if(k==='Clear')state.pinInput=''; else if(k==='⌫')state.pinInput=state.pinInput.slice(0,-1); else if(state.pinInput.length<4)state.pinInput+=k; if(state.pinInput.length===4){if(state.pinInput===dev.pin){dev.locked=false; state.pinInput=''; closeModal(); return go(`Unlocked ${dev.name}`,'ok');} state.pinInput=''; state.pinErr='Incorrect PIN (403). Try 1984.';} return $('#modal-bg').hidden?render():openModal('unlock');}
+});
+document.addEventListener('input', e => {
+  const el=e.target, dev=API.device(), d=el.dataset;
+  if(el.id==='set-search'){const p=el.selectionStart; state.search=el.value; render(); const inp=$('#set-search'); if(inp){inp.focus(); inp.setSelectionRange(p,p);} return;}
+  if(d.setSlider){const s=getSet(dev,d.setSlider); draftsFor(dev.id)[d.setSlider]=Number(el.value); const o=document.getElementById('sv-'+d.setSlider); if(o)o.textContent=el.value+(s.unit||''); return renderChrome();}
+  if(d.setInput){draftsFor(dev.id)[d.setInput]=el.value; return renderChrome();}
+  if(d.setNum){draftsFor(dev.id)[d.setNum]=Number(el.value); return renderChrome();}
+  if(el.id==='rem-vol'){API.sendPlayer(dev,'volume',Number(el.value)); const o=$('#rem-vol-v'); if(o)o.textContent=el.value+'%';}
+});
+document.addEventListener('change', e => {
+  const el=e.target, dev=API.device();
+  if(el.id==='cmp-l'){state.cmpL=el.value; return render();}
+  if(el.id==='cmp-r'){state.cmpR=el.value; return render();}
+  if(el.id==='rem-seek'){API.sendPlayer(dev,'seek_to',Number(el.value)); return render();}
+  if(el.id==='bk-file'&&el.files[0]){const f=el.files[0]; f.text().then(t=>{const p=JSON.parse(t),pr=p.prefs||p; state.backupPreview={file:f.name,src:p.device||'Uploaded JSON',date:p.exportedAt||'Unknown',changes:dev.settings.filter(s=>pr[s.key]!==undefined&&JSON.stringify(pr[s.key])!==JSON.stringify(s.value)).map(s=>({key:s.key,label:s.label,from:s.value,to:pr[s.key]}))}; render();}).catch(()=>toast('Invalid JSON backup','error')); el.value='';}
+});
+document.addEventListener('submit', e => {
+  const f=e.target, dev=API.device();
+  if(f.dataset.svcForm){e.preventDefault(); API.saveConnection(dev,f.dataset.svcForm,Object.fromEntries(new FormData(f)),false); return go(`Saved ${f.dataset.svcForm} on ${dev.name}`,'ok');}
+  if(f.id==='play-form'){e.preventDefault(); const q=$('#play-q').value.trim(); if(!q)return; dev.playing={title:q,subtitle:'Resumed from Plex · 4K Direct Play',paused:false,positionSeconds:185,durationSeconds:7420,volume:70,tags:['4K HDR10','Direct Play']}; dev.screen='Player'; state.remoteLog.unshift(`POST /play {query:"${q}"}`); return go(`Playing "${q}"`,'ok');}
+  if(f.id==='pair-form'){e.preventDefault(); const t=$('#pair-tok').value.trim(); if(t.length<4)return toast('Enter a valid token','error'); dev.paired=true; dev.tokenTail=t.slice(-8); return go(`Paired with ${dev.name}`,'ok');}
+  if(f.id==='pw-form'){e.preventDefault(); const pw=$('#unlock-pw').value.trim(); if(pw===dev.pin||pw.toLowerCase()==='goblin'){dev.locked=false; state.pinErr=''; closeModal(); return go(`Unlocked ${dev.name}`,'ok');} state.pinErr='Incorrect PIN (try 1984).'; return $('#modal-bg').hidden?render():openModal('unlock');}
+});
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape') return closeModal();
+  if(state.page==='remote'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)){
+    const m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'select',Backspace:'back'};
+    if(m[e.key]){e.preventDefault(); state.remoteLog.unshift(`Key: ${m[e.key].toUpperCase()}`); go(`Sent ${m[e.key].toUpperCase()}`,'amber');}
+  }
+});
+
+// Optional hash deep-links for previewing screens/states (e.g. #settings?dirty=1)
+function applyHash() {
+  const raw=location.hash.slice(1); if(!raw)return;
+  const [pg,qs]=raw.split('?'); if(ROUTES[pg]) state.page=pg;
+  const q=new URLSearchParams(qs||'');
+  if(q.get('dev')) state.deviceId=q.get('dev');
+  if(q.get('state')) state.preview=q.get('state');
+  if(q.get('devOpen')==='1') state.devOpen=true;
+  if(q.get('dirty')==='1'){draftsFor(state.deviceId).home_card_scale=115; draftsFor(state.deviceId).night_mode_audio=false;}
+  if(q.get('testing')==='1'){const c=getConn(API.device(),'radarr'); if(c){c.testState='testing'; c.testMsg='Contacting http://192.168.1.20:7878…';}}
+  if(q.get('sample')==='1') ID_ACT['btn-bk-sample'](API.device());
+  if(q.get('toast')) setTimeout(()=>toast(q.get('toast'),'ok'),40);
+  if(q.get('modal')) setTimeout(()=>openModal(q.get('modal')),20);
+}
+document.querySelectorAll('.js-mascot').forEach(img=>{img.src=MASCOT_URI;});
+applyHash();
+render();
+})();
+</script>
+</body>
+</html>

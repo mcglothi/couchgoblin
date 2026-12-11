@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.test.resetMain
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.test.Test
@@ -32,6 +33,55 @@ class ControlSettingsTest {
     }
 
     @Test
+    fun `control port has the documented bounded range`() {
+        val bounds = AppSettings.numericBounds(AppSettings.remoteControlPort)
+        assertEquals(1024.0, bounds?.start)
+        assertEquals(65535.0, bounds?.endInclusive)
+    }
+
+    @Test
+    fun `settings response includes labels for web clients`(): Unit = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val app = AppSession(testGraph(), FakeAppPlatform())
+        try {
+            runCurrent()
+            val setting = responseJson(AppControl(app).call("GET", "/settings").body)["settings"]!!.jsonArray.first().jsonObject
+            assertTrue(setting["title"]!!.jsonPrimitive.content.isNotBlank())
+            assertTrue(setting["section"]!!.jsonPrimitive.content.isNotBlank())
+        } finally { app.close(); Dispatchers.resetMain() }
+    }
+
+    @Test
+    fun `resolved theme endpoint exposes only web colour tokens`(): Unit = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val app = AppSession(testGraph(), FakeAppPlatform())
+        try {
+            runCurrent()
+            val body = responseJson(AppControl(app).call("GET", "/theme").body)
+            listOf("background", "surface", "surfaceVariant", "primary", "onPrimary", "text", "muted", "outline", "error", "success").forEach {
+                assertTrue(body[it]!!.jsonPrimitive.content.matches(Regex("#[0-9A-F]{6}")))
+            }
+            assertTrue("dark" in body)
+            assertFalse(body.keys.any { it.contains("secret", ignoreCase = true) || it.contains("token", ignoreCase = true) })
+        } finally { app.close(); Dispatchers.resetMain() }
+    }
+
+    @Test
+    fun `every remotely controllable portable setting appears in settings response`(): Unit = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val app = AppSession(testGraph(), FakeAppPlatform())
+        try {
+            runCurrent()
+            val keys = responseJson(AppControl(app).call("GET", "/settings").body)["settings"]!!.jsonArray
+                .map { it.jsonObject["key"]!!.jsonPrimitive.content }.toSet()
+            AppSettings.all.filter { setting ->
+                setting.policy.export && !setting.key.startsWith("library_lock") && !setting.key.startsWith("settings_sync") &&
+                    setting.key !in setOf(AppSettings.remoteControl.key, AppSettings.remoteControlName.key)
+            }.forEach { assertTrue(it.key in keys, "${it.key} must be in GET /settings or explicitly documented") }
+        } finally { app.close(); Dispatchers.resetMain() }
+    }
+
+    @Test
     fun bulkSettingsAreAtomicAndUnknownKeysAreReported(): Unit = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val app = AppSession(testGraph(), FakeAppPlatform())
@@ -47,6 +97,19 @@ class ControlSettingsTest {
             assertEquals(404, control.call("POST", "/settings", """{"key":"library_lock_gates","value":[]}""").status)
             val get = responseJson(control.call("POST", "/settings/get", """{"keys":["enable_hdr","missing"]}""").body)
             assertEquals(listOf("missing"), get["unknown"]!!.jsonArray.map { it.jsonPrimitive.content })
+        } finally { app.close(); Dispatchers.resetMain() }
+    }
+
+    @Test
+    fun settingsWriteRejectsValuesThatDoNotMatchTheirDeclaredTypes(): Unit = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val app = AppSession(testGraph(), FakeAppPlatform())
+        try {
+            runCurrent(); val control = AppControl(app)
+            val original = app.graph.data.deviceSettings.value(AppSettings.enableHdr)
+            assertEquals(400, control.call("POST", "/settings", """{"key":"enable_hdr","value":"not a boolean"}""").status)
+            assertEquals(original, app.graph.data.deviceSettings.value(AppSettings.enableHdr))
+            assertEquals(400, control.call("POST", "/settings", """{"key":"library_quick_filters","value":"not a list"}""").status)
         } finally { app.close(); Dispatchers.resetMain() }
     }
 

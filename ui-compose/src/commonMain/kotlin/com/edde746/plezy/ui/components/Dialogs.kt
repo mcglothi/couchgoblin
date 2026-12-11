@@ -30,6 +30,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.ui.unit.dp
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.ui.focus.inViewAboveKeyboard
@@ -97,6 +98,7 @@ fun TextFieldDialog(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     inputTransformation: InputTransformation? = null,
     monospace: Boolean = false,
+    password: Boolean = false,
     multiline: Boolean = false,
     submitLabel: String = T.common.save,
     cancelLabel: String = T.common.cancel,
@@ -122,6 +124,7 @@ fun TextFieldDialog(
             suffix = suffix?.let { { Text(it) } },
             isError = error != null,
             textStyle = if (monospace) textStyle.copy(fontFamily = FontFamily.Monospace) else textStyle,
+            outputTransformation = if (password) PasswordMask else null,
             keyboardOptions = keyboardOptions.copy(imeAction = if (multiline) ImeAction.Default else ImeAction.Done),
             onKeyboardAction = if (multiline) null else { _ -> submit() },
             modifier = Modifier
@@ -182,3 +185,6 @@ fun BusyOverlay(title: String?, onCancel: (() -> Unit)?, probe: String) {
         }
     }
 }
+
+/** Shows a secret field as bullets without changing the text that is submitted. */
+private val PasswordMask = OutputTransformation { replace(0, length, "•".repeat(length)) }

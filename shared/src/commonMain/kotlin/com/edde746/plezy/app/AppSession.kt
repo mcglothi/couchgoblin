@@ -2367,32 +2367,77 @@ class AppSession(
             graph.secrets.put(CONTROL_TOKEN_KEY, newControlToken().encodeToByteArray())
             remoteControlInfo.value?.let { remoteControlInfo.value = it.copy(token = controlToken()) }
         }
+
+        override suspend fun setWebUiPassword(password: String) {
+            this@AppSession.changeWebUiPassword(password, null, requireCurrent = false)
+        }
+
+        override suspend fun signOutWebUiSessions() {
+            this@AppSession.revokeWebUiSessions()
+        }
     }
 
     // ---- Fork: the remote-control API ----
 
     private val remoteControlInfo = MutableStateFlow<com.edde746.plezy.presentation.settings.RemoteControlInfo?>(null)
+    private val discoveredControlPeers = MutableStateFlow<List<com.edde746.plezy.cast.CastService>>(emptyList())
     private var controlServer: com.edde746.plezy.control.ControlServer? = null
     private val controlSelector by lazy { io.ktor.network.selector.SelectorManager(kotlinx.coroutines.Dispatchers.IO) }
     private val control by lazy { AppControl(this) }
+    private val webUiPassword by lazy { WebUiPassword(graph.secrets) }
+    private val webUiSessions by lazy {
+        com.edde746.plezy.control.WebUiSessionGate(
+            mode = { webUiLockMode() },
+            verifyPin = { pin -> servers.libraryLocks.verifyForWebUi(pin) },
+            verifyPassword = { password -> webUiPassword.verify(password) },
+        )
+    }
 
     init {
+        platform.castDiscovery?.let { discovery ->
+            scope.launch { discovery.browse().collect { discoveredControlPeers.value = it } }
+        }
         scope.launch {
-            graph.data.deviceSettings.observe(AppSettings.remoteControl).distinctUntilChanged().collect { on ->
-                controlServer?.close()
-                controlServer = null
-                remoteControlInfo.value = null
-                if (!on) return@collect
-                val server = com.edde746.plezy.control.ControlServer(controlSelector, scope, token = ::controlToken, handle = control::handle)
+            combine(
+                graph.data.deviceSettings.observe(AppSettings.remoteControl),
+                graph.data.deviceSettings.observe(AppSettings.remoteControlPort),
+                graph.data.deviceSettings.observe(AppSettings.webUiEnabled),
+            ) { on, port, webUi -> Triple(on, port, webUi) }.distinctUntilChanged().collect { (on, requestedPort, webUiEnabled) ->
+                if (!on) {
+                    controlServer?.close(); controlServer = null; remoteControlInfo.value = null
+                    refreshCastAdvertisement(requestedPort, false)
+                    return@collect
+                }
+                // A rejected edit is written back to the live port below; do not try to bind over that listener.
+                if (controlServer?.boundPort == requestedPort) {
+                    remoteControlInfo.value = remoteControlInfo.value?.copy(error = null)
+                    refreshCastAdvertisement(requestedPort, webUiEnabled)
+                    return@collect
+                }
+                // Bind the replacement before retiring a healthy listener. A failed port change therefore leaves the
+                // existing control endpoint reachable and returns the persisted setting to its known-good value.
+                val server = com.edde746.plezy.control.ControlServer(
+                    controlSelector, scope, token = ::controlToken, handle = control::handle, port = requestedPort,
+                    webUiEnabled = { graph.data.deviceSettings.value(AppSettings.webUiEnabled) },
+                    webUiSessions = webUiSessions,
+                    webUiLockActive = { webUiLockMode() != "none" },
+                )
                 try {
                     val port = server.open()
+                    controlServer?.close()
                     controlServer = server
                     remoteControlInfo.value = com.edde746.plezy.presentation.settings.RemoteControlInfo(port, controlToken(), kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.edde746.plezy.control.controlPairingHost() } ?: "127.0.0.1")
+                    refreshCastAdvertisement(port, webUiEnabled)
                     Log.i("RemoteControl") { "Remote control API listening on port $port" }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.w("RemoteControl", e) { "The remote control API couldn't listen" }
+                    server.close()
+                    val previous = controlServer?.boundPort
+                    remoteControlInfo.value = remoteControlInfo.value?.copy(error = "Could not use port $requestedPort: ${e.message ?: "port is in use"}")
+                    if (previous != null && previous != requestedPort) graph.data.deviceSettings.update(AppSettings.remoteControlPort) { previous }
+                    refreshCastAdvertisement(previous ?: requestedPort, webUiEnabled)
+                    Log.w("RemoteControl", e) { "The remote control API couldn't listen on $requestedPort" }
                 }
             }
         }
@@ -2400,6 +2445,30 @@ class AppSession(
 
     /** Fork: refreshes the pairing address on demand after DHCP or a network change. */
     fun settingsRemoteInfo() = remoteControlInfo.value
+
+    /** A fresh TV PIN lock defaults the web manager to the same PIN until its own setting is explicitly configured. */
+    private suspend fun webUiLockMode(): String {
+        val stored = graph.data.deviceSettings.value(AppSettings.webUiLock)
+        return if (stored == com.edde746.plezy.settings.WebUiLockMode.NONE && servers.libraryLocks.snapshot().config.isSetUp) "app_pin"
+        else stored.name.lowercase()
+    }
+
+    private fun refreshCastAdvertisement(port: Int, webUiEnabled: Boolean) {
+        cast.receiver.updateAdvertisementTxt(mapOf("controlPort" to port.toString(), "webUi" to if (webUiEnabled) "1" else "0"))
+    }
+
+    /** Physical-TV changes do not need the old password; remote changes do, whenever a verifier already exists. */
+    internal suspend fun changeWebUiPassword(password: String, currentPassword: String?, requireCurrent: Boolean = true): Boolean {
+        if (requireCurrent && webUiPassword.isSet() && (currentPassword == null || !webUiPassword.verify(currentPassword))) return false
+        webUiPassword.set(password)
+        webUiSessions.revokeAll()
+        return true
+    }
+
+    internal suspend fun revokeWebUiSessions() = webUiSessions.revokeAll()
+
+    /** LAN peers from the same DNS-SD browser used by CouchGoblin casting. The endpoint deliberately exposes no token. */
+    internal fun controlPeers(): List<com.edde746.plezy.cast.CastService> = discoveredControlPeers.value
 
     suspend fun refreshPairingHost() {
         val host = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.edde746.plezy.control.controlPairingHost() } ?: return
