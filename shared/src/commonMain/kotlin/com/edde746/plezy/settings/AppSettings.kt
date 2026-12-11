@@ -272,6 +272,9 @@ object AppSettings {
     /** The browser configuration page is separately opt-in; the API can remain on without it. */
     val webUiEnabled = bool("web_ui_enabled", false, R)
 
+    /** A second, device-local consent check for the browser configuration manager. */
+    val webUiLock = setting("web_ui_lock", WebUiLockMode.NONE, WebUiLockMode.serializer(), R)
+
     /** API/web listener port. It exports with a backup but is excluded from settings sync as device-local state. */
     val remoteControlPort = int("remote_control_port", 48650, R_E, 1024..65535)
 
@@ -696,7 +699,7 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
             visualEffects, autoCheckUpdatesOnStartup, mergeDuplicateCopies, friendsActivity, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homePreviewDelay, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, homeBecauseYouWatched, homeTopRated, homeMoreFromPerson, homeFinishCollection, showOriginalTitles, libraryQuickFilters, sidebarLibraries, sidebarLibraryPins, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, webUiEnabled, remoteControlPort, remoteControlName, sidebarPosition, textScaleSidebar,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homePreviewDelay, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, homeBecauseYouWatched, homeTopRated, homeMoreFromPerson, homeFinishCollection, showOriginalTitles, libraryQuickFilters, sidebarLibraries, sidebarLibraryPins, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, webUiEnabled, webUiLock, remoteControlPort, remoteControlName, sidebarPosition, textScaleSidebar,
             surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, downloadClientsEnabled, tautulliActivityEnabled, mediaManagerSidebar, sidebarShortcuts, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,

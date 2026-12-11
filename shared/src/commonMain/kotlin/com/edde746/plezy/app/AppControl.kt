@@ -137,7 +137,7 @@ internal class AppControl(internal val app: AppSession) {
                 "host" to host,
                 // Control peers that do not advertise an override retain the documented default.
                 "port" to (peer.txt["controlPort"]?.toIntOrNull() ?: com.edde746.plezy.control.ControlServer.PORT),
-                "webUiEnabled" to (peer.txt["webUiEnabled"] == "true"),
+                "webUiEnabled" to (peer.txt["webUi"] == "1" || peer.txt["webUiEnabled"] == "true"),
             )
         },
     )

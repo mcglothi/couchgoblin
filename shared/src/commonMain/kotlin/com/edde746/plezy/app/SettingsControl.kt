@@ -15,6 +15,7 @@ import com.edde746.plezy.settings.sync.encode
 import com.edde746.plezy.settings.sync.gateEntry
 import com.edde746.plezy.settings.sync.syncableGates
 import com.edde746.plezy.strings.T
+import com.edde746.plezy.presentation.settings.SettingsMetadataRegistry
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.SerialKind
@@ -85,14 +86,17 @@ internal class SettingsControl(private val control: AppControl) {
         val value = app.graph.data.deviceSettings.observe(setting).first()
         val current = json.encodeToJsonElement(setting.serializer, value)
         val default = json.encodeToJsonElement(setting.serializer, setting.default)
+        val metadata = SettingsMetadataRegistry.metadata(setting, controllable.indexOf(untyped))
         val fields = linkedMapOf<String, Any?>(
             "key" to setting.key,
-            "title" to titleOf(setting.key),
-            "description" to descriptionOf(setting.key),
+            "title" to metadata.title,
+            "description" to metadata.description,
             "type" to typeOf(setting),
+            "control" to metadata.control,
             "value" to current,
             "default" to default,
-            "section" to sectionTitle(setting.key),
+            "section" to metadata.section,
+            "order" to metadata.order,
             "gate" to ControlGate.Settings(SettingsSections.gate(setting.key)).describe(),
         )
         allowed(setting)?.let {

@@ -2376,6 +2376,14 @@ class AppSession(
     private var controlServer: com.edde746.plezy.control.ControlServer? = null
     private val controlSelector by lazy { io.ktor.network.selector.SelectorManager(kotlinx.coroutines.Dispatchers.IO) }
     private val control by lazy { AppControl(this) }
+    private val webUiPassword by lazy { WebUiPassword(graph.secrets) }
+    private val webUiSessions by lazy {
+        com.edde746.plezy.control.WebUiSessionGate(
+            mode = { webUiLockMode() },
+            verifyPin = { pin -> servers.libraryLocks.verifyForWebUi(pin) },
+            verifyPassword = { password -> webUiPassword.verify(password) },
+        )
+    }
 
     init {
         platform.castDiscovery?.let { discovery ->
@@ -2400,6 +2408,8 @@ class AppSession(
                 val server = com.edde746.plezy.control.ControlServer(
                     controlSelector, scope, token = ::controlToken, handle = control::handle, port = requestedPort,
                     webUiEnabled = { graph.data.deviceSettings.value(AppSettings.webUiEnabled) },
+                    webUiSessions = webUiSessions,
+                    webUiLockActive = { webUiLockMode() != "none" },
                 )
                 try {
                     val port = server.open()
@@ -2422,6 +2432,13 @@ class AppSession(
 
     /** Fork: refreshes the pairing address on demand after DHCP or a network change. */
     fun settingsRemoteInfo() = remoteControlInfo.value
+
+    /** A fresh TV PIN lock defaults the web manager to the same PIN until its own setting is explicitly configured. */
+    private suspend fun webUiLockMode(): String {
+        val stored = graph.data.deviceSettings.value(AppSettings.webUiLock)
+        return if (stored == com.edde746.plezy.settings.WebUiLockMode.NONE && servers.libraryLocks.snapshot().config.isSetUp) "app_pin"
+        else stored.name.lowercase()
+    }
 
     /** LAN peers from the same DNS-SD browser used by CouchGoblin casting. The endpoint deliberately exposes no token. */
     internal fun controlPeers(): List<com.edde746.plezy.cast.CastService> = discoveredControlPeers.value

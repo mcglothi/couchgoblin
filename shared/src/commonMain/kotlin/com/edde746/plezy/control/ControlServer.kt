@@ -18,6 +18,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 /** Fork: one request to the control API: [path] without its query, [body] the JSON sent (null without one). */
 data class ControlRequest(val method: String, val path: String, val body: String?)
@@ -43,6 +45,9 @@ class ControlServer(
     private val handle: suspend (ControlRequest) -> ControlResponse,
     private val port: Int = PORT,
     private val webUiEnabled: suspend () -> Boolean = { false },
+    /** Optional web-manager second factor. Kept at the HTTP boundary so no protected route can forget it. */
+    private val webUiSessions: WebUiSessionGate? = null,
+    private val webUiLockActive: suspend () -> Boolean = { false },
     private val authRateLimiter: AuthRateLimiter = AuthRateLimiter(now = { kotlin.time.Clock.System.now().toEpochMilliseconds() }),
 ) {
     private var server: ServerSocket? = null
@@ -96,6 +101,24 @@ class ControlServer(
             if (head.method == "OPTIONS") return write(output, preflight(origin))
             if (isPublicUiRequest(head.method, head.path)) return write(output, webConfigResponse(webUiEnabled()))
             val source = WebSocketWire.ipOf(socket.remoteAddress)
+            if (head.method == "POST" && head.path == "/ui/unlock") {
+                val length = head.headers["content-length"]?.toIntOrNull() ?: 0
+                if (length !in 1..MAX_BODY) return write(output, ControlResponse.error(400, "pin or password is required"))
+                val body = withTimeoutOrNull(READ_TIMEOUT_MS) { input.readByteArray(length).decodeToString() } ?: return
+                val values = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
+                    ?: return write(output, ControlResponse.error(400, "Body must be a JSON object"))
+                val pin = values["pin"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+                val password = values["password"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+                val gate = webUiSessions ?: return write(output, ControlResponse.error(404, "Web UI lock is unavailable"))
+                val answer = gate.unlock(source, pin, password)
+                val response = when (answer) {
+                    is WebUiSessionGate.Result.Granted -> ControlResponse(200, "{\"session\":\"${answer.session}\",\"expiresAt\":${answer.expiresAt}}")
+                    is WebUiSessionGate.Result.Invalid -> ControlResponse(403, "{\"error\":\"Incorrect credential\",\"retryAfterSeconds\":${answer.retryAfterSeconds}}")
+                    is WebUiSessionGate.Result.Backoff -> ControlResponse(429, "{\"error\":\"Try again later\",\"retryAfterSeconds\":${answer.retryAfterSeconds}}")
+                    is WebUiSessionGate.Result.Locked -> ControlResponse(429, "{\"error\":\"Too many attempts\",\"retryAfterSeconds\":${answer.retryAfterSeconds}}")
+                }
+                return write(output, withCors(response, origin))
+            }
             if (!authRateLimiter.tryBegin(source)) return write(output, ControlResponse.error(429, "Too many attempts"))
             val authorized = try {
                 val expected = token()
@@ -108,6 +131,9 @@ class ControlServer(
             }
             authRateLimiter.finish(source, failed = !authorized)
             if (!authorized) return write(output, ControlResponse.error(401, "Missing or wrong token"))
+            val sessionRequired = webUiLockActive() || isTvPinProtectedRoute(head.path)
+            if (sessionRequired && !(webUiSessions?.allows(head.headers["x-cg-session"]) ?: false))
+                return write(output, withCors(ControlResponse.error(403, "Web UI session required"), origin))
             val length = head.headers["content-length"]?.toIntOrNull() ?: 0
             if (length < 0 || length > MAX_BODY) return write(output, ControlResponse.error(413, "Body too large"))
             val body = if (length > 0) withTimeoutOrNull(READ_TIMEOUT_MS) { input.readByteArray(length).decodeToString() } ?: return else null
@@ -162,6 +188,7 @@ class ControlServer(
             200 -> "OK"
             400 -> "Bad Request"
             401 -> "Unauthorized"
+            403 -> "Forbidden"
             404 -> "Not Found"
             405 -> "Method Not Allowed"
             409 -> "Conflict"
@@ -173,8 +200,14 @@ class ControlServer(
         internal fun isPublicUiRequest(method: String, path: String): Boolean =
             method == "GET" && (path == "/" || path == "/ui")
 
+        /** TV PIN-sensitive routes are never opened merely by turning the web lock setting off. */
+        internal fun isTvPinProtectedRoute(path: String): Boolean =
+            path == "/lock" || path.startsWith("/lock/") || path == "/profiles" || path.startsWith("/profiles/")
+
         internal fun webConfigResponse(enabled: Boolean): ControlResponse = if (!enabled) ControlResponse.error(404, "Web configuration is disabled") else webConfigHtml()?.let {
-            ControlResponse(200, it, "text/html; charset=utf-8")
+            // The resource is bundled and immutable for a running app; a short cache keeps the Shield from re-sending it.
+            val etag = "\"${it.hashCode().toUInt().toString(16)}\""
+            ControlResponse(200, it, "text/html; charset=utf-8", mapOf("cache-control" to "max-age=300", "etag" to etag))
         } ?: ControlResponse.error(404, "Web configuration is unavailable")
 
         internal fun isPrivateLanOrigin(origin: String?): Boolean {
@@ -187,7 +220,7 @@ class ControlServer(
         private fun corsHeaders(origin: String) = mapOf(
             "access-control-allow-origin" to origin,
             "access-control-allow-methods" to "GET, POST, OPTIONS",
-            "access-control-allow-headers" to "Authorization, Content-Type",
+            "access-control-allow-headers" to "Authorization, Content-Type, X-CG-Session",
             "access-control-max-age" to "600",
             "vary" to "Origin",
         )
