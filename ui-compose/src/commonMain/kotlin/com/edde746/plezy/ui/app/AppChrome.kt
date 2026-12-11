@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import com.edde746.plezy.app.AppSession
 import com.edde746.plezy.presentation.home.UserMenuAction
 import com.edde746.plezy.presentation.navigation.AuthErrorBannerUi
+import com.edde746.plezy.presentation.navigation.Route
+import com.edde746.plezy.presentation.navigation.SidebarShortcut
 import com.edde746.plezy.presentation.navigation.TopLevelDestination
 import com.edde746.plezy.presentation.probeName
 import com.edde746.plezy.strings.T
@@ -43,6 +45,8 @@ import com.edde746.plezy.ui.components.PlezyButton
 import com.edde746.plezy.ui.components.PlezySurface
 import com.edde746.plezy.ui.components.SectionedItemMenu
 import com.edde746.plezy.ui.components.TimedToast
+import com.edde746.plezy.ui.adaptive.LocalWindowLayout
+import com.edde746.plezy.ui.adaptive.NavigationKind
 import com.edde746.plezy.ui.icons.PlezyIcons
 import com.edde746.plezy.ui.navigation.icon
 import com.edde746.plezy.ui.onboarding.ProfileAvatar
@@ -149,18 +153,33 @@ internal fun ProfileMenu(
             trailing = if (profile.locked) ({ Icon(PlezyIcons.Lock, contentDescription = null, Modifier.size(14.dp), tint = muted) }) else null,
         ) { app.userMenu.switchTo(profile.id) }
     }
-    // One list without dividers in the store's order (Settings, the profiles, Manage profiles, Log out): the menu is short.
-    val requestsShown by app.seerrRequestsShown.collectAsState()
-    val requests = if (requestsShown) listOf(ItemMenuEntry(T.seerr.requestsTitle, probe = "requests", icon = PlezyIcons.PlaylistAdd) {
-        if (app.navigator.current != com.edde746.plezy.presentation.navigation.Route.SeerrRequests) app.navigator.navigate(com.edde746.plezy.presentation.navigation.Route.SeerrRequests)
-    }) else emptyList()
-    val managerShown by app.mediaManagerShown.collectAsState()
-    val manager = if (managerShown) listOf(ItemMenuEntry(T.arr.mediaManager, probe = "manager", icon = PlezyIcons.Download) {
-        if (app.navigator.current != com.edde746.plezy.presentation.navigation.Route.Arr) app.navigator.navigate(com.edde746.plezy.presentation.navigation.Route.Arr)
-    }) else emptyList()
-    val entries = destinations + requests + manager + state.leadingActions.map(::action) + profiles + state.trailingActions.map(::action)
+    // Fork: unpinned service shortcuts (including Calendar) remain reachable from the profile menu.
+    val available by app.availableSidebarShortcuts.collectAsState()
+    val pinned by app.pinnedShortcuts.collectAsState()
+    val menuShortcuts = available.filter { it !in pinned } + if (LocalWindowLayout.current.navigation == NavigationKind.BAR) pinned.drop(1) else emptyList()
+    val shortcuts = menuShortcuts.distinct().map { shortcut ->
+        ItemMenuEntry(shortcut.label, probe = "shortcut.${shortcut.name.lowercase()}", icon = shortcut.icon) {
+            if (app.navigator.current != shortcut.route) app.navigator.navigate(shortcut.route)
+        }
+    }
+    val entries = destinations + shortcuts + state.leadingActions.map(::action) + profiles + state.trailingActions.map(::action)
     SectionedItemMenu(open, onDismiss, listOf(ItemMenuSection(null, entries)), "nav.profile.menu", title = state.active?.name, contentTitle = state.active != null)
     UserMenuNotices(app)
+}
+
+/** Fork: one shared label/icon vocabulary keeps pins and the menu recognizably identical. */
+private val SidebarShortcut.label: String get() = when (this) {
+    SidebarShortcut.CALENDAR -> T.arr.calendarTitle
+    SidebarShortcut.MEDIA_MANAGER -> T.arr.mediaManager
+    SidebarShortcut.REQUESTS -> T.seerr.requestsTitle
+    SidebarShortcut.SERVER_HEALTH -> T.serverHealth.title
+}
+
+private val SidebarShortcut.icon: ImageVector get() = when (this) {
+    SidebarShortcut.CALENDAR -> PlezyIcons.CalendarToday
+    SidebarShortcut.MEDIA_MANAGER -> PlezyIcons.Download
+    SidebarShortcut.REQUESTS -> PlezyIcons.PlaylistAdd
+    SidebarShortcut.SERVER_HEALTH -> PlezyIcons.Dns
 }
 
 /** The profile menu's notices: Log out's confirmation and its message. */

@@ -105,6 +105,8 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.atomicfu)
             implementation(libs.kotlinx.serialization.json)
+            // Fork: timezone-aware Sonarr instants and calendar-grid dates in common code.
+            implementation(libs.kotlinx.datetime)
             // JCA on JVM/Android, CryptoKit (CommonCrypto fallback) on Apple.
             implementation(libs.cryptography.core)
             implementation(libs.cryptography.provider.optimal)

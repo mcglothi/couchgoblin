@@ -57,6 +57,7 @@ object SettingsMigrations {
             }
             writeSetting(AppSettings.playerScopeGlobalsReset, true)
         }
+        migrateSidebarShortcuts()
         canonicalizeRelay()
         rehomePlexHomeScopes()
     }
@@ -124,6 +125,14 @@ object SettingsMigrations {
             },
         )
         if (migrated != stored) put(AppSettings.mpvConfigPresets.key, migrated)
+    }
+
+    /** Fork: preserve the former default-on Media Manager sidebar as the first optional shortcut exactly once. */
+    private fun Tx.migrateSidebarShortcuts() {
+        if (raw(AppSettings.sidebarShortcuts.key) != null) return
+        val legacy = (raw(AppSettings.mediaManagerSidebar.key) as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+        if (legacy != false) writeSetting(AppSettings.sidebarShortcuts, listOf("MEDIA_MANAGER"))
+        else writeSetting(AppSettings.sidebarShortcuts, emptyList())
     }
 
     private fun Tx.canonicalizeRelay() {

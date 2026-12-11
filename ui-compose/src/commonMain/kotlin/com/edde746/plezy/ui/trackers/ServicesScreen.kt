@@ -140,7 +140,7 @@ fun ServicesScreen(app: AppSession) {
                         }
                     }
                 } + SettingsItem("arr") { shape ->
-                    GroupRow(T.arr.mediaManager, onClick = { app.navigator.navigate(Route.Arr) }, shape = shape, modifier = Modifier.rememberFocus(memory, "arr").layoutProbe("services.arr"), subtitle = T.arr.description)
+                    GroupRow(T.arr.mediaManager, onClick = { app.navigator.navigate(Route.Arr(com.edde746.plezy.presentation.navigation.ArrTab.CONNECTIONS)) }, shape = shape, modifier = Modifier.rememberFocus(memory, "arr").layoutProbe("services.arr"), subtitle = T.arr.description)
                 } + SettingsItem("seerr") { shape -> SeerrRow(seerr, shape, Modifier.rememberFocus(memory, "seerr")) {
                     app.navigator.navigate(if (seerr.connected) Route.SeerrSettings else Route.SeerrConnect)
                 } },

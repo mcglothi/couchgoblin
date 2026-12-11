@@ -134,9 +134,11 @@ import com.edde746.plezy.presentation.navigation.PlezyNavigator
 import com.edde746.plezy.presentation.navigation.Route
 import com.edde746.plezy.presentation.navigation.ShellAvailability
 import com.edde746.plezy.presentation.navigation.ShellStore
+import com.edde746.plezy.presentation.navigation.SidebarShortcut
 import com.edde746.plezy.presentation.navigation.TopLevelDestination
 import com.edde746.plezy.presentation.navigation.blocksRoute
 import com.edde746.plezy.presentation.navigation.closesPlayback
+import com.edde746.plezy.presentation.navigation.pinnedSidebarShortcuts
 import com.edde746.plezy.presentation.onboarding.AddConnectionOption
 import com.edde746.plezy.presentation.onboarding.AddMediaBrowserStore
 import com.edde746.plezy.presentation.onboarding.AddPlexAccountStore
@@ -851,6 +853,14 @@ class AppSession(
         }, com.edde746.plezy.presentation.arr.ArrStore::close)
     }
 
+    /** Fork: the active profile's month calendar is retained independently from Media Manager's queue screen. */
+    fun calendar(route: Route.Calendar): com.edde746.plezy.presentation.arr.CalendarStore? {
+        val profileId = profiles.active.value?.id ?: return null
+        return navigator.retain(route, "calendar.$profileId", {
+            com.edde746.plezy.presentation.arr.CalendarStore(com.edde746.plezy.arr.ArrConnections(graph.secrets, profileId), graph.http, scope)
+        }, com.edde746.plezy.presentation.arr.CalendarStore::close)
+    }
+
     /** Fork: a screen-owned monitor; the composition closes it and backgrounding cancels live reads. */
     fun serviceMonitor(services: List<com.edde746.plezy.monitoring.MonitorService>): com.edde746.plezy.presentation.monitoring.MonitorStore? {
         val profileId = profiles.active.value?.id ?: return null
@@ -861,8 +871,8 @@ class AppSession(
 
     /** Fork: configured media managers or enabled download clients, updated on profile, settings and secure writes. */
     val mediaManagerShown: StateFlow<Boolean> by lazy {
-        combine(profiles.active, setting(AppSettings.mediaManagerSidebar), com.edde746.plezy.arr.ArrConnections.changes, com.edde746.plezy.monitoring.ServiceConnections.changes, setting(AppSettings.downloadClientsEnabled)) { profile, on, _, _, downloads ->
-            if (!on || profile == null) false else {
+        combine(profiles.active, com.edde746.plezy.arr.ArrConnections.changes, com.edde746.plezy.monitoring.ServiceConnections.changes, setting(AppSettings.downloadClientsEnabled)) { profile, _, _, downloads ->
+            if (profile == null) false else {
                 val connections = com.edde746.plezy.arr.ArrConnections(graph.secrets, profile.id)
                 val downloadConnections = com.edde746.plezy.monitoring.ServiceConnections(graph.secrets, profile.id)
                 val hasDownloads = downloads && com.edde746.plezy.monitoring.MonitorService.downloadClients.any { service ->
@@ -879,10 +889,51 @@ class AppSession(
         }.stateIn(scope, SharingStarted.Eagerly, false)
     }
 
+    /** Fork: Calendar needs Sonarr or Radarr itself; a download client alone only enables Media Manager. */
+    private val calendarShown: StateFlow<Boolean> by lazy {
+        combine(profiles.active, com.edde746.plezy.arr.ArrConnections.changes) { profile, _ ->
+            profile != null && com.edde746.plezy.arr.ArrService.entries.any { service ->
+                try { com.edde746.plezy.arr.ArrConnections(graph.secrets, profile.id).get(service) != null }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { false }
+            }
+        }.stateIn(scope, SharingStarted.Eagerly, false)
+    }
+
     /** Fork: whether Explore offers the Requests screen: Seerr is connected and the setting is on. */
     val seerrRequestsShown: StateFlow<Boolean> by lazy {
         combine(catalog.state, setting(AppSettings.seerrRequests)) { catalogState, on -> on && catalogState.seerr is SeerrCatalogSource }
             .stateIn(scope, SharingStarted.Eagerly, false)
+    }
+
+    /** Fork: saved ids are exposed separately so a screen can offer its direct Pin to sidebar control. */
+    val sidebarShortcutIds: StateFlow<List<String>> by lazy { setting(AppSettings.sidebarShortcuts) }
+
+    /** Fork: optional service routes are offered only while their backing service is connected. */
+    val availableSidebarShortcuts: StateFlow<Set<SidebarShortcut>> by lazy {
+        combine(calendarShown, mediaManagerShown, seerrRequestsShown, servers.store.state) { calendar, manager, requests, servers ->
+            buildSet {
+                if (calendar) add(SidebarShortcut.CALENDAR)
+                if (manager) add(SidebarShortcut.MEDIA_MANAGER)
+                if (requests) add(SidebarShortcut.REQUESTS)
+                if (servers.hasConnectedServers) add(SidebarShortcut.SERVER_HEALTH)
+            }
+        }.stateIn(scope, SharingStarted.Eagerly, emptySet())
+    }
+
+    /** Fork: pins follow the saved order, only while their service works, and never expose a PIN-gated route while locked. */
+    val pinnedShortcuts: StateFlow<List<SidebarShortcut>> by lazy {
+        combine(sidebarShortcutIds, availableSidebarShortcuts, servers.libraryLocks.state) { ids, shown, lock ->
+            pinnedSidebarShortcuts(ids, shown, lock)
+        }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    }
+
+    /** Fork: toggling keeps all unpinned ids out and appends a newly pinned route after the existing choices. */
+    fun toggleSidebarShortcut(shortcut: SidebarShortcut) {
+        scope.launch {
+            val current = sidebarShortcutIds.value
+            graph.data.deviceSettings.set(AppSettings.sidebarShortcuts, if (shortcut.name in current) current - shortcut.name else current + shortcut.name)
+        }
     }
 
     /** Fork: the Requests screen's store, kept while its route is on a stack. */
@@ -2180,6 +2231,7 @@ class AppSession(
         }
         override val seerrConnected: Flow<Boolean> get() = seerr.client.map { it != null }.distinctUntilChanged()
         override val liveTvConnected: Flow<Boolean> get() = servers.store.state.map { it.liveTvServers.isNotEmpty() }.distinctUntilChanged()
+        override val availableSidebarShortcuts: Flow<Set<SidebarShortcut>> get() = this@AppSession.availableSidebarShortcuts
         override val perks: StateFlow<ThemePerks> = supporter.unlocked
             .map { ThemePerks(available = supporter.available, unlocked = it) }
             .stateIn(scope, SharingStarted.Eagerly, ThemePerks(available = supporter.available, unlocked = supporter.unlocked.value))

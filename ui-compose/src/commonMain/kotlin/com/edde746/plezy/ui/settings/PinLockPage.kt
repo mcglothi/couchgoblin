@@ -256,6 +256,7 @@ internal fun gateLabel(gate: LockGate): String = when (gate) {
     LockGate.SEERR_REQUEST -> T.libraries.locks.gates.seerrRequest
     LockGate.SEERR_MANAGE -> T.libraries.locks.gates.seerrManage
     LockGate.MEDIA_MANAGER -> T.libraries.locks.gates.mediaManager
+    LockGate.CALENDAR -> T.libraries.locks.gates.calendar
     LockGate.DELETE_MEDIA -> T.libraries.locks.gates.deleteMedia
 }
 

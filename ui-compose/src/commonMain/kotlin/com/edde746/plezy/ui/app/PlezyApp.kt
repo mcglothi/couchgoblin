@@ -67,6 +67,7 @@ import com.edde746.plezy.model.ServerId
 import com.edde746.plezy.presentation.navigation.BackStackLayout
 import com.edde746.plezy.presentation.navigation.PlezyNavigator
 import com.edde746.plezy.presentation.navigation.Route
+import com.edde746.plezy.presentation.navigation.SidebarShortcut
 import com.edde746.plezy.presentation.navigation.ShellBack
 import com.edde746.plezy.presentation.navigation.TopLevelDestination
 import com.edde746.plezy.presentation.theme.Appearance
@@ -392,9 +393,24 @@ private fun ChromeContent(app: AppSession) {
             app.libraries()?.showLibraryPicker(true)
         })
     }
-    val seerrConnected by app.seerrRequestsShown.collectAsState()
     val lockState by app.libraryLocks.state.collectAsState()
-    val managerShown by app.mediaManagerShown.collectAsState()
+    val pinnedShortcuts by app.pinnedShortcuts.collectAsState()
+    val sidebarShortcuts = remember(pinnedShortcuts, screen, shell.offline) {
+        if (shell.offline) emptyList() else pinnedShortcuts.map { shortcut ->
+            val (label, icon) = when (shortcut) {
+                SidebarShortcut.CALENDAR -> T.arr.calendarTitle to PlezyIcons.CalendarToday
+                SidebarShortcut.MEDIA_MANAGER -> T.arr.mediaManager to PlezyIcons.Download
+                SidebarShortcut.REQUESTS -> T.seerr.requestsTitle to PlezyIcons.PlaylistAdd
+                SidebarShortcut.SERVER_HEALTH -> T.serverHealth.title to PlezyIcons.Dns
+            }
+            com.edde746.plezy.ui.navigation.RailExtra(
+                label, "nav.shortcut.${shortcut.name.lowercase()}",
+                { tint -> Icon(icon, null, Modifier.size(24.dp), tint = tint) },
+                onClick = { if (app.navigator.current != shortcut.route) app.navigator.navigate(shortcut.route) },
+                selected = screen == shortcut.route,
+            )
+        }
+    }
     val hideEmptyDownloads by remember(app) { app.graph.data.deviceSettings.observe(com.edde746.plezy.settings.AppSettings.downloadsInSidebar) }.collectAsState(null)
     val downloadController = app.downloads?.controller
     val hasDownloads by remember(downloadController) {
@@ -425,10 +441,7 @@ private fun ChromeContent(app: AppSession) {
             atRoot = backStack.size == 1,
             footer = { expanded, selected -> ProfileButton(app, shell.offline, expanded, selected) },
             sideLibraries = sideLibraries,
-            requests = if (seerrConnected && !shell.offline) com.edde746.plezy.ui.navigation.RailExtra(T.seerr.requestsTitle, "nav.requests", { tint -> Icon(PlezyIcons.PlaylistAdd, null, Modifier.size(24.dp), tint = tint) }, onClick = { if (app.navigator.current != Route.SeerrRequests) app.navigator.navigate(Route.SeerrRequests) }, selected = screen == Route.SeerrRequests) else null,
-            manager = if (managerShown && !shell.offline) com.edde746.plezy.ui.navigation.RailExtra(T.arr.mediaManager, "nav.manager",
-                { tint -> Icon(PlezyIcons.Download, null, Modifier.size(24.dp), tint = tint) },
-                onClick = { if (app.navigator.current != Route.Arr) app.navigator.navigate(Route.Arr) }, selected = screen == Route.Arr) else null,
+            shortcuts = sidebarShortcuts,
             // Fork: the app lock's icon, once the lock is set up. One press locks; when locked, it asks for the PIN.
             lock = if (lockState.config.isSetUp && lockState.eligibility != LibraryLockEligibility.NOT_ADMIN) com.edde746.plezy.ui.navigation.RailExtra(
                 if (lockState.unlocked) T.libraries.locks.lockIcon else T.libraries.locks.unlockIcon, "nav.lock",
@@ -617,7 +630,7 @@ private fun RouteContent(app: AppSession, route: Route) {
     val surface = when (route) {
         Route.Home -> "home"
         Route.Explore, is Route.ExploreRow, is Route.CatalogSearch -> "explore"
-        Route.SeerrRequests, Route.Arr, is Route.SeerrPerson -> "seerr"
+        Route.SeerrRequests, is Route.Arr, Route.Calendar, is Route.SeerrPerson -> "seerr"
         Route.Search -> "search"
         else -> "library"
     }
@@ -642,7 +655,8 @@ private fun RouteContent(app: AppSession, route: Route) {
         is Route.SeerrPerson -> SeerrPersonScreen(app, route)
         Route.SeerrConnect -> SeerrConnectScreen(app)
         Route.SeerrSettings -> SeerrSettingsScreen(app)
-        Route.Arr -> com.edde746.plezy.ui.arr.ArrScreen(app)
+        is Route.Arr -> com.edde746.plezy.ui.arr.ArrScreen(app, route)
+        Route.Calendar -> com.edde746.plezy.ui.arr.CalendarScreen(app)
         Route.ServerHealth -> com.edde746.plezy.ui.settings.ServerHealthScreen(app)
         Route.SeerrRequests -> com.edde746.plezy.ui.seerr.SeerrRequestsScreen(app)
         is Route.SeerrRequest -> SheetContent(app, route, onNotice = { _, _ -> })

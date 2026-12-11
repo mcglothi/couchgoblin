@@ -36,7 +36,8 @@ fun routeLock(route: Route): RouteLock? = when (route) {
     -> RouteLock.Settings(LockGate.SETTINGS_CONNECTIONS)
     is Route.ProfileDetail, Route.AddProfile -> RouteLock.Feature(LockGate.SETTINGS_PROFILES_AND_LOCK)
     is Route.ProfilePicker -> if (route.manage) RouteLock.Feature(LockGate.SETTINGS_PROFILES_AND_LOCK) else null
-    Route.Arr -> RouteLock.Feature(LockGate.MEDIA_MANAGER)
+    is Route.Arr -> RouteLock.Feature(LockGate.MEDIA_MANAGER)
+    Route.Calendar -> RouteLock.Feature(LockGate.CALENDAR)
     else -> null
 }
 

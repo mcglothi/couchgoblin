@@ -47,7 +47,8 @@ class LockRoutesTest {
         profiles.filterNot { it is Route.SettingsPage }
             .forEach { assertEquals(RouteLock.Feature(LockGate.SETTINGS_PROFILES_AND_LOCK), routeLock(it), "$it") }
         assertEquals(RouteLock.Settings(LockGate.SETTINGS_PROFILES_AND_LOCK), routeLock(Route.SettingsPage(SettingsPageId.PIN_LOCK)))
-        assertEquals(RouteLock.Feature(LockGate.MEDIA_MANAGER), routeLock(Route.Arr))
+        assertEquals(RouteLock.Feature(LockGate.MEDIA_MANAGER), routeLock(Route.Arr()))
+        assertEquals(RouteLock.Feature(LockGate.CALENDAR), routeLock(Route.Calendar))
         // Switching profile, sign-in, browsing and playing stay open: no one is locked out of the app.
         listOf(Route.Home, Route.Search, Route.Player, Route.ProfilePicker(required = true), Route.ProfilePicker(required = false))
             .forEach { assertEquals(null, routeLock(it), "$it") }
@@ -56,12 +57,12 @@ class LockRoutesTest {
     @Test
     fun withTheDefaultGatesAllOfSettingsAndTheManagerAreClosed() {
         val locked = state()
-        (listOf(Route.Settings, Route.Arr) + connections + appearance + playback + profiles)
+        (listOf(Route.Settings, Route.Arr()) + connections + appearance + playback + profiles)
             .forEach { assertTrue(locked.blocksRoute(it), "$it") }
         assertFalse(locked.blocksRoute(Route.Home))
         // Open, nothing is closed.
         val open = state(open = true)
-        (listOf(Route.Settings, Route.Arr) + connections + appearance + playback + profiles)
+        (listOf(Route.Settings, Route.Arr()) + connections + appearance + playback + profiles)
             .forEach { assertFalse(open.blocksRoute(it), "$it") }
     }
 
@@ -85,7 +86,8 @@ class LockRoutesTest {
 
     @Test
     fun theManagerFollowsItsGate() {
-        assertFalse(state(mapOf(LockGate.MEDIA_MANAGER to false)).blocksRoute(Route.Arr))
+        assertFalse(state(mapOf(LockGate.MEDIA_MANAGER to false)).blocksRoute(Route.Arr()))
+        assertFalse(state(mapOf(LockGate.CALENDAR to false)).blocksRoute(Route.Calendar))
     }
 
     @Test
@@ -97,7 +99,7 @@ class LockRoutesTest {
             !state().blocksRoute(route)
         }
 
-        navigator.navigate(Route.Arr)
+        navigator.navigate(Route.Arr())
         navigator.replace(Route.SettingsPage(SettingsPageId.THEME))
         navigator.pick(TopLevelDestination.SETTINGS)
         navigator.select(TopLevelDestination.SETTINGS)
@@ -105,7 +107,7 @@ class LockRoutesTest {
         assertEquals(listOf(Route.Home), navigator.backStack.value)
         assertEquals(TopLevelDestination.HOME, navigator.stacks.value.shown)
         assertEquals(
-            listOf(Route.Arr, Route.SettingsPage(SettingsPageId.THEME), Route.Settings, Route.Settings, Route.Home, Route.Services),
+            listOf(Route.Arr(), Route.SettingsPage(SettingsPageId.THEME), Route.Settings, Route.Settings, Route.Home, Route.Services),
             asked,
         )
 
