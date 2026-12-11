@@ -196,6 +196,7 @@ import com.edde746.plezy.settings.sync.LibraryLockSyncGates
 import com.edde746.plezy.settings.sync.SettingsSync
 import com.edde746.plezy.settings.sync.SyncDeviceClass
 import com.edde746.plezy.presentation.settings.SettingsSyncStore
+import com.edde746.plezy.presentation.settings.BackupStore
 import com.edde746.plezy.strings.InterfaceLocale
 import com.edde746.plezy.trackers.TrackerHub
 import com.edde746.plezy.strings.Locales
@@ -363,6 +364,56 @@ class AppSession(
 
     init {
         settingsSync.attach(scope)
+    }
+
+    /** Fork: Backup & Sync destinations (this device, SMB, WebDAV, another CouchGoblin); passwords stay in SecretStore. */
+    val backupDestinations = com.edde746.plezy.settings.backup.BackupDestinations(
+        graph.data.deviceSettings, graph.secrets, graph.http, graph.filesDirectory,
+    )
+
+    /** Fork: snapshots, restores and the optional passphrase-encrypted sign-ins. */
+    val backupService = com.edde746.plezy.settings.backup.BackupService(
+        graph.data.settingsBackup, graph.data.deviceSettings, LibraryLockSyncGates(servers.libraryLocks),
+        com.edde746.plezy.settings.backup.SecretsBundle(
+            servers.connections, graph.data.profiles, servers.bindings,
+            { profileId -> com.edde746.plezy.arr.ArrConnections(graph.secrets, profileId) },
+            { profileId -> com.edde746.plezy.monitoring.ServiceConnections(graph.secrets, profileId) },
+            com.edde746.plezy.seerr.SeerrSessionStore(graph.secrets),
+        ),
+        SyncDeviceClass.of(platform.formFactor),
+        { backupDeviceName() },
+        graph.appVersion,
+        SyncDeviceClass.of(platform.formFactor).id,
+        graph.clock,
+    )
+
+    /** Fork: the remote-control API's `GET /backup`: settings only, never sign-ins. */
+    internal val backupSnapshotSource = com.edde746.plezy.settings.backup.BackupSnapshotSource { backupService.snapshot() }
+
+    /** Fork: automatic backups (off / daily / on change), settings only, to the chosen destination. */
+    val backupScheduler = com.edde746.plezy.settings.backup.BackupScheduler(
+        graph.data.deviceSettings, graph.data.settingsBackup, ::automaticBackup, graph.clock, scope,
+    )
+
+    init {
+        backupScheduler.start()
+    }
+
+    /** This device's name in snapshot names and listings: the remote-control name, else its kind. */
+    internal suspend fun backupDeviceName(): String =
+        graph.data.deviceSettings.value(AppSettings.remoteControlName).trim().ifEmpty {
+            when (SyncDeviceClass.of(platform.formFactor)) {
+                SyncDeviceClass.TV -> "TV"
+                SyncDeviceClass.PHONE -> "Phone"
+                SyncDeviceClass.DESKTOP -> "Desktop"
+            }
+        }
+
+    /** One automatic backup: never with sign-ins (no passphrase is ever stored). */
+    private suspend fun automaticBackup() {
+        val chosen = graph.data.deviceSettings.value(AppSettings.backupAutoDestination)
+        val config = chosen?.let { backupDestinations.get(it) } ?: backupDestinations.list().first()
+        backupService.backUp(backupDestinations.create(config), config.id, config.label)
     }
 
     private val liveTvDefaultFavorites: StateFlow<Boolean> = graph.data.deviceSettings.observe(AppSettings.liveTvDefaultFavorites)
@@ -1951,6 +2002,11 @@ class AppSession(
 
     /** The Git sync settings store is only made when its page opens. */
     val settingsSyncStore by lazy { SettingsSyncStore(settingsSync, ::reloadLibraries, scope) }
+
+    /** Fork: the guided Backup & Sync page's UI-neutral store. */
+    val backupStore by lazy {
+        BackupStore(backupDestinations, backupService, backupScheduler, graph.data.deviceSettings, settingsSync, settingsSyncStore, ::reloadLibraries, scope)
+    }
 
     /** The settings pages' stores. */
     val settings: SettingsStores = SettingsStores(graph, platform, SessionSettings(), scope, externalPlayers = externalPlayers)

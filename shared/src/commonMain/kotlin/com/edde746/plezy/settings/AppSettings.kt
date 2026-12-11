@@ -568,6 +568,16 @@ object AppSettings {
     val settingsSyncLedger = AppSetting<JsonObject?>("settings_sync_ledger", null, JsonObject.serializer().nullable)
     val settingsSyncStamps = AppSetting<JsonObject?>("settings_sync_stamps", null, JsonObject.serializer().nullable)
 
+    // Fork: Backup & Sync destinations and schedule: local control-plane state, never in a snapshot or a sync document.
+    /** The configured backup destinations: `[{"id","kind","label","fields":{...}}]`, passwords kept in SecretStore. */
+    val backupDestinations = AppSetting<JsonArray?>("backup_destinations", null, JsonArray.serializer().nullable)
+    /** Automatic backups: "off", "daily" or "change". */
+    val backupSchedule = string("backup_schedule", "off", SettingPolicy.NONE)
+    /** The destination id automatic backups go to; null for the first configured writable one. */
+    val backupAutoDestination = AppSetting<String?>("backup_auto_destination", null, String.serializer().nullable)
+    /** The last successful backup: `{"at","destinationId","label","snapshotId"}`. */
+    val backupLast = AppSetting<JsonObject?>("backup_last", null, JsonObject.serializer().nullable)
+
     // ---- Trackers ----------------------------------------------------------------------------------------------------
 
     val enableTraktWatchedSync = bool("enable_trakt_watched_sync", true, R_E)

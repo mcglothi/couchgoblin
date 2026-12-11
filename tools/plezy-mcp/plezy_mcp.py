@@ -255,6 +255,12 @@ def disable_sync(device: str | None = None) -> dict:
     """Disable settings sync and delete its stored token."""
     return _call(device, "POST", "/sync/disable")
 
+
+@_route("GET", "/backup")
+def backup_snapshot(device: str | None = None) -> dict:
+    """Get a settings-only Backup & Sync snapshot (never sign-ins, API keys or the PIN); locked with settings sync."""
+    return _call(device, "GET", "/backup")
+
 @_route("GET", "/connections")
 def list_connections(device: str | None = None) -> dict:
     """List configured service connections without credentials."""

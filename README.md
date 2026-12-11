@@ -73,6 +73,25 @@ works; the list below is what this fork adds or changes.
 - **Subtitle Styling** with a live 16:9 frame, sliders in plain words (Bottom, Raised, Off, 100%) and every system font
   listed in its own face.
 
+### Backup & Sync
+
+Settings → Backup & Sync keeps copies of this device's settings and restores them, with or without a Git repository.
+
+- **Where backups go.** This device (inside the app; the last 10 are kept), a network share (SMB2/3, Android and
+  desktop), a WebDAV folder (Nextcloud, a NAS), or a private GitHub/Forgejo repository for sync between devices. A
+  shared folder can hold several devices' backups; each device prunes only its own. Another CouchGoblin on the network
+  can be a restore source: its settings come through its remote-control API (the address and token under Remote
+  Control → Connection on that device), settings only.
+- **Guided setup.** Each place takes two or three short steps with a help line under every field; rarely needed fields
+  (SMB domain and folder, Git branch and path) are folded under Advanced. Saving tests the connection.
+- **Automatic backups**: off, daily, or shortly after settings change.
+- **Restore with a preview.** Pick a backup by date and device, see what will change in plain words, then apply.
+  Sizes and text scales from a different kind of device (a phone backup on a TV) are left out.
+- **Sign-ins only if you ask, and only encrypted.** By default a backup holds settings only. "Include sign-ins and API
+  keys" adds your servers, profiles and Sonarr/Radarr/Seerr/download-client connections, encrypted with a passphrase
+  you choose (PBKDF2-SHA256, 600,000 rounds, AES-256-GCM) and never stored, so a new device can restore everything.
+  The PIN Lock PIN and profile PINs are never included; automatic and Git backups never carry sign-ins.
+
 ### PIN Lock
 
 - **Optional, and off by default.** Until it is turned on there is no lock icon or PIN prompt, and everyone has full
@@ -234,6 +253,7 @@ Gate keys: N = no gate; S = settings; S:X = settings section X; F:X = feature X;
 | `POST /sync/pull` | `{planId,keys?}` | S:SETTINGS_PROFILES_AND_LOCK | Applied/blocked result (410 if expired) |
 | `POST /sync/push` | — | S:SETTINGS_PROFILES_AND_LOCK | Pushed changes and conflicts |
 | `POST /sync/disable` | — | S:SETTINGS_PROFILES_AND_LOCK | New sync state with token removed |
+| `GET /backup` | — | S:SETTINGS_PROFILES_AND_LOCK | Settings-only Backup & Sync snapshot (never sign-ins, API keys or the PIN); what the LAN destination reads |
 
 ### Connections and media manager
 

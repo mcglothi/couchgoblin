@@ -126,6 +126,7 @@ kotlin {
         // One OkHttp engine for desktop and Android (net/PlatformHttpEngine.jvmAndAndroid.kt).
         getByName("jvmAndAndroidMain").dependencies {
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.smbj)
         }
         // The desktop's DNS-SD for casting (cast/JmdnsCastDiscovery.kt).
         jvmMain.dependencies {

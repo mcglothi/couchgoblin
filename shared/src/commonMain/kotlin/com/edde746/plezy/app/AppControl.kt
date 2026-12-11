@@ -50,6 +50,7 @@ internal class AppControl(internal val app: AppSession) {
     private val settings = SettingsControl(this)
     private val lock = LockControl(this)
     private val sync = SyncControl(this)
+    private val backup = BackupControl(this)
     private val connections = ConnectionsControl(this)
     private val mediaManager = MediaManagerControl(this)
     private val content = ContentControl(this)
@@ -59,8 +60,8 @@ internal class AppControl(internal val app: AppSession) {
 
     /** Every endpoint, in the order `/schema` lists them. */
     internal val routes: List<ControlRoute> by lazy {
-        coreRoutes() + schema.routes() + settings.routes() + lock.routes() + sync.routes() + connections.routes() +
-            mediaManager.routes() + content.routes() + navigation.routes() + diagnostics.routes()
+        coreRoutes() + schema.routes() + settings.routes() + lock.routes() + sync.routes() + backup.routes() +
+            connections.routes() + mediaManager.routes() + content.routes() + navigation.routes() + diagnostics.routes()
     }
 
     private fun coreRoutes() = listOf(

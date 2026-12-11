@@ -58,7 +58,7 @@ object SyncKeys {
     /** Whether [key] can appear in a synced settings document. */
     fun allowed(key: String, backup: SettingsBackup): Boolean =
         key == PIN_LOCK_GATES ||
-            (backup.isPortable(key) && key !in NEVER_SYNC && !key.startsWith("settings_sync"))
+            (backup.isPortable(key) && key !in NEVER_SYNC && !key.startsWith("settings_sync") && !key.startsWith("backup_"))
 
     const val PIN_LOCK_GATES = "pin_lock_gates"
 }
