@@ -15,9 +15,6 @@ import com.edde746.plezy.ui.focus.remoteLeavesField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.onFocusChanged
@@ -126,6 +123,7 @@ import com.edde746.plezy.ui.navigation.statusBarOverlap
 import com.edde746.plezy.ui.focus.FocusMemory
 import com.edde746.plezy.ui.focus.RestoreFocus
 import com.edde746.plezy.ui.focus.rememberFocus
+import com.edde746.plezy.ui.focus.enterSelected
 import com.edde746.plezy.ui.focus.rememberFocusMemory
 import com.edde746.plezy.ui.icons.PlezyIcons
 import com.edde746.plezy.ui.probe.layoutProbe
@@ -550,28 +548,27 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
         }
         // Fork: Left from the section beside the hub lands on the hub row that opened it, not the row level with focus.
         val selectedKey = selection?.let { if (stack.size > 1) selectedSection ?: it.id else HubGeneral }
-        val enterSelected = Modifier.focusProperties {
-            onEnter = {
-                if (tv && selectedKey != null && requestedFocusDirection == FocusDirection.Left && !memory.focus(selectedKey)) {
-                    var index = if (state.header != null) 1 else 0
-                    for ((group, rows) in shown) {
-                        if (rows.isEmpty()) continue
-                        val position = rows.indexOfFirst { it.id == selectedKey }
-                        if (position >= 0) {
-                            index += 1 + position
-                            cancelFocusChange()
-                            coroutine.launch {
-                                list.scrollToItem(index)
-                                withFrameNanos { }
-                                memory.focus(selectedKey)
-                            }
-                            break
-                        }
-                        index += 1 + rows.size + if (group.footer != null) 1 else 0
+        // Left from the section's pane lands on the hub row that opened it, scrolled back into view if needed.
+        val enterSelected = Modifier.enterSelected(
+            memory = memory,
+            key = { selectedKey },
+            list = list,
+            index = {
+                var index = if (state.header != null) 1 else 0
+                var found: Int? = null
+                for ((group, rows) in shown) {
+                    if (rows.isEmpty()) continue
+                    val position = rows.indexOfFirst { it.id == selectedKey }
+                    if (position >= 0) {
+                        found = index + 1 + position
+                        break
                     }
+                    index += 1 + rows.size + if (group.footer != null) 1 else 0
                 }
-            }
-        }
+                found
+            },
+            enabled = tv,
+        )
         Row(Modifier.weight(1f).fillMaxWidth().then(enterSelected)) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 val empty = state.empty
