@@ -114,7 +114,7 @@ android {
             // R8 with mpv-android's consumer rules (JNI names, the callbacks native code resolves by name).
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = when {
                 uploadKeystore != null -> signingConfigs.getByName("upload")
                 allowDebugSignedRelease -> signingConfigs.getByName("debug")

@@ -31,15 +31,18 @@ class AppControlConnectionsTest {
         assertTrue(controlEndpointBlocked("POST", "/connections", locked))
         assertTrue(controlEndpointBlocked("GET", "/settings", locked))
         assertTrue(controlEndpointBlocked("POST", "/settings", locked, "advanced_settings"))
+        assertTrue(controlEndpointBlocked("GET", "/backup", locked))
 
         val open = lock(open = true)
         assertFalse(controlEndpointBlocked("GET", "/connections", open))
         assertFalse(controlEndpointBlocked("POST", "/settings", open, "advanced_settings"))
+        assertFalse(controlEndpointBlocked("GET", "/backup", open))
 
         val gatesOff = lock(gates = mapOf(LockGate.SETTINGS to false, LockGate.SETTINGS_CONNECTIONS to false))
         assertFalse(controlEndpointBlocked("GET", "/connections", gatesOff))
         assertFalse(controlEndpointBlocked("POST", "/settings", gatesOff, "advanced_settings"))
         assertTrue(controlEndpointBlocked("POST", "/settings", gatesOff, "library_lock_gates"))
+        assertTrue(controlEndpointBlocked("GET", "/backup", gatesOff))
 
         assertFalse(controlEndpointBlocked("GET", "/connections", lock(setUp = false)))
         assertFalse(controlEndpointBlocked("GET", "/settings", lock(setUp = false)))

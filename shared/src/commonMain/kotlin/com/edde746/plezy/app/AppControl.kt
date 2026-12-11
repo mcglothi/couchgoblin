@@ -40,6 +40,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * - `POST /connections {"service", "url", "apiKey"}`: configures Sonarr, Radarr or Seerr for the active profile.
  * - `GET /settings`: every setting a settings file carries, with its value and default.
  * - `POST /settings {"key", "value"}`: sets one of those.
+ * - `GET /backup`: a settings-only backup snapshot; never secrets.
  */
 internal class AppControl(private val app: AppSession) {
     private val json = Json { encodeDefaults = true }
@@ -57,6 +58,7 @@ internal class AppControl(private val app: AppSession) {
             "POST" to "/connections" -> ifLocked(request) { secureConnectionOperation { setConnection(body) } }
             "GET" to "/settings" -> ifLocked(request) { ok(settings()) }
             "POST" to "/settings" -> ifLocked(request, body?.string("key")) { setSetting(body) }
+            "GET" to "/backup" -> ifLocked(request) { backup() }
             else -> ControlResponse.error(404, "No endpoint ${request.method} ${request.path}")
         }
     }
@@ -212,6 +214,11 @@ internal class AppControl(private val app: AppSession) {
         ),
     )
 
+    private suspend fun backup(): ControlResponse = try {
+        ControlResponse(200, app.backupSnapshotSource.settingsOnly().decodeToString())
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+    catch (_: Exception) { ControlResponse.error(500, "Could not create backup") }
+
     private suspend fun setSetting(body: JsonObject?): ControlResponse {
         val key = body?.string("key") ?: return ControlResponse.error(400, "key is required")
         val raw = body["value"] ?: return ControlResponse.error(400, "value is required")
@@ -252,5 +259,6 @@ internal fun controlEndpointBlocked(method: String, path: String, state: Library
     "GET" to "/settings" -> state.blocksSettings(null)
     "POST" to "/settings" -> state.blocksSettings(null) ||
         (settingKey?.startsWith("library_lock") == true && state.blocks(LockGate.SETTINGS_PROFILES_AND_LOCK))
+    "GET" to "/backup" -> state.blocks(LockGate.SETTINGS_PROFILES_AND_LOCK)
     else -> false
 }

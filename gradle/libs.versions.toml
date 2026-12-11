@@ -53,6 +53,8 @@ openwatchparty = "1.1.2"
 # -- cast --
 # The desktop's DNS-SD (cast receivers on the local network); Android and Apple use the system's.
 jmdns = "3.6.5"
+# Fork: SMB2/3 backup destinations on Android and desktop.
+smbj = "0.15.0"
 
 # -- android shell --
 # Custom Tabs for browser sign-in on Android phones and tablets.
@@ -133,6 +135,7 @@ openwatchparty = { module = "party.openwatch:openwatchparty", version.ref = "ope
 
 # -- cast --
 jmdns = { module = "org.jmdns:jmdns", version.ref = "jmdns" }
+smbj = { module = "com.hierynomus:smbj", version.ref = "smbj" }
 
 # -- android shell --
 androidx-browser = { module = "androidx.browser:browser", version.ref = "androidx-browser" }
