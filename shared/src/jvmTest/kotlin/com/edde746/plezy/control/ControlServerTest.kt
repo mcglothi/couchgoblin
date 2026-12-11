@@ -54,13 +54,35 @@ class ControlServerTest {
         var now = 0L
         val limiter = AuthRateLimiter(now = { now })
         repeat(10) {
-            assertFalse(limiter.isBlocked("192.0.2.1"))
-            limiter.recordFailure("192.0.2.1")
+            assertTrue(limiter.tryBegin("192.0.2.1"))
+            limiter.finish("192.0.2.1", failed = true)
         }
         assertTrue(limiter.isBlocked("192.0.2.1"))
-        assertFalse(limiter.isBlocked("192.0.2.2"))
+        assertFalse(limiter.tryBegin("192.0.2.1"))
+        assertTrue(limiter.tryBegin("192.0.2.2"))
+        limiter.finish("192.0.2.2", failed = false)
         now += 60_000
         assertFalse(limiter.isBlocked("192.0.2.1"))
+        assertTrue(limiter.tryBegin("192.0.2.1"))
+    }
+
+    @Test
+    fun `concurrent attempts from one IP are reserved before any token is checked`() = kotlinx.coroutines.runBlocking {
+        val limiter = AuthRateLimiter(now = { 0L })
+        // Ten connections in flight at once: the eleventh is refused before any of them settles.
+        repeat(10) { assertTrue(limiter.tryBegin("192.0.2.1")) }
+        assertFalse(limiter.tryBegin("192.0.2.1"))
+        // Successes free their reservations.
+        repeat(10) { limiter.finish("192.0.2.1", failed = false) }
+        assertTrue(limiter.tryBegin("192.0.2.1"))
+    }
+
+    @Test
+    fun `a flood of other IPs at capacity does not free a blocked IP`() = kotlinx.coroutines.runBlocking {
+        val limiter = AuthRateLimiter(now = { 0L }, maxClients = 4)
+        repeat(10) { limiter.tryBegin("10.0.0.1"); limiter.finish("10.0.0.1", failed = true) }
+        for (i in 2..20) { limiter.tryBegin("10.0.0.$i"); limiter.finish("10.0.0.$i", failed = true) }
+        assertTrue(limiter.isBlocked("10.0.0.1"))
     }
 
     @Test
