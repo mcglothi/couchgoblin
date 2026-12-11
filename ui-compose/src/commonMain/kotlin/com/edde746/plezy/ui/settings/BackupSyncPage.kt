@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.edde746.plezy.app.AppSession
 import com.edde746.plezy.presentation.settings.BackupStore
 import com.edde746.plezy.presentation.settings.BackupView
+import com.edde746.plezy.presentation.settings.backupTimeText
 import com.edde746.plezy.presentation.settings.DestinationUi
 import com.edde746.plezy.presentation.settings.SettingChoiceOption
 import com.edde746.plezy.presentation.settings.SettingChoiceRow
@@ -74,8 +75,8 @@ private fun BackupMain(
     var chooser by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<String?>(null) }
     SettingsList {
-        settingsGroup("backup.status", null, listOf(
-            SettingsItem("backup.status") { shape -> SettingsLinkRow(last, null, null, store::startBackup, shape, Modifier.layoutProbe("settings.backup.status")) },
+        // The status is the group's heading, not a row: the remote lands on "Back up now", not on a line of text.
+        settingsGroup("backup.status", last, listOf(
             SettingsItem("backup.now") { shape -> SettingsLinkRow(T.backup.backUpNow, null, null, store::startBackup, shape, Modifier.layoutProbe("settings.backup.now")) },
             SettingsItem("backup.restore") { shape -> SettingsLinkRow(T.backup.restore, null, null, store::startRestore, shape, Modifier.layoutProbe("settings.backup.restore")) },
         ))
@@ -186,7 +187,7 @@ private fun BackupSetup(store: BackupStore, setup: BackupView.Setup, busy: Boole
 
 @Composable
 private fun BackupNow(store: BackupStore, destinations: List<DestinationUi>, busy: Boolean, error: String?) {
-    var id by remember { mutableStateOf(destinations.firstOrNull { it.writable }?.id.orEmpty()) }
+    var id by remember { mutableStateOf((destinations.firstOrNull { it.writable && it.isAuto } ?: destinations.firstOrNull { it.writable })?.id.orEmpty()) }
     var include by remember { mutableStateOf(false) }
     val keyboard = rememberKeyboardOnSelect(); val passphrase = remember { TextFieldState() }; val confirm = remember { TextFieldState() }
     Column(Modifier.fillMaxWidth().fillMaxHeight().verticalScroll(rememberScrollState()).padding(LocalPlezyDimens.current.screenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -209,7 +210,7 @@ private fun RestoreSource(store: BackupStore, destinations: List<DestinationUi>,
 
 @Composable
 private fun SnapshotList(store: BackupStore, view: BackupView.Snapshots, busy: Boolean, error: String?) = SettingsList {
-    settingsGroup("backup.snapshots", view.destinationLabel, view.snapshots.map { snapshot -> SettingsItem("backup.snapshot.${snapshot.id}") { shape -> SettingsLinkRow("${snapshot.createdAt.toString().removeSuffix("Z")} · ${snapshot.deviceName}", null, null, { store.pickSnapshot(snapshot.id) }, shape, Modifier.layoutProbe("settings.backup.snapshot.${snapshot.id}")) } })
+    settingsGroup("backup.snapshots", view.destinationLabel, view.snapshots.map { snapshot -> SettingsItem("backup.snapshot.${snapshot.id}") { shape -> SettingsLinkRow("${backupTimeText(snapshot.createdAt)} · ${snapshot.deviceName}", null, null, { store.pickSnapshot(snapshot.id) }, shape, Modifier.layoutProbe("settings.backup.snapshot.${snapshot.id}")) } })
     error?.let { item("backup.snapshots.error") { Text(it, color = MaterialTheme.colorScheme.error) } }
 }
 

@@ -46,7 +46,7 @@ class SecretsBundle(
         val savedProfiles = profiles.list().map { it.copy(pinHash = null) }
         val savedBindings = bindings.listAll()
         // Plex Home users and other non-local profiles hold service keys too: every profile a binding names counts.
-        val profileIds = (savedProfiles.map { it.id } + savedBindings.map { it.profileId }).toSortedSet()
+        val profileIds = (savedProfiles.map { it.id } + savedBindings.map { it.profileId }).distinct().sorted()
         val arrRows = mutableListOf<JsonObject>()
         val monitorRows = mutableListOf<JsonObject>()
         val seerrRows = mutableListOf<JsonObject>()

@@ -3,8 +3,6 @@ package com.edde746.plezy.settings.backup
 import com.edde746.plezy.crypto.cryptoProvider
 import dev.whyoleg.cryptography.DelicateCryptographyApi
 import dev.whyoleg.cryptography.algorithms.AES
-import dev.whyoleg.cryptography.algorithms.PBKDF2
-import dev.whyoleg.cryptography.algorithms.SHA256
 import dev.whyoleg.cryptography.random.CryptographyRandom
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -77,8 +75,7 @@ object BackupCrypto {
     }
 
     private suspend fun derive(passphrase: String, salt: ByteArray, iterations: Int): ByteArray =
-        cryptoProvider.get(PBKDF2).secretDerivation(SHA256, iterations, AES.Key.Size.B256, salt)
-            .deriveSecretToByteArray(passphrase.encodeToByteArray())
+        pbkdf2HmacSha256(passphrase.encodeToByteArray(), salt, iterations, 32)
 
     private fun aes(key: ByteArray) = cryptoProvider.get(AES.GCM).keyDecoder()
         .decodeFromByteArrayBlocking(AES.Key.Format.RAW, key)

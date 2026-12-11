@@ -104,7 +104,7 @@ class BackupDestinations(
 
     private fun encode(config: DestinationConfig) = buildJsonObject {
         put("id", config.id); put("kind", config.kind.id); put("label", config.label)
-        put("fields", JsonObject(config.fields.toSortedMap().mapValues { JsonPrimitive(it.value) }))
+        put("fields", JsonObject(config.fields.entries.sortedBy { it.key }.associate { it.key to JsonPrimitive(it.value) }))
     }
 
     private fun JsonObject.string(name: String) = (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.content

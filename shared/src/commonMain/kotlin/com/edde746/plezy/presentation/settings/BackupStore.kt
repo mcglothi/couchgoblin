@@ -1,6 +1,7 @@
 package com.edde746.plezy.presentation.settings
 
 import com.edde746.plezy.data.settings.DeviceSettingsRepository
+import com.edde746.plezy.log.Log
 import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.settings.backup.BackupDestinations
 import com.edde746.plezy.settings.backup.BackupError
@@ -253,7 +254,11 @@ class BackupStore(
             catch (e: CancellationException) { throw e }
             catch (e: BackupError) { fail(errorMessage(e)) }
             catch (e: SyncError) { fail(errorMessage(e)) }
-            catch (_: Exception) { fail(T.backup.unexpectedError) }
+            catch (e: Exception) {
+                // The exception names the failure; it never carries a passphrase or a field value.
+                Log.w("BackupStore", e) { "a Backup & Sync action failed" }
+                fail(T.backup.unexpectedError)
+            }
             finally { mutableState.value = state.value.copy(busy = false) }
         }
     }
@@ -276,10 +281,17 @@ data class BackupUiState(
 
 /** A destination as presented to a UI; it never has credentials. */
 data class DestinationUi(val id: String, val kind: DestinationKind, val label: String, val subtitle: String, val writable: Boolean, val isAuto: Boolean)
+/** [at] as the device's local date and minute, e.g. `2026-12-11 10:35`, for backup rows. */
+fun backupTimeText(at: Instant): String {
+    val millis = at.toEpochMilliseconds()
+    val (year, month, day) = localDate(millis)
+    fun pad(value: Int) = value.toString().padStart(2, '0')
+    return "$year-${pad(month)}-${pad(day)} ${localTimeOfDay(millis).take(5)}"
+}
+
 /** A successful backup summary. */
 data class LastBackupUi(val at: Instant, val destinationLabel: String) {
-    /** A compact, locale-neutral fallback suitable for a settings row; platform UI may format [at] more richly. */
-    val timeText: String get() = at.toString().removeSuffix("Z").replace('T', ' ')
+    val timeText: String get() = backupTimeText(at)
 }
 
 /** The Backup & Sync page's navigation state. */

@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Instant
 
 /**
  * The Settings hub: the pages, then Connections, Downloads, Controls, Advanced, Updates, Backup and About,
@@ -350,7 +351,7 @@ internal class HubPage(
 
     private fun syncSubtitle(): String {
         value(AppSettings.backupLast)?.get("at")?.jsonPrimitive?.contentOrNull?.let { at ->
-            return T.backup.lastBackupShort(at.removeSuffix("Z").replace('T', ' ').take(16))
+            runCatching { Instant.parse(at) }.getOrNull()?.let { return T.backup.lastBackupShort(backupTimeText(it)) }
         }
         if (!value(AppSettings.settingsSyncEnabled)) return T.backup.notSetUp
         val config = value(AppSettings.settingsSyncConfig) ?: return T.settings.syncOff
