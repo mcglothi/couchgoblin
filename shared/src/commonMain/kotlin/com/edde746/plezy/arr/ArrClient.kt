@@ -87,6 +87,8 @@ data class CalendarEvent(
     val instant: Instant?,
     val hasFile: Boolean,
     val seriesOrMovieId: Int?,
+    /** Fork: the episode's or movie's synopsis, for the full-screen day view. */
+    val overview: String? = null,
 )
 
 /** Fork: only bounded GET requests, using the injected app HTTP client; remote error bodies never reach logs or UI. */
@@ -156,9 +158,9 @@ internal fun parseCalendarItem(json: JsonObject, service: ArrService, timeZone: 
     if (movie) {
         // Radarr sends UTC midnight as a stand-in for a calendar day. Preserve its YYYY-MM-DD verbatim.
         return listOfNotNull(
-            movieEvent(json.text("inCinemas"), CalendarEventKind.CINEMA, id, title, hasFile),
-            movieEvent(json.text("digitalRelease"), CalendarEventKind.DIGITAL, id, title, hasFile),
-            movieEvent(json.text("physicalRelease"), CalendarEventKind.PHYSICAL, id, title, hasFile),
+            movieEvent(json.text("inCinemas"), CalendarEventKind.CINEMA, id, title, hasFile, json.text("overview")),
+            movieEvent(json.text("digitalRelease"), CalendarEventKind.DIGITAL, id, title, hasFile, json.text("overview")),
+            movieEvent(json.text("physicalRelease"), CalendarEventKind.PHYSICAL, id, title, hasFile, json.text("overview")),
         )
     }
     val instant = json.text("airDateUtc")?.let { runCatching { Instant.parse(it) }.getOrNull() }
@@ -170,13 +172,13 @@ internal fun parseCalendarItem(json: JsonObject, service: ArrService, timeZone: 
         "season" -> CalendarEventKind.SEASON_FINALE
         else -> if (json.int("episodeNumber") == 1) CalendarEventKind.SEASON_PREMIERE else CalendarEventKind.EPISODE
     }
-    return listOf(CalendarEvent(id, service, kind, title, listOfNotNull(json.episodeNumber(), json.text("title")).joinToString(" · ").ifBlank { null }, date, instant, hasFile, series?.int("id")))
+    return listOf(CalendarEvent(id, service, kind, title, listOfNotNull(json.episodeNumber(), json.text("title")).joinToString(" · ").ifBlank { null }, date, instant, hasFile, series?.int("id"), json.text("overview")?.takeIf { it.isNotBlank() }))
 }
 
 /** Fork: creates each typed Radarr release while retaining its movie identity and file state. */
-private fun movieEvent(dateText: String?, kind: CalendarEventKind, id: Int, title: String, hasFile: Boolean): CalendarEvent? {
+private fun movieEvent(dateText: String?, kind: CalendarEventKind, id: Int, title: String, hasFile: Boolean, overview: String? = null): CalendarEvent? {
     val date = dateText?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
-    return CalendarEvent(id, ArrService.RADARR, kind, title, null, date, null, hasFile, id)
+    return CalendarEvent(id, ArrService.RADARR, kind, title, null, date, null, hasFile, id, overview?.takeIf { it.isNotBlank() })
 }
 
 private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
