@@ -23,7 +23,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 data class ControlRequest(val method: String, val path: String, val body: String?)
 
 /** Fork: the control API's answer: [status] and a JSON [body]. */
-data class ControlResponse(val status: Int, val body: String) {
+data class ControlResponse(val status: Int, val body: String, val contentType: String = "application/json") {
     companion object {
         fun error(status: Int, message: String) = ControlResponse(status, """{"error":${kotlinx.serialization.json.JsonPrimitive(message)}}""")
     }
@@ -31,8 +31,10 @@ data class ControlResponse(val status: Int, val body: String) {
 
 /**
  * Fork: the remote-control API's HTTP server: JSON over plain HTTP/1.1 on the LAN, one request per connection. Every
- * request carries `Authorization: Bearer <token>` ([token]); a missing or wrong one is 401 and never reaches
- * [handle]. Connections are capped as the cast server's are. Off unless [open] is called.
+ * API request carries `Authorization: Bearer <token>` ([token]); a missing or wrong one is 401 and never reaches
+ * [handle]. `GET /` and `GET /ui` are the deliberately public, static pairing page; it keeps the token in the URL
+ * fragment, which browsers do not send to the server. Connections are capped as the cast server's are. Off unless
+ * [open] is called.
  */
 class ControlServer(
     private val selector: SelectorManager,
@@ -95,6 +97,7 @@ class ControlServer(
             val input = socket.openReadChannel()
             val output = socket.openWriteChannel(autoFlush = false)
             val head = withTimeoutOrNull(READ_TIMEOUT_MS) { WebSocketWire.readRequest(input) } ?: return
+            if (isPublicUiRequest(head.method, head.path)) return write(output, webConfigResponse())
             val source = WebSocketWire.ipOf(socket.remoteAddress)
             if (!authRateLimiter.tryBegin(source)) return write(output, ControlResponse.error(429, "Too many attempts"))
             val authorized = try {
@@ -133,7 +136,7 @@ class ControlServer(
     private suspend fun write(output: ByteWriteChannel, response: ControlResponse) {
         val bytes = response.body.encodeToByteArray()
         output.writeStringUtf8(
-            "HTTP/1.1 ${response.status} ${reason(response.status)}\r\ncontent-type: application/json\r\ncontent-length: ${bytes.size}\r\nconnection: close\r\n\r\n",
+            "HTTP/1.1 ${response.status} ${reason(response.status)}\r\ncontent-type: ${response.contentType}\r\ncontent-length: ${bytes.size}\r\nconnection: close\r\n\r\n",
         )
         output.writeFully(bytes)
         output.flush()
@@ -166,5 +169,12 @@ class ControlServer(
             429 -> "Too Many Requests"
             else -> "Error"
         }
+
+        internal fun isPublicUiRequest(method: String, path: String): Boolean =
+            method == "GET" && (path == "/" || path == "/ui")
+
+        internal fun webConfigResponse(): ControlResponse = webConfigHtml()?.let {
+            ControlResponse(200, it, "text/html; charset=utf-8")
+        } ?: ControlResponse.error(404, "Web configuration is unavailable")
     }
 }

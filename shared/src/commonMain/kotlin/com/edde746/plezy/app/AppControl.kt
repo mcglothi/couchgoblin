@@ -117,6 +117,7 @@ internal class AppControl(internal val app: AppSession) {
         }
         return obj(
             "device" to deviceName,
+            "version" to app.graph.appVersion,
             "screen" to routeName(navigator.current),
             "backStack" to JsonArray(navigator.backStack.value.map { JsonPrimitive(routeName(it)) }),
             "profile" to app.servers.profiles.active.value?.displayName,

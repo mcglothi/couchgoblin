@@ -102,6 +102,18 @@ class ControlServerTest {
         Unit
     }
 
+    @Test
+    fun `web configuration page is public but API routes still require a bearer token`(): Unit = withServer { port, seen, _ ->
+        val (status, page) = call(port, "GET", "/", null)
+        assertEquals(200, status)
+        assertTrue(page.contains("CouchGoblin"))
+        assertTrue(page.contains("localStorage"))
+        assertEquals(200, call(port, "GET", "/ui", null).first)
+        assertEquals(401, call(port, "GET", "/status", null).first)
+        assertTrue(seen.isEmpty())
+        Unit
+    }
+
     /** Fork: provisioning has exactly the same bearer-token gate as playback and navigation. */
     @Test
     fun `connection provisioning without a token never reaches the handler`(): Unit = withServer { port, seen, _ ->

@@ -177,6 +177,9 @@ data class RemoteControlInfo(val port: Int, val token: String, val host: String 
         put("port", kotlinx.serialization.json.JsonPrimitive(port))
         put("token", kotlinx.serialization.json.JsonPrimitive(token))
     }.toString()
+
+    /** Browser pairing keeps the bearer token in a fragment, which is never sent in the HTTP request. */
+    fun webConfigUrl(): String = "http://$host:$port/#t=$token"
     override fun toString(): String = "RemoteControlInfo(port=$port, token=[redacted])"
 }
 

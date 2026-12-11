@@ -51,6 +51,19 @@ class ControlSettingsTest {
     }
 
     @Test
+    fun settingsWriteRejectsValuesThatDoNotMatchTheirDeclaredTypes(): Unit = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val app = AppSession(testGraph(), FakeAppPlatform())
+        try {
+            runCurrent(); val control = AppControl(app)
+            val original = app.graph.data.deviceSettings.value(AppSettings.enableHdr)
+            assertEquals(400, control.call("POST", "/settings", """{"key":"enable_hdr","value":"not a boolean"}""").status)
+            assertEquals(original, app.graph.data.deviceSettings.value(AppSettings.enableHdr))
+            assertEquals(400, control.call("POST", "/settings", """{"key":"library_quick_filters","value":"not a list"}""").status)
+        } finally { app.close(); Dispatchers.resetMain() }
+    }
+
+    @Test
     fun sectionGatesAndImportExportRespectTheLock(): Unit = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val (app, control) = lockedControl(gates = listOf("SETTINGS=off", "SETTINGS_APPEARANCE=on"))

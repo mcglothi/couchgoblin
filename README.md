@@ -200,7 +200,7 @@ Desktop distributables use the display name CouchGoblin. Existing internal stora
 
 ## Remote-control API
 
-Enable **Settings → Remote, Voice & Casting → Remote Control**, then select **Connection** to scan its QR code or copy the pairing JSON. **Revoke paired remotes** replaces the token. The default port is **48650**; use the port shown in settings if it changes. Each request needs `Authorization: Bearer <token>`.
+Enable **Settings → Remote, Voice & Casting → Remote Control**, then select **Connection**. It shows a **Web configuration** QR code plus the existing remote-client pairing JSON QR. Scan the Web configuration code from a phone or laptop to open `http://<device-host>:<port>/#t=<token>`; the fragment keeps the token out of HTTP requests and server logs, and the page saves it only in that browser's local storage. Open the same URL manually if needed. Its Status, Connections, Settings and Backup pages call the existing authenticated API, and **Forget this device** removes that browser's saved token. **Revoke paired remotes** replaces the token. The default port is **48650**; use the port shown in settings if it changes. Each API request needs `Authorization: Bearer <token>`; only `GET /` and `GET /ui` are public static-page routes.
 
 All arguments are JSON bodies: the server drops query strings, so reads with arguments are `POST`. Errors are `{"error":"…"}`. A lock denial is HTTP 403 with `{"error":"Locked: unlock CouchGoblin first","gate":"<gate>"}`; it never opens a TV PIN prompt. PINs, tokens, API keys, passwords and PIN hashes are write-only: the API never returns or logs them. Mutations return their new state. A list longer than 200 items is cut and the response carries `"truncated": true`.
 
@@ -219,7 +219,8 @@ Gate keys: N = no gate; S = settings; S:X = settings section X; F:X = feature X;
 
 | Method + path | Body | Gate | Returns |
 | --- | --- | --- | --- |
-| `GET /status` | — | N | Screen, back stack, active profile and playback |
+| `GET /` or `GET /ui` | — | N (static only) | Web configuration page; bearer token comes from its pairing URL fragment |
+| `GET /status` | — | N | Device name, app version, screen, back stack, active profile and playback |
 | `POST /play` | `{query}` | N | Playback result |
 | `POST /search` | `{query}` | N | Matching titles; locked libraries are omitted |
 | `POST /player` | `{command, seconds?, percent?}` | N | Playback state |
