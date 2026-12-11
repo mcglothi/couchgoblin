@@ -21,7 +21,7 @@ internal data class Cli(
 
     companion object {
         val USAGE = """
-            usage: plezy [--mpv-log <file>] [--mpv-opt <name>=<value>]... [<goblin:// link>]
+            usage: couchgoblin [--mpv-log <file>] [--mpv-opt <name>=<value>]... [<goblin:// link>]
               <goblin:// link>
                             hand this link to the app once it runs (the OS passes the links it opens this way); the
                             last argument

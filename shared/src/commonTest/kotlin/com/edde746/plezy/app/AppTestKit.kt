@@ -179,6 +179,7 @@ internal fun TestScope.testGraph(
     http: HttpClient = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }),
     clock: Clock = Clock.System,
     secrets: SecretStore = MemorySecretStore(),
+    buildInfo: BuildInfo = BuildInfo.unknown("test", BuildFlavor.SIDELOADED),
     earlierRelease: EarlierReleaseLocations? = null,
     filesDirectory: String = SystemTemporaryDirectory.toString(),
 ): AppGraph {
@@ -187,6 +188,7 @@ internal fun TestScope.testGraph(
         secrets = secrets,
         flavor = BuildFlavor.SIDELOADED,
         appVersion = "test",
+        buildInfo = buildInfo,
         http = http,
         scope = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job])),
         clock = clock,

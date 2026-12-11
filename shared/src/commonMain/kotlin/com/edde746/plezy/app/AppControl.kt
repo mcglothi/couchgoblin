@@ -30,7 +30,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * Fork: the remote-control API's endpoints over [app]. Every handler runs on the main thread (the navigator, the
  * stores and the player are main-thread only). Never answers with a token, cookie or session field.
  *
- * - `GET /status`: the screen, the back stack, the active profile and what plays.
+ * - `GET /status`: build identity, screen, back stack, active profile and what plays.
  * - `POST /play {"query"}`: plays a title by name, as a voice request does (ranking and the Seerr fallback included).
  * - `POST /search {"query"}`: the libraries' matches.
  * - `POST /player {"command", "seconds"?, "percent"?}`: pause, play, toggle, stop, next, previous, seek_to, seek_by,
@@ -56,16 +56,17 @@ internal class AppControl(internal val app: AppSession) {
     private val content = ContentControl(this)
     private val navigation = NavigationControl(this)
     private val diagnostics = DiagnosticsControl(this)
+    private val updates = UpdatesControl(this)
     private val schema = SchemaControl(this, settings) { routes }
 
     /** Every endpoint, in the order `/schema` lists them. */
     internal val routes: List<ControlRoute> by lazy {
         coreRoutes() + schema.routes() + settings.routes() + lock.routes() + sync.routes() + backup.routes() +
-            connections.routes() + mediaManager.routes() + content.routes() + navigation.routes() + diagnostics.routes()
+            connections.routes() + mediaManager.routes() + content.routes() + navigation.routes() + diagnostics.routes() + updates.routes()
     }
 
     private fun coreRoutes() = listOf(
-        ControlRoute("GET", "/status", "The screen, the back stack, the active profile and what plays") { ok(status()) },
+        ControlRoute("GET", "/status", "Build identity, screen, back stack, active profile and what plays") { ok(status()) },
         ControlRoute("POST", "/play", "Plays a title by name, as a voice request does", body = "{query}") { play(it) },
         ControlRoute("POST", "/search", "The libraries' matches for a query", body = "{query}") { search(it) },
         ControlRoute(
@@ -116,6 +117,10 @@ internal class AppControl(internal val app: AppSession) {
             )
         }
         return obj(
+            "version" to app.graph.buildInfo.version,
+            "commit" to app.graph.buildInfo.commit,
+            "buildDate" to app.graph.buildInfo.buildDate,
+            "flavor" to app.graph.buildInfo.flavor.name.lowercase(),
             "device" to deviceName,
             "screen" to routeName(navigator.current),
             "backStack" to JsonArray(navigator.backStack.value.map { JsonPrimitive(routeName(it)) }),

@@ -19,6 +19,21 @@ class ControlDiagnosticsTest {
         } finally { app.close(); Dispatchers.resetMain() }
     }
 
+    @Test fun statusIncludesBuildIdentity(): Unit = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val info = BuildInfo("0.1.0", "19da377", "2026-12-11", BuildFlavor.SIDELOADED)
+        val app = AppSession(testGraph(buildInfo = info), FakeAppPlatform())
+        try {
+            runCurrent()
+            val response = AppControl(app).handle(ControlRequest("GET", "/status", null))
+            assertEquals(200, response.status)
+            assertTrue(response.body.contains("\"version\":\"0.1.0\""))
+            assertTrue(response.body.contains("\"commit\":\"19da377\""))
+            assertTrue(response.body.contains("\"buildDate\":\"2026-12-11\""))
+            assertTrue(response.body.contains("\"flavor\":\"sideloaded\""))
+        } finally { app.close(); Dispatchers.resetMain() }
+    }
+
     @Test fun lockedLogsReturnGateBeforeReadingThem(): Unit = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val data = testData().also {

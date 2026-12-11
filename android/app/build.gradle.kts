@@ -42,16 +42,17 @@ val uploadKeystore = providers.fileContents(layout.projectDirectory.file("key.pr
     ?.let { text -> Properties().apply { load(text.reader()) } }
 val allowDebugSignedRelease = providers.gradleProperty("plezy.allowDebugSignedRelease").map(String::toBoolean).getOrElse(false)
 
-// Version codes, one scheme per channel, from CURRENT_PROJECT_VERSION (N, version.xcconfig, through
-// settings.gradle.kts), so the channels' codes never collide and a newer build always outranks an older one, the
-// earlier releases' included (the same scheme since build 159):
+// Version codes, one scheme per channel, from CouchGoblin's semantic version (N, settings.gradle.kts). N starts at
+// 10_000_000, safely above every upstream code shipped (including the 4_160 x86_64 split), and rises with each
+// major/minor/patch release. The channel layout remains compatible with existing install/update precedence:
 // - the Play bundle (-Pplezy.flavor=store): N;
 // - the sideloaded per-ABI APKs (-Pplezy.abiSplits=true): ABI * 1000 + N, armeabi-v7a 1, arm64-v8a 2, x86_64 4
 //   (N = 160: 1160, 2160, 4160), so a device's best ABI outranks its fallback;
 // - the Amazon Appstore's APK (-Pplezy.flavor=amazon): one APK with the ARM ABIs alone (Fire devices are ARM),
 //   N + 3000.
-val build = project.extra["plezy.build"] as Int
+val build = project.extra["couchgoblin.versionCode"] as Int
 val amazon = project.extra["plezy.flavor"] == "AMAZON"
+val sideloaded = project.extra["plezy.flavor"] == "SIDELOADED"
 val abiSplits = providers.gradleProperty("plezy.abiSplits").map(String::toBoolean).getOrElse(false)
 require(!(amazon && abiSplits)) { "The Amazon build is one APK: no -Pplezy.abiSplits" }
 // The build type the device tests (src/androidTest) instrument: -Pplezy.testBuildType=<name>, debug by default.
@@ -69,13 +70,18 @@ android {
         minSdk = 25
         targetSdk = 36
         versionCode = if (amazon) build + 3000 else build
-        versionName = project.extra["plezy.version"] as String
+        versionName = project.extra["couchgoblin.version"] as String
         // BuildFlavor's name (settings.gradle.kts): the release workflow builds the Play bundle with
         // -Pplezy.flavor=store, Amazon's APK with -Pplezy.flavor=amazon and the GitHub release's APKs as sideloaded,
         // the default.
         buildConfigField("String", "BUILD_FLAVOR", "\"${project.extra["plezy.flavor"]}\"")
+        buildConfigField("String", "BUILD_VERSION", "\"${project.extra["couchgoblin.version"]}\"")
+        buildConfigField("String", "GIT_COMMIT", "\"${project.extra["couchgoblin.commit"]}\"")
+        buildConfigField("String", "BUILD_DATE", "\"${project.extra["couchgoblin.buildDate"]}\"")
         // The launcher's label (the manifest's android:label); the test builds' own below.
         manifestPlaceholders["appLabel"] = "CouchGoblin"
+        // A manifest cannot conditionally omit an element; store channels receive a private no-op permission instead.
+        manifestPlaceholders["installPackagesPermission"] = if (sideloaded) "android.permission.REQUEST_INSTALL_PACKAGES" else "net.timmcg.couchgoblin.permission.NO_INSTALL_PACKAGES"
         if (amazon) ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
         // Device tests (src/androidTest).
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -102,7 +108,7 @@ android {
             isEnable = abiSplits
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
-            isUniversalApk = false
+            isUniversalApk = true
         }
     }
     buildTypes {

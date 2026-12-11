@@ -27,6 +27,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.edde746.plezy.app.BuildFlavor
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
@@ -50,7 +51,7 @@ class AppUpdatesTest {
         updater,
         HttpClient(MockEngine { request -> requests++; handler(request) }) { install(HttpTimeout) },
         data.deviceSettings,
-        currentVersion = "1.0.0",
+        currentVersion = "0.1.0",
         clock = clock,
         scope = scope,
     )
@@ -77,6 +78,22 @@ class AppUpdatesTest {
 
         assertTrue(noRequests().isDue())
         assertNull(lastCheck())
+    }
+
+    @Test
+    fun `APK selection prefers the device ABI then universal`() {
+        val arm = ReleaseAsset("couchgoblin-arm64-v8a.apk", "arm", 10)
+        val universal = ReleaseAsset("couchgoblin-universal.apk", "all", 20)
+        assertEquals(arm, selectApkAsset(listOf(universal, arm), listOf("arm64-v8a", "armeabi-v7a")))
+        assertEquals(universal, selectApkAsset(listOf(universal), listOf("x86_64")))
+        assertNull(selectApkAsset(listOf(ReleaseAsset("SHA256SUMS", "sum", 1)), listOf("arm64-v8a")))
+    }
+
+    @Test
+    fun `only sideloaded Android installs use the package installer`() {
+        assertEquals(Updater.NATIVE, updaterFor(BuildFlavor.SIDELOADED, Installation.Android))
+        assertEquals(Updater.NONE, updaterFor(BuildFlavor.STORE, Installation.Android))
+        assertEquals(Updater.NONE, updaterFor(BuildFlavor.AMAZON, Installation.Android))
     }
 
     @Test
@@ -124,7 +141,7 @@ class AppUpdatesTest {
 
     @Test
     fun `a manual check that finds no newer release returns null`() = runTest {
-        val updates = updates { release("""{"tag_name":"v1.0.0","html_url":"https://example.com","published_at":"2026-01-01"}""") }
+        val updates = updates { release("""{"tag_name":"v0.1.0","html_url":"https://example.com","published_at":"2026-01-01"}""") }
 
         assertNull(updates.checkNow())
     }
@@ -168,7 +185,7 @@ class AppUpdatesTest {
         lateinit var seen: HttpRequestData
         val updates = updates { request ->
             seen = request
-            release("""{"tag_name":"v1.2.0","html_url":"https://github.com/edde746/plezy/releases/tag/1.2.0","name":"Plezy 1.2","body":"- fixes","published_at":"2026-10-01T10:00:00Z"}""")
+            release("""{"tag_name":"v0.2.0","html_url":"https://github.com/mcglothi/couchgoblin/releases/tag/v0.2.0","name":"CouchGoblin 0.2","body":"- fixes","published_at":"2026-10-01T10:00:00Z"}""")
         }
 
         val update = updates.checkNow()
@@ -177,10 +194,10 @@ class AppUpdatesTest {
         assertEquals("application/vnd.github+json", seen.headers[HttpHeaders.Accept])
         assertEquals(
             ReleaseUpdate(
-                currentVersion = "1.0.0",
-                latestVersion = "1.2.0",
-                releaseUrl = "https://github.com/edde746/plezy/releases/tag/1.2.0",
-                releaseName = "Plezy 1.2",
+                currentVersion = "0.1.0",
+                latestVersion = "0.2.0",
+                releaseUrl = "https://github.com/mcglothi/couchgoblin/releases/tag/v0.2.0",
+                releaseName = "CouchGoblin 0.2",
                 releaseNotes = "- fixes",
                 publishedAt = "2026-10-01T10:00:00Z",
             ),
@@ -249,6 +266,11 @@ class AppUpdatesTest {
 
     @Test
     fun `versions compare by their numeric parts`() {
+        // CouchGoblin starts independently at 0.1.0; release tags retain the normal vX.Y.Z convention.
+        assertTrue(isNewerVersion("0.1.1", "0.1.0"))
+        assertTrue(isNewerVersion("0.2.0", "0.1.99"))
+        assertFalse(isNewerVersion("0.1.0", "0.1.0"))
+        assertFalse(isNewerVersion("0.0.99", "0.1.0"))
         assertTrue(isNewerVersion("1.0.1", "1.0.0"))
         assertTrue(isNewerVersion("1.10.0", "1.9.9"))
         assertTrue(isNewerVersion("2.0", "1.99.99"))

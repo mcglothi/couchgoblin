@@ -40,14 +40,11 @@ import com.edde746.plezy.ui.probe.PerfProbe
 class PlezyApplication : Application() {
     internal val platform: AndroidPlatform by lazy { AndroidPlatform(this, downloads) }
 
-    /** As shown in About. */
-    internal val version: String by lazy { packageManager.getPackageInfo(packageName, 0).versionName ?: "dev" }
-
     /** Where this build is distributed: -Pplezy.flavor (android/app/build.gradle.kts). */
     internal val flavor: BuildFlavor = BuildFlavor.valueOf(BuildConfig.BUILD_FLAVOR)
 
     // A debug launch may slow the product's start.
-    private val productApp = lazy { ProductApp(this, platform, version, flavor, network, testLaunch?.slowStartMillis ?: 0) }
+    private val productApp = lazy { ProductApp(this, platform, flavor, network, testLaunch?.slowStartMillis ?: 0) }
 
     internal val product: ProductApp by productApp
 

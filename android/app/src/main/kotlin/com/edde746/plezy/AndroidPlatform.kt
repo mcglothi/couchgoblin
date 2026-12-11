@@ -81,6 +81,7 @@ import com.edde746.plezy.ui.app.SaveResult
 import com.edde746.plezy.ui.app.PlezyPlatform
 import com.edde746.plezy.ui.updates.PlatformUpdates
 import com.edde746.plezy.updates.Installation
+import com.edde746.plezy.updates.AndroidApkUpdater
 import com.edde746.plezy.watchnext.WatchNext
 import java.io.File
 import kotlin.concurrent.thread
@@ -127,11 +128,12 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
 
     override val automotive: Boolean = this.context.packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
 
-    /**
-     * The GitHub release check in the release build (a store build's flavor has none); none in the debug and harness
-     * builds.
-     */
-    override val updates: PlatformUpdates? = if (BuildConfig.BUILD_TYPE == "release") PlatformUpdates(Installation.Other) else null
+    /** Sideloaded and development builds can replace their APK; store builds remain store-managed. */
+    private val apkUpdater: AndroidApkUpdater? = if (
+        BuildConfig.BUILD_FLAVOR == "SIDELOADED" || BuildConfig.BUILD_TYPE != "release"
+    ) AndroidApkUpdater(this.context) else null
+    override val updates: PlatformUpdates? = apkUpdater?.let { PlatformUpdates(Installation.Android, it) }
+    override val updateInstaller get() = apkUpdater
 
     val isTelevision: Boolean get() = formFactor == FormFactor.TV
 
