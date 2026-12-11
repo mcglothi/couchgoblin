@@ -495,6 +495,7 @@ class AppSessionPlayTest {
         /** The queries one device setting's write may rerun while a video plays: one per group of settings observed. */
         // Fork: +1 for the observed merge_duplicate_copies setting.
         // Fork: +1 for the observed remote_control_port setting (the control server rebinds on change).
-        const val MAX_SETTINGS_READS = 26
+        // Fork: +1 for the observed web_ui_enabled setting (re-advertised in the DNS-SD TXT record).
+        const val MAX_SETTINGS_READS = 27
     }
 }

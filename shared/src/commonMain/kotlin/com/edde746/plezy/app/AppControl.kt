@@ -57,11 +57,12 @@ internal class AppControl(internal val app: AppSession) {
     private val navigation = NavigationControl(this)
     private val diagnostics = DiagnosticsControl(this)
     private val theme = ThemeControl(this)
+    private val webUiSecurity = WebUiSecurityControl(this)
     private val schema = SchemaControl(this, settings) { routes }
 
     /** Every endpoint, in the order `/schema` lists them. */
     internal val routes: List<ControlRoute> by lazy {
-        coreRoutes() + schema.routes() + theme.routes() + settings.routes() + lock.routes() + sync.routes() + backup.routes() +
+        coreRoutes() + schema.routes() + theme.routes() + settings.routes() + webUiSecurity.routes() + lock.routes() + sync.routes() + backup.routes() +
             connections.routes() + mediaManager.routes() + content.routes() + navigation.routes() + diagnostics.routes()
     }
 

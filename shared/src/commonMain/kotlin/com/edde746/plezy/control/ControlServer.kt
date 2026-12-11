@@ -131,7 +131,7 @@ class ControlServer(
             }
             authRateLimiter.finish(source, failed = !authorized)
             if (!authorized) return write(output, ControlResponse.error(401, "Missing or wrong token"))
-            val sessionRequired = webUiLockActive() || isTvPinProtectedRoute(head.path)
+            val sessionRequired = webUiLockActive() || isTvPinProtectedRoute(head.path) || isWebUiSecurityRoute(head.path)
             if (sessionRequired && !(webUiSessions?.allows(head.headers["x-cg-session"]) ?: false))
                 return write(output, withCors(ControlResponse.error(403, "Web UI session required"), origin))
             val length = head.headers["content-length"]?.toIntOrNull() ?: 0
@@ -203,6 +203,10 @@ class ControlServer(
         /** TV PIN-sensitive routes are never opened merely by turning the web lock setting off. */
         internal fun isTvPinProtectedRoute(path: String): Boolean =
             path == "/lock" || path.startsWith("/lock/") || path == "/profiles" || path.startsWith("/profiles/")
+
+        /** Changing web credentials is never allowed from a bearer token alone. */
+        internal fun isWebUiSecurityRoute(path: String): Boolean =
+            path == "/web-ui/password" || path == "/web-ui/sessions/revoke"
 
         internal fun webConfigResponse(enabled: Boolean): ControlResponse = if (!enabled) ControlResponse.error(404, "Web configuration is disabled") else webConfigHtml()?.let {
             // The resource is bundled and immutable for a running app; a short cache keeps the Shield from re-sending it.

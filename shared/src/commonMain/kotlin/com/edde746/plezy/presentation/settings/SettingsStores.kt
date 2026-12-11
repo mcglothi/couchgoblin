@@ -156,6 +156,12 @@ internal interface SettingsSession {
     /** Forgets the sender [id]: it asks again before it casts here. */
     suspend fun forgetCastSender(id: String) = Unit
 
+    /** Stores a replacement web-manager password and invalidates every browser session. */
+    suspend fun setWebUiPassword(password: String) = Unit
+
+    /** Invalidates every web-manager browser session. */
+    suspend fun signOutWebUiSessions() = Unit
+
     /** Fork: the libraries the TV sidebar can show, in order ([AppSettings.sidebarLibraryPins] picks among them). */
     val sidebarLibraryChoices: Flow<List<com.edde746.plezy.presentation.home.LibraryShortcutUi>> get() = flowOf(emptyList())
 

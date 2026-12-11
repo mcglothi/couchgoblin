@@ -2367,6 +2367,14 @@ class AppSession(
             graph.secrets.put(CONTROL_TOKEN_KEY, newControlToken().encodeToByteArray())
             remoteControlInfo.value?.let { remoteControlInfo.value = it.copy(token = controlToken()) }
         }
+
+        override suspend fun setWebUiPassword(password: String) {
+            this@AppSession.changeWebUiPassword(password, null, requireCurrent = false)
+        }
+
+        override suspend fun signOutWebUiSessions() {
+            this@AppSession.revokeWebUiSessions()
+        }
     }
 
     // ---- Fork: the remote-control API ----
@@ -2393,14 +2401,17 @@ class AppSession(
             combine(
                 graph.data.deviceSettings.observe(AppSettings.remoteControl),
                 graph.data.deviceSettings.observe(AppSettings.remoteControlPort),
-            ) { on, port -> on to port }.distinctUntilChanged().collect { (on, requestedPort) ->
+                graph.data.deviceSettings.observe(AppSettings.webUiEnabled),
+            ) { on, port, webUi -> Triple(on, port, webUi) }.distinctUntilChanged().collect { (on, requestedPort, webUiEnabled) ->
                 if (!on) {
                     controlServer?.close(); controlServer = null; remoteControlInfo.value = null
+                    refreshCastAdvertisement(requestedPort, false)
                     return@collect
                 }
                 // A rejected edit is written back to the live port below; do not try to bind over that listener.
                 if (controlServer?.boundPort == requestedPort) {
                     remoteControlInfo.value = remoteControlInfo.value?.copy(error = null)
+                    refreshCastAdvertisement(requestedPort, webUiEnabled)
                     return@collect
                 }
                 // Bind the replacement before retiring a healthy listener. A failed port change therefore leaves the
@@ -2416,6 +2427,7 @@ class AppSession(
                     controlServer?.close()
                     controlServer = server
                     remoteControlInfo.value = com.edde746.plezy.presentation.settings.RemoteControlInfo(port, controlToken(), kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.edde746.plezy.control.controlPairingHost() } ?: "127.0.0.1")
+                    refreshCastAdvertisement(port, webUiEnabled)
                     Log.i("RemoteControl") { "Remote control API listening on port $port" }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -2424,6 +2436,7 @@ class AppSession(
                     val previous = controlServer?.boundPort
                     remoteControlInfo.value = remoteControlInfo.value?.copy(error = "Could not use port $requestedPort: ${e.message ?: "port is in use"}")
                     if (previous != null && previous != requestedPort) graph.data.deviceSettings.update(AppSettings.remoteControlPort) { previous }
+                    refreshCastAdvertisement(previous ?: requestedPort, webUiEnabled)
                     Log.w("RemoteControl", e) { "The remote control API couldn't listen on $requestedPort" }
                 }
             }
@@ -2439,6 +2452,20 @@ class AppSession(
         return if (stored == com.edde746.plezy.settings.WebUiLockMode.NONE && servers.libraryLocks.snapshot().config.isSetUp) "app_pin"
         else stored.name.lowercase()
     }
+
+    private fun refreshCastAdvertisement(port: Int, webUiEnabled: Boolean) {
+        cast.receiver.updateAdvertisementTxt(mapOf("controlPort" to port.toString(), "webUi" to if (webUiEnabled) "1" else "0"))
+    }
+
+    /** Physical-TV changes do not need the old password; remote changes do, whenever a verifier already exists. */
+    internal suspend fun changeWebUiPassword(password: String, currentPassword: String?, requireCurrent: Boolean = true): Boolean {
+        if (requireCurrent && webUiPassword.isSet() && (currentPassword == null || !webUiPassword.verify(currentPassword))) return false
+        webUiPassword.set(password)
+        webUiSessions.revokeAll()
+        return true
+    }
+
+    internal suspend fun revokeWebUiSessions() = webUiSessions.revokeAll()
 
     /** LAN peers from the same DNS-SD browser used by CouchGoblin casting. The endpoint deliberately exposes no token. */
     internal fun controlPeers(): List<com.edde746.plezy.cast.CastService> = discoveredControlPeers.value

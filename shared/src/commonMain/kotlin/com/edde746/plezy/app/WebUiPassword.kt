@@ -29,6 +29,9 @@ internal class WebUiPassword(private val secrets: SecretStore) {
     }
 
     suspend fun clear() = secrets.delete(KEY)
+
+    /** Whether a password verifier exists, without ever reading it into a UI model or response. */
+    suspend fun isSet(): Boolean = secrets.get(KEY)?.isNotEmpty() == true
     private fun constantTimeEquals(a: ByteArray, b: ByteArray): Boolean {
         var diff = a.size xor b.size
         for (i in 0 until maxOf(a.size, b.size)) diff = diff or (a.getOrElse(i) { 0 }.toInt() xor b.getOrElse(i) { 0 }.toInt())

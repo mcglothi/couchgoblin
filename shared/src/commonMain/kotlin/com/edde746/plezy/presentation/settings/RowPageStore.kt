@@ -344,6 +344,7 @@ internal abstract class RowPageStore(
             resetLabel: String?,
             icon: SettingIcon?,
             monospace: Boolean = false,
+            secret: Boolean = false,
             reset: () -> String? = { throw IllegalStateException("$id has no reset") },
             check: (String) -> String? = { null },
             submit: (String) -> String?,
@@ -351,7 +352,7 @@ internal abstract class RowPageStore(
             handlers.textChecks[id] = check
             handlers.texts[id] = { text -> check(text) ?: submit(text) }
             handlers.textResets[id] = reset
-            return SettingTextRow(id, title, caption, value, fieldLabel, hint, resetLabel, monospace, icon)
+            return SettingTextRow(id, title, caption, value, fieldLabel, hint, resetLabel, monospace, secret, icon)
         }
 
         /**
