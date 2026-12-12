@@ -10,6 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class PreviousExitTest {
     private val shield = Device("NVIDIA Shield", 35, "arm64-v8a", lowRam = false)
@@ -135,5 +136,30 @@ class PreviousExitTest {
         assertEquals(true, details["passthroughEnabled"])
         assertEquals(true, details["playerActive"])
         assertEquals("player", details["uiState"])
+    }
+
+    @Test
+    fun `toExitInfoRecord preserves exception names while redacting secrets and bounding memory`() {
+        val record = PreviousExit.toExitInfoRecord(
+            Exit(
+                reason = ApplicationExitInfo.REASON_CRASH,
+                status = 0,
+                importance = 100,
+                timestamp = 1_797_050_641_000L,
+                description = "java.lang.OutOfMemoryError: pthread_create (1040KB stack) failed https://user:secret@server.example/video?token=abc123",
+                pssKb = 204_800L,
+                rssKb = 0L,
+            ),
+        )
+
+        assertEquals("crash", record.reason)
+        assertEquals(1_797_050_641_000L, record.timestamp)
+        assertEquals(204_800L, record.pssKb)
+        assertNull(record.rssKb)
+        val desc = assertNotNull(record.description)
+        assertTrue(desc.contains("java.lang.OutOfMemoryError"))
+        assertTrue(desc.contains("pthread_create (1040KB stack)"))
+        assertFalse(desc.contains("secret"))
+        assertFalse(desc.contains("abc123"))
     }
 }

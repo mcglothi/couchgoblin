@@ -2420,6 +2420,7 @@ class AppSession(
     }
 
     init {
+        startThreadSampler()
         platform.castDiscovery?.let { discovery ->
             scope.launch { discovery.browse().collect { discoveredControlPeers.value = it } }
         }
@@ -2471,6 +2472,28 @@ class AppSession(
 
     /** Fork: refreshes the pairing address on demand after DHCP or a network change. */
     fun settingsRemoteInfo() = remoteControlInfo.value
+
+    /** Periodically logs a single-line thread census every 5 minutes only while video or music is playing. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun startThreadSampler() {
+        scope.launch {
+            val videoPlaying = playbacks.active.flatMapLatest { active ->
+                if (active == null) flowOf(false) else active.store.state.map { !it.paused }
+            }
+            val musicPlaying = music.state.map {
+                it.status == com.edde746.plezy.music.MusicPlaybackStatus.PLAYING ||
+                    it.status == com.edde746.plezy.music.MusicPlaybackStatus.LOADING
+            }
+            com.edde746.plezy.log.ThreadSampler(
+                playing = combine(videoPlaying, musicPlaying) { video, audio -> video || audio },
+                capture = {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        com.edde746.plezy.log.ThreadDiagnostics.capture(limit = com.edde746.plezy.log.ThreadSampler.TOP_GROUPS)
+                    }
+                },
+            ).run()
+        }
+    }
 
     /** A fresh TV PIN lock defaults the web manager to the same PIN until its own setting is explicitly configured. */
     private suspend fun webUiLockMode(): String {

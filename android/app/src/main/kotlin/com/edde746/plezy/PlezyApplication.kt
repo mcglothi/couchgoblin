@@ -24,6 +24,9 @@ import com.edde746.plezy.app.RootSession
 import com.edde746.plezy.app.SystemInputs
 import com.edde746.plezy.downloads.android.AndroidDownloads
 import com.edde746.plezy.log.Log
+import com.edde746.plezy.log.PersistentLog
+import com.edde746.plezy.log.RotatingFileLog
+import com.edde746.plezy.log.installUncaughtExceptionHandler
 import com.edde746.plezy.model.DeviceRegion
 import com.edde746.plezy.mpv.MpvPlayerEngine
 import com.edde746.plezy.mpv.MpvNativeLibraries
@@ -62,8 +65,13 @@ class PlezyApplication : Application() {
     /** An activity of this process has drawn its first frame ([com.edde746.plezy.crash.StartupMark.FIRST_FRAME]). */
     internal var drewFirstFrame = false
 
+    /** Small two-file rotating log (~2 MiB total) in the app's files dir; survives process death. */
+    private lateinit var persistentLog: RotatingFileLog
+
     override fun onCreate() {
         super.onCreate()
+        persistentLog = RotatingFileLog(File(filesDir, "logs"))
+        PersistentLog.store = persistentLog
         Log.sink = Log.Sink { level, tag, message, error ->
             val priority = when (level) {
                 Log.Level.DEBUG -> android.util.Log.DEBUG
@@ -72,7 +80,9 @@ class PlezyApplication : Application() {
                 Log.Level.ERROR -> android.util.Log.ERROR
             }
             android.util.Log.println(priority, tag, if (error != null) "$message\n$error" else message)
+            persistentLog.append(System.currentTimeMillis(), level, tag, message, error)
         }
+        installUncaughtExceptionHandler(persistentLog)
         // The previous process's last marks are read before this one's first.
         PreviousExit.keepStartupMarks(this)
         PreviousExit.keepPreviousPlayback(this)

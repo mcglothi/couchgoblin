@@ -176,6 +176,8 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
         )
     }
 
+    override fun recentExits(): List<com.edde746.plezy.log.ExitInfoRecord> = PreviousExit.recentExits(context)
+
     /** The activity's picture-in-picture, while an activity shows. */
     var activityPictureInPicture: PictureInPicture? = null
 
