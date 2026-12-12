@@ -388,10 +388,13 @@ private fun ChromeContent(app: AppSession) {
         ?.state?.collectAsState()?.value?.selected?.globalKey
     val sideLibraries = remember(libraryRows, appearance.sidebarLibraries, tv, shownLibrary) {
         if (!tv || !appearance.sidebarLibraries) emptyList()
-        else libraryRows.distinctBy { it.globalKey }.map { SideLibrary(it.globalKey, it.title, it.serverName, libraryIcon(it.kind), current = it.globalKey == shownLibrary) { app.pickLibrary(it.globalKey) } } + listOf(SideLibrary("all", T.libraries.allLibraries, null, PlezyIcons.VideoLibrary) {
+        else libraryRows.distinctBy { it.globalKey }.map { library -> SideLibrary(
+            library.globalKey, library.title, library.serverName, libraryIcon(library.kind), current = library.globalKey == shownLibrary,
+            onClick = { app.pickLibrary(library.globalKey) }, onMove = { delta -> app.moveSidebarLibraryPin(library.globalKey, delta) },
+        ) } + listOf(SideLibrary("all", T.libraries.allLibraries, null, PlezyIcons.VideoLibrary, onClick = {
             app.shell.openAtRoot(TopLevelDestination.LIBRARIES)
             app.libraries()?.showLibraryPicker(true)
-        })
+        }))
     }
     val lockState by app.libraryLocks.state.collectAsState()
     val pinnedShortcuts by app.pinnedShortcuts.collectAsState()
@@ -408,6 +411,7 @@ private fun ChromeContent(app: AppSession) {
                 { tint -> Icon(icon, null, Modifier.size(24.dp), tint = tint) },
                 onClick = { if (app.navigator.current != shortcut.route) app.navigator.navigate(shortcut.route) },
                 selected = screen == shortcut.route,
+                onMove = { delta -> app.moveSidebarShortcut(shortcut, delta) },
             )
         }
     }

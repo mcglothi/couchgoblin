@@ -1425,6 +1425,7 @@
     "descending": "Descending",
     "filters": "Filters",
     "moveUp": "Move up",
+    "move": "Move",
     "moveUpNamed": "Move ${name} up",
     "moveDown": "Move down",
     "moveDownNamed": "Move ${name} down",
