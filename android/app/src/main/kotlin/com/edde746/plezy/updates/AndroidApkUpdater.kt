@@ -8,51 +8,59 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import com.edde746.plezy.BuildConfig
+import com.edde746.plezy.net.PlezyHttpClient
 import com.edde746.plezy.ui.updates.InstallerUpdate
 import com.edde746.plezy.ui.updates.InstallerUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import kotlin.time.Clock
 
 /** The sideloaded APK updater. Store builds never construct this class. */
 internal class AndroidApkUpdater(private val context: Context) : InstallerUpdater, UpdateInstallerControl {
+    @Volatile
     private var found: ApkUpdate? = null
 
-    override suspend fun check(): InstallerUpdate? = withContext(Dispatchers.IO) {
-        val release = getText(LATEST_RELEASE_URL)
-        val json = Json.parseToJsonElement(release).jsonObject
-        val version = json["tag_name"]?.jsonPrimitive?.content?.removePrefix("v") ?: return@withContext null
-        if (!isNewerVersion(version, BuildConfig.VERSION_NAME)) return@withContext null
-        val assets = json["assets"]?.jsonArray.orEmpty().mapNotNull { asset ->
-            val item = asset.jsonObject
-            val name = item["name"]?.jsonPrimitive?.content ?: return@mapNotNull null
-            val url = item["browser_download_url"]?.jsonPrimitive?.content ?: return@mapNotNull null
-            val size = item["size"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
-            ReleaseAsset(name, url, size)
-        }
-        val apk = selectApkAsset(assets, Build.SUPPORTED_ABIS.toList()) ?: return@withContext null
-        val sumsAsset = assets.firstOrNull { it.name.equals("SHA256SUMS", ignoreCase = true) }
-        val sha256 = sumsAsset?.let { checksums(it.url)[apk.name] ?: error("SHA256SUMS has no checksum for ${apk.name}") }
-        ApkUpdate(version, json["html_url"]?.jsonPrimitive?.content, apk, sha256).also { found = it }
-    }
+    @Volatile
+    private var lastStatus: UpdateStatus? = null
 
-    override suspend fun updateStatus(): UpdateStatus {
-        val update = check() as? ApkUpdate
-        return UpdateStatus(BuildConfig.VERSION_NAME, update?.version, update != null)
-    }
+    override fun cachedStatus(): UpdateStatus? = lastStatus
+
+    override suspend fun check(): InstallerUpdate? = checkRelease().second
+
+    override suspend fun updateStatus(): UpdateStatus = checkRelease().first
 
     override suspend fun installUpdate(): UpdateStatus {
-        val update = (found ?: check() as? ApkUpdate)
+        val update = found ?: checkRelease().second
         if (update != null) install(update) {}
-        return UpdateStatus(BuildConfig.VERSION_NAME, update?.version, update != null)
+        return lastStatus ?: UpdateStatus(BuildConfig.VERSION_NAME, update?.version, update != null)
+    }
+
+    private suspend fun checkRelease(): Pair<UpdateStatus, ApkUpdate?> = withContext(Dispatchers.IO) {
+        val (statusCode, body) = getResponse(LATEST_RELEASE_URL)
+        val parsed = parseLatestApkRelease(statusCode, body, BuildConfig.VERSION_NAME, Build.SUPPORTED_ABIS.toList())
+        val asset = parsed.asset
+        val latest = parsed.latestVersion
+        val update = if (parsed.available && asset != null && latest != null) {
+            val sha256 = parsed.checksumsUrl?.let { url ->
+                checksums(url)[asset.name] ?: error("SHA256SUMS has no checksum for ${asset.name}")
+            }
+            ApkUpdate(latest, parsed.notesUrl, asset, sha256)
+        } else {
+            null
+        }
+        found = update
+        val status = UpdateStatus(
+            currentVersion = BuildConfig.VERSION_NAME,
+            latestVersion = parsed.latestVersion,
+            available = update != null,
+            checkedAt = Clock.System.now().toString(),
+        )
+        lastStatus = status
+        status to update
     }
 
     override suspend fun install(update: InstallerUpdate, progress: (Float) -> Unit) = withContext(Dispatchers.IO) {
@@ -110,13 +118,26 @@ internal class AndroidApkUpdater(private val context: Context) : InstallerUpdate
         } catch (e: Exception) { installer.abandonSession(session); throw e }
     }
 
+    private fun getResponse(url: String): Pair<Int, String?> = connection(url).let { connection ->
+        try {
+            val code = connection.responseCode
+            val body = if (code in 200..299) connection.inputStream.bufferedReader().use { it.readText() } else null
+            code to body
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun getText(url: String): String = connection(url).let { connection -> try {
         if (connection.responseCode !in 200..299) error("Update check answered HTTP ${connection.responseCode}")
         connection.inputStream.bufferedReader().use { it.readText() }
     } finally { connection.disconnect() } }
 
     private fun connection(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
-        connectTimeout = TIMEOUT_MS; readTimeout = TIMEOUT_MS; setRequestProperty("Accept", "application/vnd.github+json")
+        connectTimeout = TIMEOUT_MS
+        readTimeout = TIMEOUT_MS
+        setRequestProperty("Accept", "application/vnd.github+json")
+        setRequestProperty("User-Agent", PlezyHttpClient.userAgent(BuildConfig.VERSION_NAME))
     }
 
     private data class ApkUpdate(override val version: String, override val notesUrl: String?, val asset: ReleaseAsset, val sha256: String?) : InstallerUpdate

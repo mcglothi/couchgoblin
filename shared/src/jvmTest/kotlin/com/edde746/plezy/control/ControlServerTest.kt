@@ -115,6 +115,16 @@ class ControlServerTest {
         Unit
     }
 
+    @Test fun `web configuration has defensive headers and a stable ETag`() {
+        val first = ControlServer.webConfigResponse(true)
+        assertEquals(200, first.status)
+        assertTrue(first.headers["content-security-policy"]!!.contains("script-src 'unsafe-inline'"))
+        assertEquals("nosniff", first.headers["x-content-type-options"])
+        assertEquals("no-referrer", first.headers["referrer-policy"])
+        assertEquals("DENY", first.headers["x-frame-options"])
+        assertEquals(304, ControlServer.webConfigResponse(true, first.headers["etag"]).status)
+    }
+
     @Test
     fun `web configuration page is gated while the API remains available`(): Unit = withServer { port, seen, _ ->
         assertEquals(404, call(port, "GET", "/", null).first)

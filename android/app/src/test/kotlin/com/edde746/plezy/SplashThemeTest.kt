@@ -34,8 +34,14 @@ class SplashThemeTest {
 
     @Test
     fun `a locked preset launches on the device default theme`() {
-        assertEquals("system", SplashTheme.mode(AppTheme.resolve(ThemeMode.EMBER, custom = null, unlocked = false, tv = false)))
-        assertEquals("oled", SplashTheme.mode(AppTheme.resolve(ThemeMode.EMBER, custom = null, unlocked = false, tv = true)))
+        // Fork: the device default is CouchGoblin's Base16 Amber look on every form factor, so a locked preset launches
+        // exactly as a fresh install does rather than on upstream's system/OLED defaults.
+        for (tv in listOf(false, true)) {
+            assertEquals(
+                SplashTheme.mode(AppTheme.resolve(null, custom = null, unlocked = false, tv = tv)),
+                SplashTheme.mode(AppTheme.resolve(ThemeMode.EMBER, custom = null, unlocked = false, tv = tv)),
+            )
+        }
     }
 
     @Test

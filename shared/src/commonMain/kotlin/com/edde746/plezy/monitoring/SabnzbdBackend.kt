@@ -32,9 +32,14 @@ internal class SabnzbdBackend(private val transport: ServiceHttp, private val co
         val query = buildMap { put("name", "delete"); put("value", id); if (deleteData) put("del_files", "1") }
         if ((sab("queue", query)["status"] as? JsonPrimitive)?.booleanOrNull != true) throw ServiceException(ServiceFailure.COMMAND)
     }
+    /** Small authenticated capability probe; queue remains the operational auth check. */
+    suspend fun test() {
+        sab("version")
+    }
     private suspend fun sab(mode: String, query: Map<String, String> = emptyMap()): JsonObject {
-        val result = transport.request("api", query + mapOf("mode" to mode, "output" to "json", "apikey" to connection.apiKey)).first ?: invalid()
-        if ((result["status"] as? JsonPrimitive)?.booleanOrNull == false) {
+        val basePath = if (connection.url.endsWith("/api", ignoreCase = true)) "" else "api"
+        val result = transport.request(basePath, query + mapOf("mode" to mode, "output" to "json", "apikey" to connection.apiKey)).first ?: invalid()
+        if ((result["status"] as? JsonPrimitive)?.booleanOrNull == false || result.text("error") != null) {
             val error = result.text("error").orEmpty()
             throw ServiceException(if (error.contains("key", true) || error.contains("authoriz", true)) ServiceFailure.AUTH else ServiceFailure.COMMAND)
         }

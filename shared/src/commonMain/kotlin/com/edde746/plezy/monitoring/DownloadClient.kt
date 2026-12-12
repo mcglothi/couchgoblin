@@ -45,6 +45,11 @@ class DownloadClient(http: HttpClient, connection: ServiceConnection, service: M
     }
     init { require(service in MonitorService.downloadClients) }
     val capabilities get() = backend.capabilities
+    /** A lightweight identity probe where supported, followed by the normal authenticated operation. */
+    suspend fun test() {
+        if (backend is SabnzbdBackend) backend.test()
+        backend.queue()
+    }
     suspend fun queue() = backend.queue()
     suspend fun history() = backend.history()
     suspend fun setPaused(id: String?, paused: Boolean) = backend.setPaused(id, paused)
