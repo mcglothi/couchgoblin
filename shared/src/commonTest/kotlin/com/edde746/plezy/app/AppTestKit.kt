@@ -56,6 +56,7 @@ internal class FakeAppPlatform(
     override val formFactor: FormFactor = FormFactor.DESKTOP,
     override val appleTv: Boolean = false,
     private val car: CarRestrictionsSource? = null,
+    override val updateInstaller: com.edde746.plezy.updates.UpdateInstallerControl? = null,
 ) : AppPlatform {
     override val musicSystem: MusicSystem get() = car?.let(::FakeMusicSystem) ?: super.musicSystem
 

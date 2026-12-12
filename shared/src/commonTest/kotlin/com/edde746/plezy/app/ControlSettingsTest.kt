@@ -8,7 +8,11 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.test.resetMain
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -18,6 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Fork: every portable setting is deliberately assigned to a settings page; GENERAL is the explicit fallback. */
@@ -76,8 +81,122 @@ class ControlSettingsTest {
                 .map { it.jsonObject["key"]!!.jsonPrimitive.content }.toSet()
             AppSettings.all.filter { setting ->
                 setting.policy.export && !setting.key.startsWith("library_lock") && !setting.key.startsWith("settings_sync") &&
-                    setting.key !in setOf(AppSettings.remoteControl.key, AppSettings.remoteControlName.key)
+                    setting.key !in SettingsControl.HIDDEN_KEYS
             }.forEach { assertTrue(it.key in keys, "${it.key} must be in GET /settings or explicitly documented") }
+            SettingsControl.HIDDEN_KEYS.forEach { hidden ->
+                assertFalse(hidden in keys, "$hidden must be hidden from GET /settings")
+            }
+        } finally { app.close(); Dispatchers.resetMain() }
+    }
+
+    @Test
+    fun `hidden internal and dedicated editor keys are excluded from settings and schema`(): Unit = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val app = AppSession(testGraph(), FakeAppPlatform())
+        try {
+            runCurrent()
+            val control = AppControl(app)
+            val settingsKeys = responseJson(control.call("GET", "/settings").body)["settings"]!!.jsonArray
+                .map { it.jsonObject["key"]!!.jsonPrimitive.content }.toSet()
+            val schemaKeys = responseJson(control.call("GET", "/schema").body)["settings"]!!.jsonArray
+                .map { it.jsonObject["key"]!!.jsonPrimitive.content }.toSet()
+            val mustHide = listOf(
+                "sidebar_library_pins",
+                "base16_installed",
+                "media_manager_sidebar",
+                "tv_corner_spotlight_backdrop",
+                "background_download_warning_ack",
+                "friends_activity",
+                "scoped_player_pref_values",
+            )
+            mustHide.forEach { key ->
+                assertFalse(key in settingsKeys, "$key must not be listed in GET /settings")
+                assertFalse(key in schemaKeys, "$key must not be listed in GET /schema")
+            }
+        } finally { app.close(); Dispatchers.resetMain() }
+    }
+
+    @Test
+    fun `port metadata is number and streaming options are labelled and validated`(): Unit = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val app = AppSession(testGraph(), FakeAppPlatform())
+        try {
+            runCurrent()
+            val control = AppControl(app)
+            val byKey = responseJson(control.call("GET", "/settings").body)["settings"]!!.jsonArray
+                .associate { it.jsonObject["key"]!!.jsonPrimitive.content to it.jsonObject }
+
+            val port = byKey.getValue("remote_control_port")
+            assertEquals("number", port["control"]!!.jsonPrimitive.content)
+            assertEquals(1024.0, port["min"]!!.jsonPrimitive.double)
+            assertEquals(65535.0, port["max"]!!.jsonPrimitive.double)
+            assertEquals(1.0, port["step"]!!.jsonPrimitive.double)
+
+            val streaming = byKey.getValue("streaming_services")
+            assertEquals("orderedChecklist", streaming["control"]!!.jsonPrimitive.content)
+            val options = streaming["options"]!!.jsonArray.associate {
+                it.jsonObject["id"]!!.jsonPrimitive.content to it.jsonObject["label"]!!.jsonPrimitive.content
+            }
+            assertEquals("Netflix", options["8"])
+            assertEquals("Disney+", options["337"])
+            assertEquals("Max", options["1899"])
+
+            // Server-side validation rejects unknown streaming service IDs and accepts valid IDs.
+            assertEquals(400, control.call("POST", "/settings", """{"key":"streaming_services","value":["8","999999"]}""").status)
+            assertEquals(200, control.call("POST", "/settings", """{"key":"streaming_services","value":["337","8"]}""").status)
+            assertEquals(listOf("337", "8"), app.graph.data.deviceSettings.value(AppSettings.streamingServices))
+
+            // Unknown tracker filter library IDs are rejected; clearing to [] succeeds.
+            assertEquals(400, control.call("POST", "/settings", """{"key":"tracker_library_filter_ids_trakt","value":["unknown:99"]}""").status)
+            assertEquals(200, control.call("POST", "/settings", """{"key":"tracker_library_filter_ids_trakt","value":[]}""").status)
+        } finally { app.close(); Dispatchers.resetMain() }
+    }
+
+    @Test
+    fun `fixed controls emit allowed values and support nullable auto reset`(): Unit = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val app = AppSession(testGraph(), FakeAppPlatform())
+        try {
+            runCurrent()
+            val control = AppControl(app)
+            val byKey = responseJson(control.call("GET", "/settings").body)["settings"]!!.jsonArray
+                .associate { it.jsonObject["key"]!!.jsonPrimitive.content to it.jsonObject }
+
+            // StoredNameSerializer enums expose allowed values.
+            val epMode = byKey.getValue("episode_poster_mode")
+            assertEquals("select", epMode["control"]!!.jsonPrimitive.content)
+            assertTrue("seriesPoster" in epMode["allowed"]!!.jsonArray.map { it.jsonPrimitive.content })
+
+            val cellQual = byKey.getValue("cellular_quality_preset")
+            assertEquals("select", cellQual["control"]!!.jsonPrimitive.content)
+            assertTrue(cellQual["nullable"]!!.jsonPrimitive.boolean)
+            assertTrue(cellQual["allowed"]!!.jsonArray.isNotEmpty())
+
+            // default_box_fit_mode emits integer options and accepts integer write.
+            val boxFit = byKey.getValue("default_box_fit_mode")
+            assertEquals("select", boxFit["control"]!!.jsonPrimitive.content)
+            assertEquals("int", boxFit["type"]!!.jsonPrimitive.content)
+            assertEquals(listOf(0, 1, 2), boxFit["allowed"]!!.jsonArray.map { it.jsonPrimitive.int })
+            assertEquals(200, control.call("POST", "/settings", """{"key":"default_box_fit_mode","value":1}""").status)
+            assertEquals(com.edde746.plezy.playback.VideoFit.COVER, app.graph.data.deviceSettings.value(AppSettings.defaultBoxFitMode))
+
+            // Nullable boolean and nullable enum can be set and reset back to null (Auto).
+            assertEquals(200, control.call("POST", "/settings", """{"key":"allow_casting","value":false}""").status)
+            assertEquals(false, app.graph.data.deviceSettings.value(AppSettings.allowCasting))
+            assertEquals(200, control.call("POST", "/settings", """{"key":"allow_casting","value":null}""").status)
+            assertNull(app.graph.data.deviceSettings.value(AppSettings.allowCasting))
+
+            assertEquals(200, control.call("POST", "/settings", """{"key":"theme_mode","value":"oled"}""").status)
+            assertEquals(com.edde746.plezy.settings.ThemeMode.OLED, app.graph.data.deviceSettings.value(AppSettings.themeMode))
+            assertEquals(200, control.call("POST", "/settings", """{"key":"theme_mode","value":null}""").status)
+            assertNull(app.graph.data.deviceSettings.value(AppSettings.themeMode))
+
+            // Non-nullable setting rejects null.
+            assertEquals(400, control.call("POST", "/settings", """{"key":"enable_hdr","value":null}""").status)
+
+            // Colour setting metadata is color.
+            assertEquals("color", byKey.getValue("subtitle_text_color")["control"]!!.jsonPrimitive.content)
+            assertEquals(JsonNull, byKey.getValue("allow_casting")["value"])
         } finally { app.close(); Dispatchers.resetMain() }
     }
 

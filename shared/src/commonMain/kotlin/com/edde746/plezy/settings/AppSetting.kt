@@ -4,6 +4,7 @@ import com.edde746.plezy.data.settings.DeviceSetting
 import com.edde746.plezy.playback.VideoFit
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -44,6 +45,11 @@ enum class SettingPolicy(val reset: Boolean, val export: Boolean) {
     NONE(reset = false, export = false),
 }
 
+/** Exposes the allowed stored string names of a custom enum serializer (including nullable wrappers). */
+internal interface EnumValuesSerializer {
+    val storedNames: List<String>
+}
+
 /**
  * An enum stored as the name Plezy's earlier releases gave each value ([nameOf]); a name this build doesn't know
  * doesn't decode, so the setting reads as its default.
@@ -52,7 +58,9 @@ internal class StoredNameSerializer<E : Enum<E>>(
     serialName: String,
     private val entries: List<E>,
     private val nameOf: (E) -> String,
-) : KSerializer<E> {
+) : KSerializer<E>, EnumValuesSerializer {
+    override val storedNames: List<String> get() = entries.map(nameOf)
+
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor(serialName, PrimitiveKind.STRING)
 
     override fun serialize(encoder: Encoder, value: E) = encoder.encodeString(nameOf(value))
@@ -61,6 +69,14 @@ internal class StoredNameSerializer<E : Enum<E>>(
         val name = decoder.decodeString()
         return entries.firstOrNull { nameOf(it) == name } ?: throw SerializationException("No $name in ${descriptor.serialName}")
     }
+
+    fun nullableWithValues(): KSerializer<E?> = NullableStoredNameSerializer(this)
+}
+
+private class NullableStoredNameSerializer<E : Enum<E>>(
+    private val inner: StoredNameSerializer<E>,
+) : KSerializer<E?> by inner.nullable, EnumValuesSerializer {
+    override val storedNames: List<String> get() = inner.storedNames
 }
 
 /** `SURROUND_51` → `surround51`, `SERIES_POSTER` → `seriesPoster`: the stored name of an entry named in camel case. */
