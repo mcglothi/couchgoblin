@@ -33,6 +33,7 @@ import com.edde746.plezy.ui.navigation.LocalSidebarEntry
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -112,6 +113,7 @@ import com.edde746.plezy.ui.components.playKey
 import com.edde746.plezy.ui.components.rememberShelfNavigation
 import com.edde746.plezy.ui.components.shelfSpacing
 import com.edde746.plezy.ui.focus.FocusMemory
+import com.edde746.plezy.ui.focus.LocalScreenFocus
 import com.edde746.plezy.ui.focus.RestoreFocus
 import com.edde746.plezy.ui.focus.rememberFocus
 import com.edde746.plezy.ui.focus.StayInViewSpec
@@ -228,23 +230,34 @@ internal fun HomeContent(
     val currentShelves by rememberUpdatedState(shelves)
     val firstCard = shelves.firstOrNull()?.let(::firstKey)
     val sidebarEntry = LocalSidebarEntry.current
+    val screen = LocalScreenFocus.current
+    val onView by remember(screen) { derivedStateOf { screen?.onView?.invoke() != false } }
     val entryCard by rememberUpdatedState(firstCard)
     val entryScope = rememberCoroutineScope()
-    DisposableEffect(sidebarEntry, memory) {
-        // Fork: consume entry while the lazy first shelf attaches; geometry would otherwise choose the hero.
-        val enter = {
-            if (entryCard == null) false else {
-                entryScope.launch {
-                    list.scrollToItem(0)
-                    repeat(30) {
-                        androidx.compose.runtime.withFrameNanos { }
-                        if (entryCard?.let(memory::focus) == true) return@launch
+    DisposableEffect(sidebarEntry, memory, onView) {
+        // Fork: return to the last focused item (or first card) without landing on the hero; retry while lazy shelves attach.
+        val enter: () -> Boolean = {
+            fun focusAttachedCard(): Boolean =
+                currentShelves.asSequence().flatMap { hub -> hub.items.asSequence().map { cardKey(hub, it) } }.any(memory::focus)
+            val fallback = entryCard
+            when {
+                memory.restore(fallback) -> true
+                focusAttachedCard() -> true
+                fallback == null -> false
+                else -> {
+                    entryScope.launch {
+                        list.scrollToItem(0)
+                        repeat(30) {
+                            androidx.compose.runtime.withFrameNanos { }
+                            if (memory.restore(entryCard) || focusAttachedCard()) return@launch
+                        }
+                        sidebarEntry?.fallback?.invoke()
                     }
+                    true
                 }
-                true
             }
         }
-        sidebarEntry?.enter = enter
+        if (onView) sidebarEntry?.enter = enter
         onDispose { if (sidebarEntry?.enter === enter) sidebarEntry.enter = null }
     }
     val loading = state.load == LoadState.LOADING
@@ -253,7 +266,7 @@ internal fun HomeContent(
             .fillMaxSize()
             .focusProperties {
                 onEnter = {
-                    if (appearance.tv && requestedFocusDirection == FocusDirection.Right && firstCard != null) memory.focus(firstCard)
+                    if (appearance.tv && requestedFocusDirection == FocusDirection.Right && firstCard != null) memory.restore(firstCard)
                 }
             }.focusGroup()
             .perfMark(HOME_CONTENT_MARK, "", ready = state.load != LoadState.LOADING)
