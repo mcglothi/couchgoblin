@@ -6,6 +6,9 @@ import com.edde746.plezy.model.EpisodePosterMode
 import com.edde746.plezy.presentation.theme.AppTheme
 import com.edde746.plezy.presentation.theme.Palette
 import com.edde746.plezy.presentation.navigation.SidebarShortcut
+import com.edde746.plezy.presentation.navigation.SidebarLayout
+import com.edde746.plezy.presentation.navigation.SidebarLayoutItem
+import com.edde746.plezy.presentation.navigation.SidebarLayoutKind
 import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.settings.ContinueWatchingAction
 import com.edde746.plezy.settings.EpisodeAction
@@ -49,7 +52,7 @@ internal class AppearancePage(
                 AppSettings.episodeAction, AppSettings.useGlobalHubs, AppSettings.showServerNameOnHubs, AppSettings.showExploreTab,
                 AppSettings.alwaysKeepSidebarOpen, AppSettings.groupLibrariesByServer, AppSettings.showNavBarLabels,
                 AppSettings.showUnwatchedCount, AppSettings.liveTvDefaultFavorites,
-                AppSettings.homeBackdrop, AppSettings.homeTrailerPreviews, AppSettings.homePreviewDelay, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries, AppSettings.sidebarLibraryPins, AppSettings.downloadsInSidebar,
+                AppSettings.homeBackdrop, AppSettings.homeTrailerPreviews, AppSettings.homePreviewDelay, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries, AppSettings.sidebarLibraryPins, AppSettings.sidebarLayout, AppSettings.downloadsInSidebar, AppSettings.mediaManagerSidebar,
                 AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions, AppSettings.searchSeerr, AppSettings.seerrRequests, AppSettings.streamingServices, AppSettings.homeReadyToWatch,
                 AppSettings.homeFocusInfoTitleSize, AppSettings.homeCardSize,
                 AppSettings.homeBecauseYouWatched, AppSettings.homeTopRated, AppSettings.homeMoreFromPerson, AppSettings.homeFinishCollection, AppSettings.showOriginalTitles, AppSettings.libraryQuickFilters,
@@ -213,13 +216,13 @@ internal class AppearancePage(
         )
         val sideNavigation = !facts.handheld
         val navigation = listOfNotNull(
-            rows.choice("downloads_in_sidebar", AppSettings.downloadsInSidebar, T.settingsSections.downloadsInSidebar,
-                listOf(Choice<Boolean?>(false, "always", T.settingsSections.downloadsAlways), Choice<Boolean?>(true, "hideEmpty", T.settingsSections.downloadsHideEmpty)),
-                SettingIcon.DOWNLOAD, shown = value(AppSettings.downloadsInSidebar) ?: tv),
-            if (compose || hasCatalog) rows.toggle(SHOW_EXPLORE_TAB, AppSettings.showExploreTab, T.settings.showExploreTab, T.settings.showExploreTabDescription, SettingIcon.EXPLORE) else null,
+            rows.toggle("downloads_in_sidebar", sidebarVisible(SidebarLayout.DOWNLOADS), T.settingsSections.downloadsInSidebar, null, SettingIcon.DOWNLOAD) { setSidebarVisible(SidebarLayout.DOWNLOADS, it) },
+            if (compose || hasCatalog) rows.toggle(SHOW_EXPLORE_TAB, sidebarVisible(SidebarLayout.EXPLORE), T.settings.showExploreTab, T.settings.showExploreTabDescription, SettingIcon.EXPLORE) { setSidebarVisible(SidebarLayout.EXPLORE, it) } else null,
             if (facts.keepSidebarOpenSupported) rows.toggle(ALWAYS_KEEP_SIDEBAR_OPEN, AppSettings.alwaysKeepSidebarOpen, T.settings.alwaysKeepSidebarOpen, T.settings.alwaysKeepSidebarOpenDescription, SettingIcon.NAVIGATION) else null,
-            // Fork: the libraries listed in the TV sidebar (Compose's TV column only).
-            if (facts.tv && facts.android) rows.toggle(SIDEBAR_LIBRARIES, AppSettings.sidebarLibraries, T.settings.sidebarLibraries, T.settings.sidebarLibrariesDescription, SettingIcon.VIDEO_LIBRARY) else null,
+            // Existing TV controls now edit the shared layout rather than their retired setting keys.
+            if (facts.tv && facts.android) rows.toggle(SIDEBAR_LIBRARIES, sidebarLayout().any { it.kind == SidebarLayoutKind.LIBRARY && it.visible }, T.settings.sidebarLibraries, T.settings.sidebarLibrariesDescription, SettingIcon.VIDEO_LIBRARY) { visible ->
+                write(AppSettings.sidebarLayout, sidebarLayout().map { if (it.kind == SidebarLayoutKind.LIBRARY) it.copy(visible = visible) else it })
+            } else null,
             if (facts.tv && facts.android) sidebarPinsRow(rows) else null,
             if (sideNavigation) rows.toggle(GROUP_LIBRARIES_BY_SERVER, AppSettings.groupLibrariesByServer, T.settings.groupLibrariesByServer, T.settings.groupLibrariesByServerDescription, SettingIcon.LAYERS) else null,
             if (facts.navBarLabelsSupported) rows.toggle(SHOW_NAV_BAR_LABELS, AppSettings.showNavBarLabels, T.settings.showNavBarLabels, T.settings.showNavBarLabelsDescription, SettingIcon.LABEL) else null,
@@ -324,8 +327,9 @@ internal class AppearancePage(
      * libraries join); none checked turns the sidebar's libraries off. Every library stays in Libraries.
      */
     private fun sidebarPinsRow(rows: Rows): SettingChecklistRow {
-        val pins = value(AppSettings.sidebarLibraryPins).toSet()
-        val showsAll = pins.isEmpty() || libraryChoices.all { it.globalKey in pins }
+        val layout = sidebarLayout()
+        val pins = layout.filter { it.kind == SidebarLayoutKind.LIBRARY && it.visible }.mapNotNull { SidebarLayout.libraryKey(it.id) }.toSet()
+        val showsAll = libraryChoices.isNotEmpty() && libraryChoices.all { it.globalKey in pins }
         // Stored pins lead the checklist as well as the sidebar, so the sheet's D-pad arrows reorder what the user sees.
         val orderedChoices = if (pins.isEmpty()) libraryChoices else pins.mapNotNull { key -> libraryChoices.firstOrNull { it.globalKey == key } } + libraryChoices.filter { it.globalKey !in pins }
         val options = orderedChoices.map { library ->
@@ -336,29 +340,46 @@ internal class AppearancePage(
         return rows.checklist(SIDEBAR_LIBRARY_PINS, T.settings.sidebarLibraryPins, label, T.settings.sidebarLibraryPinsDescription, options, SettingIcon.VIDEO_LIBRARY) { checked ->
             when {
                 checked.isEmpty() -> {
-                    write(AppSettings.sidebarLibraryPins, emptyList())
-                    write(AppSettings.sidebarLibraries, false)
+                    write(AppSettings.sidebarLayout, layout.map { if (it.kind == SidebarLayoutKind.LIBRARY) it.copy(visible = false) else it })
                 }
                 // Keep an explicit full list after the user changes its order. An empty value remains the untouched
                 // "show every new library" default.
-                checked.size == libraryChoices.size -> write(AppSettings.sidebarLibraryPins, checked)
-                else -> write(AppSettings.sidebarLibraryPins, checked)
+                else -> write(AppSettings.sidebarLayout, layout.map { item ->
+                    val key = SidebarLayout.libraryKey(item.id)
+                    if (key != null) item.copy(visible = key in checked) else item
+                })
             }
         }
     }
 
     /** Fork: each connected optional service has a Pin to sidebar switch; list order is the rail order. */
     private fun sidebarShortcutsRow(rows: Rows): SettingChecklistRow {
-        val stored = value(AppSettings.sidebarShortcuts)
+        val layout = sidebarLayout()
+        val stored = layout.filter { it.kind == SidebarLayoutKind.SHORTCUT && it.visible }.mapNotNull { SidebarLayout.shortcut(it.id)?.name }
         val available = SidebarShortcut.entries.filter { it in availableSidebarShortcuts }
         val options = (stored.mapNotNull(SidebarShortcut::fromId).filter { it in available } + available.filter { it.name !in stored }).distinct().map { shortcut ->
             SettingCheckOption(shortcut.name, shortcutLabel(shortcut), checked = shortcut.name in stored)
         }
         val label = options.filter { it.checked }.joinToString(", ") { it.label }.ifEmpty { T.settings.sidebarNone }
         return rows.checklist(SIDEBAR_SHORTCUTS, T.settings.sidebarShortcuts, label, T.settings.sidebarShortcutsDescription, options, SettingIcon.NAVIGATION) { checked ->
-            write(AppSettings.sidebarShortcuts, checked)
+            write(AppSettings.sidebarLayout, layout.map { item ->
+                val shortcut = SidebarLayout.shortcut(item.id)
+                if (shortcut != null) item.copy(visible = shortcut.name in checked) else item
+            })
         }
     }
+
+    private fun sidebarLayout(): List<SidebarLayoutItem> {
+        val saved = value(AppSettings.sidebarLayout)
+        if (saved.isNotEmpty()) return saved
+        val keys = (value(AppSettings.sidebarLibraryPins) + libraryChoices.map { it.globalKey }).distinct()
+        return SidebarLayout.legacy(keys, value(AppSettings.sidebarShortcuts), value(AppSettings.showExploreTab), value(AppSettings.downloadsInSidebar) != false, value(AppSettings.mediaManagerSidebar))
+            .map { item -> if (item.kind == SidebarLayoutKind.LIBRARY && !value(AppSettings.sidebarLibraries)) item.copy(visible = false) else item }
+    }
+
+    private fun sidebarVisible(id: String): Boolean = sidebarLayout().firstOrNull { it.id == id }?.visible ?: true
+
+    private fun setSidebarVisible(id: String, visible: Boolean) = write(AppSettings.sidebarLayout, sidebarLayout().map { if (it.id == id) it.copy(visible = visible) else it })
 
     private fun shortcutLabel(shortcut: SidebarShortcut): String = when (shortcut) {
         SidebarShortcut.CALENDAR -> T.arr.calendarTitle

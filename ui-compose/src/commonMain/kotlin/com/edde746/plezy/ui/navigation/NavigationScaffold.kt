@@ -220,6 +220,8 @@ fun NavigationScaffold(
     sideLibraries: List<SideLibrary> = emptyList(),
     /** Fork: user-pinned service routes placed below the primary destinations. */
     shortcuts: List<RailExtra> = emptyList(),
+    /** Unified IDs; the TV drawer uses this to place shortcuts among destinations instead of tacking them on last. */
+    sidebarOrder: List<String> = emptyList(),
     requests: RailExtra? = null,
     manager: RailExtra? = null,
     /** Fork: the app lock's icon (lock now, or unlock with the PIN). */
@@ -319,7 +321,7 @@ fun NavigationScaffold(
             CompositionLocalProvider(LocalOverlayOpeners provides false) {
                 when (kind) {
                     NavigationKind.RAIL -> Rail(destinations, selected, onSelect, railExtra, footer, nav, barLabels, shortcuts, requests, manager, lock, currentOnLeaveNavigation)
-                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, railExtra, footer, nav, atRoot, sideLibraries, shortcuts, requests, manager, lock, currentOnLeaveNavigation)
+                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, railExtra, footer, nav, atRoot, sideLibraries, shortcuts, sidebarOrder, requests, manager, lock, currentOnLeaveNavigation)
                     NavigationKind.BAR -> Unit
                 }
             }
@@ -851,6 +853,7 @@ private fun TvSideNavigation(
     atRoot: Boolean = true,
     libraries: List<SideLibrary> = emptyList(),
     shortcuts: List<RailExtra> = emptyList(),
+    sidebarOrder: List<String> = emptyList(),
     requests: RailExtra? = null,
     manager: RailExtra? = null,
     /** Fork: the app lock's icon (lock now, or unlock with the PIN). */
@@ -904,7 +907,28 @@ private fun TvSideNavigation(
                 // Fork: a pushed screen with its own item (Media Manager, a pinned shortcut) is the current one; the
                 // destination under it still shows selected but must not hold [SideFocus.current] too, or Left lands on it.
                 val extraCurrent = manager?.selected == true || lock?.selected == true || requests?.selected == true || shortcuts.any { it.selected }
-                for ((index, destination) in destinations.sortedBy { if (it == TopLevelDestination.SEARCH) -1 else it.ordinal }.withIndex()) {
+                val shownShortcuts = mutableSetOf<String>()
+                fun shortcutId(shortcut: RailExtra) = "shortcut:" + shortcut.probe.removePrefix("nav.shortcut.").uppercase()
+                fun rank(id: String) = sidebarOrder.indexOf(id).takeIf { it >= 0 } ?: Int.MAX_VALUE
+                // With a saved unified layout, [destinations] is already in the user's order. Callers without one
+                // retain the long-standing TV default that puts Search before Home.
+                val orderedDestinations = if (sidebarOrder.isEmpty()) {
+                    destinations.sortedBy { if (it == TopLevelDestination.SEARCH) -1 else it.ordinal }
+                } else {
+                    destinations
+                }
+                for ((index, destination) in orderedDestinations.withIndex()) {
+                    val destinationId = when (destination) {
+                        TopLevelDestination.HOME -> "dest:home"; TopLevelDestination.LIBRARIES -> "dest:libraries"
+                        TopLevelDestination.LIVE_TV -> "dest:live_tv"; TopLevelDestination.DOWNLOADS -> "dest:downloads"
+                        TopLevelDestination.EXPLORE -> "dest:explore"; TopLevelDestination.SEARCH -> "dest:search"; TopLevelDestination.SETTINGS -> "dest:settings"
+                    }
+                    for (shortcut in shortcuts.filter { shortcut -> shortcutId(shortcut) !in shownShortcuts && rank(shortcutId(shortcut)) < rank(destinationId) }) {
+                        shownShortcuts += shortcutId(shortcut)
+                        TvItem(shortcut.label, shortcut.probe, shortcut.icon, shortcut.selected, open, nav.currentModifier(shortcut.selected), shortcut.subtitle,
+                            onClick = { shortcut.onClick(); if (shortcut.selected) nav.returnToScreen() }, moving = movingPin == "shortcut:${shortcut.probe}", onMove = shortcut.onMove,
+                            onStartMove = { if (shortcut.onMove != null) movingPin = "shortcut:${shortcut.probe}" }, onFinishMove = { movingPin = null })
+                    }
                     if (destination == TopLevelDestination.LIBRARIES && extra != null) TvItem(extra.label, extra.probe, extra.icon, selected = false, open, Modifier, extra.subtitle, extra.onClick)
                     if (destination == TopLevelDestination.SETTINGS && manager != null) TvItem(manager.label, manager.probe, manager.icon, manager.selected, open, nav.currentModifier(manager.selected), manager.subtitle, onClick = {
                         manager.onClick()
@@ -941,8 +965,8 @@ private fun TvSideNavigation(
                         if (destination == selected && !extraCurrent && atRoot) nav.returnToScreen()
                     })
                 }
-                // Fork: optional shortcuts follow the primary destination list in saved order.
-                for (shortcut in shortcuts) TvItem(shortcut.label, shortcut.probe, shortcut.icon, shortcut.selected, open, nav.currentModifier(shortcut.selected), shortcut.subtitle,
+                // Remaining shortcuts are after the last destination (the legacy/default shape).
+                for (shortcut in shortcuts.filter { shortcutId(it) !in shownShortcuts }) TvItem(shortcut.label, shortcut.probe, shortcut.icon, shortcut.selected, open, nav.currentModifier(shortcut.selected), shortcut.subtitle,
                     onClick = {
                         shortcut.onClick()
                         if (shortcut.selected) nav.returnToScreen()
