@@ -135,12 +135,14 @@ import com.edde746.plezy.presentation.navigation.Route
 import com.edde746.plezy.presentation.navigation.ShellAvailability
 import com.edde746.plezy.presentation.navigation.ShellStore
 import com.edde746.plezy.presentation.navigation.SidebarShortcut
+import com.edde746.plezy.presentation.navigation.SidebarLayout
+import com.edde746.plezy.presentation.navigation.SidebarLayoutEntry
+import com.edde746.plezy.presentation.navigation.SidebarLayoutItem
+import com.edde746.plezy.presentation.navigation.SidebarLayoutKind
 import com.edde746.plezy.presentation.navigation.TopLevelDestination
 import com.edde746.plezy.presentation.navigation.blocksRoute
 import com.edde746.plezy.presentation.navigation.closesPlayback
 import com.edde746.plezy.presentation.navigation.pinnedSidebarShortcuts
-import com.edde746.plezy.presentation.navigation.moveSidebarPin
-import com.edde746.plezy.presentation.navigation.reorderSidebarPins
 import com.edde746.plezy.presentation.onboarding.AddConnectionOption
 import com.edde746.plezy.presentation.onboarding.AddMediaBrowserStore
 import com.edde746.plezy.presentation.onboarding.AddPlexAccountStore
@@ -780,10 +782,109 @@ class AppSession(
      * The user picked the library [globalKey] (a sidebar's library row, Home's library shortcut): it is selected and
      * Libraries shows, its stack as it was left only while that stands for this library ([ShellStore.selectLibrary]).
      */
-    /** Fork: the visible libraries, in their order, for the TV sidebar's rows ([AppSettings.sidebarLibraries]). */
+    private data class LegacySidebar(
+        val pins: List<String>, val libraries: Boolean, val explore: Boolean, val downloads: Boolean,
+        val mediaManager: Boolean, val shortcuts: List<String>,
+    )
+
+    private val legacySidebar: StateFlow<LegacySidebar> by lazy {
+        combine(
+            combine(setting(AppSettings.sidebarLibraryPins), setting(AppSettings.sidebarLibraries), setting(AppSettings.showExploreTab)) { pins, libraries, explore -> Triple(pins, libraries, explore) },
+            combine(setting(AppSettings.downloadsInSidebar), setting(AppSettings.mediaManagerSidebar), setting(AppSettings.sidebarShortcuts)) { downloads, manager, shortcuts -> Triple(downloads, manager, shortcuts) },
+        ) { first, second -> LegacySidebar(first.first, first.second, first.third, second.first != false, second.second, second.third) }
+            .stateIn(scope, SharingStarted.Eagerly, LegacySidebar(emptyList(), true, true, true, true, emptyList()))
+    }
+
+    /** Full sidebar layout. An empty stored layout is the one-time legacy shape, resolved without dropping its choices. */
+    val sidebarLayout: StateFlow<List<SidebarLayoutItem>> by lazy {
+        combine(setting(AppSettings.sidebarLayout), sidebarLibraryChoices, legacySidebar) { saved, choices, legacy ->
+            val keys = (if (legacy.pins.isEmpty()) choices.map { it.globalKey } else legacy.pins + choices.map { it.globalKey }).distinct()
+            val defaults = SidebarLayout.legacy(keys, legacy.shortcuts, legacy.explore, legacy.downloads, legacy.mediaManager)
+                .map { item -> if (item.kind == SidebarLayoutKind.LIBRARY && !legacy.libraries) item.copy(visible = false) else item }
+            SidebarLayout.merge(saved, defaults)
+        }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    }
+
+    /** Resolved names and runtime availability for the remote editor. Unavailable entries stay in this list. */
+    val sidebarLayoutEntries: StateFlow<List<SidebarLayoutEntry>> by lazy {
+        combine(sidebarLayout, sidebarLibraryChoices, availableSidebarShortcuts, shell.state) { layout, _, _, _ ->
+            resolveSidebarLayoutEntries(layout)
+        }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    }
+
+    fun resolveSidebarLayoutEntries(layout: List<SidebarLayoutItem>): List<SidebarLayoutEntry> {
+        val libraries = sidebarLibraryChoices.value
+        val shortcuts = availableSidebarShortcuts.value
+        val shellState = shell.state.value
+        return layout.map { item ->
+                when (item.kind) {
+                    SidebarLayoutKind.LIBRARY -> {
+                        val key = SidebarLayout.libraryKey(item.id)
+                        val library = key?.let { wanted -> libraries.firstOrNull { it.globalKey == wanted } }
+                        SidebarLayoutEntry(item, library?.title ?: "Unavailable library", library?.serverName, library != null,
+                            if (library == null) "Library is unavailable" else null)
+                    }
+                    SidebarLayoutKind.SHORTCUT -> {
+                        val shortcut = SidebarLayout.shortcut(item.id)
+                        val available = shortcut != null && shortcut in shortcuts
+                        SidebarLayoutEntry(item, shortcut?.name?.lowercase()?.replace('_', ' ')?.replaceFirstChar { it.uppercase() } ?: "Unavailable shortcut", null, available,
+                            if (!available) "This shortcut is not currently available" else null)
+                    }
+                    SidebarLayoutKind.DESTINATION -> {
+                        val destination = destinationForSidebarId(item.id)
+                        val available = destination != null && destination in shellState.destinations
+                        SidebarLayoutEntry(item, destination?.label ?: "Unavailable destination", null, available,
+                            if (!available) "This destination is not currently available" else null,
+                            hideable = item.id != SidebarLayout.SETTINGS)
+                    }
+                }
+            }
+    }
+
+    /** Writes only the new layout key. Old keys remain readable solely for the migration window. */
+    suspend fun setSidebarLayout(items: List<SidebarLayoutItem>): String? {
+        val canonical = items.distinctBy { it.id }.map { if (it.id == SidebarLayout.SETTINGS) it.copy(visible = true) else it }
+        SidebarLayout.valid(canonical)?.let { return it }
+        graph.data.deviceSettings.set(AppSettings.sidebarLayout, canonical)
+        return null
+    }
+
+    /** Materializes the legacy view once so sync/export thereafter carries one canonical setting. */
+    suspend fun materializeSidebarLayout(): List<SidebarLayoutItem> {
+        val stored = graph.data.deviceSettings.value(AppSettings.sidebarLayout)
+        val legacy = LegacySidebar(
+            graph.data.deviceSettings.value(AppSettings.sidebarLibraryPins),
+            graph.data.deviceSettings.value(AppSettings.sidebarLibraries),
+            graph.data.deviceSettings.value(AppSettings.showExploreTab),
+            graph.data.deviceSettings.value(AppSettings.downloadsInSidebar) != false,
+            graph.data.deviceSettings.value(AppSettings.mediaManagerSidebar),
+            graph.data.deviceSettings.value(AppSettings.sidebarShortcuts),
+        )
+        val keys = (if (legacy.pins.isEmpty()) sidebarLibraryChoices.value.map { it.globalKey } else legacy.pins + sidebarLibraryChoices.value.map { it.globalKey }).distinct()
+        val defaults = SidebarLayout.legacy(keys, legacy.shortcuts, legacy.explore, legacy.downloads, legacy.mediaManager)
+            .map { item -> if (item.kind == SidebarLayoutKind.LIBRARY && !legacy.libraries) item.copy(visible = false) else item }
+        val resolved = SidebarLayout.merge(stored, defaults)
+        if (stored != resolved) graph.data.deviceSettings.set(AppSettings.sidebarLayout, resolved)
+        return resolved
+    }
+
+    private fun destinationForSidebarId(id: String): TopLevelDestination? = when (id) {
+        SidebarLayout.HOME -> TopLevelDestination.HOME
+        SidebarLayout.LIBRARIES -> TopLevelDestination.LIBRARIES
+        SidebarLayout.LIVE_TV -> TopLevelDestination.LIVE_TV
+        SidebarLayout.DOWNLOADS -> TopLevelDestination.DOWNLOADS
+        SidebarLayout.EXPLORE -> TopLevelDestination.EXPLORE
+        SidebarLayout.SEARCH -> TopLevelDestination.SEARCH
+        SidebarLayout.SETTINGS -> TopLevelDestination.SETTINGS
+        else -> null
+    }
+
+    /** Fork: the visible libraries, in their order, for the TV sidebar's rows. */
     val sidebarLibraries: StateFlow<List<LibraryShortcutUi>> by lazy {
-        combine(sidebarLibraryChoices, graph.data.deviceSettings.observe(AppSettings.sidebarLibraryPins)) { all, pins ->
-            if (pins.isEmpty()) all else pins.mapNotNull { key -> all.firstOrNull { it.globalKey == key } }
+        combine(sidebarLibraryChoices, sidebarLayout) { all, layout ->
+            layout.filter { it.kind == SidebarLayoutKind.LIBRARY && it.visible }.mapNotNull { item ->
+                SidebarLayout.libraryKey(item.id)?.let { key -> all.firstOrNull { it.globalKey == key } }
+            }
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
     }
 
@@ -798,19 +899,17 @@ class AppSession(
     /** Reorders the stored library pins immediately; unknown/offline keys remain stored. */
     fun moveSidebarLibraryPin(key: String, delta: Int) {
         scope.launch {
-            val saved = graph.data.deviceSettings.value(AppSettings.sidebarLibraryPins)
-            val base = if (saved.isEmpty()) sidebarLibraryChoices.value.map { it.globalKey } else saved
-            graph.data.deviceSettings.set(AppSettings.sidebarLibraryPins, moveSidebarPin(base, key, delta))
+            val id = SidebarLayout.libraryId(key)
+            setSidebarLayout(SidebarLayout.move(materializeSidebarLayout(), id, delta))
         }
     }
 
     /** Applies a control API ordering without silently dropping offline library pins. */
     suspend fun reorderSidebarLibraryPins(order: List<String>): List<String> {
-        val saved = graph.data.deviceSettings.value(AppSettings.sidebarLibraryPins)
-        val base = if (saved.isEmpty()) sidebarLibraryChoices.value.map { it.globalKey } else saved
-        val next = reorderSidebarPins(base, order)
-        graph.data.deviceSettings.set(AppSettings.sidebarLibraryPins, next)
-        return next
+        val ids = order.map(SidebarLayout::libraryId)
+        val next = SidebarLayout.reorderKind(materializeSidebarLayout(), SidebarLayoutKind.LIBRARY, ids)
+        setSidebarLayout(next)
+        return next.mapNotNull { SidebarLayout.libraryKey(it.id) }
     }
 
     fun pickLibrary(globalKey: String) {
@@ -995,8 +1094,11 @@ class AppSession(
             .stateIn(scope, SharingStarted.Eagerly, false)
     }
 
-    /** Fork: saved ids are exposed separately so a screen can offer its direct Pin to sidebar control. */
-    val sidebarShortcutIds: StateFlow<List<String>> by lazy { setting(AppSettings.sidebarShortcuts) }
+    /** Sidebar shortcut choices are derived from the unified model; old shortcut ids only seed migration. */
+    val sidebarShortcutIds: StateFlow<List<String>> by lazy {
+        sidebarLayout.map { items -> items.filter { it.kind == SidebarLayoutKind.SHORTCUT && it.visible }.mapNotNull { SidebarLayout.shortcut(it.id)?.name } }
+            .stateIn(scope, SharingStarted.Eagerly, emptyList())
+    }
 
     /** Fork: optional service routes are offered only while their backing service is connected. */
     val availableSidebarShortcuts: StateFlow<Set<SidebarShortcut>> by lazy {
@@ -1020,14 +1122,14 @@ class AppSession(
     /** Fork: toggling keeps all unpinned ids out and appends a newly pinned route after the existing choices. */
     fun toggleSidebarShortcut(shortcut: SidebarShortcut) {
         scope.launch {
-            val current = sidebarShortcutIds.value
-            graph.data.deviceSettings.set(AppSettings.sidebarShortcuts, if (shortcut.name in current) current - shortcut.name else current + shortcut.name)
+            val id = SidebarLayout.shortcutId(shortcut)
+            setSidebarLayout(materializeSidebarLayout().map { if (it.id == id) it.copy(visible = !it.visible) else it })
         }
     }
 
     fun moveSidebarShortcut(shortcut: SidebarShortcut, delta: Int) {
         scope.launch {
-            graph.data.deviceSettings.set(AppSettings.sidebarShortcuts, moveSidebarPin(sidebarShortcutIds.value, shortcut.name, delta))
+            setSidebarLayout(SidebarLayout.move(materializeSidebarLayout(), SidebarLayout.shortcutId(shortcut), delta))
         }
     }
 

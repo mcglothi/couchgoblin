@@ -109,7 +109,7 @@ svg.cg-ic{width:16px;height:16px;flex-shrink:0;display:inline-block;fill:none;st
 .cg-stepper{display:inline-flex;align-items:center;border:1px solid var(--cg-line-strong);border-radius:10px;background:var(--cg-well);overflow:hidden}
 .cg-stepper button{width:34px;height:36px;border:0;background:none;font-weight:700;font-size:17px;cursor:pointer}.cg-stepper button:hover{background:var(--cg-raise)}
 .cg-stepper input{width:68px;border:0;border-inline:1px solid var(--cg-line);background:none;text-align:center;padding:6px 4px;font-weight:700}
-.cg-list-row{display:flex;align-items:center;gap:8px;padding:7px 10px}.cg-list-row .name{flex:1;font:13px/1.3 var(--cg-mono);min-width:0;overflow:hidden;text-overflow:ellipsis}
+.cg-list-row{display:flex;align-items:center;gap:8px;padding:7px 10px}.cg-list-row .name{flex:1;font:13px/1.3 var(--cg-mono);min-width:0;overflow:hidden;text-overflow:ellipsis}.cg-sidebar-item{display:flex;align-items:center;gap:9px;padding:11px 12px;border-top:1px solid var(--cg-line);background:var(--cg-panel)}.cg-sidebar-item:first-child{border-top:0}.cg-sidebar-item.off{opacity:.62}.cg-sidebar-item.unavailable{opacity:.6}.cg-sidebar-main{min-width:0;flex:1}.cg-sidebar-title{font-weight:700}.cg-sidebar-sub{font-size:12px;color:var(--cg-muted);margin-top:2px}.cg-kind{font-size:10px;text-transform:uppercase;letter-spacing:.06em;padding:2px 6px;border-radius:999px;background:var(--cg-raise-2);color:var(--cg-muted);margin-left:6px}.cg-drag{cursor:grab;color:var(--cg-muted);font-size:18px;border:0;background:none;padding:6px}
 .cg-hero{background:linear-gradient(135deg,var(--cg-accent-soft),var(--cg-panel) 58%,var(--cg-bg));border:1px solid var(--cg-accent-ring);border-radius:var(--cg-r-lg);padding:20px}
 .cg-hero-avatar{width:56px;height:56px;border-radius:14px;border:1px solid var(--cg-accent-ring);flex-shrink:0}
 .cg-stat{background:var(--cg-panel);border:1px solid var(--cg-line);border-radius:var(--cg-r);padding:14px 16px}.cg-stat-v{font-weight:800;font-size:17px;color:var(--cg-fg-bright);margin-top:4px;overflow:hidden;text-overflow:ellipsis}
@@ -194,7 +194,7 @@ if(fragment){localStorage.setItem(tokenKey,fragment);history.replaceState(null,'
 const sessionKey=(target=base)=>`couchgoblin.web.session.${new URL(target).origin}`;
 let token=localStorage.getItem(tokenKey)||'',webSession=sessionStorage.getItem(sessionKey())||'';
 let settings=[],optional={sidebar:false,updates:false},detectedFor='';
-const S={page:'status',devOpen:false,status:null,theme:null,conns:null,connRes:{},connAll:false,q:'',sec:'All',changed:false,setAll:false,drafts:{},settingErrors:{},profiles:null,lock:null,diagnostics:null,sidebar:null,pins:[],updates:null,updatesBusy:false,updatesInstalling:false,peers:[],cmpL:'',cmpR:'',cmpDiffs:null,cmpErr:'',bkPrev:null,seek:'',vol:70,last:'',unlock:null,logSrc:'live',logLvl:'',logQ:'',logPaused:false,logLines:[],logMeta:{total:0,truncated:false},logErr:'',crashes:null,crashErr:''};
+const S={page:'status',devOpen:false,status:null,theme:null,conns:null,connRes:{},connAll:false,q:'',sec:'All',changed:false,setAll:false,drafts:{},settingErrors:{},profiles:null,lock:null,diagnostics:null,sidebar:null,sidebarDraft:null,updates:null,updatesBusy:false,updatesInstalling:false,peers:[],cmpL:'',cmpR:'',cmpDiffs:null,cmpErr:'',bkPrev:null,seek:'',vol:70,last:'',unlock:null,logSrc:'live',logLvl:'',logQ:'',logPaused:false,logLines:[],logMeta:{total:0,truncated:false},logErr:'',crashes:null,crashErr:''};
 const hostOf=u=>String(u||'').replace(/^https?:\/\//,'');
 const paired=()=>Object.keys(localStorage).filter(k=>k.startsWith(tokenPrefix)).sort().map(k=>({base:'http://'+k.slice(tokenPrefix.length),host:k.slice(tokenPrefix.length),token:localStorage.getItem(k)}));
 const devName=()=>(S.status&&S.status.device)||hostOf(base);
@@ -320,7 +320,7 @@ const renderEmpty=(t,b,cta='',a='')=>`<div class="cg-card cg-empty"><img src="${
 const renderError=(t,d)=>`<div class="cg-card cg-empty"><div style="width:48px;height:48px;border-radius:14px;background:var(--cg-danger-soft);color:var(--cg-danger);display:grid;place-items:center">${ic('alert')}</div><h3>${esc(t)}</h3><p>${esc(d)}</p>${row(btn('Retry','primary','data-retry')+btn('Devices &amp; Pairing','ghost','data-page="devices"'))}</div>`;
 const renderUnpaired=()=>head('Pair this browser','Authorize this browser to configure CouchGoblin over your local network.')+renderEmpty('No pairing token for '+hostOf(base),'On your TV, open Settings → Remote, Voice & Casting → Remote Control → Connection and scan the QR code, or paste the address and token in Devices.','Pair manually in Devices','data-page="devices"');
 
-const navItems=()=>[['status','Status','status','Device'],['connections','Connections','plug','Device'],['settings','Settings','sliders','Device'],['remote','Remote','remote','Device'],['profiles','Profiles & Lock','users','Access'],['backup','Backup','backup','System'],['diagnostics','Diagnostics','server','System'],['logs','Logs','logs','System'],...(optional.sidebar?[['sidebar','Sidebar order','list','System']]:[]),...(optional.updates?[['updates','Updates','update','System']]:[]),['devices','Devices','devices','System']];
+const navItems=()=>[['status','Status','status','Device'],['connections','Connections','plug','Device'],['settings','Settings','sliders','Device'],['remote','Remote','remote','Device'],['profiles','Profiles & Lock','users','Access'],['backup','Backup','backup','System'],['diagnostics','Diagnostics','server','System'],['logs','Logs','logs','System'],...(optional.sidebar?[['sidebar','Sidebar','list','System']]:[]),...(optional.updates?[['updates','Updates','update','System']]:[]),['devices','Devices','devices','System']];
 const dirtyCount=()=>Object.keys(changedSettings()).length;
 const navBadge=id=>id==='settings'&&dirtyCount()?`<span class="cg-cnt amber">${dirtyCount()}</span>`:id==='devices'&&!token?'<span class="cg-cnt amber">Pair</span>':'';
 
@@ -516,9 +516,12 @@ function inputFor(s){
   return `<input class="cg-input" style="max-width:360px" type="text" value="${esc(v??'')}" ${s.nullable?`placeholder="${esc(s.nullLabel||'Auto')}"`:''} aria-label="${esc(t)}" data-set-input="${k}">`;
 }
 function renderSettings(){
-  const secs=['All',...new Set(settings.map(s=>s.section||'General'))];if(!secs.includes(S.sec))S.sec='All';
+  // The portable layout still participates in Sync/export, but only the Sidebar editor owns its UI.
+  const sidebarOwned=new Set(['sidebar_layout','sidebar_libraries','sidebar_library_pins','sidebar_shortcuts','downloads_in_sidebar','show_explore_tab','media_manager_sidebar']);
+  const genericSettings=settings.filter(s=>!sidebarOwned.has(s.key));
+  const secs=['All',...new Set(genericSettings.map(s=>s.section||'General'))];if(!secs.includes(S.sec))S.sec='All';
   const q=S.q.trim().toLowerCase(),grp={};
-  settings.filter(s=>{const sc=s.section||'General';return(S.sec==='All'||sc===S.sec)&&(!S.changed||isDirty(s)||JSON.stringify(curVal(s))!==JSON.stringify(s.default))&&(!q||`${s.title||''} ${s.description||''} ${s.key} ${sc} ${s.type}`.toLowerCase().includes(q));}).forEach(s=>{(grp[s.section||'General']??=[]).push(s);});
+  genericSettings.filter(s=>{const sc=s.section||'General';return(S.sec==='All'||sc===S.sec)&&(!S.changed||isDirty(s)||JSON.stringify(curVal(s))!==JSON.stringify(s.default))&&(!q||`${s.title||''} ${s.description||''} ${s.key} ${sc} ${s.type}`.toLowerCase().includes(q));}).forEach(s=>{(grp[s.section||'General']??=[]).push(s);});
   const m=paired().length>1,n=dirtyCount(),hasErr=hasSettingErrors();
   $('#view').innerHTML=
     head('Settings',`Portable settings for ${esc(devName())}.`,chip('Changed from default',S.changed,`id="btn-changed-only" aria-pressed="${S.changed}"`)+btn('Save changes'+(n?` (${n})`:''),'primary sm',`id="settings-save" ${hasErr?'disabled':''}`))+
@@ -593,14 +596,13 @@ function renderBackup(){
 async function loadSidebar(){
   if(!token){$('#view').innerHTML=renderUnpaired();return;}
   $('#view').innerHTML=renderSkeleton();
-  try{const d=await api('/sidebar');S.sidebar=d;S.pins=Array.isArray(d.pinned)?[...d.pinned]:[];renderSidebar();message('');}
-  catch(e){$('#view').innerHTML=renderError('Could not load sidebar shortcuts',e.message);message(e.message,true);}
+  try{const d=await api('/sidebar');S.sidebar=d;S.sidebarDraft=JSON.parse(JSON.stringify(d.items||[]));renderSidebar();message('');}
+  catch(e){$('#view').innerHTML=renderError('Could not load sidebar',e.message);message(e.message,true);}
 }
 function renderSidebar(){
-  const av=(S.sidebar&&Array.isArray(S.sidebar.available)&&S.sidebar.available)||[],pins=S.pins,un=av.filter(a=>!pins.includes(a.id));
-  $('#view').innerHTML=head('Sidebar order','Arrange pinned TV sidebar shortcuts in display order.',btn('Save sidebar order','primary sm','id="sidebar-save"'))+
-    g2(card(ic('list')+' Pinned shortcuts',bdg(`${pins.length} pinned`,'amber'),stk((pins.length?pins.map((id,i)=>{const m=av.find(a=>a.id===id);return `<div class="cg-list-row">${bdg(i+1)}<span class="name">${esc(id)}${m&&m.title?` <span class="cg-muted">(${esc(m.title)})</span>`:''}</span>${btn('↑','ghost sm',`data-sb-act="up:${i}" ${i===0?'disabled':''}`)}${btn('↓','ghost sm',`data-sb-act="dn:${i}" ${i===pins.length-1?'disabled':''}`)}${btn('&times;','danger sm',`data-sb-act="rm:${i}"`)}</div>`;}).join(''):'<p class="cg-muted">No pinned shortcuts yet.</p>')+row('<input class="cg-input cg-mono cg-f1" id="sidebar-add-id" placeholder="Shortcut ID (e.g. CALENDAR)">'+btn('Add','sm','id="sidebar-add-btn"')),'cg-g7'))+
-    card('Available shortcuts',bdg(un.length),un.length?`<div class="cg-chips">${un.map(a=>chip('+ '+esc(a.id)+(a.title?` · ${esc(a.title)}`:''),false,`data-sb-pin="${esc(a.id)}"`)).join('')}</div>`:'<p class="cg-muted">All available shortcuts are pinned.</p>'));
+  const items=S.sidebarDraft||[],dirty=JSON.stringify(items)!==JSON.stringify((S.sidebar&&S.sidebar.items)||[]);
+  const rows=items.map((it,i)=>{const unavailable=!it.available,off=!it.visible,reason=it.unavailableReason||'Unavailable on this device';return `<div class="cg-sidebar-item ${off?'off':''} ${unavailable?'unavailable':''}" draggable="${it.movable!==false}" data-sb-drag="${i}"><button class="cg-drag" type="button" aria-label="Drag ${esc(it.title)}" aria-hidden="true">⠿</button><div class="cg-sidebar-main"><div class="cg-sidebar-title">${esc(it.title)}<span class="cg-kind">${esc(it.kind)}</span></div><div class="cg-sidebar-sub">${esc(it.subtitle|| (unavailable?reason:''))}</div></div>${btn('↑','ghost sm',`data-sb-act="up:${i}" aria-label="Move ${esc(it.title)} up" ${i===0||it.movable===false?'disabled':''}`)}${btn('↓','ghost sm',`data-sb-act="dn:${i}" aria-label="Move ${esc(it.title)} down" ${i===items.length-1||it.movable===false?'disabled':''}`)}${it.hideable===false?bdg('Always shown','ok'):`<button type="button" class="cg-switch" role="switch" aria-checked="${it.visible?'true':'false'}" aria-label="Show ${esc(it.title)}" data-sb-act="toggle:${i}"></button>`}</div>`;}).join('');
+  $('#view').innerHTML=head('Sidebar','Reorder and toggle every item shown in the app sidebar.',btn('Reset to defaults','ghost sm','id="sidebar-reset"'))+card(ic('list')+' Sidebar items',bdg(`${items.length} items`,'amber'),`<div id="sidebar-list">${rows||'<p class="cg-muted">No sidebar items.</p>'}</div>`)+(dirty?`<div class="cg-dirty-bar open" role="status"><span><strong>Unsaved sidebar changes</strong></span>${row(btn('Discard','ghost sm','id="sidebar-discard"')+btn('Save sidebar','primary sm','id="sidebar-save"'))}</div>`:'');
 }
 
 async function loadUpdates(){
@@ -841,10 +843,10 @@ document.addEventListener('click',async e=>{
   if(el.id==='log-dl')return downloadLogsTxt();
   if(d.logSrc){S.logSrc=d.logSrc;drawLogsShell();await fetchLogs(false);return syncLogPoll();}
   if(d.logLvl!==undefined){S.logLvl=d.logLvl;drawLogsShell();await fetchLogs(false);return syncLogPoll();}
-  if(d.sbAct){const [a,ix]=d.sbAct.split(':'),i=Number(ix),arr=S.pins;if(a==='rm')arr.splice(i,1);if(a==='up'&&i>0)[arr[i-1],arr[i]]=[arr[i],arr[i-1]];if(a==='dn'&&i<arr.length-1)[arr[i+1],arr[i]]=[arr[i],arr[i+1]];return renderSidebar();}
-  if(d.sbPin){if(!S.pins.includes(d.sbPin))S.pins.push(d.sbPin);return renderSidebar();}
-  if(el.id==='sidebar-add-btn'){const v=($('#sidebar-add-id')?.value||'').trim().toUpperCase();if(v&&!S.pins.includes(v))S.pins.push(v);return renderSidebar();}
-  if(el.id==='sidebar-save'){try{const r=await api('/sidebar','POST',{pinned:S.pins});S.sidebar=r;S.pins=Array.isArray(r.pinned)?[...r.pinned]:S.pins;toast('Sidebar order saved.');renderSidebar();}catch(err){toast(err.message,'error');}return;}
+  if(d.sbAct){const [a,ix]=d.sbAct.split(':'),i=Number(ix),arr=S.sidebarDraft;if(!arr)return;if(a==='up'&&i>0)[arr[i-1],arr[i]]=[arr[i],arr[i-1]];if(a==='dn'&&i<arr.length-1)[arr[i+1],arr[i]]=[arr[i],arr[i+1]];if(a==='toggle')arr[i].visible=!arr[i].visible;return renderSidebar();}
+  if(el.id==='sidebar-discard'){S.sidebarDraft=JSON.parse(JSON.stringify((S.sidebar&&S.sidebar.items)||[]));return renderSidebar();}
+  if(el.id==='sidebar-reset'){try{const r=await api('/sidebar/reset','POST');S.sidebar=r;S.sidebarDraft=JSON.parse(JSON.stringify(r.items||[]));toast('Sidebar reset to defaults.');renderSidebar();}catch(err){toast(err.message,'error');}return;}
+  if(el.id==='sidebar-save'){try{const r=await api('/sidebar','POST',{revision:S.sidebar.revision,items:(S.sidebarDraft||[]).map(x=>({id:x.id,visible:Boolean(x.visible)}))});S.sidebar=r;S.sidebarDraft=JSON.parse(JSON.stringify(r.items||[]));toast('Sidebar saved.');renderSidebar();}catch(err){if(err.status===409){toast('Sidebar changed on another device. Reloading.','error');loadSidebar();}else toast(err.message,'error');}return;}
   if(d.prefillPeer){const a=$('#pair-address');if(a){a.value=d.prefillPeer;a.focus();}return;}
   if(el.id==='forget'){localStorage.removeItem(tokenKey);token='';settings=[];S.status=null;S.drafts={};toast('Forgot pairing token for '+hostOf(base)+'.','amber');renderChrome();return renderDevices();}
   if(el.id==='compare-devices')return runCompare();
@@ -896,6 +898,12 @@ document.addEventListener('input',e=>{
   if(el.id==='remote-seek')S.seek=el.value;
   if(el.id==='remote-vol'){S.vol=Number(el.value);const o=$('#remote-vol-val');if(o)o.textContent=S.vol+'%';}
 });
+
+// Drag is a convenience only: the labelled Up/Down buttons above remain the keyboard and screen-reader path.
+let sidebarDragIndex=null;
+document.addEventListener('dragstart',e=>{const row=e.target.closest('[data-sb-drag]');if(!row)return;sidebarDragIndex=Number(row.dataset.sbDrag);e.dataTransfer.effectAllowed='move';});
+document.addEventListener('dragover',e=>{if(e.target.closest('[data-sb-drag]')&&sidebarDragIndex!==null)e.preventDefault();});
+document.addEventListener('drop',e=>{const row=e.target.closest('[data-sb-drag]');if(!row||sidebarDragIndex===null)return;e.preventDefault();const to=Number(row.dataset.sbDrag),arr=S.sidebarDraft;if(arr&&to!==sidebarDragIndex)arr.splice(to,0,arr.splice(sidebarDragIndex,1)[0]);sidebarDragIndex=null;renderSidebar();});
 
 document.addEventListener('change',async e=>{
   const el=e.target,d=el.dataset||{};

@@ -138,6 +138,8 @@ import com.edde746.plezy.ui.icons.PlezyIcons
 import com.edde746.plezy.ui.navigation.BarProfile
 import com.edde746.plezy.ui.navigation.NavigationScaffold
 import com.edde746.plezy.ui.navigation.SideLibrary
+import com.edde746.plezy.presentation.navigation.SidebarLayout
+import com.edde746.plezy.presentation.navigation.SidebarLayoutKind
 import com.edde746.plezy.ui.libraries.libraryIcon
 import com.edde746.plezy.ui.navigation.statusBarOverlap
 import androidx.compose.foundation.layout.Column
@@ -381,13 +383,15 @@ private fun ChromeContent(app: AppSession) {
     // Search keeps Search highlighted.
     val highlighted = shell.selected
     val profile = app.userMenu.state.collectAsState().value.active
-    // Fork: the libraries under Libraries in the TV sidebar, while the setting is on.
+    val sidebarLayout by app.sidebarLayout.collectAsState()
+    // Fork: the libraries under Libraries in the TV sidebar, in the shared layout's order.
     val libraryRows by app.sidebarLibraries.collectAsState()
     // Fork: the library on screen, so the sidebar highlights it and Left/Back return to it rather than All Libraries.
-    val shownLibrary = remember(app, tv, appearance.sidebarLibraries) { if (tv && appearance.sidebarLibraries) app.libraries() else null }
+    val hasSidebarLibraries = sidebarLayout.any { it.kind == SidebarLayoutKind.LIBRARY && it.visible }
+    val shownLibrary = remember(app, tv, hasSidebarLibraries) { if (tv && hasSidebarLibraries) app.libraries() else null }
         ?.state?.collectAsState()?.value?.selected?.globalKey
-    val sideLibraries = remember(libraryRows, appearance.sidebarLibraries, tv, shownLibrary) {
-        if (!tv || !appearance.sidebarLibraries) emptyList()
+    val sideLibraries = remember(libraryRows, hasSidebarLibraries, tv, shownLibrary) {
+        if (!tv || !hasSidebarLibraries) emptyList()
         else libraryRows.distinctBy { it.globalKey }.map { library -> SideLibrary(
             library.globalKey, library.title, library.serverName, libraryIcon(library.kind), current = library.globalKey == shownLibrary,
             onClick = { app.pickLibrary(library.globalKey) }, onMove = { delta -> app.moveSidebarLibraryPin(library.globalKey, delta) },
@@ -420,7 +424,18 @@ private fun ChromeContent(app: AppSession) {
     val hasDownloads by remember(downloadController) {
         downloadController?.changes?.map { downloadController.hasSidebarDownloads() }?.distinctUntilChanged() ?: kotlinx.coroutines.flow.flowOf(false)
     }.collectAsState(false)
-    val sidebarDestinations = remember(shell.destinations, hideEmptyDownloads, tv, hasDownloads, shell.offline, highlighted) { shell.destinations.filter { it != TopLevelDestination.DOWNLOADS || !(hideEmptyDownloads ?: tv) || hasDownloads || shell.offline || highlighted == TopLevelDestination.DOWNLOADS } }
+    val sidebarDestinations = remember(shell.destinations, sidebarLayout, hideEmptyDownloads, tv, hasDownloads, shell.offline, highlighted) {
+        val available = shell.destinations.filter { it != TopLevelDestination.DOWNLOADS || !(hideEmptyDownloads ?: tv) || hasDownloads || shell.offline || highlighted == TopLevelDestination.DOWNLOADS }
+        val byId = mapOf(
+            SidebarLayout.HOME to TopLevelDestination.HOME, SidebarLayout.LIBRARIES to TopLevelDestination.LIBRARIES,
+            SidebarLayout.LIVE_TV to TopLevelDestination.LIVE_TV, SidebarLayout.DOWNLOADS to TopLevelDestination.DOWNLOADS,
+            SidebarLayout.EXPLORE to TopLevelDestination.EXPLORE, SidebarLayout.SEARCH to TopLevelDestination.SEARCH,
+            SidebarLayout.SETTINGS to TopLevelDestination.SETTINGS,
+        )
+        val ordered = sidebarLayout.filter { it.kind == SidebarLayoutKind.DESTINATION && it.visible }
+            .mapNotNull { byId[it.id] }.filter { it in available }
+        (ordered + available.filterNot { it in ordered }).distinct()
+    }
     Box(Modifier.fillMaxSize().trackMenuAnchor(menuAnchor).then(backKeys).desktopShortcuts(app)) {
         // The navigation container hands Back on only at a stack's root.
         SystemBackHandler(enabled = backStack.size == 1) {
@@ -446,6 +461,7 @@ private fun ChromeContent(app: AppSession) {
             footer = { expanded, selected -> ProfileButton(app, shell.offline, expanded, selected) },
             sideLibraries = sideLibraries,
             shortcuts = sidebarShortcuts,
+            sidebarOrder = sidebarLayout.map { it.id },
             // Fork: the app lock's icon, once the lock is set up. One press locks; when locked, it asks for the PIN.
             lock = if (lockState.config.isSetUp && lockState.eligibility != LibraryLockEligibility.NOT_ADMIN) com.edde746.plezy.ui.navigation.RailExtra(
                 if (lockState.unlocked) T.libraries.locks.lockIcon else T.libraries.locks.unlockIcon, "nav.lock",

@@ -2,11 +2,17 @@ package com.edde746.plezy.app
 
 import com.edde746.plezy.control.ControlRequest
 import com.edde746.plezy.presentation.navigation.Route
+import com.edde746.plezy.presentation.navigation.SidebarLayout
+import com.edde746.plezy.presentation.navigation.SidebarLayoutKind
 import com.edde746.plezy.profiles.LocalProfile
 import com.edde746.plezy.profiles.ProfileIdentity
 import com.edde746.plezy.settings.AppSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.*
 
 class ControlNavigationTest {
@@ -22,7 +28,7 @@ class ControlNavigationTest {
         } finally { app.close(); Dispatchers.resetMain() }
     }
 
-    @Test fun sidebarPinsApiReordersSavedLibraryPinsWithoutDroppingOfflineKeys(): Unit = runTest {
+    @Test fun sidebarPinsApiReordersUnifiedLibraryLayoutWithoutDroppingOfflineKeys(): Unit = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val data = testData().also { it.deviceSettings.set(AppSettings.sidebarLibraryPins, listOf("offline", "movies", "shows")) }
         val app = AppSession(testGraph(data), FakeAppPlatform())
@@ -30,7 +36,34 @@ class ControlNavigationTest {
             runCurrent()
             val result = AppControl(app).handle(ControlRequest("POST", "/sidebar/pins", "{\"order\":[\"shows\",\"movies\"]}"))
             assertEquals(200, result.status)
-            assertEquals(listOf("shows", "movies", "offline"), data.deviceSettings.value(AppSettings.sidebarLibraryPins))
+            assertEquals(
+                listOf("shows", "movies", "offline"),
+                data.deviceSettings.value(AppSettings.sidebarLayout)
+                    .filter { it.kind == SidebarLayoutKind.LIBRARY }
+                    .mapNotNull { SidebarLayout.libraryKey(it.id) },
+            )
+        } finally { app.close(); Dispatchers.resetMain() }
+    }
+
+    @Test fun unifiedSidebarRoundTripsAndRejectsStaleRevision(): Unit = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val app = AppSession(testGraph(), FakeAppPlatform())
+        try {
+            runCurrent()
+            val control = AppControl(app)
+            val initial = control.handle(ControlRequest("GET", "/sidebar", null))
+            assertEquals(200, initial.status)
+            val snapshot = Json.parseToJsonElement(initial.body).jsonObject
+            val revision = snapshot.getValue("revision").jsonPrimitive.content
+            val items = snapshot.getValue("items").jsonArray.mapIndexed { index, item ->
+                val row = item.jsonObject
+                val visible = if (index == 0) "false" else row.getValue("visible").jsonPrimitive.content
+                "{\"id\":\"${row.getValue("id").jsonPrimitive.content}\",\"visible\":$visible}"
+            }.joinToString(",")
+            val saved = control.handle(ControlRequest("POST", "/sidebar", "{\"revision\":$revision,\"items\":[$items]}"))
+            assertEquals(200, saved.status)
+            val stale = control.handle(ControlRequest("POST", "/sidebar", "{\"revision\":$revision,\"items\":[$items]}"))
+            assertEquals(409, stale.status)
         } finally { app.close(); Dispatchers.resetMain() }
     }
 

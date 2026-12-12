@@ -19,6 +19,7 @@ import com.edde746.plezy.playback.VideoFit
 import com.edde746.plezy.trackers.TrackerService
 import com.edde746.plezy.watch.WatchPartyRelays
 import com.edde746.plezy.presentation.theme.base16.Base16Scheme
+import com.edde746.plezy.presentation.navigation.SidebarLayoutItem
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.ListSerializer
@@ -243,6 +244,8 @@ object AppSettings {
 
     /** Fork: the libraries (global keys) the sidebar shortcuts to; empty for every visible one. All stay in Libraries. */
     val sidebarLibraryPins = setting("sidebar_library_pins", emptyList<String>(), stringList, R_E)
+    /** Unified, portable sidebar order and visibility. Empty means it has not yet been migrated from legacy keys. */
+    val sidebarLayout = setting("sidebar_layout", emptyList<SidebarLayoutItem>(), ListSerializer(SidebarLayoutItem.serializer()), R_E)
     /** Fork: TMDB watch-provider ids whose catalogs Explore's Seerr source shows, in order ([StreamingServices]). */
     val streamingServices = setting("streaming_services", com.edde746.plezy.catalog.seerr.StreamingServices.DEFAULT, stringList, R_E)
 
@@ -699,7 +702,7 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
             visualEffects, autoCheckUpdatesOnStartup, mergeDuplicateCopies, friendsActivity, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homePreviewDelay, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, homeBecauseYouWatched, homeTopRated, homeMoreFromPerson, homeFinishCollection, showOriginalTitles, libraryQuickFilters, sidebarLibraries, sidebarLibraryPins, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, webUiEnabled, webUiLock, remoteControlPort, remoteControlName, sidebarPosition, textScaleSidebar,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homePreviewDelay, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, homeBecauseYouWatched, homeTopRated, homeMoreFromPerson, homeFinishCollection, showOriginalTitles, libraryQuickFilters, sidebarLibraries, sidebarLibraryPins, sidebarLayout, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, webUiEnabled, webUiLock, remoteControlPort, remoteControlName, sidebarPosition, textScaleSidebar,
             surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, downloadClientsEnabled, tautulliActivityEnabled, mediaManagerSidebar, sidebarShortcuts, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,
