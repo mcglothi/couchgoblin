@@ -42,11 +42,13 @@ internal class AndroidApkUpdater(private val context: Context) : InstallerUpdate
     private suspend fun checkRelease(): Pair<UpdateStatus, ApkUpdate?> = withContext(Dispatchers.IO) {
         val (statusCode, body) = getResponse(LATEST_RELEASE_URL)
         val parsed = parseLatestApkRelease(statusCode, body, BuildConfig.VERSION_NAME, Build.SUPPORTED_ABIS.toList())
-        val update = if (parsed.available && parsed.asset != null && parsed.latestVersion != null) {
+        val asset = parsed.asset
+        val latest = parsed.latestVersion
+        val update = if (parsed.available && asset != null && latest != null) {
             val sha256 = parsed.checksumsUrl?.let { url ->
-                checksums(url)[parsed.asset.name] ?: error("SHA256SUMS has no checksum for ${parsed.asset.name}")
+                checksums(url)[asset.name] ?: error("SHA256SUMS has no checksum for ${asset.name}")
             }
-            ApkUpdate(parsed.latestVersion, parsed.notesUrl, parsed.asset, sha256)
+            ApkUpdate(latest, parsed.notesUrl, asset, sha256)
         } else {
             null
         }
