@@ -105,7 +105,15 @@ class ShellStore(
         mutableState = MutableStateFlow(build())
         state = mutableState.asStateFlow()
         scope.launch { availability.drop(1).collect(::changed) }
-        scope.launch { navigator.stacks.collect { publish() } }
+        val initialStacks = navigator.stacks.value
+        scope.launch {
+            var seenInitial = false
+            navigator.stacks.collect { stacks ->
+                if (seenInitial || stacks != initialStacks) disarmExit()
+                seenInitial = true
+                publish()
+            }
+        }
     }
 
     /** The user picked [destination] in the chrome; ignored unless it shows. */
@@ -157,6 +165,7 @@ class ShellStore(
     fun back(): ShellBack {
         when {
             navigator.backStack.value.size > 1 -> {
+                disarmExit()
                 navigator.back()
                 return ShellBack.POPPED
             }
@@ -171,11 +180,15 @@ class ShellStore(
                 return ShellBack.EXIT
             }
             else -> {
-                exitWindow = scope.launch {
+                var launched: Job? = null
+                launched = scope.launch {
                     delay(EXIT_WINDOW)
-                    exitWindow = null
-                    publish()
+                    if (exitWindow === launched) {
+                        exitWindow = null
+                        publish()
+                    }
                 }
+                exitWindow = launched
                 publish()
                 return ShellBack.EXIT_PROMPT
             }
@@ -224,9 +237,12 @@ class ShellStore(
         if (navigator.stacks.value.shown != destination) navigator.pick(destination)
     }
 
-    private fun disarmExit() {
+    /** Clears an armed exit prompt ("Press back again to exit"), e.g. when focus returns to content. */
+    fun disarmExit() {
+        val wasArmed = exitWindow != null
         exitWindow?.cancel()
         exitWindow = null
+        if (wasArmed) publish()
     }
 
     private fun visibleFor(availability: ShellAvailability) =

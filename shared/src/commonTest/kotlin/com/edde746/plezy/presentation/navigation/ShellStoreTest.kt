@@ -10,6 +10,7 @@ import com.edde746.plezy.presentation.navigation.TopLevelDestination.SETTINGS
 import com.edde746.plezy.settings.StartupSection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -303,6 +304,61 @@ class ShellStoreTest {
         assertFalse(shell.store.state.value.exitPrompt)
         assertEquals(ShellBack.FIRST_DESTINATION, shell.store.back())
         assertEquals(ShellBack.EXIT_PROMPT, shell.store.back())
+    }
+
+    @Test
+    fun reselectingTheCurrentDestinationDisarmsTheExitPrompt() = runTest {
+        val shell = Shell(this, online, preferred = null)
+        assertEquals(ShellBack.EXIT_PROMPT, shell.store.back())
+        assertTrue(shell.store.state.value.exitPrompt)
+
+        shell.store.select(HOME)
+        assertFalse(shell.store.state.value.exitPrompt)
+        assertEquals(ShellBack.EXIT_PROMPT, shell.store.back())
+    }
+
+    @Test
+    fun disarmExitAndDirectNavigationClearTheExitPrompt() = runTest {
+        val shell = Shell(this, online, preferred = null)
+        assertEquals(ShellBack.EXIT_PROMPT, shell.store.back())
+        assertTrue(shell.store.state.value.exitPrompt)
+
+        shell.store.disarmExit()
+        assertFalse(shell.store.state.value.exitPrompt)
+        assertEquals(ShellBack.EXIT_PROMPT, shell.store.back())
+        assertTrue(shell.store.state.value.exitPrompt)
+
+        shell.navigator.navigate(Route.Calendar)
+        runCurrent()
+        assertFalse(shell.store.state.value.exitPrompt)
+
+        assertEquals(ShellBack.POPPED, shell.store.back())
+        assertEquals(ShellBack.EXIT_PROMPT, shell.store.back())
+        assertTrue(shell.store.state.value.exitPrompt)
+        assertEquals(ShellBack.EXIT, shell.store.back())
+        assertFalse(shell.store.state.value.exitPrompt)
+    }
+
+    @Test
+    fun theExitPromptClearsAfterTheWindowWithAStandardDispatcher() = runTest {
+        val navigator = PlezyNavigator(Route.Home)
+        val availability = MutableStateFlow(online)
+        val store = ShellStore(
+            navigator,
+            availability,
+            preferred = null,
+            appleTv = false,
+            downloads = true,
+            CoroutineScope(backgroundScope.coroutineContext + StandardTestDispatcher(testScheduler)),
+        )
+        assertEquals(ShellBack.EXIT_PROMPT, store.back())
+        assertTrue(store.state.value.exitPrompt)
+        advanceTimeBy(2_999)
+        runCurrent()
+        assertTrue(store.state.value.exitPrompt)
+        advanceTimeBy(2)
+        runCurrent()
+        assertFalse(store.state.value.exitPrompt)
     }
 
     @Test

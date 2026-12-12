@@ -452,6 +452,7 @@ private fun ChromeContent(app: AppSession) {
                 { tint -> Icon(if (lockState.unlocked) PlezyIcons.LockOpen else PlezyIcons.Lock, null, Modifier.size(24.dp), tint = tint) },
                 onClick = app::toggleAppLock,
             ) else null,
+            onLeaveNavigation = app.shell::disarmExit,
             barProfile = BarProfile(
                 name = profile?.name ?: T.profiles.sectionTitle,
                 avatar = { size ->
@@ -581,7 +582,7 @@ private fun ChromeContent(app: AppSession) {
 
 /** "Press back again to exit", floating at the window's foot while [shown]. Harness name `app.exitPrompt`. */
 @Composable
-private fun ExitPrompt(shown: Boolean, modifier: Modifier) {
+internal fun ExitPrompt(shown: Boolean, modifier: Modifier = Modifier) {
     AnimatedVisibility(shown, modifier.padding(16.dp).padding(bottom = 72.dp), enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
         Surface(
             Modifier.layoutProbe("app.exitPrompt"),
