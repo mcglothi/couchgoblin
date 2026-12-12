@@ -202,8 +202,8 @@ class TvSidebarBackTest {
             val state by shell.state.collectAsState()
             val libraries = remember {
                 listOf(
-                    SideLibrary("movies", "Movies", null, PlezyIcons.Movie, current = true) { shell.selectLibrary("movies", standsFor = "movies") },
-                    SideLibrary("shows", "TV Shows", null, PlezyIcons.Tv, current = false) { shell.selectLibrary("shows", standsFor = "movies") },
+                    SideLibrary("movies", "Movies", null, PlezyIcons.Movie, current = true, onClick = { shell.selectLibrary("movies", standsFor = "movies") }),
+                    SideLibrary("shows", "TV Shows", null, PlezyIcons.Tv, current = false, onClick = { shell.selectLibrary("shows", standsFor = "movies") }),
                 )
             }
             tvShell(probe, shell, state.destinations, state.selected, sideLibraries = libraries) {
