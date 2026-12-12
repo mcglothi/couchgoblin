@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.test.assertEquals
 
 class WebUiSessionGateTest {
     @Test fun `PIN mode creates expiring sessions and revocation drops them`() = runTest {
@@ -35,5 +36,36 @@ class WebUiSessionGateTest {
         assertTrue(ControlServer.isTvPinProtectedRoute("/lock"))
         assertTrue(ControlServer.isTvPinProtectedRoute("/profiles/switch"))
         assertFalse(ControlServer.isTvPinProtectedRoute("/status"))
+    }
+
+    @Test fun `none mode cannot mint a session from arbitrary input`() = runTest {
+        val gate = WebUiSessionGate({ "none" }, { it == "2468" }, { false }, hasTvPin = { false })
+        assertEquals(WebUiSessionGate.Result.NotRequired, gate.unlock("client", "anything", null))
+    }
+
+    @Test fun `none mode uses the real TV PIN for sensitive route sessions`() = runTest {
+        val gate = WebUiSessionGate({ "none" }, { it == "2468" }, { false }, hasTvPin = { true })
+        assertTrue(gate.requiresSensitiveSession())
+        assertIs<WebUiSessionGate.Result.Invalid>(gate.unlock("client", "anything", null))
+        assertIs<WebUiSessionGate.Result.Granted>(gate.unlock("client", "2468", null))
+    }
+
+    @Test fun `a web password session cannot stand in for a configured TV PIN`() = runTest {
+        val gate = WebUiSessionGate({ "password" }, { it == "2468" }, { it == "password" }, hasTvPin = { true })
+        val passwordSession = assertIs<WebUiSessionGate.Result.Granted>(gate.unlock("client", null, "password"))
+        assertFalse(gate.allowsSensitive(passwordSession.session))
+        val pinSession = assertIs<WebUiSessionGate.Result.Granted>(gate.unlock("client", "2468", "2468"))
+        assertTrue(gate.allowsSensitive(pinSession.session))
+    }
+
+    @Test fun `sessions and failures are bounded and expired entries are evicted`() = runTest {
+        var now = 0L
+        val gate = WebUiSessionGate({ "app_pin" }, { it == "ok" }, { false }, now = { now }, maxSessions = 2, maxFailures = 2)
+        val one = assertIs<WebUiSessionGate.Result.Granted>(gate.unlock("one", "ok", null)).session
+        gate.unlock("two", "ok", null); gate.unlock("three", "ok", null)
+        assertFalse(gate.allows(one))
+        repeat(3) { gate.unlock("bad-$it", "bad", null) }
+        now += 16 * 60 * 1000L
+        assertIs<WebUiSessionGate.Result.Invalid>(gate.unlock("bad-fresh", "bad", null))
     }
 }

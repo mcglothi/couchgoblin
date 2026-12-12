@@ -2416,6 +2416,7 @@ class AppSession(
             mode = { webUiLockMode() },
             verifyPin = { pin -> servers.libraryLocks.verifyForWebUi(pin) },
             verifyPassword = { password -> webUiPassword.verify(password) },
+            hasTvPin = { servers.libraryLocks.snapshot().config.isSetUp },
         )
     }
 

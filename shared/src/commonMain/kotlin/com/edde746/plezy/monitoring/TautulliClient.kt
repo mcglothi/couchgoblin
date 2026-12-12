@@ -18,15 +18,12 @@ class TautulliClient(http: HttpClient, private val connection: ServiceConnection
 ) : AutoCloseable {
     private val transport = ServiceHttp(http, connection, dispatcher)
     override fun close() = transport.close()
+    /** Auth/capability probe which does not depend on Plex activity payloads. */
+    suspend fun test() { response("get_tautulli_info") }
     suspend fun activity(): StreamingActivity {
-        val root = transport.request("api/v2", mapOf("cmd" to "get_activity", "apikey" to connection.apiKey)).first
-        val response = root?.get("response") as? JsonObject ?: throw ServiceException(ServiceFailure.INVALID)
-        if (response.text("result") != "success") {
-            val message = response.text("message").orEmpty()
-            throw ServiceException(if (message.contains("key", true) || message.contains("auth", true)) ServiceFailure.AUTH else ServiceFailure.COMMAND)
-        }
+        val response = response("get_activity")
         val data = response["data"] as? JsonObject ?: throw ServiceException(ServiceFailure.INVALID)
-        val sessions = data["sessions"] as? JsonArray ?: throw ServiceException(ServiceFailure.INVALID)
+        val sessions = data["sessions"] as? JsonArray ?: JsonArray(emptyList())
         val rows = sessions.take(1000).mapIndexedNotNull { index, element ->
             val row = element as? JsonObject ?: return@mapIndexedNotNull null
             val decision = when (row.text("transcode_decision")?.lowercase()) {
@@ -35,7 +32,6 @@ class TautulliClient(http: HttpClient, private val connection: ServiceConnection
                 "transcode" -> T.monitoring.transcode
                 else -> T.monitoring.unknown
             }
-            // The activity API often omits Plex's actual reason. Describe the observed conversions, without guessing why.
             val conversions = listOf("video" to T.monitoring.video, "audio" to T.monitoring.audio, "subtitle" to T.monitoring.subtitles, "container" to T.monitoring.container).mapNotNull { (key, label) ->
                 val action = row.text("${key}_decision")?.lowercase()
                 if (action !in listOf("transcode", "burn", "copy") || action == "copy" && key != "container") null else {
@@ -52,5 +48,14 @@ class TautulliClient(http: HttpClient, private val connection: ServiceConnection
                 listOfNotNull(row.text("quality_profile"), row.text("stream_video_full_resolution") ?: row.text("stream_video_resolution")).joinToString(" · ").ifBlank { T.monitoring.unknown }, row.nonnegative("bandwidth"))
         }.distinctBy { it.id }
         return StreamingActivity(rows, data.number("total_bandwidth")?.coerceAtLeast(0.0)?.toLong() ?: rows.sumOf { it.bandwidthKbps })
+    }
+    private suspend fun response(command: String): JsonObject {
+        val root = transport.request(if (connection.url.endsWith("/api/v2", ignoreCase = true)) "" else "api/v2", mapOf("cmd" to command, "apikey" to connection.apiKey)).first
+        val response = root?.get("response") as? JsonObject ?: throw ServiceException(ServiceFailure.INVALID)
+        if (response.text("result") != "success") {
+            val message = response.text("message").orEmpty()
+            throw ServiceException(if (message.contains("key", true) || message.contains("auth", true)) ServiceFailure.AUTH else ServiceFailure.COMMAND)
+        }
+        return response
     }
 }

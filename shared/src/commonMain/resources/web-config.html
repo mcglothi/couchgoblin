@@ -182,7 +182,8 @@ const tokenPrefix='couchgoblin.web.token.';
 let base=location.origin,tokenKey=tokenPrefix+base.replace(/^http:\/\//,'');
 const fragment=new URLSearchParams(location.hash.slice(1)).get('t');
 if(fragment){localStorage.setItem(tokenKey,fragment);history.replaceState(null,'',location.pathname+location.search);}
-let token=localStorage.getItem(tokenKey)||'',webSession=sessionStorage.getItem('couchgoblin.web.session')||'';
+const sessionKey=(target=base)=>`couchgoblin.web.session.${new URL(target).origin}`;
+let token=localStorage.getItem(tokenKey)||'',webSession=sessionStorage.getItem(sessionKey())||'';
 let settings=[],optional={sidebar:false,updates:false},detectedFor='';
 const S={page:'status',devOpen:false,status:null,theme:null,conns:null,connRes:{},connAll:false,q:'',sec:'All',changed:false,setAll:false,drafts:{},profiles:null,lock:null,servers:null,sidebar:null,pins:[],updates:null,peers:[],cmpL:'',cmpR:'',cmpDiffs:null,cmpErr:'',bkPrev:null,seek:'',vol:70,last:'',unlock:null,logSrc:'live',logLvl:'',logQ:'',logPaused:false,logLines:[],logMeta:{total:0,truncated:false},logErr:'',crashes:null,crashErr:''};
 const hostOf=u=>String(u||'').replace(/^https?:\/\//,'');
@@ -210,7 +211,8 @@ function message(text,error=false){
 
 async function request(target,targetToken,path,method='GET',body){
   if(!targetToken)throw Error('Scan the pairing QR code on the TV first.');
-  const r=await fetch(target+path,{method,headers:{Authorization:'Bearer '+targetToken,...(webSession?{'X-CG-Session':webSession}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},body:body!==undefined?JSON.stringify(body):undefined});
+  const targetSession=sessionStorage.getItem(sessionKey(target))||'';
+  const r=await fetch(target+path,{method,headers:{Authorization:'Bearer '+targetToken,...(targetSession?{'X-CG-Session':targetSession}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},body:body!==undefined?JSON.stringify(body):undefined});
   const text=await r.text();let data;try{data=JSON.parse(text);}catch{data=text;}
   if(!r.ok){const e=Error((data&&data.error)||`${r.status} ${r.statusText}`);e.status=r.status;e.data=data;throw e;}
   return data;
@@ -237,10 +239,10 @@ async function submitUnlockCredential(cred){
     if(u.mode==='tv_lock'){data=await request(base,token,'/lock/unlock','POST',{pin:cred});S.lock=data;toast('TV PIN unlocked.');}
     else if(u.mode==='profile'){data=await request(base,token,'/profiles/switch','POST',{id:u.profileId,pin:cred});S.profiles=data;toast('Switched profile.');}
     else{
-      const r=await fetch(base+'/ui/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:cred,password:cred})});
+      const r=await fetch(base+'/ui/unlock',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({pin:cred,password:cred})});
       const t=await r.text();try{data=JSON.parse(t);}catch{data={};}
       if(!r.ok)throw Error((data&&data.error?data.error:'Unlock failed')+(data&&data.retryAfterSeconds?` Try again in ${data.retryAfterSeconds}s.`:''));
-      webSession=data.session;sessionStorage.setItem('couchgoblin.web.session',webSession);toast('Web UI session unlocked.');
+      webSession=data.session;sessionStorage.setItem(sessionKey(),webSession);toast('Web UI session unlocked.');
     }
     const done=u.resolve;S.unlock=null;closeModal();renderChrome();done(data);
   }catch(e){
@@ -410,7 +412,7 @@ function drawConnections(){
 function wireService(f){
   const svc=f.dataset.service,setRes=(k,t)=>{S.connRes[svc]={kind:k,text:t};const e=f.querySelector('.result');if(e){e.className=`result cg-svc-res ${k}`;e.innerHTML=`${k==='testing'?ic('spin','cg-spin'):ic(k==='ok'?'check':'alert')}<span>${esc(t)}</span>`;}};
   f.onsubmit=async ev=>{ev.preventDefault();const v=Object.fromEntries(new FormData(f));try{if($('#connections-all')?.checked)await all('/connections','POST',{service:svc,...v});else{await api('/connections','POST',{service:svc,...v});toast(`Saved ${svc}.`);}S.connRes[svc]={kind:'ok',text:'Saved.'};await renderConnections();}catch(e){setRes('error',e.message);toast(e.message,'error');}};
-  const tb=f.querySelector('.test');if(tb)tb.onclick=async()=>{tb.disabled=true;setRes('testing','Testing connection…');try{const d=await api('/connections/test','POST',{service:svc});setRes(d.ok?'ok':'error',d.ok?'Connection succeeded.':(d.error||'Connection failed.'));toast(`${svc}: ${d.ok?'connection succeeded':(d.error||'connection failed')}`,d.ok?'ok':'error');}catch(e){setRes('error',e.message);toast(e.message,'error');}finally{tb.disabled=false;}};
+  const tb=f.querySelector('.test');if(tb)tb.onclick=async()=>{tb.disabled=true;setRes('testing','Testing connection…');try{const draft=Object.fromEntries(new FormData(f));const d=await api('/connections/test','POST',{service:svc,draft});setRes(d.ok?'ok':'error',d.ok?'Connection succeeded.':(d.error||'Connection failed.'));toast(`${svc}: ${d.ok?'connection succeeded':(d.error||'connection failed')}`,d.ok?'ok':'error');}catch(e){setRes('error',e.message);toast(e.message,'error');}finally{tb.disabled=false;}};
   const rb=f.querySelector('.remove');if(rb)rb.onclick=async()=>{if(!confirm(`Remove ${svc}?`))return;try{await api('/connections/remove','POST',{service:svc});delete S.connRes[svc];toast(`Removed ${svc}.`,'amber');await renderConnections();}catch(e){setRes('error',e.message);toast(e.message,'error');}};
 }
 
@@ -656,7 +658,7 @@ function downloadLogsTxt(){
 
 function switchDevice(tb){
   stopLogPoll();
-  base=tb;tokenKey=tokenPrefix+base.replace(/^http:\/\//,'');token=localStorage.getItem(tokenKey)||'';settings=[];detectedFor='';
+  base=tb;tokenKey=tokenPrefix+base.replace(/^http:\/\//,'');token=localStorage.getItem(tokenKey)||'';webSession=sessionStorage.getItem(sessionKey())||'';settings=[];detectedFor='';
   Object.assign(S,{drafts:{},status:null,conns:null,connRes:{},sidebar:null,updates:null,cmpDiffs:null,devOpen:false,logLines:[],crashes:null,logErr:'',crashErr:''});
   closeModal();toast(`Switched to ${hostOf(base)}`,'amber');show('status');
 }

@@ -6,7 +6,7 @@ import com.edde746.plezy.servers.LockGate
 import com.edde746.plezy.settings.sync.MergePlan
 import com.edde746.plezy.settings.sync.SyncConfig
 import kotlinx.serialization.json.JsonObject
-import kotlin.random.Random
+import dev.whyoleg.cryptography.random.CryptographyRandom
 import kotlin.time.Clock
 
 /** Fork: settings sync operations with short-lived, server-owned pull plans and write-only credentials. */
@@ -67,7 +67,10 @@ internal class SyncControl(private val control: AppControl) {
 
     private suspend fun preview(): ControlResponse = try {
         val plan = sync.preview()
-        val id = "${Random.nextLong()}-${Random.nextLong()}"
+        val id = CryptographyRandom.nextBytes(32).joinToString("") { byte ->
+            val value = byte.toInt() and 0xff
+            "0123456789abcdef"[value ushr 4].toString() + "0123456789abcdef"[value and 15]
+        }
         prepared = PreparedPlan(id, Clock.System.now().toEpochMilliseconds() + PLAN_LIFETIME_MILLIS, plan)
         ok(obj(
             "planId" to id, "expiresInSeconds" to PLAN_LIFETIME_MILLIS / 1_000,

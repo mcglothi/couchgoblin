@@ -87,6 +87,18 @@ class MonitoringTest {
         client.close(); server.http.close()
     }
 
+    @Test fun `SAB test probes version and then verifies authenticated queue access`(): Unit = runTest {
+        val modes = mutableListOf<String?>()
+        val server = MockServer(this) { req ->
+            modes += req.url.parameters["mode"]
+            respondJson(if (req.url.parameters["mode"] == "version") """{"version":"4.3.0"}""" else sabQueue)
+        }
+        val client = DownloadClient(server.http, ServiceConnection("sab.example", "test-key"), MonitorService.SABNZBD, UnconfinedTestDispatcher(testScheduler))
+        client.test()
+        assertEquals(listOf<String?>("version", "queue"), modes)
+        client.close(); server.http.close()
+    }
+
     @Test fun `Transmission renews session sends basic auth and pauses only the selected torrent`(): Unit = runTest {
         var required = "first-session"
         val server = MockServer(this) { req ->
@@ -200,6 +212,20 @@ class MonitoringTest {
         client.close(); server.http.close()
     }
 
+    @Test fun `same host redirects retain the API request but cross host redirects are diagnosed safely`(): Unit = runTest {
+        val server = MockServer(this) { req ->
+            if (req.url.encodedPath == "/api") respond("", HttpStatusCode.PermanentRedirect, headersOf(HttpHeaders.Location, "/api/"))
+            else {
+                assertEquals("sab.example", req.url.host)
+                assertEquals("test-key", req.url.parameters["apikey"])
+                respondJson(sabQueue)
+            }
+        }
+        val client = DownloadClient(server.http, ServiceConnection("sab.example/api", "test-key"), MonitorService.SABNZBD, UnconfinedTestDispatcher(testScheduler))
+        assertEquals(2, client.queue().items.size)
+        client.close(); server.http.close()
+    }
+
     @Test fun `one client and a history error cannot hide another live queue`(): Unit = runTest {
         val connections = ServiceConnections(MemorySecretStore(), "profile")
         connections.put(MonitorService.SABNZBD, ServiceConnection("sab.example", "test-key"))
@@ -275,6 +301,20 @@ class MonitoringTest {
         assertEquals(ServiceFailure.AUTH, assertFailsWith<ServiceException> { client.activity() }.failure)
         reject = false
         assertEquals(StreamingActivity(emptyList(), 0), client.activity())
+        client.close(); server.http.close()
+    }
+
+    @Test fun `Tautulli accepts a configured api v2 base and missing sessions`() = runTest {
+        val commands = mutableListOf<String?>()
+        val server = MockServer(this) { req ->
+            assertEquals("/api/v2", req.url.encodedPath)
+            commands += req.url.parameters["cmd"]
+            respondJson("""{"response":{"result":"success","data":{}}}""")
+        }
+        val client = TautulliClient(server.http, ServiceConnection("tautulli.example/api/v2", "test-key"), UnconfinedTestDispatcher(testScheduler))
+        client.test()
+        assertEquals(StreamingActivity(emptyList(), 0), client.activity())
+        assertEquals(listOf<String?>("get_tautulli_info", "get_activity"), commands)
         client.close(); server.http.close()
     }
 }

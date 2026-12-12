@@ -17,6 +17,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -25,7 +27,7 @@ import kotlinx.serialization.json.jsonObject
 data class ControlRequest(val method: String, val path: String, val body: String?)
 
 /** Fork: the control API's answer: [status] and a JSON [body]. */
-data class ControlResponse(val status: Int, val body: String, val contentType: String = "application/json", val headers: Map<String, String> = emptyMap()) {
+data class ControlResponse(val status: Int, val body: String, val contentType: String = "application/json", val headers: Map<String, String> = emptyMap(), internal val bodyBytes: ByteArray? = null) {
     companion object {
         fun error(status: Int, message: String) = ControlResponse(status, """{"error":${kotlinx.serialization.json.JsonPrimitive(message)}}""")
     }
@@ -52,7 +54,7 @@ class ControlServer(
 ) {
     private var server: ServerSocket? = null
     private var acceptJob: Job? = null
-    private var open = 0
+    private val connections = Semaphore(MAX_CONNECTIONS)
 
     /** The port listened on, null while closed. */
     var boundPort: Int? = null
@@ -66,7 +68,7 @@ class ControlServer(
         val bound = aSocket(selector).tcp().bind("0.0.0.0", port) { reuseAddress = true }
         server = bound
         boundPort = bound.port
-        acceptJob = scope.launch {
+        acceptJob = scope.launch(Dispatchers.IO) {
             while (true) {
                 val socket = try {
                     bound.accept()
@@ -76,7 +78,7 @@ class ControlServer(
                     if (server === bound) Log.w(TAG, e) { "Accept failed" }
                     return@launch
                 }
-                launch { serve(socket) }
+                launch(Dispatchers.IO) { serve(socket) }
             }
         }
         return bound.port
@@ -91,51 +93,52 @@ class ControlServer(
     }
 
     private suspend fun serve(socket: Socket) {
-        if (open >= MAX_CONNECTIONS) return socket.close()
-        open++
+        if (!connections.tryAcquire()) return socket.close()
         try {
             val input = socket.openReadChannel()
             val output = socket.openWriteChannel(autoFlush = false)
             val head = withTimeoutOrNull(READ_TIMEOUT_MS) { WebSocketWire.readRequest(input) } ?: return
             val origin = head.headers["origin"]
-            if (head.method == "OPTIONS") return write(output, preflight(origin))
-            if (isPublicUiRequest(head.method, head.path)) return write(output, webConfigResponse(webUiEnabled()))
+            if (head.method == "OPTIONS") return write(output, withCors(preflight(origin), origin))
+            if (isPublicUiRequest(head.method, head.path)) return write(output, withCors(webConfigResponse(webUiEnabled(), head.headers["if-none-match"]), origin))
             val source = WebSocketWire.ipOf(socket.remoteAddress)
+            if (!authRateLimiter.tryBegin(source)) return write(output, withCors(ControlResponse.error(429, "Too many attempts"), origin))
+            val authorized = try {
+                val expected = token()
+                val given = head.headers["authorization"]?.removePrefix("Bearer ")?.trim()
+                !expected.isNullOrEmpty() && given != null && sameToken(given, expected)
+            } catch (e: Throwable) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { authRateLimiter.finish(source, failed = false) }
+                throw e
+            }
+            authRateLimiter.finish(source, failed = !authorized)
+            if (!authorized) return write(output, withCors(ControlResponse.error(401, "Missing or wrong token"), origin))
             if (head.method == "POST" && head.path == "/ui/unlock") {
                 val length = head.headers["content-length"]?.toIntOrNull() ?: 0
-                if (length !in 1..MAX_BODY) return write(output, ControlResponse.error(400, "pin or password is required"))
+                if (length !in 1..MAX_BODY) return write(output, withCors(ControlResponse.error(400, "pin or password is required"), origin))
                 val body = withTimeoutOrNull(READ_TIMEOUT_MS) { input.readByteArray(length).decodeToString() } ?: return
                 val values = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
-                    ?: return write(output, ControlResponse.error(400, "Body must be a JSON object"))
+                    ?: return write(output, withCors(ControlResponse.error(400, "Body must be a JSON object"), origin))
                 val pin = values["pin"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> p.isString }?.content }
                 val password = values["password"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> p.isString }?.content }
-                val gate = webUiSessions ?: return write(output, ControlResponse.error(404, "Web UI lock is unavailable"))
+                val gate = webUiSessions ?: return write(output, withCors(ControlResponse.error(404, "Web UI lock is unavailable"), origin))
                 val answer = gate.unlock(source, pin, password)
                 val response = when (answer) {
                     is WebUiSessionGate.Result.Granted -> ControlResponse(200, "{\"session\":\"${answer.session}\",\"expiresAt\":${answer.expiresAt}}")
                     is WebUiSessionGate.Result.Invalid -> ControlResponse(403, "{\"error\":\"Incorrect credential\",\"retryAfterSeconds\":${answer.retryAfterSeconds}}")
                     is WebUiSessionGate.Result.Backoff -> ControlResponse(429, "{\"error\":\"Try again later\",\"retryAfterSeconds\":${answer.retryAfterSeconds}}")
                     is WebUiSessionGate.Result.Locked -> ControlResponse(429, "{\"error\":\"Too many attempts\",\"retryAfterSeconds\":${answer.retryAfterSeconds}}")
+                    WebUiSessionGate.Result.NotRequired -> ControlResponse.error(409, "No web UI session is required")
                 }
                 return write(output, withCors(response, origin))
             }
-            if (!authRateLimiter.tryBegin(source)) return write(output, ControlResponse.error(429, "Too many attempts"))
-            val authorized = try {
-                val expected = token()
-                val given = head.headers["authorization"]?.removePrefix("Bearer ")?.trim()
-                !expected.isNullOrEmpty() && given != null && sameToken(given, expected)
-            } catch (e: Throwable) {
-                // The reservation is settled even when cancelled; a check that threw counts as no failure.
-                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { authRateLimiter.finish(source, failed = false) }
-                throw e
-            }
-            authRateLimiter.finish(source, failed = !authorized)
-            if (!authorized) return write(output, ControlResponse.error(401, "Missing or wrong token"))
-            val sessionRequired = webUiLockActive() || isTvPinProtectedRoute(head.path) || isWebUiSecurityRoute(head.path)
-            if (sessionRequired && !(webUiSessions?.allows(head.headers["x-cg-session"]) ?: false))
+            val sensitiveRoute = isTvPinProtectedRoute(head.path) || isWebUiSecurityRoute(head.path)
+            val sessionRequired = webUiLockActive() || (sensitiveRoute && (webUiSessions?.requiresSensitiveSession() ?: false))
+            val sessionAllowed = if (sensitiveRoute) webUiSessions?.allowsSensitive(head.headers["x-cg-session"]) else webUiSessions?.allows(head.headers["x-cg-session"])
+            if (sessionRequired && sessionAllowed != true)
                 return write(output, withCors(ControlResponse.error(403, "Web UI session required"), origin))
             val length = head.headers["content-length"]?.toIntOrNull() ?: 0
-            if (length < 0 || length > MAX_BODY) return write(output, ControlResponse.error(413, "Body too large"))
+            if (length < 0 || length > MAX_BODY) return write(output, withCors(ControlResponse.error(413, "Body too large"), origin))
             val body = if (length > 0) withTimeoutOrNull(READ_TIMEOUT_MS) { input.readByteArray(length).decodeToString() } ?: return else null
             val response = try {
                 handle(ControlRequest(head.method, head.path, body))
@@ -143,7 +146,7 @@ class ControlServer(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, e) { "Control request ${head.method} ${head.path} failed" }
-                ControlResponse.error(500, e.message ?: "Failed")
+                ControlResponse.error(500, "Request failed")
             }
             write(output, withCors(response, origin))
         } catch (e: CancellationException) {
@@ -151,13 +154,13 @@ class ControlServer(
         } catch (e: Exception) {
             Log.d(TAG, e) { "A control connection failed" }
         } finally {
-            open--
+            connections.release()
             socket.close()
         }
     }
 
     private suspend fun write(output: ByteWriteChannel, response: ControlResponse) {
-        val bytes = response.body.encodeToByteArray()
+        val bytes = response.bodyBytes ?: response.body.encodeToByteArray()
         val extra = response.headers.entries.joinToString("") { (name, value) -> "$name: $value\r\n" }
         output.writeStringUtf8("HTTP/1.1 ${response.status} ${reason(response.status)}\r\ncontent-type: ${response.contentType}\r\n$extra" +
             "content-length: ${bytes.size}\r\nconnection: close\r\n\r\n")
@@ -186,6 +189,7 @@ class ControlServer(
 
         private fun reason(status: Int) = when (status) {
             200 -> "OK"
+            304 -> "Not Modified"
             400 -> "Bad Request"
             401 -> "Unauthorized"
             403 -> "Forbidden"
@@ -208,11 +212,18 @@ class ControlServer(
         internal fun isWebUiSecurityRoute(path: String): Boolean =
             path == "/web-ui/password" || path == "/web-ui/sessions/revoke"
 
-        internal fun webConfigResponse(enabled: Boolean): ControlResponse = if (!enabled) ControlResponse.error(404, "Web configuration is disabled") else webConfigHtml()?.let {
-            // The resource is bundled and immutable for a running app; a short cache keeps the Shield from re-sending it.
-            val etag = "\"${it.hashCode().toUInt().toString(16)}\""
-            ControlResponse(200, it, "text/html; charset=utf-8", mapOf("cache-control" to "max-age=300", "etag" to etag))
+        private data class WebConfigAsset(val body: String, val bytes: ByteArray, val etag: String)
+        private val webConfigAsset: WebConfigAsset? by lazy { webConfigHtml()?.let { WebConfigAsset(it, it.encodeToByteArray(), "\"${it.hashCode().toUInt().toString(16)}\"") } }
+        internal fun webConfigResponse(enabled: Boolean, ifNoneMatch: String? = null): ControlResponse = if (!enabled) ControlResponse.error(404, "Web configuration is disabled") else webConfigAsset?.let { asset ->
+            val headers = mapOf("cache-control" to "max-age=300", "etag" to asset.etag) + webSecurityHeaders
+            if (ifNoneMatch?.split(',')?.any { it.trim() == asset.etag } == true) ControlResponse(304, "", "text/html; charset=utf-8", headers)
+            else ControlResponse(200, asset.body, "text/html; charset=utf-8", headers, asset.bytes)
         } ?: ControlResponse.error(404, "Web configuration is unavailable")
+
+        private val webSecurityHeaders = mapOf(
+            "content-security-policy" to "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' http:",
+            "x-content-type-options" to "nosniff", "referrer-policy" to "no-referrer", "x-frame-options" to "DENY",
+        )
 
         internal fun isPrivateLanOrigin(origin: String?): Boolean {
             val match = origin?.let { Regex("^http://(\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})(?::\\d{1,5})?$").matchEntire(it) } ?: return false
