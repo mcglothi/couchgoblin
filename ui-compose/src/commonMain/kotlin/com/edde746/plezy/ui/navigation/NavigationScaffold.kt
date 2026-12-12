@@ -906,15 +906,15 @@ private fun TvSideNavigation(
                 val extraCurrent = manager?.selected == true || lock?.selected == true || requests?.selected == true || shortcuts.any { it.selected }
                 for ((index, destination) in destinations.sortedBy { if (it == TopLevelDestination.SEARCH) -1 else it.ordinal }.withIndex()) {
                     if (destination == TopLevelDestination.LIBRARIES && extra != null) TvItem(extra.label, extra.probe, extra.icon, selected = false, open, Modifier, extra.subtitle, extra.onClick)
-                    if (destination == TopLevelDestination.SETTINGS && manager != null) TvItem(manager.label, manager.probe, manager.icon, manager.selected, open, nav.currentModifier(manager.selected), manager.subtitle) {
+                    if (destination == TopLevelDestination.SETTINGS && manager != null) TvItem(manager.label, manager.probe, manager.icon, manager.selected, open, nav.currentModifier(manager.selected), manager.subtitle, onClick = {
                         manager.onClick()
                         if (manager.selected) nav.returnToScreen()
-                    }
+                    })
                     if (destination == TopLevelDestination.SETTINGS && lock != null) TvItem(lock.label, lock.probe, lock.icon, lock.selected, open, nav.currentModifier(lock.selected), lock.subtitle, lock.onClick)
-                    if (destination == TopLevelDestination.SETTINGS && requests != null) TvItem(requests.label, requests.probe, requests.icon, requests.selected, open, nav.currentModifier(requests.selected), requests.subtitle) {
+                    if (destination == TopLevelDestination.SETTINGS && requests != null) TvItem(requests.label, requests.probe, requests.icon, requests.selected, open, nav.currentModifier(requests.selected), requests.subtitle, onClick = {
                         requests.onClick()
                         if (requests.selected) nav.returnToScreen()
-                    }
+                    })
                     if (destination == TopLevelDestination.LIBRARIES && libraries.isNotEmpty()) {
                         val home = libraries.firstOrNull { it.current }?.key ?: "all"
                         for (library in libraries) key(library.key) {
