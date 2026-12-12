@@ -64,6 +64,9 @@ internal class FakeAppPlatform(
     val opened = mutableListOf<String>()
     val clipboard = mutableListOf<String>()
     var exits = 0
+    var recentExitRecords: List<com.edde746.plezy.log.ExitInfoRecord> = emptyList()
+
+    override fun recentExits(): List<com.edde746.plezy.log.ExitInfoRecord> = recentExitRecords
 
     /** Every ask for the notification permission (Android 13+'s system prompt). */
     var notificationAsks = 0

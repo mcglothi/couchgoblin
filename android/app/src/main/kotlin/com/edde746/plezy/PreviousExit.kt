@@ -10,7 +10,9 @@ import com.edde746.plezy.crash.CrashReport
 import com.edde746.plezy.crash.RuntimeUiState
 import com.edde746.plezy.crash.StartupMark
 import com.edde746.plezy.crash.StartupMarks
+import com.edde746.plezy.log.ExitInfoRecord
 import com.edde746.plezy.log.Log
+import com.edde746.plezy.log.Redactor
 import com.edde746.plezy.mpv.PlaybackDiagnostics
 import java.security.MessageDigest
 import java.util.concurrent.Executors
@@ -98,6 +100,55 @@ internal object PreviousExit {
             Log.d(TAG, e) { "could not read the previous exit" }
         }
     }
+
+    /**
+     * Recent process exits from Android 11+ `ApplicationExitInfo`, newest first; empty before API 30 or on error.
+     * Reuses [Exit], [reasonName] and memory bounds, while redacting the description with [Redactor] so exception
+     * classes stay legible in the local diagnostics API without leaking secrets.
+     */
+    fun recentExits(context: Context, maxNum: Int = DEFAULT_RECENT_EXITS): List<ExitInfoRecord> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return emptyList()
+        return try {
+            val manager = context.getSystemService(ActivityManager::class.java) ?: return emptyList()
+            manager.getHistoricalProcessExitReasons(context.packageName, 0, maxNum.coerceIn(1, MAX_RECENT_EXITS))
+                .map { info ->
+                    toExitInfoRecord(
+                        Exit(info.reason, info.status, info.importance, info.timestamp, info.description, info.pss, info.rss),
+                    )
+                }
+        } catch (e: Exception) {
+            Log.d(TAG, e) { "could not read recent process exits" }
+            emptyList()
+        }
+    }
+
+    /** Maps a system [Exit] to the control API's [ExitInfoRecord] with redacted description and validated memory. */
+    fun toExitInfoRecord(exit: Exit): ExitInfoRecord {
+        val cleanDescription = exit.description
+            ?.let { raw ->
+                Redactor.redact(raw)
+                    .map { if (Character.isISOControl(it)) ' ' else it }
+                    .joinToString("")
+                    .replace(WHITESPACE, " ")
+                    .trim()
+                    .take(MAX_LOCAL_DESCRIPTION)
+                    .trim()
+                    .ifEmpty { null }
+            }
+        return ExitInfoRecord(
+            reason = reasonName(exit.reason),
+            status = exit.status,
+            importance = exit.importance,
+            timestamp = exit.timestamp,
+            description = cleanDescription,
+            pssKb = exit.pssKb.takeIf { it in 1..MAX_MEMORY_KB },
+            rssKb = exit.rssKb.takeIf { it in 1..MAX_MEMORY_KB },
+        )
+    }
+
+    private const val DEFAULT_RECENT_EXITS = 5
+    private const val MAX_RECENT_EXITS = 20
+    private const val MAX_LOCAL_DESCRIPTION = 500
 
     /**
      * The details of [report] when it is an exit not reported yet and its key committed ([readKey], [commitKey]); null

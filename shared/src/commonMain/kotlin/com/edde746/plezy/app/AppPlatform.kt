@@ -48,6 +48,12 @@ interface AppPlatform {
     fun diagnostics(): List<String> = emptyList()
 
     /**
+     * Recent OS-recorded process exits (Android 11+ `ApplicationExitInfo`, newest first). Empty where unavailable.
+     * Called off the main thread by the remote diagnostics API.
+     */
+    fun recentExits(): List<com.edde746.plezy.log.ExitInfoRecord> = emptyList()
+
+    /**
      * This is an Apple TV: no downloads, and back at the app's root goes to the system's home screen, unprompted. False
      * everywhere else.
      */
