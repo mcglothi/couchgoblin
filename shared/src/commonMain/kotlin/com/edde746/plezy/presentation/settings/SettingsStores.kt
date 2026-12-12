@@ -156,6 +156,12 @@ internal interface SettingsSession {
     /** Forgets the sender [id]: it asks again before it casts here. */
     suspend fun forgetCastSender(id: String) = Unit
 
+    /** Stores a replacement web-manager password and invalidates every browser session. */
+    suspend fun setWebUiPassword(password: String) = Unit
+
+    /** Invalidates every web-manager browser session. */
+    suspend fun signOutWebUiSessions() = Unit
+
     /** Fork: the libraries the TV sidebar can show, in order ([AppSettings.sidebarLibraryPins] picks among them). */
     val sidebarLibraryChoices: Flow<List<com.edde746.plezy.presentation.home.LibraryShortcutUi>> get() = flowOf(emptyList())
 
@@ -170,13 +176,16 @@ internal interface SettingsSession {
 }
 
 /** Fork: where the remote-control API listens and the token it wants. */
-data class RemoteControlInfo(val port: Int, val token: String, val host: String = "127.0.0.1") {
+data class RemoteControlInfo(val port: Int, val token: String, val host: String = "127.0.0.1", val error: String? = null) {
     /** Fork: an explicit pairing payload; tokens are shared only through the local settings dialog. */
     fun pairingJson(): String = kotlinx.serialization.json.buildJsonObject {
         put("host", kotlinx.serialization.json.JsonPrimitive(host))
         put("port", kotlinx.serialization.json.JsonPrimitive(port))
         put("token", kotlinx.serialization.json.JsonPrimitive(token))
     }.toString()
+
+    /** Browser pairing keeps the bearer token in a fragment, which is never sent in the HTTP request. */
+    fun webConfigUrl(): String = "http://$host:$port/#t=$token"
     override fun toString(): String = "RemoteControlInfo(port=$port, token=[redacted])"
 }
 

@@ -104,8 +104,9 @@ internal fun TextOverlay(
         label = row.fieldLabel,
         hint = row.hint,
         error = error,
-        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = if (row.secret) KeyboardType.Password else KeyboardType.Uri),
         monospace = row.monospace,
+        password = row.secret,
         message = row.caption,
         leading = row.resetLabel?.let { reset ->
             {

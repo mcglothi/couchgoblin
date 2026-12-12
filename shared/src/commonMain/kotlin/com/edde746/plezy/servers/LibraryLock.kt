@@ -397,6 +397,21 @@ class LibraryLockStore(
      */
     suspend fun unlockWithPin(pin: String): RemoteUnlockResult = remotePinChecks.withLock { unlockWithPinNow(pin) }
 
+    /** Verifies the same credential the TV lock uses without opening the TV lock or changing its attempt counters. */
+    suspend fun verifyForWebUi(pin: String): Boolean = remotePinChecks.withLock {
+        ensureInitialized()
+        val profile = activeProfile.value ?: return@withLock false
+        val current = snapshot()
+        if (!current.config.isSetUp || libraryLockEligibility(profile) == LibraryLockEligibility.NOT_ADMIN) return@withLock false
+        val owner = current.config.ownerProfileId
+        if (owner != null) {
+            if (owner != profile.id) return@withLock false
+            var supplied = false
+            return@withLock pins.checkProfilePin(profile) { _, _ -> if (supplied) null else pin.also { supplied = true } } == LockPinResult.VERIFIED
+        }
+        storage.appPinHash()?.let { verifyPin(pin, it) } ?: false
+    }
+
     /** Fork: one remote PIN check at a time, so parallel guesses can't all pass the lockout check before any failure lands. */
     private val remotePinChecks = Mutex()
 

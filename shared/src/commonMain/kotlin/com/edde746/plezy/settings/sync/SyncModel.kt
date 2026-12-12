@@ -53,6 +53,7 @@ object SyncKeys {
         "library_lock_app_pin",
         "library_lock_idle_minutes",
         "remote_control_name",
+        "remote_control_port",
     )
 
     /** Whether [key] can appear in a synced settings document. */

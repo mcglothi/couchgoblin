@@ -9,7 +9,7 @@ import javax.crypto.spec.SecretKeySpec
  * RFC 8018 section 5.2 on one reused `Mac` ("HmacSHA256": Conscrypt on Android at every API level, SunJCE on the JVM).
  * HMAC pads its key with zeros, so an empty password is the same key as a single zero byte, which `SecretKeySpec` accepts.
  */
-internal actual suspend fun pbkdf2HmacSha256(password: ByteArray, salt: ByteArray, iterations: Int, length: Int): ByteArray =
+actual suspend fun pbkdf2HmacSha256(password: ByteArray, salt: ByteArray, iterations: Int, length: Int): ByteArray =
     withContext(Dispatchers.Default) {
         require(iterations > 0 && length > 0)
         val mac = Mac.getInstance("HmacSHA256")

@@ -799,8 +799,12 @@ internal fun SettingsDialogsContent(dialogs: SettingsDialogs, app: AppSession, s
     dialogs.pairing?.let { info ->
         com.edde746.plezy.ui.components.ModalOverlay(T.settings.remoteControlToken, { dialogs.pairing = null }) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                com.edde746.plezy.ui.components.QrCodeImage(info.pairingJson(), T.settings.remoteControlToken, com.edde746.plezy.ui.components.qrSize(), Modifier.layoutProbe("settings.remote.qr"))
+                Text("Web configuration", style = MaterialTheme.typography.titleMedium)
+                com.edde746.plezy.ui.components.QrCodeImage(info.webConfigUrl(), "Open web configuration", com.edde746.plezy.ui.components.qrSize(), Modifier.layoutProbe("settings.remote.web.qr"))
+                androidx.compose.foundation.text.selection.SelectionContainer { Text(info.webConfigUrl(), style = MaterialTheme.typography.bodySmall) }
                 Text(T.settings.remotePairHint(info.host), color = PlezyColors.TextMuted)
+                Text("Remote-client pairing JSON", style = MaterialTheme.typography.titleMedium)
+                com.edde746.plezy.ui.components.QrCodeImage(info.pairingJson(), T.settings.remoteControlToken, com.edde746.plezy.ui.components.qrSize(), Modifier.layoutProbe("settings.remote.qr"))
                 androidx.compose.foundation.text.selection.SelectionContainer { Text(info.pairingJson(), style = MaterialTheme.typography.bodySmall) }
             }
             PlezyButton(T.common.close, { dialogs.pairing = null })

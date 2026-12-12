@@ -96,6 +96,13 @@ class CastReceiver internal constructor(
     val state: StateFlow<CastReceiverUiState> = mutableState.asStateFlow()
 
     private val links = mutableListOf<CastLink>()
+    /** Dynamic TXT additions for services sharing the cast DNS-SD registration (control API, web UI). */
+    private val advertisementTxt = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** Re-registers the DNS-SD record when a platform cannot mutate TXT records in place. */
+    fun updateAdvertisementTxt(txt: Map<String, String>) {
+        advertisementTxt.value = txt
+    }
 
     /** The handshakes running: each holds a link's place while it runs (up to the approval's minute). */
     private var handshakes = 0
@@ -140,16 +147,18 @@ class CastReceiver internal constructor(
         try {
             val device = me()
             val port = endpoint.open(::accept)
-            advert = discovery?.let {
-                try {
-                    it.advertise(device.name, port, mapOf("id" to device.id, "name" to device.name, "platform" to device.platform, "kind" to device.kind.name))
-                } catch (e: Exception) {
-                    Log.w(TAG, e) { "Couldn't announce this receiver" }
-                    null
+            Log.i(TAG) { "Receiving casts on port $port" }
+            advertisementTxt.collect { extra ->
+                advert?.close()
+                advert = discovery?.let {
+                    try {
+                        it.advertise(device.name, port, mapOf("id" to device.id, "name" to device.name, "platform" to device.platform, "kind" to device.kind.name) + extra)
+                    } catch (e: Exception) {
+                        Log.w(TAG, e) { "Couldn't announce this receiver" }
+                        null
+                    }
                 }
             }
-            Log.i(TAG) { "Receiving casts on port $port" }
-            awaitCancellation()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

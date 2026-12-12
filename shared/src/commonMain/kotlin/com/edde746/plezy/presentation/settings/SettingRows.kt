@@ -192,10 +192,12 @@ data class SettingTextRow(
     val hint: String,
     val resetLabel: String?,
     val monospace: Boolean = false,
+    /** Masks this value in the TV keyboard and never echoes it in the row. */
+    val secret: Boolean = false,
     override val icon: SettingIcon? = null,
 ) : SettingValueRow {
-    override val trailingValue: String? get() = if (monospace) null else trailingValueOf(value)
-    override val subtitle: String? get() = if (monospace) value.ifEmpty { null } else valueSubtitleOf(value, caption)
+    override val trailingValue: String? get() = if (monospace || secret) null else trailingValueOf(value)
+    override val subtitle: String? get() = if (secret) caption else if (monospace) value.ifEmpty { null } else valueSubtitleOf(value, caption)
 }
 
 /** A colour setting: [hex] is `#RRGGBB`; the dialog (touch: colour wheel; keyboard: D-pad picker) saves one. */
