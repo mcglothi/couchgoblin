@@ -90,6 +90,36 @@ class AppUpdatesTest {
     }
 
     @Test
+    fun `APK release check treats HTTP 404 as no published release`() {
+        val result = parseLatestApkRelease(404, """{"message":"Not Found"}""", "0.1.0", listOf("arm64-v8a"))
+        assertNull(result.latestVersion)
+        assertFalse(result.available)
+        assertNull(result.asset)
+    }
+
+    @Test
+    fun `APK release check distinguishes up to date newer release and HTTP errors`() {
+        val same = parseLatestApkRelease(200, """{"tag_name":"v0.1.0","html_url":"https://example.com","assets":[]}""", "0.1.0", listOf("arm64-v8a"))
+        assertEquals("0.1.0", same.latestVersion)
+        assertFalse(same.available)
+
+        val newer = parseLatestApkRelease(
+            200,
+            """{"tag_name":"v0.2.0","html_url":"https://example.com/v0.2.0","assets":[{"name":"couchgoblin-arm64-v8a.apk","browser_download_url":"https://example.com/arm64.apk","size":123},{"name":"SHA256SUMS","browser_download_url":"https://example.com/SHA256SUMS","size":64}]}""",
+            "0.1.0",
+            listOf("arm64-v8a"),
+        )
+        assertEquals("0.2.0", newer.latestVersion)
+        assertTrue(newer.available)
+        assertEquals("couchgoblin-arm64-v8a.apk", newer.asset?.name)
+        assertEquals("https://example.com/SHA256SUMS", newer.checksumsUrl)
+
+        assertFailsWith<IllegalStateException> {
+            parseLatestApkRelease(503, "unavailable", "0.1.0", listOf("arm64-v8a"))
+        }
+    }
+
+    @Test
     fun `only sideloaded Android installs use the package installer`() {
         assertEquals(Updater.NATIVE, updaterFor(BuildFlavor.SIDELOADED, Installation.Android))
         assertEquals(Updater.NONE, updaterFor(BuildFlavor.STORE, Installation.Android))

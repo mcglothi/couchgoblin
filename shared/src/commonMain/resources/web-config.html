@@ -144,6 +144,15 @@ svg.cg-ic{width:16px;height:16px;flex-shrink:0;display:inline-block;fill:none;st
 .cg-log-err{margin:3px 0 2px 16px;color:var(--cg-danger);opacity:.92}
 .cg-det{margin-top:8px}.cg-det summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--cg-accent);padding:4px 0}
 .cg-census{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.cg-input.invalid,.cg-select.invalid{border-color:var(--cg-danger);box-shadow:0 0 0 2px var(--cg-danger-soft)}
+.cg-field-err{color:var(--cg-danger);font-size:12.5px;font-weight:600;margin-top:4px}
+.cg-color-wrap{display:inline-flex;align-items:center;gap:8px}
+.cg-color-swatch{width:38px;height:38px;padding:2px;border:1px solid var(--cg-line-strong);border-radius:9px;background:var(--cg-well);cursor:pointer}
+.cg-checklist{display:grid;gap:6px}
+.cg-check-item{display:flex;align-items:center;gap:9px;background:var(--cg-well);border:1px solid var(--cg-line);border-radius:10px;padding:8px 11px}
+.cg-check-item.checked{border-color:var(--cg-accent-ring);background:var(--cg-accent-soft)}
+.cg-check-item input[type="checkbox"]{width:18px;height:18px;accent-color:var(--cg-accent);cursor:pointer;flex-shrink:0}
+.cg-check-lbl{flex:1;min-width:0;cursor:pointer}.cg-check-sub{display:block;font-size:12px;color:var(--cg-muted)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -184,12 +193,13 @@ const fragment=new URLSearchParams(location.hash.slice(1)).get('t');
 if(fragment){localStorage.setItem(tokenKey,fragment);history.replaceState(null,'',location.pathname+location.search);}
 let token=localStorage.getItem(tokenKey)||'',webSession=sessionStorage.getItem('couchgoblin.web.session')||'';
 let settings=[],optional={sidebar:false,updates:false},detectedFor='';
-const S={page:'status',devOpen:false,status:null,theme:null,conns:null,connRes:{},connAll:false,q:'',sec:'All',changed:false,setAll:false,drafts:{},profiles:null,lock:null,servers:null,sidebar:null,pins:[],updates:null,peers:[],cmpL:'',cmpR:'',cmpDiffs:null,cmpErr:'',bkPrev:null,seek:'',vol:70,last:'',unlock:null,logSrc:'live',logLvl:'',logQ:'',logPaused:false,logLines:[],logMeta:{total:0,truncated:false},logErr:'',crashes:null,crashErr:''};
+const S={page:'status',devOpen:false,status:null,theme:null,conns:null,connRes:{},connAll:false,q:'',sec:'All',changed:false,setAll:false,drafts:{},settingErrors:{},profiles:null,lock:null,diagnostics:null,sidebar:null,pins:[],updates:null,updatesBusy:false,updatesInstalling:false,peers:[],cmpL:'',cmpR:'',cmpDiffs:null,cmpErr:'',bkPrev:null,seek:'',vol:70,last:'',unlock:null,logSrc:'live',logLvl:'',logQ:'',logPaused:false,logLines:[],logMeta:{total:0,truncated:false},logErr:'',crashes:null,crashErr:''};
 const hostOf=u=>String(u||'').replace(/^https?:\/\//,'');
 const paired=()=>Object.keys(localStorage).filter(k=>k.startsWith(tokenPrefix)).sort().map(k=>({base:'http://'+k.slice(tokenPrefix.length),host:k.slice(tokenPrefix.length),token:localStorage.getItem(k)}));
 const devName=()=>(S.status&&S.status.device)||hostOf(base);
 const fmtTime=sec=>{const s=Math.max(0,Math.floor(sec||0)),h=Math.floor(s/3600),m=Math.floor((s%3600)/60),r=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`:`${m}:${String(r).padStart(2,'0')}`;};
-const fmtVal=v=>Array.isArray(v)?(v.length?v.join(', '):'(empty)'):typeof v==='boolean'?(v?'On':'Off'):String(v??'');
+const labelOf=(v,s)=>{const m=s&&s.optionLabels;if(m&&Object.prototype.hasOwnProperty.call(m,String(v)))return m[String(v)];const opts=s&&Array.isArray(s.options)?s.options:null;if(opts){const found=opts.find(o=>String(o.id)===String(v));if(found)return found.label;}return String(v);};
+const fmtVal=(v,s)=>{if(v===null||v===undefined)return(s&&s.nullLabel)||'Auto';if(Array.isArray(v))return v.length?v.map(it=>typeof it==='object'&&it!==null?(it.name||it.id||JSON.stringify(it)):labelOf(it,s)).join(', '):'(empty)';if(typeof v==='boolean'){if(s&&s.optionLabels&&Object.prototype.hasOwnProperty.call(s.optionLabels,String(v)))return s.optionLabels[String(v)];return v?'On':'Off';}if(typeof v==='object'){const ks=Object.keys(v);return ks.length?`${ks.length} ${ks.length===1?'entry':'entries'}`:'Default';}return labelOf(v,s);};
 
 function toast(msg,kind='ok'){
   if(!msg)return;
@@ -308,7 +318,7 @@ const renderEmpty=(t,b,cta='',a='')=>`<div class="cg-card cg-empty"><img src="${
 const renderError=(t,d)=>`<div class="cg-card cg-empty"><div style="width:48px;height:48px;border-radius:14px;background:var(--cg-danger-soft);color:var(--cg-danger);display:grid;place-items:center">${ic('alert')}</div><h3>${esc(t)}</h3><p>${esc(d)}</p>${row(btn('Retry','primary','data-retry')+btn('Devices &amp; Pairing','ghost','data-page="devices"'))}</div>`;
 const renderUnpaired=()=>head('Pair this browser','Authorize this browser to configure CouchGoblin over your local network.')+renderEmpty('No pairing token for '+hostOf(base),'On your TV, open Settings → Remote, Voice & Casting → Remote Control → Connection and scan the QR code, or paste the address and token in Devices.','Pair manually in Devices','data-page="devices"');
 
-const navItems=()=>[['status','Status','status','Device'],['connections','Connections','plug','Device'],['settings','Settings','sliders','Device'],['remote','Remote','remote','Device'],['profiles','Profiles & Lock','users','Access'],['servers','Servers','server','Access'],['backup','Backup','backup','System'],['logs','Logs','logs','System'],...(optional.sidebar?[['sidebar','Sidebar order','list','System']]:[]),...(optional.updates?[['updates','Updates','update','System']]:[]),['devices','Devices','devices','System']];
+const navItems=()=>[['status','Status','status','Device'],['connections','Connections','plug','Device'],['settings','Settings','sliders','Device'],['remote','Remote','remote','Device'],['profiles','Profiles & Lock','users','Access'],['backup','Backup','backup','System'],['diagnostics','Diagnostics','server','System'],['logs','Logs','logs','System'],...(optional.sidebar?[['sidebar','Sidebar order','list','System']]:[]),...(optional.updates?[['updates','Updates','update','System']]:[]),['devices','Devices','devices','System']];
 const dirtyCount=()=>Object.keys(changedSettings()).length;
 const navBadge=id=>id==='settings'&&dirtyCount()?`<span class="cg-cnt amber">${dirtyCount()}</span>`:id==='devices'&&!token?'<span class="cg-cnt amber">Pair</span>':'';
 
@@ -328,11 +338,14 @@ function renderChrome(){
   let g='';
   $('#s-nav').innerHTML=items.map(([id,l,i,gr])=>{const h=gr!==g?`<div class="cg-snav-label">${esc(gr)}</div>`:'';g=gr;return `${h}<button type="button" class="cg-snav-btn" data-page="${id}" ${S.page===id?'aria-current="page"':''}>${ic(i)}<span>${esc(l)}</span>${navBadge(id)}</button>`;}).join('');
   $('#s-dev-box').innerHTML=`<button type="button" class="cg-dev-trigger" id="s-dev-toggle" aria-expanded="${S.devOpen}" aria-label="Switch device"><span class="cg-dot ${dot}"></span><span class="cg-f1"><span class="cg-dev-name">${esc(devName())}</span><span class="cg-dev-host">${esc(hostOf(base))}</span></span><span style="color:var(--cg-muted);display:flex">${ic('chev')}</span></button>${S.devOpen?`<div class="cg-dev-list" role="listbox">${deviceListHtml()}${btn('Manage devices…','ghost sm','data-page="devices" style="width:100%;margin-top:4px"')}</div>`:''}`;
-  const n=dirtyCount(),m=paired().length>1;
-  $('#dirty-bar').classList.toggle('open',S.page==='settings'&&n>0&&Boolean(token));
-  $('#dirty-count').textContent=`${n} unsaved ${n===1?'change':'changes'}`;
+  const n=dirtyCount(),m=paired().length>1,hasErr=hasSettingErrors();
+  $('#dirty-bar').classList.toggle('open',S.page==='settings'&&(n>0||hasErr)&&Boolean(token));
+  $('#dirty-count').textContent=hasErr?'Fix invalid values before saving':`${n} unsaved ${n===1?'change':'changes'}`;
+  $('#dirty-save').disabled=hasErr;
+  $('#dirty-save-all').disabled=hasErr;
   $('#dirty-save-all').classList.toggle('hidden',!m);
   if(m)$('#dirty-save-all').textContent=`Save to all (${paired().length})`;
+  const topSave=$('#settings-save');if(topSave)topSave.disabled=hasErr;
 }
 
 let lastFocus=null,modalRaf=0,modalTid=0;
@@ -416,41 +429,108 @@ function wireService(f){
 
 const curVal=s=>Object.prototype.hasOwnProperty.call(S.drafts,s.key)?S.drafts[s.key]:s.value;
 const isDirty=s=>Object.prototype.hasOwnProperty.call(S.drafts,s.key)&&JSON.stringify(S.drafts[s.key])!==JSON.stringify(s.value);
+const hasSettingErrors=()=>Object.keys(S.settingErrors).length>0;
 function changedSettings(){const ch={};settings.forEach(s=>{if(isDirty(s))ch[s.key]=S.drafts[s.key];});return ch;}
+function validateNumberInput(s,raw){
+  const str=String(raw??'').trim();
+  if(!str)return s.nullable?{ok:true,value:null}:{ok:false,error:'Enter a number.'};
+  const n=Number(str);
+  if(!Number.isFinite(n))return{ok:false,error:'Enter a valid number.'};
+  if(s.type==='int'&&!Number.isInteger(n))return{ok:false,error:'Must be a whole number.'};
+  if(s.min!=null&&n<s.min||s.max!=null&&n>s.max){
+    if(s.min!=null&&s.max!=null)return{ok:false,error:`Must be between ${s.min} and ${s.max}.`};
+    if(s.min!=null)return{ok:false,error:`Must be at least ${s.min}.`};
+    return{ok:false,error:`Must be at most ${s.max}.`};
+  }
+  return{ok:true,value:n};
+}
 async function loadSettings(force=false){
   if(!token){$('#view').innerHTML=renderUnpaired();return;}
   if(settings.length&&!force)return renderSettings();
   $('#view').innerHTML=renderSkeleton();
-  try{settings=(await api('/settings')).settings||[];renderSettings();message('');}
+  try{settings=(await api('/settings')).settings||[];S.settingErrors={};renderSettings();message('');}
   catch(e){$('#view').innerHTML=renderError('Could not load settings',e.message);message(e.message,true);}
 }
+function selectOptionsFor(s){
+  if(Array.isArray(s.options)&&s.options.length)return s.options.map(o=>({id:o.id,label:o.label}));
+  if(Array.isArray(s.allowed))return s.allowed.map(o=>({id:o,label:(s.optionLabels||{})[String(o)]||String(o)}));
+  return[];
+}
 function inputFor(s){
-  const v=curVal(s),t=s.title||s.key,k=esc(s.key);
+  const v=curVal(s),t=s.title||s.key,k=esc(s.key),err=S.settingErrors[s.key]||'';
+  if(s.control==='tristate'||(s.type==='bool'&&s.nullable)){
+    const cur=v===null||v===undefined?'__null__':String(Boolean(v));
+    const onLbl=(s.optionLabels&&s.optionLabels['true'])||'On',offLbl=(s.optionLabels&&s.optionLabels['false'])||'Off';
+    return `<select class="cg-select" style="max-width:240px" aria-label="${esc(t)}" data-set-tristate="${k}"><option value="__null__" ${cur==='__null__'?'selected':''}>${esc(s.nullLabel||'Auto (Device default)')}</option><option value="true" ${cur==='true'?'selected':''}>${esc(onLbl)}</option><option value="false" ${cur==='false'?'selected':''}>${esc(offLbl)}</option></select>`;
+  }
   if(s.type==='bool')return `<button type="button" class="cg-switch" role="switch" aria-checked="${Boolean(v)}" aria-label="${esc(t)}" data-set-toggle="${k}"></button>`;
-  if(s.type==='enum'&&Array.isArray(s.allowed))return `<select class="cg-select" style="max-width:240px" aria-label="${esc(t)}" data-set-input="${k}">${s.allowed.map(o=>`<option value="${esc(o)}" ${o===v?'selected':''}>${esc((s.optionLabels||{})[o]||o)}</option>`).join('')}</select>`;
-  if((s.type==='int'||s.type==='double')&&s.min!=null&&s.max!=null&&s.control==='range'){const st=s.type==='int'?1:(s.max-s.min<=10?.1:.5);return `<div class="cg-slider-wrap"><input class="cg-slider" type="range" min="${s.min}" max="${s.max}" step="${st}" value="${esc(v??s.min)}" aria-label="${esc(t)}" data-set-slider="${k}"><span class="cg-slider-val" id="sv-${k}">${esc(v)}</span></div>`;}
-  if(s.type==='int')return `<div class="cg-stepper"><button type="button" aria-label="Decrease ${esc(t)}" data-step="${k}:-1">−</button><input type="number" ${s.min!=null?`min="${s.min}"`:''} ${s.max!=null?`max="${s.max}"`:''} step="1" value="${esc(v??'')}" aria-label="${esc(t)}" data-set-num="${k}" class="cg-num"><button type="button" aria-label="Increase ${esc(t)}" data-step="${k}:1">+</button></div>`;
-  if(s.type==='double')return `<input class="cg-input cg-num" style="max-width:160px" type="number" ${s.min!=null?`min="${s.min}"`:''} ${s.max!=null?`max="${s.max}"`:''} step="any" value="${esc(v??'')}" aria-label="${esc(t)}" data-set-num="${k}">`;
-  if(s.type==='stringList'){const a=Array.isArray(v)?v:[];return stk((a.map((it,i)=>`<div class="cg-list-row">${bdg(i+1)}<span class="name">${esc(it)}</span>${btn('↑','ghost sm',`data-list-act="${k}:up:${i}" ${i===0?'disabled':''}`)}${btn('↓','ghost sm',`data-list-act="${k}:dn:${i}" ${i===a.length-1?'disabled':''}`)}${btn('&times;','danger sm',`data-list-act="${k}:rm:${i}"`)}</div>`).join('')||'<div class="cg-muted cg-sm">Empty list.</div>')+row(`<input class="cg-input cg-mono cg-f1" id="add-${k}" placeholder="Add value">`+btn('Add','sm',`data-list-add="${k}"`)),'cg-g7');}
-  return `<input class="cg-input" style="max-width:360px" type="text" value="${esc(typeof v==='object'&&v!==null?JSON.stringify(v):(v??''))}" aria-label="${esc(t)}" data-set-input="${k}">`;
+  if(s.control==='color'){
+    const hex=typeof v==='string'?v:'';
+    const swatch=/^#[0-9a-fA-F]{6}$/.test(hex)?hex:'#000000';
+    return `<div><div class="cg-color-wrap"><input type="color" class="cg-color-swatch" id="csw-${k}" value="${esc(swatch)}" aria-label="${esc(t)} colour picker" data-set-color="${k}"><input type="text" class="cg-input cg-mono ${err?'invalid':''}" id="chex-${k}" style="width:112px" maxlength="7" value="${esc(hex)}" placeholder="#FFFFFF" aria-label="${esc(t)} hex colour" ${err?`aria-invalid="true" aria-describedby="err-${k}"`:''} data-set-color-hex="${k}"></div><div class="cg-field-err ${err?'':'hidden'}" id="err-${k}" role="alert">${esc(err)}</div></div>`;
+  }
+  if(s.control==='orderedChecklist'||s.control==='checklist'){
+    const opts=Array.isArray(s.options)?s.options:[];
+    const sel=Array.isArray(v)?v.map(String):[];
+    const ordered=s.control==='orderedChecklist';
+    if(!opts.length&&!sel.length)return '<div class="cg-muted cg-sm">No options available on this device.</div>';
+    const byId=new Map(opts.map(o=>[String(o.id),o]));
+    const rows=[];
+    if(ordered){
+      sel.forEach((id,i)=>{const o=byId.get(id)||{id,label:id,unavailable:true};rows.push({o,checked:true,idx:i});});
+      opts.forEach(o=>{if(!sel.includes(String(o.id)))rows.push({o,checked:false,idx:-1});});
+    }else{
+      opts.forEach(o=>rows.push({o,checked:sel.includes(String(o.id)),idx:-1}));
+    }
+    return `<div class="cg-checklist" role="group" aria-label="${esc(t)}">${rows.map(({o,checked,idx})=>{
+      const oid=String(o.id),cid=`chk-${s.key}-${oid}`.replace(/[^a-zA-Z0-9_-]/g,'_');
+      return `<div class="cg-check-item ${checked?'checked':''}"><input type="checkbox" id="${esc(cid)}" ${checked?'checked':''} data-chk-toggle="${k}" data-opt-id="${esc(oid)}"><label class="cg-check-lbl" for="${esc(cid)}"><span class="cg-b">${esc(o.label)}</span>${o.subtitle?`<span class="cg-check-sub">${esc(o.subtitle)}</span>`:''}</label>${o.unavailable?bdg('Unavailable','amber'):''}${ordered&&checked?btn('↑','ghost sm',`aria-label="Move ${esc(o.label)} up" data-chk-move="${k}:up:${idx}" ${idx===0?'disabled':''}`)+btn('↓','ghost sm',`aria-label="Move ${esc(o.label)} down" data-chk-move="${k}:dn:${idx}" ${idx===sel.length-1?'disabled':''}`):''}</div>`;
+    }).join('')}</div>`;
+  }
+  if(s.control==='select'){
+    const opts=selectOptionsFor(s);
+    const cur=v===null||v===undefined?'__null__':String(v);
+    const hasCur=cur==='__null__'||opts.some(o=>String(o.id)===cur);
+    return `<select class="cg-select" style="max-width:260px" aria-label="${esc(t)}" data-set-select="${k}">${s.nullable?`<option value="__null__" ${cur==='__null__'?'selected':''}>${esc(s.nullLabel||'Auto')}</option>`:''}${opts.map(o=>`<option value="${esc(String(o.id))}" ${String(o.id)===cur?'selected':''}>${esc(o.label)}</option>`).join('')}${!hasCur?`<option value="${esc(cur)}" selected>${esc(cur)}</option>`:''}</select>`;
+  }
+  if(s.control==='range'&&s.min!=null&&s.max!=null){
+    const st=s.step!=null?s.step:(s.type==='int'?1:(s.max-s.min<=10?.1:.5));
+    const numVal=v===null||v===undefined?(s.default??s.min):v;
+    const lbl=v===null||v===undefined?(s.nullLabel||'Auto'):String(v);
+    return `<div class="cg-slider-wrap"><input class="cg-slider" type="range" min="${s.min}" max="${s.max}" step="${st}" value="${esc(numVal)}" aria-label="${esc(t)}" data-set-slider="${k}"><span class="cg-slider-val" id="sv-${k}">${esc(lbl)}</span>${s.nullable&&v!==null&&v!==undefined?btn('Auto','ghost sm',`data-set-null="${k}"`):''}</div>`;
+  }
+  if(s.control==='number'||s.type==='int'||s.type==='double'){
+    const st=s.step!=null?s.step:(s.type==='int'?1:'any');
+    const im=s.type==='int'?'numeric':'decimal';
+    const rangeHint=s.min!=null&&s.max!=null?`${s.min}–${s.max}`:'';
+    return `<div style="min-width:140px;max-width:220px"><input class="cg-input cg-num ${err?'invalid':''}" type="number" inputmode="${im}" ${s.min!=null?`min="${s.min}"`:''} ${s.max!=null?`max="${s.max}"`:''} step="${st}" value="${esc(v??'')}" placeholder="${esc(rangeHint)}" aria-label="${esc(t)}" ${err?`aria-invalid="true" aria-describedby="err-${k}"`:''} data-set-num="${k}"><div class="cg-field-err ${err?'':'hidden'}" id="err-${k}" role="alert">${esc(err)}</div></div>`;
+  }
+  if(s.control==='readonly'||s.type==='json'){
+    const isDef=JSON.stringify(v)===JSON.stringify(s.default);
+    const summary=v===null||v===undefined?'Not configured':isDef?'Default':fmtVal(v,s);
+    return `<div>${row(bdg(esc(summary),isDef?'':'info')+'<span class="cg-muted cg-sm">Managed on TV</span>')}${v!==null&&v!==undefined?`<details class="cg-det"><summary>View JSON</summary><pre class="cg-well cg-pre">${esc(JSON.stringify(v,null,2))}</pre></details>`:''}</div>`;
+  }
+  if(s.type==='stringList'){const a=Array.isArray(v)?v:[];return stk((a.map((it,i)=>`<div class="cg-list-row">${bdg(i+1)}<span class="name">${esc(it)}</span>${btn('↑','ghost sm',`aria-label="Move up" data-list-act="${k}:up:${i}" ${i===0?'disabled':''}`)}${btn('↓','ghost sm',`aria-label="Move down" data-list-act="${k}:dn:${i}" ${i===a.length-1?'disabled':''}`)}${btn('&times;','danger sm',`aria-label="Remove" data-list-act="${k}:rm:${i}"`)}</div>`).join('')||'<div class="cg-muted cg-sm">Empty list.</div>')+row(`<input class="cg-input cg-mono cg-f1" id="add-${k}" aria-label="Add value for ${esc(t)}" placeholder="Add value">`+btn('Add','sm',`data-list-add="${k}"`)),'cg-g7');}
+  return `<input class="cg-input" style="max-width:360px" type="text" value="${esc(v??'')}" ${s.nullable?`placeholder="${esc(s.nullLabel||'Auto')}"`:''} aria-label="${esc(t)}" data-set-input="${k}">`;
 }
 function renderSettings(){
   const secs=['All',...new Set(settings.map(s=>s.section||'General'))];if(!secs.includes(S.sec))S.sec='All';
   const q=S.q.trim().toLowerCase(),grp={};
   settings.filter(s=>{const sc=s.section||'General';return(S.sec==='All'||sc===S.sec)&&(!S.changed||isDirty(s)||JSON.stringify(curVal(s))!==JSON.stringify(s.default))&&(!q||`${s.title||''} ${s.description||''} ${s.key} ${sc} ${s.type}`.toLowerCase().includes(q));}).forEach(s=>{(grp[s.section||'General']??=[]).push(s);});
-  const m=paired().length>1,n=dirtyCount();
+  const m=paired().length>1,n=dirtyCount(),hasErr=hasSettingErrors();
   $('#view').innerHTML=
-    head('Settings',`Portable settings for ${esc(devName())}.`,chip('Changed from default',S.changed,`id="btn-changed-only" aria-pressed="${S.changed}"`)+btn('Save changes'+(n?` (${n})`:''),'primary sm','id="settings-save"'))+
-    `<div class="cg-card cg-stack"><label class="cg-sr" for="settings-search">Search settings</label><input class="cg-input" id="settings-search" type="search" value="${esc(S.q)}" placeholder="Search by name, description, key, or section…"><div class="cg-chips" role="tablist">${secs.map(s=>chip(esc(s),S.sec===s,`role="tab" aria-selected="${S.sec===s}" data-set-sec="${esc(s)}"`)).join('')}</div>${m?`<label class="cg-check-row"><input id="settings-all" type="checkbox" ${S.setAll?'checked':''}> Apply changes to all ${paired().length} paired devices</label>`:'<input id="settings-all" type="checkbox" class="hidden">'}</div>`+
-    (Object.keys(grp).length?Object.entries(grp).map(([sc,rows])=>`<section data-section="${esc(sc)}"><div class="cg-sec-head"><span>${esc(sc)}</span><span class="cg-num">${rows.length}</span></div><div class="cg-card cg-p0">${rows.map(s=>{const d=isDirty(s),inl=s.type==='bool'||s.type==='enum'||((s.type==='int'||s.type==='double')&&s.control!=='range');return `<div class="cg-srow ${d?'dirty':''}"><div class="cg-row-sb" style="align-items:flex-start;flex-wrap:nowrap"><div class="cg-f1">${row(`<strong class="cg-b">${esc(s.title||s.key)}</strong>`+(d?bdg('Unsaved','amber'):''))}${s.description?`<div class="cg-muted">${esc(s.description)}</div>`:''}</div>${inl?inputFor(s):''}</div>${!inl?inputFor(s):''}<div class="cg-srow-meta"><span>${esc(s.key)}</span><span>${esc(s.type)}</span><span>default: ${esc(fmtVal(s.default))}</span>${d?btn('Revert','ghost sm',`style="margin-left:auto" data-set-reset="${esc(s.key)}"`):''}</div></div>`;}).join('')}</div></section>`).join(''):renderEmpty('No matching settings',S.q?`Nothing matched "${S.q}".`:'No settings match the active filter.','Clear filters','id="clear-set-search"'));
+    head('Settings',`Portable settings for ${esc(devName())}.`,chip('Changed from default',S.changed,`id="btn-changed-only" aria-pressed="${S.changed}"`)+btn('Save changes'+(n?` (${n})`:''),'primary sm',`id="settings-save" ${hasErr?'disabled':''}`))+
+    `<div class="cg-card cg-stack"><label class="cg-sr" for="settings-search">Search settings</label><input class="cg-input" id="settings-search" type="search" value="${esc(S.q)}" placeholder="Search by name, description, key, or section…"><div class="cg-chips" role="group" aria-label="Setting sections">${secs.map(s=>chip(esc(s),S.sec===s,`aria-pressed="${S.sec===s}" data-set-sec="${esc(s)}"`)).join('')}</div>${m?`<label class="cg-check-row"><input id="settings-all" type="checkbox" ${S.setAll?'checked':''}> Apply changes to all ${paired().length} paired devices</label>`:'<input id="settings-all" type="checkbox" class="hidden">'}</div>`+
+    (Object.keys(grp).length?Object.entries(grp).map(([sc,rows])=>`<section data-section="${esc(sc)}"><div class="cg-sec-head"><span>${esc(sc)}</span><span class="cg-num">${rows.length}</span></div><div class="cg-card cg-p0">${rows.map(s=>{const d=isDirty(s),inl=s.control==='switch'||s.control==='tristate'||s.control==='select'||s.control==='number'||s.control==='color';return `<div class="cg-srow ${d?'dirty':''}"><div class="cg-row-sb" style="align-items:flex-start;flex-wrap:nowrap"><div class="cg-f1">${row(`<strong class="cg-b">${esc(s.title||s.key)}</strong>`+(d?bdg('Unsaved','amber'):''))}${s.description?`<div class="cg-muted">${esc(s.description)}</div>`:''}</div>${inl?inputFor(s):''}</div>${!inl?inputFor(s):''}<div class="cg-srow-meta"><span>${esc(s.key)}</span><span>default: ${esc(fmtVal(s.default,s))}</span>${d?btn('Revert','ghost sm',`style="margin-left:auto" data-set-reset="${esc(s.key)}"`):''}</div></div>`;}).join('')}</div></section>`).join(''):renderEmpty('No matching settings',S.q?`Nothing matched "${S.q}".`:'No settings match the active filter.','Clear filters','id="clear-set-search"'));
   renderChrome();
 }
 async function saveSettings(toAll=false){
+  if(hasSettingErrors())return toast('Fix invalid setting values before saving.','error');
   const values=changedSettings();if(!Object.keys(values).length)return toast('No settings changed.','amber');
   try{
     if(toAll||$('#settings-all')?.checked){await all('/settings','POST',{values});Object.entries(values).forEach(([k,v])=>{const it=settings.find(x=>x.key===k);if(it)it.value=v;});}
     else{const ret=(await api('/settings','POST',{values})).settings||[];if(ret.length>=settings.length&&ret.length)settings=ret;else ret.forEach(u=>{const i=settings.findIndex(x=>x.key===u.key);if(i>=0)settings[i]=u;else settings.push(u);});toast('Settings saved.');}
-    S.drafts={};if('theme_mode'in values||'base16_scheme'in values||'custom_theme_palette'in values)await applyTheme();renderSettings();
+    S.drafts={};S.settingErrors={};if('theme_mode'in values||'base16_scheme'in values||'custom_theme_palette'in values)await applyTheme();renderSettings();
   }catch(e){message(e.message,true);}
 }
 
@@ -478,16 +558,23 @@ function drawProfiles(){
     card(ic('users')+' Profiles',bdg(list.length),list.length?stk(list.map(x=>{const nm=x.name||x.displayName||x.id;return well(rsb(`<div><strong class="cg-b">${esc(nm)}</strong>${x.id&&x.id!==nm?`<div class="cg-mono cg-muted cg-sm">${esc(x.id)}</div>`:''}</div>`+row((x.protected?bdg(ic('lock')+' PIN','info'):'')+(x.active?bdg('Active','ok'):btn('Switch','ghost sm',`data-switch-profile="${esc(x.id)}" data-profile-name="${esc(nm)}" data-profile-protected="${x.protected?'1':'0'}"`)))));}).join(''),'cg-g7'):'<p class="cg-muted">No profiles returned.</p>'));
 }
 
-async function renderServers(){
+async function renderDiagnostics(){
   if(!token){$('#view').innerHTML=renderUnpaired();return;}
   $('#view').innerHTML=renderSkeleton();
   try{
-    const d=await api('/servers');S.servers=d;const l=Array.isArray(d&&d.servers)?d.servers:null;
-    $('#view').innerHTML=head('Servers','Media servers reported by this device.',btn(ic('refresh')+' Refresh','ghost sm','data-retry'))+(l&&l.length?g2(l.map(s=>card(ic('server')+' '+esc(s.name||s.title||s.id||'Server'),s.online!=null?bdg(s.online?'Online':'Offline',s.online?'ok':'danger'):'',`<pre class="cg-well cg-pre">${esc(JSON.stringify(s,null,2))}</pre>`)).join('')):card(ic('server')+' Server details','',`<pre class="cg-well cg-pre">${esc(JSON.stringify(d,null,2))}</pre>`));
+    const d=await api('/diagnostics');S.diagnostics=d;
+    const servers=Array.isArray(d&&d.servers)?d.servers:[],threads=d&&d.threads,groups=threads&&Array.isArray(threads.groups)?threads.groups:[];
+    $('#view').innerHTML=
+      head('Diagnostics','Device health, media servers, and live thread census.',btn(ic('refresh')+' Refresh','ghost sm','data-retry'))+
+      `<div class="cg-grid cg-grid-4">${tile('App version',esc(d.appVersion||'Unknown'),'Installed build')}${tile('Platform',esc(d.platform||'Unknown'),'Runtime OS')}${tile('Device',esc(d.device||'Unknown'),'Hardware model')}${tile('Live threads',threads&&threads.total!=null?esc(threads.total):'—',`${groups.length} thread ${groups.length===1?'group':'groups'}`)}</div>`+
+      g2(
+        card(ic('server')+' Media Servers',bdg(`${servers.length}`),servers.length?stk(servers.map(s=>well(rsb(`<div><strong class="cg-b">${esc(s.name||'Server')}</strong><div class="cg-muted cg-sm">${esc(s.kind||'')}${s.latencyMs!=null?` · <span class="cg-num">${esc(s.latencyMs)} ms</span>`:''}</div>${s.error?`<div class="cg-sm" style="color:var(--cg-danger);margin-top:3px">${esc(s.error)}</div>`:''}</div>`+bdg(s.reachable?'Online':'Offline',s.reachable?'ok':'danger')))).join(''),'cg-g7'):'<p class="cg-muted">No media servers configured.</p>')+
+        card(ic('logs')+' Thread Census',threads&&threads.total!=null?bdg(`${threads.total} live`,threads.total>=120?'danger':threads.total>=80?'amber':'ok'):'',groups.length?`<div class="cg-census">${groups.map(g=>bdg(`${esc(g.name)}: ${esc(g.count)}`,g.count>=20?'danger':g.count>=10?'amber':'')).join('')}</div>`:'<p class="cg-muted">No thread census data reported.</p>'),
+        'cg-mt'
+      );
     message('');
   }catch(e){
-    if(e.status===404)$('#view').innerHTML=head('Servers','Media server management.')+renderEmpty('Server management unavailable','Server management is not exposed by this device.');
-    else{$('#view').innerHTML=renderError('Could not load servers',e.message);message(e.message,true);}
+    $('#view').innerHTML=renderError('Could not load diagnostics',e.message);message(e.message,true);
   }
 }
 
@@ -518,12 +605,48 @@ async function loadUpdates(){
   if(!token){$('#view').innerHTML=renderUnpaired();return;}
   $('#view').innerHTML=renderSkeleton();
   try{S.updates=await api('/updates');renderUpdates();message('');}
-  catch(e){$('#view').innerHTML=renderError('Could not check updates',e.message);message(e.message,true);}
+  catch(e){$('#view').innerHTML=renderError('Could not load update status',e.message);message(e.message,true);}
+}
+async function checkUpdatesNow(){
+  if(S.updatesBusy)return;
+  S.updatesBusy=true;renderUpdates();
+  try{
+    const d=await api('/updates/check','POST');S.updates=d;
+    if(d.error)toast(d.error,'error');
+    else if(d.available)toast(`Update v${d.latest} is available.`,'amber');
+    else if(!d.latest)toast('No releases published yet.','ok');
+    else toast('CouchGoblin is up to date.','ok');
+  }catch(e){toast(e.message,'error');}
+  finally{S.updatesBusy=false;renderUpdates();}
+}
+async function installUpdateNow(){
+  if(S.updatesInstalling)return;
+  S.updatesInstalling=true;renderUpdates();
+  try{
+    const d=await api('/updates/install','POST');
+    if(d&&typeof d==='object'&&'current'in d)S.updates=d;
+    toast('Update download started on TV. Follow the prompt on your TV to finish installing.','ok');
+  }catch(e){toast(e.message,'error');}
+  finally{S.updatesInstalling=false;renderUpdates();}
 }
 function renderUpdates(){
-  const d=S.updates||{};
-  $('#view').innerHTML=head('Updates','Update information reported by this device.',btn(ic('refresh')+' Refresh','ghost sm','data-retry'))+
-    card(ic('update')+' Update status',d.updateAvailable?bdg('Update available','amber'):(d.latestVersion||d.version?bdg('Checked','ok'):''),stk((d.currentVersion||d.latestVersion?row((d.currentVersion?`<div><div class="cg-stat-k">Current</div><div class="cg-stat-v cg-mono">${esc(d.currentVersion)}</div></div>`:'')+(d.latestVersion?`<div><div class="cg-stat-k">Latest</div><div class="cg-stat-v cg-mono" style="color:var(--cg-accent)">${esc(d.latestVersion)}</div></div>`:'')):'')+`<pre class="cg-well cg-pre">${esc(JSON.stringify(d,null,2))}</pre>`));
+  const d=S.updates||{},cur=d.current||d.currentVersion||'Unknown',lat=d.latest??d.latestVersion??null,avail=Boolean(d.available),checked=Boolean(d.checkedAt),err=d.error||null;
+  let badge=bdg('Not checked'),summary='No update check has run since this app started. Click Check now to look for a newer release.';
+  if(S.updatesBusy){badge=bdg(ic('spin','cg-spin')+' Checking…','amber');summary='Checking GitHub for the latest release…';}
+  else if(err){badge=bdg('Check failed','danger');summary='';}
+  else if(avail){badge=bdg('Update available','amber');summary=`Version ${lat} is ready to download and install on this device.`;}
+  else if(checked&&!lat){badge=bdg('No releases','info');summary='No releases published yet.';}
+  else if(checked&&lat){badge=bdg('Up to date','ok');summary=`You are running the latest version (${cur}).`;}
+  $('#view').innerHTML=
+    head('Updates','Check for and install sideloaded CouchGoblin releases.',btn((S.updatesBusy?ic('spin','cg-spin'):ic('refresh'))+' '+(S.updatesBusy?'Checking…':'Check now'),'primary sm',`id="updates-check" ${S.updatesBusy?'disabled':''}`))+
+    `<div class="cg-grid cg-grid-3">${tile('Current version',esc(cur),'Installed on this device')}${tile('Latest release',lat?esc(lat):(checked?'None published':'Not checked'),avail?'Newer release available':(checked&&!lat?'No releases published yet':'GitHub releases'))}${tile('Last checked',checked?esc(fmtStamp(d.checkedAt)):'Never','Cached status')}</div>`+
+    card(ic('update')+' Release status',badge,stk(
+      (err?`<div class="cg-svc-res error">${ic('alert')}<span>${esc(err)}</span></div>`:`<p class="cg-muted">${esc(summary)}</p>`)+
+      row(
+        btn((S.updatesBusy?ic('spin','cg-spin'):ic('refresh'))+' '+(S.updatesBusy?'Checking…':'Check now'),avail?'ghost':'primary',`id="updates-check-card" ${S.updatesBusy?'disabled':''}`)+
+        (avail?btn((S.updatesInstalling?ic('spin','cg-spin'):ic('backup'))+' '+(S.updatesInstalling?'Installing…':'Install update'),'primary',`id="updates-install" ${S.updatesInstalling?'disabled':''}`):'')
+      )
+    ),'cg-mt');
 }
 
 async function loadDevices(){
@@ -660,7 +783,7 @@ function switchDevice(tb){
   Object.assign(S,{drafts:{},status:null,conns:null,connRes:{},sidebar:null,updates:null,cmpDiffs:null,devOpen:false,logLines:[],crashes:null,logErr:'',crashErr:''});
   closeModal();toast(`Switched to ${hostOf(base)}`,'amber');show('status');
 }
-const SHOW={status:loadStatus,connections:renderConnections,settings:loadSettings,remote:renderRemote,profiles:renderProfiles,servers:renderServers,backup:renderBackup,logs:loadLogs,sidebar:loadSidebar,updates:loadUpdates,devices:loadDevices};
+const SHOW={status:loadStatus,connections:renderConnections,settings:loadSettings,remote:renderRemote,profiles:renderProfiles,diagnostics:renderDiagnostics,backup:renderBackup,logs:loadLogs,sidebar:loadSidebar,updates:loadUpdates,devices:loadDevices};
 function show(id){stopLogPoll();S.page=id;message('');renderChrome();(SHOW[id]||loadStatus)();window.scrollTo(0,0);}
 async function detect(){
   optional={sidebar:false,updates:false};
@@ -691,14 +814,18 @@ document.addEventListener('click',async e=>{
   if(d.setSec){S.sec=d.setSec;return renderSettings();}
   if(el.id==='btn-changed-only'){S.changed=!S.changed;return renderSettings();}
   if(el.id==='clear-set-search'){S.q='';S.sec='All';S.changed=false;return renderSettings();}
-  if(d.setToggle){const s=settings.find(x=>x.key===d.setToggle);if(s){S.drafts[s.key]=!curVal(s);renderSettings();}return;}
-  if(d.step){const [k,dl]=d.step.split(':'),s=settings.find(x=>x.key===k);if(s){let v=Number(curVal(s)||0)+Number(dl);if(s.min!=null)v=Math.max(s.min,v);if(s.max!=null)v=Math.min(s.max,v);S.drafts[k]=v;renderSettings();}return;}
-  if(d.setReset){delete S.drafts[d.setReset];return renderSettings();}
+  if(d.setToggle){const s=settings.find(x=>x.key===d.setToggle);if(s){S.drafts[s.key]=!curVal(s);delete S.settingErrors[s.key];renderSettings();}return;}
+  if(d.setNull){const s=settings.find(x=>x.key===d.setNull);if(s&&s.nullable){S.drafts[s.key]=null;delete S.settingErrors[s.key];renderSettings();}return;}
+  if(d.step){const [k,dl]=d.step.split(':'),s=settings.find(x=>x.key===k);if(s){let v=Number(curVal(s)||0)+Number(dl);if(s.min!=null)v=Math.max(s.min,v);if(s.max!=null)v=Math.min(s.max,v);S.drafts[k]=v;delete S.settingErrors[k];renderSettings();}return;}
+  if(d.setReset){delete S.drafts[d.setReset];delete S.settingErrors[d.setReset];return renderSettings();}
+  if(d.chkMove){const [k,dir,ix]=d.chkMove.split(':'),i=Number(ix),s=settings.find(x=>x.key===k);if(s){const arr=[...(Array.isArray(curVal(s))?curVal(s).map(String):[])];if(dir==='up'&&i>0)[arr[i-1],arr[i]]=[arr[i],arr[i-1]];if(dir==='dn'&&i<arr.length-1)[arr[i+1],arr[i]]=[arr[i],arr[i+1]];S.drafts[k]=arr;renderSettings();}return;}
   if(d.listAct){const [k,a,ix]=d.listAct.split(':'),i=Number(ix),s=settings.find(x=>x.key===k);if(s){const arr=[...(Array.isArray(curVal(s))?curVal(s):[])];if(a==='rm')arr.splice(i,1);if(a==='up'&&i>0)[arr[i-1],arr[i]]=[arr[i],arr[i-1]];if(a==='dn'&&i<arr.length-1)[arr[i+1],arr[i]]=[arr[i],arr[i+1]];S.drafts[k]=arr;renderSettings();}return;}
   if(d.listAdd){const k=d.listAdd,v=(document.getElementById('add-'+k)?.value||'').trim(),s=settings.find(x=>x.key===k);if(s&&v){S.drafts[k]=[...(Array.isArray(curVal(s))?curVal(s):[]),v];renderSettings();}return;}
-  if(el.id==='dirty-discard'){S.drafts={};toast('Discarded unsaved changes.','amber');return renderSettings();}
+  if(el.id==='dirty-discard'){S.drafts={};S.settingErrors={};toast('Discarded unsaved changes.','amber');return renderSettings();}
   if(el.id==='settings-save'||el.id==='dirty-save')return saveSettings(false);
   if(el.id==='dirty-save-all')return saveSettings(true);
+  if(el.id==='updates-check'||el.id==='updates-check-card')return checkUpdatesNow();
+  if(el.id==='updates-install')return installUpdateNow();
   if(d.playerCmd){const body={command:d.playerCmd,...(d.playerSec!=null?{seconds:Number(d.playerSec)}:{})};try{await api('/player','POST',body);S.last=`POST /player ${JSON.stringify(body)}`;toast(`Sent ${d.playerCmd.replace('_',' ')}`);S.page==='status'?loadStatus():renderRemote();}catch(err){toast(err.message,'error');}return;}
   if(d.nav){try{const r=await api('/navigate','POST',{to:d.nav});if(r&&r.screen&&S.status)S.status.screen=r.screen;S.last=`POST /navigate {"to":"${d.nav}"}`;toast(`Navigated to ${d.nav.replace('_',' ')}`);renderRemote();}catch(err){toast(err.message,'error');}return;}
   if(el.id==='btn-tv-lock'){try{S.lock=await api('/lock/lock','POST');toast('TV PIN locked.','amber');drawProfiles();}catch(err){toast(err.message,'error');}return;}
@@ -706,7 +833,7 @@ document.addEventListener('click',async e=>{
   if(d.switchProfile){if(d.profileProtected==='1')return unlock('profile',{profileId:d.switchProfile,profileName:d.profileName}).then(drawProfiles).catch(()=>{});try{S.profiles=await api('/profiles/switch','POST',{id:d.switchProfile});toast(`Switched to ${d.profileName||d.switchProfile}.`);drawProfiles();}catch(err){toast(err.message,'error');}return;}
   if(el.id==='backup-download'||el.id==='backup-copy'){try{const out=JSON.stringify(await api('/settings/export'),null,2);if(el.id==='backup-copy'){await navigator.clipboard.writeText(out);toast('Backup JSON copied.');}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'application/json'}));a.download='couchgoblin-settings.json';a.click();URL.revokeObjectURL(a.href);toast('Backup downloaded.');}}catch(err){toast(err.message,'error');}return;}
   if(el.id==='backup-cancel'){S.bkPrev=null;return renderBackup();}
-  if(el.id==='backup-apply'&&S.bkPrev){try{const r=await api('/settings/import','POST',{document:S.bkPrev.doc});settings=[];S.drafts={};S.bkPrev=null;toast(`Imported ${(r.applied&&r.applied.length)||0} settings${r.skipped&&r.skipped.length?` (${r.skipped.length} skipped)`:''}.`);applyTheme();renderBackup();}catch(err){toast(err.message,'error');}return;}
+  if(el.id==='backup-apply'&&S.bkPrev){try{const r=await api('/settings/import','POST',{document:S.bkPrev.doc});settings=[];S.drafts={};S.settingErrors={};S.bkPrev=null;const appliedCount=typeof r.applied==='number'?r.applied:(Array.isArray(r.applied)?r.applied.length:0);const skippedCount=Array.isArray(r.skipped)?r.skipped.length:(typeof r.skipped==='number'?r.skipped:0);toast(`Imported ${appliedCount} ${appliedCount===1?'setting':'settings'}${skippedCount?` (${skippedCount} skipped)`:''}.`);applyTheme();renderBackup();}catch(err){toast(err.message,'error');}return;}
   if(el.id==='log-pause'){S.logPaused=!S.logPaused;drawLogsShell();if(!S.logPaused&&S.logSrc==='live')fetchLogs(false);return syncLogPoll();}
   if(el.id==='log-refresh'){await Promise.all([fetchCrashes(),fetchLogs(false)]);return syncLogPoll();}
   if(el.id==='log-dl')return downloadLogsTxt();
@@ -726,11 +853,41 @@ document.addEventListener('input',e=>{
   const el=e.target,d=el.dataset;
   if(el.id==='settings-search'){const p=el.selectionStart;S.q=el.value;renderSettings();const i=$('#settings-search');if(i){i.focus();i.setSelectionRange(p,p);}return;}
   if(el.id==='log-search'){S.logQ=el.value;clearTimeout(logSearchTid);logSearchTid=setTimeout(()=>fetchLogs(false),220);return;}
-  const k=d.setSlider||d.setInput||d.setNum;
+  if(d.setColor){
+    const k=d.setColor,s=settings.find(x=>x.key===k),hex=String(el.value||'').toUpperCase();
+    S.drafts[k]=hex;delete S.settingErrors[k];
+    const hx=document.getElementById('chex-'+k);if(hx){hx.value=hex;hx.classList.remove('invalid');hx.removeAttribute('aria-invalid');}
+    const er=document.getElementById('err-'+k);if(er){er.textContent='';er.classList.add('hidden');}
+    const rowEl=el.closest('.cg-srow');if(rowEl&&s)rowEl.classList.toggle('dirty',isDirty(s));
+    return renderChrome();
+  }
+  if(d.setColorHex){
+    const k=d.setColorHex,s=settings.find(x=>x.key===k),raw=String(el.value||'').trim(),valid=/^#[0-9a-fA-F]{6}$/.test(raw);
+    S.drafts[k]=valid?raw.toUpperCase():raw;
+    const er=document.getElementById('err-'+k);
+    if(valid){delete S.settingErrors[k];el.classList.remove('invalid');el.removeAttribute('aria-invalid');if(er){er.textContent='';er.classList.add('hidden');}const sw=document.getElementById('csw-'+k);if(sw)sw.value=raw.toLowerCase();}
+    else{S.settingErrors[k]='Use a 6-digit hex colour (#RRGGBB).';el.classList.add('invalid');el.setAttribute('aria-invalid','true');if(er){er.textContent=S.settingErrors[k];er.classList.remove('hidden');}}
+    const rowEl=el.closest('.cg-srow');if(rowEl&&s)rowEl.classList.toggle('dirty',isDirty(s));
+    return renderChrome();
+  }
+  if(d.setNum){
+    const k=d.setNum,s=settings.find(x=>x.key===k);
+    if(s){
+      const res=validateNumberInput(s,el.value);
+      const er=document.getElementById('err-'+k);
+      if(res.ok){S.drafts[k]=res.value;delete S.settingErrors[k];el.classList.remove('invalid');el.removeAttribute('aria-invalid');if(er){er.textContent='';er.classList.add('hidden');}}
+      else{S.drafts[k]=el.value;S.settingErrors[k]=res.error;el.classList.add('invalid');el.setAttribute('aria-invalid','true');if(er){er.textContent=res.error;er.classList.remove('hidden');}}
+      const rowEl=el.closest('.cg-srow');if(rowEl)rowEl.classList.toggle('dirty',isDirty(s));
+      return renderChrome();
+    }
+  }
+  const k=d.setSlider||d.setInput;
   if(k){
-    const s=settings.find(x=>x.key===k);let v=(d.setSlider||d.setNum)?Number(el.value):el.value;
+    const s=settings.find(x=>x.key===k);let v=d.setSlider?Number(el.value):el.value;
+    if(d.setInput&&s&&s.nullable&&v==='')v=null;
     if(d.setInput&&s&&s.type==='json'){try{v=JSON.parse(v);}catch{}}
-    S.drafts[k]=v;if(d.setSlider){const o=document.getElementById('sv-'+k);if(o)o.textContent=String(v);}
+    S.drafts[k]=v;delete S.settingErrors[k];
+    if(d.setSlider){const o=document.getElementById('sv-'+k);if(o)o.textContent=String(v);}
     const rowEl=el.closest('.cg-srow');if(rowEl&&s)rowEl.classList.toggle('dirty',isDirty(s));
     return renderChrome();
   }
@@ -739,7 +896,32 @@ document.addEventListener('input',e=>{
 });
 
 document.addEventListener('change',async e=>{
-  const el=e.target;
+  const el=e.target,d=el.dataset||{};
+  if(d.setTristate){
+    const k=d.setTristate,s=settings.find(x=>x.key===k);
+    if(s){S.drafts[k]=el.value==='__null__'?null:(el.value==='true');delete S.settingErrors[k];const rowEl=el.closest('.cg-srow');if(rowEl)rowEl.classList.toggle('dirty',isDirty(s));renderChrome();}
+    return;
+  }
+  if(d.setSelect){
+    const k=d.setSelect,s=settings.find(x=>x.key===k);
+    if(s){
+      let v=el.value==='__null__'?null:(s.type==='int'?Number(el.value):el.value);
+      S.drafts[k]=v;delete S.settingErrors[k];
+      const rowEl=el.closest('.cg-srow');if(rowEl)rowEl.classList.toggle('dirty',isDirty(s));
+      renderChrome();
+    }
+    return;
+  }
+  if(d.chkToggle){
+    const k=d.chkToggle,oid=d.optId,s=settings.find(x=>x.key===k);
+    if(s&&oid!=null){
+      const cur=Array.isArray(curVal(s))?curVal(s).map(String):[];
+      const next=el.checked?(cur.includes(oid)?cur:[...cur,oid]):cur.filter(x=>x!==oid);
+      S.drafts[k]=next;delete S.settingErrors[k];
+      renderSettings();
+    }
+    return;
+  }
   if(el.id==='connections-all')S.connAll=el.checked;
   if(el.id==='settings-all')S.setAll=el.checked;
   if(el.id==='cmp-l'){S.cmpL=el.value;S.cmpDiffs=null;return renderDevices();}

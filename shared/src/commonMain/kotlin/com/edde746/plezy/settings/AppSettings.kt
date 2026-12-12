@@ -412,7 +412,7 @@ object AppSettings {
     val defaultQualityPreset = setting("default_quality_preset", TranscodeQualityPreset.ORIGINAL, transcodeQualitySerializer, E)
 
     /** The quality cap on a cellular-only connection; null follows [defaultQualityPreset]. */
-    val cellularQualityPreset = setting("cellular_quality_preset", null, transcodeQualitySerializer.nullable, E)
+    val cellularQualityPreset = setting("cellular_quality_preset", null, transcodeQualitySerializer.nullableWithValues(), E)
 
     /** A source already under the quality cap plays directly instead of transcoding (Plex). */
     val directPlayCoveredQuality = bool("direct_play_covered_quality", true, R_E)
@@ -771,6 +771,7 @@ object AppSettings {
         "home_card_size" -> 0.0..5.0
         "home_focus_info_title_size" -> FOCUS_INFO_TITLE_SIZE_RANGE.first.toDouble()..FOCUS_INFO_TITLE_SIZE_RANGE.last.toDouble()
         "home_focus_info_size" -> FOCUS_INFO_SIZE_RANGE.first.toDouble()..FOCUS_INFO_SIZE_RANGE.last.toDouble()
+        "text_scale_titles", "text_scale_headers", "text_scale_metadata", "text_scale_settings",
         "text_scale_sidebar", "text_scale_descriptions", "text_scale_cards" -> TEXT_SCALE_RANGE.first.toDouble()..TEXT_SCALE_RANGE.last.toDouble()
         "library_density" -> LIBRARY_DENSITY_RANGE.first.toDouble()..LIBRARY_DENSITY_RANGE.last.toDouble()
         "automotive_ui_scale" -> AUTOMOTIVE_UI_SCALE_RANGE
@@ -820,6 +821,12 @@ object AppSettings {
             val strings = value.map { it as String }
             require(strings.none(String::isBlank) && strings.toSet().size == strings.size) {
                 "${setting.key}: expected unique nonempty identifiers"
+            }
+        }
+        if (setting === streamingServices && value is List<*>) {
+            val valid = com.edde746.plezy.catalog.seerr.StreamingServices.ALL.mapTo(hashSetOf()) { it.id.toString() }
+            require(value.all { it is String && it in valid }) {
+                "${setting.key}: expected known streaming service identifiers"
             }
         }
         // Fork: reject unsupported idle durations in imports as well as in the settings row.
