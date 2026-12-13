@@ -1,19 +1,25 @@
 package com.edde746.plezy.ui.components
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.edde746.plezy.settings.TvKeyboardMode
 import com.edde746.plezy.ui.app.LocalPlezyPlatform
 import com.edde746.plezy.ui.focus.KeyboardOnSelect
@@ -40,7 +46,7 @@ internal fun tvTextEntryOpenKey(key: Key, readOnly: Boolean): Boolean =
 
 internal fun canUseVoiceInput(secret: Boolean, available: Boolean): Boolean = !secret && available
 
-/** The reusable overlay used by setup forms and settings text rows. */
+/** The reusable bottom-docked TV entry surface used by setup forms and settings text rows. */
 @Composable
 fun TvTextEntryDialog(
     open: Boolean,
@@ -69,16 +75,25 @@ fun TvTextEntryDialog(
     if (!open || !usesInAppTvKeyboard()) return
     val platform = LocalPlezyPlatform.current
     val initialFocus = remember { FocusRequester() }
-    ModalOverlay(title, onDismiss, initialFocus = initialFocus) {
+    ModalOverlay(title, onDismiss, initialFocus = initialFocus, tvBottomDocked = true) {
+        Text(
+            if (secret) "•".repeat(text.length) else text.ifEmpty { " " },
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+        )
         TvKeyboard(
             state = TvKeyboardState(text),
             onStateChange = { onText(it.text) },
             onDone = { runDoneAfterDismiss = true; onDismiss() },
             secret = secret,
             onMic = if (canUseVoiceInput(secret, platform.voiceInputAvailable)) ({ platform.startVoiceInput(onText) }) else null,
-            onUseSystemKeyboard = {
-                openSystemKeyboardAfterDismiss = true
-                onDismiss()
+            onUseSystemKeyboard = onUseSystemKeyboard?.let {
+                {
+                    openSystemKeyboardAfterDismiss = true
+                    onDismiss()
+                }
             },
             initialFocus = initialFocus,
         )

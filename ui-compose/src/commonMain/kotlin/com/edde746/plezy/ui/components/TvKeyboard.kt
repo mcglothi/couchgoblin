@@ -1,23 +1,31 @@
 package com.edde746.plezy.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -26,18 +34,19 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.edde746.plezy.input.KeySource
+import com.edde746.plezy.ui.icons.PlezyIcons
 import com.edde746.plezy.ui.player.inputSource
 import com.edde746.plezy.ui.theme.PlezyColors
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 
-/** The two pages available from the TV keyboard. */
 enum class TvKeyboardPage { LETTERS, SYMBOLS }
+enum class TvKeyboardShift { OFF, SHIFT, CAPS_LOCK }
 
-/** Remembers the selected key while the keyboard stays composed, for right-pane return navigation. */
+/** Remembers the selected key while the keyboard stays composed. */
 @Stable
 class TvKeyboardFocus internal constructor() {
     private var lastFocused: FocusRequester? = null
@@ -52,36 +61,94 @@ class TvKeyboardFocus internal constructor() {
 @Composable
 fun rememberTvKeyboardFocus(): TvKeyboardFocus = remember { TvKeyboardFocus() }
 
-/** A deliberately small reducer so hardware, remote and Compose tests share text-entry behaviour. */
+/** Small reducer shared by remote, hardware-keyboard, and test input. */
 data class TvKeyboardState(
     val text: String = "",
     val page: TvKeyboardPage = TvKeyboardPage.LETTERS,
-    val caps: Boolean = true,
+    val shift: TvKeyboardShift = TvKeyboardShift.OFF,
 ) {
     fun reduce(action: TvKeyboardAction): TvKeyboardState = when (action) {
-        is TvKeyboardAction.Type -> copy(text = text + action.value)
+        is TvKeyboardAction.Type -> copy(
+            text = text + action.value,
+            shift = if (shift == TvKeyboardShift.SHIFT && action.value.any(Char::isLetter)) TvKeyboardShift.OFF else shift,
+        )
+        is TvKeyboardAction.HardwareType -> copy(text = text + action.value)
         TvKeyboardAction.Space -> copy(text = text + " ")
         TvKeyboardAction.Delete -> copy(text = text.dropLast(1))
         TvKeyboardAction.Clear -> copy(text = "")
-        TvKeyboardAction.ToggleCaps -> copy(caps = !caps)
+        TvKeyboardAction.ToggleShift -> copy(shift = when (shift) {
+            TvKeyboardShift.OFF -> TvKeyboardShift.SHIFT
+            TvKeyboardShift.SHIFT -> TvKeyboardShift.CAPS_LOCK
+            TvKeyboardShift.CAPS_LOCK -> TvKeyboardShift.OFF
+        })
         TvKeyboardAction.TogglePage -> copy(page = if (page == TvKeyboardPage.LETTERS) TvKeyboardPage.SYMBOLS else TvKeyboardPage.LETTERS)
     }
 
-    override fun toString() = "TvKeyboardState(length=${text.length}, page=$page, caps=$caps)"
+    override fun toString() = "TvKeyboardState(length=${text.length}, page=$page, shift=$shift)"
 }
 
 sealed interface TvKeyboardAction {
     data class Type(val value: String) : TvKeyboardAction {
         override fun toString() = "Type(length=${value.length})"
     }
+    data class HardwareType(val value: String) : TvKeyboardAction {
+        override fun toString() = "HardwareType(length=${value.length})"
+    }
     data object Space : TvKeyboardAction
     data object Delete : TvKeyboardAction
     data object Clear : TvKeyboardAction
-    data object ToggleCaps : TvKeyboardAction
+    data object ToggleShift : TvKeyboardAction
     data object TogglePage : TvKeyboardAction
 }
 
-/** The sixty-four-foot UI keyboard: six columns by six rows, then its editing and platform actions. */
+/** Five full-width, non-staggered rows; the dock action row makes a maximum six-row layout. */
+internal fun keyboardRows(state: TvKeyboardState): List<List<String>> = when (state.page) {
+    TvKeyboardPage.LETTERS -> listOf(
+        "1234567890".map(Char::toString),
+        listOf(".", "@", "_", "/", ":", "\$", "#", "%", "&", "!"),
+        (if (state.shift != TvKeyboardShift.OFF) "QWERTYUIOP" else "qwertyuiop").map(Char::toString),
+        (if (state.shift != TvKeyboardShift.OFF) "ASDFGHJKL" else "asdfghjkl").map(Char::toString) + "-",
+        listOf("Shift") + (if (state.shift != TvKeyboardShift.OFF) "ZXCVBNM" else "zxcvbnm").map(Char::toString) + "Delete",
+    )
+    TvKeyboardPage.SYMBOLS -> listOf(
+        "1234567890".map(Char::toString),
+        listOf("(", ")", "[", "]", "{", "}", "+", "=", "?", "~"),
+        listOf("*", "'", "\"", ",", ";", "|", "\\", "`", "^", "<"),
+        listOf(">", "-", "€", "£", "¥", "§", "©", "®", "±", "×"),
+        listOf("÷", "°", "•", "…", "«", "»", "¿", "¡", "¬", "Delete"),
+    )
+}
+
+/** The dock's action row; Mic is intentionally absent for secret or unavailable voice entry. */
+internal fun keyboardHasMic(secret: Boolean, available: Boolean): Boolean = available && !secret
+
+internal fun keyboardActionRow(hasMic: Boolean, hasSystemKeyboard: Boolean, page: TvKeyboardPage): List<String> = buildList {
+    add(if (page == TvKeyboardPage.LETTERS) "&123" else "ABC")
+    if (hasMic) add("Mic")
+    add("Space")
+    add("Clear")
+    if (hasSystemKeyboard) add("System")
+    add("Done")
+}
+
+/** The horizontal destination in a row: D-pad left/right always wraps at its ends. */
+internal fun keyboardWrap(row: List<String>, label: String, right: Boolean): String {
+    val index = row.indexOf(label)
+    require(index >= 0) { "Keyboard row does not contain $label" }
+    return row[(index + if (right) 1 else row.lastIndex) % row.size]
+}
+
+private const val KEYBOARD_ROWS = 6
+private const val KEYBOARD_COLUMNS = 10
+
+/** A fixed requester slot keeps focus stable when one page has shorter rows than the other. */
+internal fun keyboardRequesterSlot(row: Int, column: Int): Int {
+    require(row in 0 until KEYBOARD_ROWS) { "Keyboard row out of range: $row" }
+    require(column in 0 until KEYBOARD_COLUMNS) { "Keyboard column out of range: $column" }
+    return row * KEYBOARD_COLUMNS + column
+}
+
+/** The sixty-four-foot keyboard, docked as one full-width QWERTY panel. */
 @Composable
 fun TvKeyboard(
     state: TvKeyboardState,
@@ -91,100 +158,119 @@ fun TvKeyboard(
     secret: Boolean = false,
     onMic: (() -> Unit)? = null,
     onUseSystemKeyboard: (() -> Unit)? = null,
-    onMoveRightFromGrid: (() -> Boolean)? = null,
+    onMoveUpFromTopRow: (() -> Boolean)? = null,
+    onBack: (() -> Boolean)? = null,
     initialFocus: FocusRequester? = null,
-    wrapLeftEdge: Boolean = true,
     focus: TvKeyboardFocus? = null,
 ) {
-    val requesters = remember { List(KEY_COUNT) { FocusRequester() } }
-    val actionRequesters = remember { List(9) { FocusRequester() } }
-    var revealed by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(state.page) }
-    var caps by remember { mutableStateOf(state.caps) }
-    val shown = state.copy(page = page, caps = caps)
+    var shift by remember { mutableStateOf(state.shift) }
+    val shown = state.copy(page = page, shift = shift)
+    val hasMic = keyboardHasMic(secret, onMic != null)
+    val rows = keyboardRows(shown) + listOf(keyboardActionRow(hasMic, onUseSystemKeyboard != null, shown.page))
+    val requesters = remember { List(KEYBOARD_ROWS) { List(KEYBOARD_COLUMNS) { FocusRequester() } } }
+    val backPress = LocalBackPress.current
     fun dispatch(action: TvKeyboardAction) {
         val next = shown.reduce(action)
         page = next.page
-        caps = next.caps
+        shift = next.shift
         onStateChange(next)
     }
-    fun RowScope.actionModifier(index: Int, rowStart: Int, rowCount: Int, weight: Float): Modifier {
-        val offset = index - rowStart
-        val left = actionRequesters[rowStart + (offset + rowCount - 1) % rowCount]
-        val right = actionRequesters[rowStart + (offset + 1) % rowCount]
-        return Modifier
-            .weight(weight)
-            .focusRequester(actionRequesters[index])
-            .onFocusChanged { if (it.hasFocus) focus?.remember(actionRequesters[index]) }
-            .focusProperties {
-                if (wrapLeftEdge) this.left = left
-                this.right = right
-            }
-            .onPreviewKeyEvent { event ->
-                event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight && offset == rowCount - 1 && consumeGridRight(onMoveRightFromGrid)
-            }
+    fun actionFor(label: String): (() -> Unit) = when (label) {
+        "Shift" -> { { dispatch(TvKeyboardAction.ToggleShift) } }
+        "Delete" -> { { dispatch(TvKeyboardAction.Delete) } }
+        "&123", "ABC" -> { { dispatch(TvKeyboardAction.TogglePage) } }
+        "Space" -> { { dispatch(TvKeyboardAction.Space) } }
+        "Clear" -> { { dispatch(TvKeyboardAction.Clear) } }
+        "Mic" -> requireNotNull(onMic)
+        "System" -> requireNotNull(onUseSystemKeyboard)
+        "Done" -> onDone
+        else -> { { dispatch(TvKeyboardAction.Type(label)) } }
     }
-    val keys = keyboardKeys(shown)
-    Column(modifier.onPreviewKeyEvent { event -> handleHardwareKeyboard(event, ::dispatch, onDone) }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            if (secret && !revealed) "•".repeat(shown.text.length) else shown.text.ifEmpty { " " },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        keys.chunked(COLUMNS).forEachIndexed { row, rowKeys ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                rowKeys.forEachIndexed { column, key ->
-                    val index = row * COLUMNS + column
-                    val left = requesters[row * COLUMNS + (column + COLUMNS - 1) % COLUMNS]
-                    val right = requesters[row * COLUMNS + (column + 1) % COLUMNS]
-                    TvKeyboardKey(
-                        key,
-                        {
-                            val value = if (shown.page == TvKeyboardPage.LETTERS && !shown.caps) key.lowercase() else key
-                            dispatch(TvKeyboardAction.Type(value))
-                        },
-                        Modifier
-                            .weight(1f)
-                            .then(if (index == 0 && initialFocus != null) Modifier.focusRequester(initialFocus) else Modifier)
-                            .focusRequester(requesters[index])
-                            .onFocusChanged { if (it.hasFocus) focus?.remember(requesters[index]) }
-                            .focusProperties {
-                                if (wrapLeftEdge) this.left = left
-                                this.right = right
-                            }
-                            .onPreviewKeyEvent { event ->
-                                if (event.type != KeyEventType.KeyDown || event.key != Key.DirectionRight || column != COLUMNS - 1 || onMoveRightFromGrid == null) {
-                                    false
-                                } else {
-                                    consumeGridRight(onMoveRightFromGrid)
-                                }
-                            },
-                    )
+    fun keyboardWeight(label: String): Float = when (label) {
+        "Shift", "Delete", "&123", "ABC", "Mic", "Done" -> 1.45f
+        "Space" -> 3.5f
+        else -> 1f
+    }
+    fun verticalDestination(row: Int, column: Int, delta: Int): FocusRequester? {
+        val target = row + delta
+        if (target !in rows.indices) return null
+        val targetColumn = (column * rows[target].size / rows[row].size).coerceIn(0, rows[target].lastIndex)
+        return requesters[target][targetColumn]
+    }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(
+            modifier
+                .fillMaxWidth()
+                .background(PlezyColors.Surface, RoundedCornerShape(24.dp))
+                .border(1.dp, PlezyColors.Hairline, RoundedCornerShape(24.dp))
+                .padding(14.dp)
+                .onPreviewKeyEvent { event -> handleHardwareKeyboard(event, ::dispatch, onDone) },
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            rows.forEachIndexed { rowIndex, row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEachIndexed { column, label ->
+                        val index = keyboardRequesterSlot(rowIndex, column)
+                        val left = requesters[rowIndex][(column + row.lastIndex) % row.size]
+                        val right = requesters[rowIndex][(column + 1) % row.size]
+                        TvKeyboardKey(
+                            label = label,
+                            shift = shown.shift,
+                            onClick = actionFor(label),
+                            modifier = keyboardKeyModifier(
+                                index = index,
+                                initialFocus = initialFocus,
+                                requester = requesters[rowIndex][column],
+                                left = left,
+                                right = right,
+                                up = verticalDestination(rowIndex, column, -1),
+                                down = verticalDestination(rowIndex, column, 1),
+                                rememberFocus = { focus?.remember(requesters[rowIndex][column]) },
+                                onMoveUp = if (rowIndex == 0) onMoveUpFromTopRow else null,
+                                onBack = onBack,
+                                backPress = backPress,
+                            ).weight(keyboardWeight(label)),
+                            primary = label == "Done",
+                            dimmed = rowIndex == 0,
+                            onLongClick = if (label == "Delete") ({ dispatch(TvKeyboardAction.Clear) }) else null,
+                        )
+                    }
                 }
             }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TvKeyboardKey(if (shown.caps) "Caps" else "Shift", { dispatch(TvKeyboardAction.ToggleCaps) }, actionModifier(0, 0, 4, 1f))
-            TvKeyboardKey(if (shown.page == TvKeyboardPage.LETTERS) "Symbols" else "ABC", { dispatch(TvKeyboardAction.TogglePage) }, actionModifier(1, 0, 4, 1f))
-            TvKeyboardKey("Space", { dispatch(TvKeyboardAction.Space) }, actionModifier(2, 0, 4, 2f))
-            TvKeyboardKey("Delete", { dispatch(TvKeyboardAction.Delete) }, actionModifier(3, 0, 4, 1f), onLongClick = { dispatch(TvKeyboardAction.Clear) })
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val secondRowCount = 2 + (if (secret) 1 else 0) + (if (onMic != null) 1 else 0) + (if (onUseSystemKeyboard != null) 1 else 0)
-            var secondRowIndex = 4
-            TvKeyboardKey("Clear", { dispatch(TvKeyboardAction.Clear) }, actionModifier(secondRowIndex++, 4, secondRowCount, 1f))
-            if (secret) TvKeyboardKey(if (revealed) "Hide" else "Reveal", { revealed = !revealed }, actionModifier(secondRowIndex++, 4, secondRowCount, 1f))
-            onMic?.let { TvKeyboardKey("Mic", it, actionModifier(secondRowIndex++, 4, secondRowCount, 1f)) }
-            onUseSystemKeyboard?.let { TvKeyboardKey("System", it, actionModifier(secondRowIndex++, 4, secondRowCount, 1f)) }
-            TvKeyboardKey("Done", onDone, actionModifier(secondRowIndex, 4, secondRowCount, 1f), primary = true)
         }
     }
 }
 
-/** The grid only takes Right when its destination actually accepted focus. */
-internal fun consumeGridRight(onMoveRightFromGrid: (() -> Boolean)?): Boolean = onMoveRightFromGrid?.invoke() == true
+private fun keyboardKeyModifier(
+    index: Int,
+    initialFocus: FocusRequester?,
+    requester: FocusRequester,
+    left: FocusRequester,
+    right: FocusRequester,
+    up: FocusRequester?,
+    down: FocusRequester?,
+    rememberFocus: () -> Unit,
+    onMoveUp: (() -> Boolean)?,
+    onBack: (() -> Boolean)?,
+    backPress: BackPress,
+): Modifier = Modifier
+    .then(if (index == 0 && initialFocus != null) Modifier.focusRequester(initialFocus) else Modifier)
+    .focusRequester(requester)
+    .onFocusChanged { if (it.hasFocus) rememberFocus() }
+    .focusProperties {
+        this.left = left
+        this.right = right
+        if (up != null) this.up = up
+        if (down != null) this.down = down
+    }
+    .onPreviewKeyEvent { event ->
+        when (event.key) {
+            Key.DirectionUp -> event.type == KeyEventType.KeyDown && onMoveUp?.invoke() == true
+            Key.Back, Key.Escape -> backPress.handle(event) { onBack?.invoke() }
+            else -> false
+        }
+    }
 
 /** Lets a physical keyboard type even while its focus rests on the TV key grid. */
 internal fun handleHardwareKeyboard(event: KeyEvent, dispatch: (TvKeyboardAction) -> Unit, onDone: () -> Unit): Boolean {
@@ -196,30 +282,50 @@ internal fun handleHardwareKeyboard(event: KeyEvent, dispatch: (TvKeyboardAction
         else -> {
             val character = event.utf16CodePoint.toChar()
             if (character.code < 32 || event.utf16CodePoint == 0) return false
-            dispatch(TvKeyboardAction.Type(character.toString()))
+            dispatch(TvKeyboardAction.HardwareType(character.toString()))
         }
     }
     return true
 }
 
 @Composable
-private fun TvKeyboardKey(label: String, onClick: () -> Unit, modifier: Modifier, primary: Boolean = false, onLongClick: (() -> Unit)? = null) {
+private fun TvKeyboardKey(
+    label: String,
+    shift: TvKeyboardShift,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    primary: Boolean = false,
+    dimmed: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+) {
     PlezySurface(
         onClick,
         modifier.heightIn(min = 44.dp),
-        color = if (primary) MaterialTheme.colorScheme.primary else PlezyColors.SurfaceHigh,
+        color = when {
+            primary -> MaterialTheme.colorScheme.primary
+            dimmed -> PlezyColors.Surface
+            else -> PlezyColors.SurfaceHigh
+        },
         onLongClick = onLongClick,
         onLongClickLabel = if (onLongClick != null) "Clear" else null,
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, Modifier.padding(horizontal = 5.dp, vertical = 9.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        when (label) {
+            "Mic" -> Icon(PlezyIcons.Mic, contentDescription = "Voice search", modifier = Modifier.padding(vertical = 9.dp))
+            "Shift" -> Box(Modifier.padding(horizontal = 5.dp, vertical = 9.dp)) {
+                Icon(
+                    if (shift == TvKeyboardShift.OFF) PlezyIcons.KeyboardArrowUp else PlezyIcons.ArrowUpward,
+                    contentDescription = if (shift == TvKeyboardShift.CAPS_LOCK) "Caps lock" else "Shift",
+                    tint = if (shift == TvKeyboardShift.OFF) PlezyColors.MutedContent else MaterialTheme.colorScheme.primary,
+                )
+                if (shift == TvKeyboardShift.CAPS_LOCK) {
+                    Box(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp)
+                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(1.dp)),
+                    )
+                }
+            }
+            else -> Text(label, Modifier.padding(horizontal = 5.dp, vertical = 9.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
-
-internal fun keyboardKeys(state: TvKeyboardState): List<String> = when (state.page) {
-    TvKeyboardPage.LETTERS -> ((if (state.caps) "ABCDEFGHIJKLMNOPQRSTUVWXYZ" else "abcdefghijklmnopqrstuvwxyz") + "0123456789").map(Char::toString)
-    TvKeyboardPage.SYMBOLS -> listOf(".", ":", "/", "-", "_", "@", "?", "=", "&", "%", "#", "+", "!", "$", "(", ")", "[", "]", "{", "}", "<", ">", "*", "'", "\"", ",", ";", "|", "\\", "~", "`", "^", "0", "1", "2", "3")
-}
-
-private const val COLUMNS = 6
-private const val KEY_COUNT = COLUMNS * COLUMNS
