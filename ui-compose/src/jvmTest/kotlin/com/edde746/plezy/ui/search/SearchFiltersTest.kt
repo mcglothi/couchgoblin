@@ -77,7 +77,7 @@ class SearchFiltersTest {
                         val memory = rememberFocusMemory()
                         Column(Modifier.size(800.dp, 600.dp)) {
                             SearchFilters(state, store, memory, list, PaddingValues(8.dp))
-                            Box(Modifier.size(800.dp, 500.dp)) { SearchBody(state, store, memory, list, signInAgain = {}) {} }
+                            Box(Modifier.size(800.dp, 500.dp)) { SearchBody(state, store, memory, list, signInAgain = {}, open = {}) }
                         }
                     }
                 }

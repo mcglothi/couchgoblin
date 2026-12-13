@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,6 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -78,6 +84,11 @@ import com.edde746.plezy.ui.components.ScrimWhileScrolled
 import com.edde746.plezy.ui.components.SectionTitle
 import com.edde746.plezy.ui.components.SourceLine
 import com.edde746.plezy.ui.components.TimedToast
+import com.edde746.plezy.ui.components.TvKeyboard
+import com.edde746.plezy.ui.components.rememberTvKeyboardFocus
+import com.edde746.plezy.ui.components.TvKeyboardState
+import com.edde746.plezy.ui.components.SystemBackHandler
+import com.edde746.plezy.ui.components.usesInAppTvKeyboard
 import com.edde746.plezy.ui.components.rowArtworkWidth
 import com.edde746.plezy.ui.detail.PersonPhoto
 import com.edde746.plezy.ui.focus.FocusMemory
@@ -90,6 +101,7 @@ import com.edde746.plezy.ui.theme.LocalAppearance
 import com.edde746.plezy.ui.theme.LocalPlezyDimens
 import com.edde746.plezy.ui.theme.PlezyColors
 import com.edde746.plezy.ui.theme.contentDirection
+import com.edde746.plezy.ui.app.LocalPlezyPlatform
 import kotlinx.coroutines.flow.filter
 
 /**
@@ -145,6 +157,14 @@ fun SearchScreen(app: AppSession, modifier: Modifier = Modifier) {
         chord
     }
     val tv = LocalAppearance.current.tv
+    if (tv && usesInAppTvKeyboard()) {
+        Box(modifier.fillMaxSize().then(refreshChord).layoutProbe("search", reportsFocus = false)) {
+            TvSearchScreen(app, state, store, memory, list, Modifier.fillMaxSize())
+            toast?.let { TimedToast(it, "search.toast", onShown = { toast = null }, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalPlezyDimens.current.sectionSpacing)) }
+        }
+        RestoreFocus(memory, ready = true, fallback = null)
+        return
+    }
     Box(modifier.fillMaxSize().then(refreshChord).layoutProbe("search", reportsFocus = false)) {
         HeaderScaffold(
             filters = { padding, _ ->
@@ -175,11 +195,73 @@ fun SearchScreen(app: AppSession, modifier: Modifier = Modifier) {
             },
         ) {
             if (state.phase == SearchPhase.IDLE) SearchLanding(app, state, store, memory, list)
-            else SearchBody(state, store, memory, list, signInAgain = app::signInAgain) { app.navigator.navigate(it) }
+            else SearchBody(state, store, memory, list, signInAgain = app::signInAgain, open = { app.navigator.navigate(it) })
         }
         toast?.let { TimedToast(it, "search.toast", onShown = { toast = null }, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalPlezyDimens.current.sectionSpacing)) }
     }
     RestoreFocus(memory, ready = true, fallback = FIELD_KEY)
+}
+
+/** The TV search split: keyboard on the left, current results or recent searches on the right. */
+@Composable
+private fun TvSearchScreen(
+    app: AppSession,
+    state: SearchUiState,
+    store: SearchStore,
+    memory: FocusMemory,
+    list: LazyListState,
+    modifier: Modifier,
+) {
+    val grid = remember { FocusRequester() }
+    val keyboardFocus = rememberTvKeyboardFocus()
+    val systemField = remember { FocusRequester() }
+    var systemKeyboardRequest by remember { mutableStateOf(0) }
+    var rightPaneFocused by remember { mutableStateOf(false) }
+    val platform = LocalPlezyPlatform.current
+    LaunchedEffect(grid) { if (!keyboardFocus.requestFocus()) grid.requestFocus() }
+    LaunchedEffect(platform, store) {
+        platform.voiceInputRequests.collect {
+            platform.startVoiceInput { words ->
+                store.setQuery(words)
+                store.submit()
+            }
+        }
+    }
+    SystemBackHandler(enabled = rightPaneFocused) { keyboardFocus.requestFocus() || grid.requestFocus() }
+    Row(modifier.fillMaxSize().padding(horizontal = LocalPlezyDimens.current.screenPadding, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(0.44f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Fork: This stays a real text field for USB keyboards and the explicit System action.
+            SearchField(
+                state.query,
+                T.search.hint,
+                store::setQuery,
+                onSubmit = { store.submit(); false },
+                probe = "search.field",
+                clearProbe = "search.clear",
+                fieldModifier = Modifier.focusRequester(systemField).rememberFocus(memory, FIELD_KEY),
+                searching = state.searching,
+                systemKeyboardRequest = systemKeyboardRequest,
+            )
+            TvKeyboard(
+                TvKeyboardState(state.query),
+                { next -> store.setQuery(next.text) },
+                onDone = store::submit,
+                onMic = if (platform.voiceInputAvailable) ({ platform.startVoiceInput { words -> store.setQuery(words); store.submit() } }) else null,
+                onUseSystemKeyboard = { systemKeyboardRequest++ },
+                onMoveRightFromGrid = {
+                    val key = tvSearchFocusTarget(state)
+                    key?.let(memory::focus) ?: false
+                },
+                initialFocus = grid,
+                wrapLeftEdge = false,
+                focus = keyboardFocus,
+            )
+        }
+        Column(Modifier.weight(0.56f).fillMaxHeight().onFocusChanged { rightPaneFocused = it.hasFocus }) {
+            SearchFilters(state, store, memory, list, PaddingValues(), onReturnToKeyboard = { keyboardFocus.requestFocus() || grid.requestFocus() })
+            SearchBody(state, store, memory, list, app::signInAgain, { app.navigator.navigate(it) }, onReturnToKeyboard = { keyboardFocus.requestFocus() || grid.requestFocus() })
+        }
+    }
 }
 
 /**
@@ -187,7 +269,7 @@ fun SearchScreen(app: AppSession, modifier: Modifier = Modifier) {
  * was scrolled to.
  */
 @Composable
-internal fun SearchFilters(state: SearchUiState, store: SearchStore, memory: FocusMemory, list: LazyListState, padding: PaddingValues) {
+internal fun SearchFilters(state: SearchUiState, store: SearchStore, memory: FocusMemory, list: LazyListState, padding: PaddingValues, onReturnToKeyboard: (() -> Unit)? = null) {
     if (state.filters.isEmpty()) return
     ScrollRow(
         Modifier.fillMaxWidth().layoutProbe("search.filters", reportsFocus = false),
@@ -203,7 +285,7 @@ internal fun SearchFilters(state: SearchUiState, store: SearchStore, memory: Foc
                     store.selectFilter(filter)
                     list.requestScrollToItem(0)
                 },
-                modifier = Modifier.rememberFocus(memory, "filter/$index").layoutProbe("search.filter.$index"),
+                modifier = Modifier.rememberFocus(memory, "filter/$index").returnToKeyboard(onReturnToKeyboard).layoutProbe("search.filter.$index"),
                 tab = true,
             )
         }
@@ -212,37 +294,55 @@ internal fun SearchFilters(state: SearchUiState, store: SearchStore, memory: Foc
 
 private const val FIELD_KEY = "field"
 
+/** The results column hands Left or Back to the TV keyboard instead of leaving Search. */
+@Composable
+private fun Modifier.returnToKeyboard(onReturn: (() -> Unit)?): Modifier {
+    val towardsKeyboard = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Key.DirectionRight else Key.DirectionLeft
+    return if (onReturn == null) this else onPreviewKeyEvent { event ->
+    if (event.type == KeyEventType.KeyDown && (event.key == towardsKeyboard || event.key == Key.Back || event.key == Key.Escape)) {
+        onReturn()
+        true
+    } else {
+        false
+    }
+}
+}
+
 /** How many frames a landed search's first result has to compose and take focus. */
 private const val FIRST_RESULT_FRAMES = 30
 
 private fun resultKey(result: SearchResultUi): String = "result/${result.key}"
+
+/** The first focusable item reached from the keyboard's right edge. */
+internal fun tvSearchFocusTarget(state: SearchUiState): String? =
+    state.results.firstOrNull()?.let(::resultKey) ?: state.recentSearches.takeIf { state.phase == SearchPhase.IDLE }?.firstOrNull()?.let { "recent/$it" }
 
 /**
  * What the screen shows under the field and chips for [state]'s phase (a search running over results shows in the
  * field). A failure while a server's session has expired says so and offers [signInAgain]; any other offers Retry.
  */
 @Composable
-internal fun SearchBody(state: SearchUiState, store: SearchStore, memory: FocusMemory, list: LazyListState, signInAgain: () -> Unit, open: (Route) -> Unit) {
+internal fun SearchBody(state: SearchUiState, store: SearchStore, memory: FocusMemory, list: LazyListState, signInAgain: () -> Unit, open: (Route) -> Unit, onReturnToKeyboard: (() -> Unit)? = null) {
     val expired = state.sessionExpired
     when {
         state.phase == SearchPhase.IDLE && state.recentSearches.isNotEmpty() -> LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(LocalPlezyDimens.current.screenPadding)) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SectionTitle(T.search.recentSearches, Modifier.weight(1f))
-                    PlezyButton(T.common.clear, store::clearRecent, Modifier.rememberFocus(memory, "recent/clear"), style = ButtonStyle.TEXT)
+                    PlezyButton(T.common.clear, store::clearRecent, Modifier.rememberFocus(memory, "recent/clear").returnToKeyboard(onReturnToKeyboard), style = ButtonStyle.TEXT)
                 }
             }
             items(state.recentSearches.size, key = { state.recentSearches[it] }) { index ->
                 val term = state.recentSearches[index]
-                PlezyButton(term, { store.setQuery(term); store.submit() }, Modifier.fillMaxWidth().rememberFocus(memory, "recent/$term").layoutProbe("search.recent.$index"), style = ButtonStyle.TEXT)
+                PlezyButton(term, { store.setQuery(term); store.submit() }, Modifier.fillMaxWidth().rememberFocus(memory, "recent/$term").returnToKeyboard(onReturnToKeyboard).layoutProbe("search.recent.$index"), style = ButtonStyle.TEXT)
             }
         }
         state.phase == SearchPhase.IDLE -> EmptyState(T.search.enterTitleActorOrKeyword, title = T.search.searchYourMedia, icon = PlezyIcons.Search)
         state.phase == SearchPhase.FAILED && expired != null -> EmptyState(expired, title = T.search.sessionExpired, icon = PlezyIcons.Lock) {
-            PlezyButton(T.connections.signInAgain, signInAgain, Modifier.layoutProbe("search.signInAgain"), style = ButtonStyle.PRIMARY)
+            PlezyButton(T.connections.signInAgain, signInAgain, Modifier.returnToKeyboard(onReturnToKeyboard).layoutProbe("search.signInAgain"), style = ButtonStyle.PRIMARY)
         }
         state.phase == SearchPhase.FAILED -> EmptyState(T.explore.searchFailed, icon = PlezyIcons.Error) {
-            PlezyButton(T.nav.retry, store::refresh, Modifier.layoutProbe("search.retry"), style = ButtonStyle.PRIMARY, icon = PlezyIcons.Refresh)
+            PlezyButton(T.nav.retry, store::refresh, Modifier.returnToKeyboard(onReturnToKeyboard).layoutProbe("search.retry"), style = ButtonStyle.PRIMARY, icon = PlezyIcons.Refresh)
         }
         state.phase == SearchPhase.EMPTY -> EmptyState(T.search.tryDifferentTerm, title = T.messages.noResultsFound, icon = PlezyIcons.Search)
         state.results.isEmpty() -> LoadingState()
@@ -276,7 +376,7 @@ internal fun SearchBody(state: SearchUiState, store: SearchStore, memory: FocusM
                     index += group.results.size
                     items(group.results.size, key = { resultKey(group.results[it]) }) { offset ->
                         val result = group.results[offset]
-                        val focus = Modifier.rememberFocus(memory, resultKey(result)).layoutProbe("search.result.${start + offset}")
+                        val focus = Modifier.rememberFocus(memory, resultKey(result)).returnToKeyboard(onReturnToKeyboard).layoutProbe("search.result.${start + offset}")
                         when (result) {
                             is SearchResultUi.Media -> MediaRow(
                                 result.card,

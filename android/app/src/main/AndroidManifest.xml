@@ -46,6 +46,10 @@
     <!-- Package visibility (API 30+): whether a browser can open a link, and which player apps play
          video (AndroidPlayerApps: a stream at an http(s) URL, a download's content:// URI). -->
     <queries>
+        <!-- Android 11+ package visibility for AndroidPlatform's speech recognizer probe. -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />

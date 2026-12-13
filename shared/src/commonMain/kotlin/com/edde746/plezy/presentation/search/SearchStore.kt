@@ -173,7 +173,7 @@ class SearchDeps(
     val requestSearch: (suspend (String) -> List<CatalogItem>)? = null,
     /** Fork: opens a [requestSearch] title's page. */
     val openRequest: (CatalogItem) -> Unit = {},
-    val debounce: Duration = 500.milliseconds,
+    val debounce: Duration = 300.milliseconds,
     /** Fork: profile scoped history; failures are retained in state, never only in a toast. */
     val loadRecent: suspend () -> List<String> = { emptyList() },
     val saveRecent: suspend (List<String>) -> Unit = {},

@@ -8,16 +8,19 @@ import android.app.SearchManager
 import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Intent
+import android.content.ActivityNotFoundException
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.addCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.CompositionLocalProvider
@@ -37,6 +40,7 @@ import com.edde746.plezy.downloads.android
 import com.edde746.plezy.downloads.android.AndroidDownloads
 import com.edde746.plezy.secrets.AndroidSecretStore
 import com.edde746.plezy.settings.AppSettings
+import com.edde746.plezy.presentation.navigation.Route
 import com.edde746.plezy.ui.app.PlezyApp
 import com.edde746.plezy.ui.app.PlezyRoot
 import com.edde746.plezy.ui.app.StartupFailureScreen
@@ -72,6 +76,11 @@ class PlezyActivity : ComponentActivity() {
     private var product: ProductApp? = null
     private var pictureInPicture: PictureInPicture? = null
     private var playerOrientation: PlayerOrientation? = null
+    private val voiceInput = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val words = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (result.resultCode == RESULT_OK && !words.isNullOrEmpty()) plezy.platform.deliverVoiceInput(words)
+        else plezy.platform.clearVoiceInput()
+    }
 
     /** The user left since the last start (Home, Recents, Back at the root): a picked launcher icon applies as it stops. */
     private var userLeaving = false
@@ -98,6 +107,15 @@ class PlezyActivity : ComponentActivity() {
         }
         val plezy = plezy
         plezy.platform.activity = this
+        plezy.platform.voiceInputLauncher = { intent ->
+            try {
+                voiceInput.launch(intent)
+            } catch (_: ActivityNotFoundException) {
+                plezy.platform.clearVoiceInput()
+            } catch (_: SecurityException) {
+                plezy.platform.clearVoiceInput()
+            }
+        }
         // Before the activity starts: an external player's or the document picker's result reaches the launcher this
         // activity registers, also one started from an activity this one replaces.
         plezy.platform.externalPlayers.attach(this)
@@ -234,8 +252,13 @@ class PlezyActivity : ComponentActivity() {
      * public method; lint resolves it to androidx.core's ComponentActivity override, which is restricted to AndroidX.
      */
     @SuppressLint("RestrictedApi")
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        plezy.platform.musicSystem.dispatch(event) || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val voiceKey = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+            (event.keyCode == KeyEvent.KEYCODE_SEARCH || event.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST)
+        val app = product?.root?.app ?: launch?.devApp
+        if (voiceKey && app?.navigator?.current == Route.Search && plezy.platform.requestVoiceInput()) return true
+        return plezy.platform.musicSystem.dispatch(event) || super.dispatchKeyEvent(event)
+    }
 
     /**
      * A car covers the app for driving without stopping it (the system's blocking activity pauses it): there, a pause is
@@ -313,6 +336,7 @@ class PlezyActivity : ComponentActivity() {
         plezy.platform.notificationPermission.detach(this)
         if (plezy.platform.activityPictureInPicture === pictureInPicture) plezy.platform.activityPictureInPicture = null
         if (plezy.platform.playerOrientation === playerOrientation) plezy.platform.playerOrientation = null
+        if (plezy.platform.activity === this) plezy.platform.voiceInputLauncher = null
         if (plezy.platform.activity === this) plezy.platform.activity = null
         if (isFinishing) {
             launch?.close()

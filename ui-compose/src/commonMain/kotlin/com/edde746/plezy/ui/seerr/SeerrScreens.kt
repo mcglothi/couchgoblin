@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +26,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -36,6 +38,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,6 +56,8 @@ import com.edde746.plezy.ui.components.InlineError
 import com.edde746.plezy.ui.components.PasswordField
 import com.edde746.plezy.ui.components.PlezyButton
 import com.edde746.plezy.ui.components.RowGroup
+import com.edde746.plezy.ui.components.TvTextEntryDialog
+import com.edde746.plezy.ui.components.tvTextEntryModifier
 import com.edde746.plezy.ui.components.ScreenHeader
 import com.edde746.plezy.ui.components.contentColumn
 import com.edde746.plezy.ui.focus.FocusInto
@@ -229,6 +234,9 @@ private fun Field(
     val state = remember { TextFieldState(text) }
     val keyboard = rememberKeyboardOnSelect()
     val focusManager = LocalFocusManager.current
+    val systemKeyboard = LocalSoftwareKeyboardController.current
+    val entryFocus = remember { FocusRequester() }
+    var tvKeyboardOpen by remember { mutableStateOf(false) }
     val done = {
         if (enabled) {
             if (onDone != null) onDone() else focusManager.moveFocus(FocusDirection.Down)
@@ -236,6 +244,8 @@ private fun Field(
     }
     val fieldModifier = modifier
         .fillMaxWidth()
+        .focusRequester(entryFocus)
+        .then(tvTextEntryModifier(keyboard) { tvKeyboardOpen = true })
         .then(keyboard.modifier)
         .onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -284,6 +294,16 @@ private fun Field(
         )
     }
     OnTextChange(state) { onText(it) }
+    TvTextEntryDialog(
+        tvKeyboardOpen,
+        { tvKeyboardOpen = false },
+        label,
+        state.text.toString(),
+        { typed -> state.setTextAndPlaceCursorAtEnd(typed); onText(typed) },
+        done,
+        secret = secure,
+        onUseSystemKeyboard = { keyboard.startTyping(); withFrameNanos { }; entryFocus.requestFocus(); systemKeyboard?.show() },
+    )
 }
 
 /**

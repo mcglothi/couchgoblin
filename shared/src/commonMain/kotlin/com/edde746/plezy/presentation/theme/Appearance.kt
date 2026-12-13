@@ -13,6 +13,7 @@ import com.edde746.plezy.presentation.home.SmartHomeOptions
 import com.edde746.plezy.settings.ThemeMode
 import com.edde746.plezy.settings.ViewMode
 import com.edde746.plezy.settings.VisualEffects
+import com.edde746.plezy.settings.TvKeyboardMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -26,6 +27,7 @@ data class AppearanceSettings(
     val customThemePalette: CustomThemePalette? = null,
     /** The TV layout on any device. */
     val forceTvMode: Boolean = false,
+    val tvKeyboard: TvKeyboardMode? = null,
     val showNavBarLabels: Boolean = true,
     val alwaysKeepSidebarOpen: Boolean = false,
     val showExploreTab: Boolean = true,
@@ -74,7 +76,7 @@ data class AppearanceSettings(
 ) {
     companion object {
         private val SETTINGS = listOf(
-            AppSettings.themeMode, AppSettings.customThemePalette, AppSettings.forceTvMode, AppSettings.showNavBarLabels,
+            AppSettings.themeMode, AppSettings.customThemePalette, AppSettings.forceTvMode, AppSettings.tvKeyboard, AppSettings.showNavBarLabels,
             AppSettings.alwaysKeepSidebarOpen, AppSettings.showExploreTab, AppSettings.startupSection, AppSettings.gridSpacing,
             AppSettings.libraryDensity, AppSettings.viewMode, AppSettings.episodePosterMode, AppSettings.tvFullCardLayout,
             AppSettings.focusGlow, AppSettings.showHeroSection, AppSettings.visualEffects, AppSettings.automotiveUiScale,
@@ -100,45 +102,46 @@ data class AppearanceSettings(
             themeMode = values[0] as ThemeMode?,
             customThemePalette = values[1] as CustomThemePalette?,
             forceTvMode = values[2] as Boolean,
-            showNavBarLabels = values[3] as Boolean,
-            alwaysKeepSidebarOpen = values[4] as Boolean,
-            showExploreTab = values[5] as Boolean,
-            startupSection = values[6] as StartupSection,
-            gridSpacing = values[7] as GridSpacing?,
-            libraryDensity = values[8] as Int,
-            viewMode = values[9] as ViewMode,
-            episodePosterMode = values[10] as EpisodePosterMode,
-            tvFullCardLayout = values[11] as Boolean,
-            focusGlow = values[12] as Boolean,
-            showHeroSection = values[13] as Boolean,
-            visualEffects = values[14] as VisualEffects,
-            automotiveUiScale = values[15] as Double?,
-            homeBackdrop = values[16] as Boolean,
-            homeFocusInfo = values[17] as Boolean,
-            sidebarLibraries = values[18] as Boolean,
-            sidebarPosition = values[19] as SidebarPosition,
-            textScaleSidebar = values[20] as Int,
-            textScaleDescriptions = values[21] as Int?,
-            textScaleCards = values[22] as Int,
-            homeFocusInfoSize = values[23] as Int,
-            homeFocusInfoArtwork = values[24] as Boolean,
-            homeShortcuts = values[25] as Boolean,
-            fullScreenDescriptions = values[26] as Boolean,
-            homeFocusInfoTitleSize = values[27] as Int,
-            homeCardSize = values[28] as Int,
-            base16Scheme = values[29] as String,
-            base16Accent = values[30] as String?,
-            base16Installed = values[31] as List<Base16Scheme>,
-            backgroundTexture = values[32] as String?,
-            cornerGlow = values[33] as Boolean,
-            surfaceCardSizes = values[34] as Map<String, Int>,
-            textScaleTitles = values[35] as Int,
-            textScaleHeaders = values[36] as Int,
-            textScaleMetadata = values[37] as Int,
-            textScaleSettings = values[38] as Int,
-            showOriginalTitles = values[39] as Boolean,
-            libraryQuickFilters = values[40] as Boolean,
-            smartHomeOptions = SmartHomeOptions(values[41] as Boolean, values[42] as Boolean, values[43] as Boolean, values[44] as Boolean),
+            tvKeyboard = values[3] as TvKeyboardMode?,
+            showNavBarLabels = values[4] as Boolean,
+            alwaysKeepSidebarOpen = values[5] as Boolean,
+            showExploreTab = values[6] as Boolean,
+            startupSection = values[7] as StartupSection,
+            gridSpacing = values[8] as GridSpacing?,
+            libraryDensity = values[9] as Int,
+            viewMode = values[10] as ViewMode,
+            episodePosterMode = values[11] as EpisodePosterMode,
+            tvFullCardLayout = values[12] as Boolean,
+            focusGlow = values[13] as Boolean,
+            showHeroSection = values[14] as Boolean,
+            visualEffects = values[15] as VisualEffects,
+            automotiveUiScale = values[16] as Double?,
+            homeBackdrop = values[17] as Boolean,
+            homeFocusInfo = values[18] as Boolean,
+            sidebarLibraries = values[19] as Boolean,
+            sidebarPosition = values[20] as SidebarPosition,
+            textScaleSidebar = values[21] as Int,
+            textScaleDescriptions = values[22] as Int?,
+            textScaleCards = values[23] as Int,
+            homeFocusInfoSize = values[24] as Int,
+            homeFocusInfoArtwork = values[25] as Boolean,
+            homeShortcuts = values[26] as Boolean,
+            fullScreenDescriptions = values[27] as Boolean,
+            homeFocusInfoTitleSize = values[28] as Int,
+            homeCardSize = values[29] as Int,
+            base16Scheme = values[30] as String,
+            base16Accent = values[31] as String?,
+            base16Installed = values[32] as List<Base16Scheme>,
+            backgroundTexture = values[33] as String?,
+            cornerGlow = values[34] as Boolean,
+            surfaceCardSizes = values[35] as Map<String, Int>,
+            textScaleTitles = values[36] as Int,
+            textScaleHeaders = values[37] as Int,
+            textScaleMetadata = values[38] as Int,
+            textScaleSettings = values[39] as Int,
+            showOriginalTitles = values[40] as Boolean,
+            libraryQuickFilters = values[41] as Boolean,
+            smartHomeOptions = SmartHomeOptions(values[42] as Boolean, values[43] as Boolean, values[44] as Boolean, values[45] as Boolean),
         )
     }
 }
@@ -197,6 +200,8 @@ data class Appearance(
     /** Fork: display original titles and the TV-only quick-filter strip. */
     val showOriginalTitles: Boolean = true,
     val libraryQuickFilters: Boolean = true,
+    /** Fork: resolved TV keyboard preference for text fields and Search. */
+    val tvKeyboard: TvKeyboardMode = TvKeyboardMode.SYSTEM,
 ) {
     val tv: Boolean get() = formFactor == FormFactor.TV
 
@@ -244,6 +249,7 @@ data class Appearance(
                 surfaceCardSizes = settings.surfaceCardSizes,
                 showOriginalTitles = settings.showOriginalTitles,
                 libraryQuickFilters = settings.libraryQuickFilters,
+                tvKeyboard = AppSettings.tvKeyboardMode(settings.tvKeyboard, formFactor),
                 textScales = TextScales(
                     titles = settings.textScaleTitles / 100f, headers = settings.textScaleHeaders / 100f,
                     metadata = settings.textScaleMetadata / 100f, settings = settings.textScaleSettings / 100f,

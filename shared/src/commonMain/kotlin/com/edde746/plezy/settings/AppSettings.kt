@@ -28,6 +28,11 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.Serializable
+
+/** Which keyboard an Android TV remote opens for text entry. */
+@Serializable
+enum class TvKeyboardMode { IN_APP, SYSTEM }
 
 /**
  * Plezy's settings of this device, one value for every profile, each under the key Plezy's earlier releases stored
@@ -114,6 +119,9 @@ object AppSettings {
 
     /** The TV interface on any device (Android, desktop). */
     val forceTvMode = bool("force_tv_mode", false, R_E)
+
+    /** Null keeps the form-factor default: in-app on TV, the system keyboard elsewhere. */
+    val tvKeyboard = AppSetting<TvKeyboardMode?>("tv_keyboard", null, TvKeyboardMode.serializer().nullable, policy = R_E)
 
     /** Android's visual effects budget. */
     val visualEffects = setting("visual_effects", VisualEffects.AUTO, VisualEffects.serializer(), R_E)
@@ -670,6 +678,10 @@ object AppSettings {
     /** Gaps between cards on a TV, where gapless cards read as one slab across the room; none elsewhere. */
     fun defaultGridSpacing(isTv: Boolean): GridSpacing = if (isTv) GridSpacing.NORMAL else GridSpacing.TIGHT
 
+    /** The portable keyboard preference, resolving an unset value for the device that is showing it. */
+    fun tvKeyboardMode(stored: TvKeyboardMode?, formFactor: FormFactor): TvKeyboardMode =
+        stored ?: if (formFactor == FormFactor.TV) TvKeyboardMode.IN_APP else TvKeyboardMode.SYSTEM
+
     /** The stored passthrough choice, else on for a TV (Android TV, Apple TV) and off elsewhere. */
     fun audioPassthroughOn(stored: Boolean?, isTv: Boolean): Boolean = stored ?: isTv
 
@@ -699,7 +711,7 @@ object AppSettings {
      */
     val all: List<AppSetting<*>> by lazy {
         listOf(
-            enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode,
+            enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode, tvKeyboard,
             visualEffects, autoCheckUpdatesOnStartup, mergeDuplicateCopies, friendsActivity, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
             gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homePreviewDelay, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, homeBecauseYouWatched, homeTopRated, homeMoreFromPerson, homeFinishCollection, showOriginalTitles, libraryQuickFilters, sidebarLibraries, sidebarLibraryPins, sidebarLayout, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, webUiEnabled, webUiLock, remoteControlPort, remoteControlName, sidebarPosition, textScaleSidebar,

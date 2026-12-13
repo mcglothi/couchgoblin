@@ -130,6 +130,15 @@ interface PlezyPlatform : AppPlatform {
      * shows focus, as a key does. None by default.
      */
     val nonPointerInput: Flow<Unit> get() = emptyFlow()
+
+    /** Whether this platform can show a speech recognizer without asking for microphone permission. */
+    val voiceInputAvailable: Boolean get() = false
+
+    /** Opens the platform's speech UI and returns its recognised words, if the user completes it. */
+    fun startVoiceInput(onResult: (String) -> Unit) {}
+
+    /** A remote Search or voice-assist key which the platform delivered to the active Search screen. */
+    val voiceInputRequests: Flow<Unit> get() = emptyFlow()
     /** Settings → Updates checks this install's updates ([PlatformUpdates.installation]). */
     override val installation: Installation? get() = updates?.installation
 }
