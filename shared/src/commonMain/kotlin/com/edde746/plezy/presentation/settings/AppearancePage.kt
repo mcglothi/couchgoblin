@@ -16,6 +16,7 @@ import com.edde746.plezy.settings.GridSpacing
 import com.edde746.plezy.settings.SidebarPosition
 import com.edde746.plezy.settings.ViewMode
 import com.edde746.plezy.settings.VisualEffects
+import com.edde746.plezy.settings.TvKeyboardMode
 import com.edde746.plezy.strings.T
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -45,7 +46,7 @@ internal class AppearancePage(
         follow(session.availableSidebarShortcuts) { availableSidebarShortcuts = it }
         start(
             listOf(
-                AppSettings.ambientScreensaverMinutes, AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Installed, AppSettings.base16Accent, AppSettings.backgroundTexture, AppSettings.cornerGlow, AppSettings.customThemePalette, AppSettings.visualEffects, AppSettings.viewMode,
+                AppSettings.ambientScreensaverMinutes, AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Installed, AppSettings.base16Accent, AppSettings.backgroundTexture, AppSettings.cornerGlow, AppSettings.customThemePalette, AppSettings.visualEffects, AppSettings.tvKeyboard, AppSettings.viewMode,
                 AppSettings.libraryDensity, AppSettings.gridSpacing, AppSettings.episodePosterMode, AppSettings.showEpisodeNumberOnCards,
                 AppSettings.showSeasonPostersOnTabs, AppSettings.hideSpoilers, AppSettings.showWatchedIndicators, AppSettings.tvFullCardLayout,
                 AppSettings.focusGlow, AppSettings.friendsActivity, AppSettings.mergeDuplicateCopies, AppSettings.continueWatchingAction,
@@ -122,6 +123,16 @@ internal class AppearancePage(
             } else {
                 null
             },
+            if (facts.tv && compose) rows.choice(
+                "tv_keyboard", AppSettings.tvKeyboard, "TV keyboard",
+                listOf(
+                    Choice<TvKeyboardMode?>(TvKeyboardMode.IN_APP, "IN_APP", "In-app"),
+                    Choice<TvKeyboardMode?>(TvKeyboardMode.SYSTEM, "SYSTEM", "System"),
+                ),
+                SettingIcon.KEYBOARD,
+                caption = "Choose the keyboard opened by TV text fields.",
+                shown = AppSettings.tvKeyboardMode(value(AppSettings.tvKeyboard), com.edde746.plezy.model.FormFactor.TV),
+            ) else null,
         )
         val density = value(AppSettings.libraryDensity)
         val library = listOfNotNull(

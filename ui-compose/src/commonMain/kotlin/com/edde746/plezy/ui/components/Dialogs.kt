@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
@@ -16,7 +17,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -28,6 +32,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.input.OutputTransformation
@@ -111,6 +116,8 @@ fun TextFieldDialog(
     val focusManager = LocalFocusManager.current
     val field = remember { FocusRequester() }
     val submitFocus = remember { FocusRequester() }
+    val systemKeyboard = LocalSoftwareKeyboardController.current
+    var tvKeyboardOpen by remember { mutableStateOf(false) }
     val submit = { onSubmit(state.text.toString()) }
     ModalOverlay(title, onCancel, initialFocus = field) {
         val textStyle = MaterialTheme.typography.bodyLarge
@@ -130,6 +137,7 @@ fun TextFieldDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(field)
+                .then(tvTextEntryModifier { tvKeyboardOpen = true })
                 .then(keyboard.modifier)
                 .onPreviewKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown || multiline) return@onPreviewKeyEvent false
@@ -158,6 +166,16 @@ fun TextFieldDialog(
             PlezyButton(submitLabel, { submit() }, Modifier.focusRequester(submitFocus).layoutProbe(submitProbe), style = ButtonStyle.PRIMARY)
         }
     }
+    TvTextEntryDialog(
+        tvKeyboardOpen,
+        { tvKeyboardOpen = false },
+        title,
+        state.text.toString(),
+        { state.setTextAndPlaceCursorAtEnd(it) },
+        submit,
+        secret = password,
+        onUseSystemKeyboard = { keyboard.startTyping(); field.requestFocus(); systemKeyboard?.show() },
+    )
 }
 
 /**

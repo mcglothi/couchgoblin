@@ -10,6 +10,7 @@ import android.content.ClipboardManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.speech.RecognizerIntent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.media.MediaCodecList
@@ -85,6 +86,8 @@ import com.edde746.plezy.updates.AndroidApkUpdater
 import com.edde746.plezy.watchnext.WatchNext
 import java.io.File
 import kotlin.concurrent.thread
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 
 /**
  * The Compose app's platform on Android phones, tablets, Android TV and Fire TV, one per process
@@ -101,6 +104,31 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
 
     /** The activity showing the app, while one does. */
     var activity: Activity? = null
+
+    /** The activity owns its result launcher; this platform owns the common callback boundary. */
+    var voiceInputLauncher: ((Intent, (String) -> Unit) -> Unit)? = null
+    private val voiceRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    override val voiceInputAvailable: Boolean
+        get() {
+            val activity = activity ?: return false
+            return recognizerIntent().resolveActivity(activity.packageManager) != null && voiceInputLauncher != null
+        }
+
+    override val voiceInputRequests: Flow<Unit> = voiceRequests
+
+    override fun startVoiceInput(onResult: (String) -> Unit) {
+        val activity = activity ?: return
+        val intent = recognizerIntent()
+        if (intent.resolveActivity(activity.packageManager) != null) voiceInputLauncher?.invoke(intent, onResult)
+    }
+
+    fun requestVoiceInput() = voiceRequests.tryEmit(Unit)
+
+    private fun recognizerIntent() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your search")
+    }
 
     override fun tintSystemBars(dark: Boolean) {
         val window = activity?.window ?: return

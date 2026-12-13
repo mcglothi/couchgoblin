@@ -35,6 +35,7 @@ import com.edde746.plezy.settings.TrackerLibraryFilterMode
 import com.edde746.plezy.settings.VideoFitIndexSerializer
 import com.edde746.plezy.settings.ViewMode
 import com.edde746.plezy.settings.VisualEffects
+import com.edde746.plezy.settings.TvKeyboardMode
 import com.edde746.plezy.settings.camelName
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.trackers.TrackerService
@@ -110,6 +111,7 @@ object SettingsMetadataRegistry {
         AppSettings.base16Accent.key,
         AppSettings.base16Scheme.key,
         AppSettings.globalShaderPreset.key,
+        AppSettings.tvKeyboard.key,
     )
 
     private val orderedChecklistKeys: Set<String> = setOf(
@@ -204,6 +206,10 @@ object SettingsMetadataRegistry {
             }
             key == AppSettings.globalShaderPreset.key ->
                 ShaderPreset.builtIn.map { WebSettingOption(JsonPrimitive(it.id), PlayerOptions.shaderLabel(it)) }
+            key == AppSettings.tvKeyboard.key -> listOf(
+                WebSettingOption(JsonPrimitive("IN_APP"), "In-app"),
+                WebSettingOption(JsonPrimitive("SYSTEM"), "System"),
+            )
             key == AppSettings.downloadsInSidebar.key -> listOf(
                 WebSettingOption(JsonPrimitive("false"), T.settingsSections.downloadsAlways),
                 WebSettingOption(JsonPrimitive("true"), T.settingsSections.downloadsHideEmpty),
@@ -246,6 +252,9 @@ object SettingsMetadataRegistry {
             "full" -> T.settings.visualEffectsFull
             "reduced" -> T.settings.visualEffectsReduced
             else -> null
+        }
+        AppSettings.tvKeyboard.key -> TvKeyboardMode.entries.firstOrNull { it.name == stored }?.let {
+            if (it == TvKeyboardMode.IN_APP) "In-app" else "System"
         }
         AppSettings.themeMode.key ->
             ThemeMode.entries.firstOrNull { it.name.lowercase() == stored }?.let(::themeLabel)
@@ -411,6 +420,7 @@ object SettingsMetadataRegistry {
         AppSettings.startupSection.key to (T.settings.startupSection to null),
         AppSettings.requireProfileSelectionOnOpen.key to (T.settings.requireProfileSelectionOnOpen to T.settings.requireProfileSelectionOnOpenDescription),
         AppSettings.forceTvMode.key to (T.settings.forceTvMode to T.settings.forceTvModeDescription),
+        AppSettings.tvKeyboard.key to ("TV keyboard" to "Choose the keyboard opened by TV text fields."),
         AppSettings.startInFullscreen.key to (T.settings.startInFullscreen to T.settings.startInFullscreenDescription),
         AppSettings.remoteControl.key to (T.settings.remoteControl to T.settings.remoteControlDescription),
         AppSettings.webUiEnabled.key to (T.settings.webConfiguration to T.settings.webConfigurationDescription),

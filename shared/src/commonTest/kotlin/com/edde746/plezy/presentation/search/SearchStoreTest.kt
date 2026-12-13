@@ -207,12 +207,12 @@ class SearchStoreTest {
     }
 
     @Test
-    fun `searches once the text rests for 500ms`() = runTest {
+    fun `searches once the text rests for 300ms`() = runTest {
         val store = store()
         store.setQuery("ma")
-        advanceTimeBy(300)
+        advanceTimeBy(100)
         store.setQuery("mat")
-        advanceTimeBy(499)
+        advanceTimeBy(299)
         assertTrue(queries.isEmpty())
         advanceTimeBy(2)
         runCurrent()
@@ -492,6 +492,18 @@ class SearchStoreTest {
         runCurrent()
         assertEquals(listOf("dune"), queries)
         assertEquals(1, focused)
+    }
+
+    @Test
+    fun `voice result becomes search query`() = runTest {
+        val store = store()
+        // Fork: The platform hands recognised words to setQuery then submit, exactly as the TV keyboard does.
+        store.setQuery("The Expanse")
+        store.submit()
+        runCurrent()
+        assertEquals("The Expanse", store.state.value.query)
+        assertEquals(listOf("The Expanse"), queries)
+        store.close()
     }
 
     @Test

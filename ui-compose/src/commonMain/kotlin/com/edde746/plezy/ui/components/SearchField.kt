@@ -45,6 +45,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -91,6 +92,7 @@ internal fun SearchField(
     modifier: Modifier = Modifier,
     fieldModifier: Modifier = Modifier,
     searching: Boolean = false,
+    systemKeyboardRequest: Int = 0,
 ) {
     val field = rememberTextFieldState(text)
     // What the field last handed out: a text that differs was set from elsewhere.
@@ -116,6 +118,14 @@ internal fun SearchField(
     val towardsRail = if (rtl) FocusDirection.Right else FocusDirection.Left
     val fieldFocus = remember { FocusRequester() }
     val clearFocus = remember { FocusRequester() }
+    val systemKeyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(systemKeyboardRequest) {
+        if (systemKeyboardRequest > 0) {
+            keyboard.startTyping()
+            fieldFocus.requestFocus()
+            systemKeyboard?.show()
+        }
+    }
     val submit = { if (onSubmit()) focusManager.moveFocus(FocusDirection.Down) }
     SystemBackHandler(enabled = focused && (field.text.isNotEmpty() || rail)) {
         if (field.text.isNotEmpty()) field.clearText() else focusManager.moveFocus(towardsRail)

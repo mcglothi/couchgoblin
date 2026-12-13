@@ -31,6 +31,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +46,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -64,6 +67,8 @@ import com.edde746.plezy.ui.components.InlineError
 import com.edde746.plezy.ui.components.PasswordField
 import com.edde746.plezy.ui.components.PlezyButton
 import com.edde746.plezy.ui.components.RowGroup
+import com.edde746.plezy.ui.components.TvTextEntryDialog
+import com.edde746.plezy.ui.components.tvTextEntryModifier
 import com.edde746.plezy.ui.components.ScreenHeader
 import com.edde746.plezy.ui.components.contentColumn
 import com.edde746.plezy.ui.components.groupShape
@@ -360,6 +365,9 @@ internal fun AccountField(
 ) {
     val keyboard = rememberKeyboardOnSelect()
     val focusManager = LocalFocusManager.current
+    val systemKeyboard = LocalSoftwareKeyboardController.current
+    val entryFocus = remember { FocusRequester() }
+    var tvKeyboardOpen by remember { mutableStateOf(false) }
     val text = remember { TextFieldState(value) }
     // The last text this field told the store, or the store set. A value the store sets otherwise (an address filled
     // in from the LAN, the probe's list) replaces what is shown; its echo of an edit, a frame behind the typing, doesn't.
@@ -370,7 +378,10 @@ internal fun AccountField(
             text.setTextAndPlaceCursorAtEnd(value)
         }
     }
-    val submit = { if (onSubmit != null) onSubmit() else focusManager.moveFocus(FocusDirection.Next) }
+    val submit: () -> Unit = {
+        if (onSubmit != null) onSubmit()
+        else focusManager.moveFocus(FocusDirection.Next)
+    }
     val options = KeyboardOptions(
         capitalization = capitalization,
         autoCorrectEnabled = false,
@@ -379,6 +390,8 @@ internal fun AccountField(
     )
     val fieldModifier = modifier
         .fillMaxWidth()
+        .focusRequester(entryFocus)
+        .then(tvTextEntryModifier { tvKeyboardOpen = true })
         .then(keyboard.modifier)
         .onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -428,4 +441,18 @@ internal fun AccountField(
         known[0] = it
         if (it != value) onValueChange(it)
     }
+    TvTextEntryDialog(
+        tvKeyboardOpen,
+        { tvKeyboardOpen = false },
+        label,
+        text.text.toString(),
+        { typed ->
+            known[0] = typed
+            text.setTextAndPlaceCursorAtEnd(typed)
+            onValueChange(typed)
+        },
+        submit,
+        secret = secure,
+        onUseSystemKeyboard = { keyboard.startTyping(); entryFocus.requestFocus(); systemKeyboard?.show() },
+    )
 }
