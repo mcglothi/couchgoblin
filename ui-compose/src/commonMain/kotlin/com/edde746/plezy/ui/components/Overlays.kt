@@ -506,6 +506,7 @@ fun ModalOverlay(
     maxWidth: Dp = 560.dp,
     dismissOnScrim: Boolean = true,
     padded: Boolean = true,
+    tvBottomDocked: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalInlineOverlay.current) {
@@ -515,7 +516,7 @@ fun ModalOverlay(
     val host = LocalOverlayHost.current
     // Opening: the element that has focus now, before anything in the dialog takes it, is where it goes back to.
     val focus = remember { DialogFocus(host?.opener()) }
-    HostedOverlay { isTop, pass -> OverlayCard(title, onDismiss, modifier, initialFocus, maxWidth, dismissOnScrim, padded, focus, isTop, pass, content) }
+    HostedOverlay { isTop, pass -> OverlayCard(title, onDismiss, modifier, initialFocus, maxWidth, dismissOnScrim, padded, tvBottomDocked, focus, isTop, pass, content) }
     DisposableEffect(host) {
         onDispose {
             focus.closed = true
@@ -542,6 +543,7 @@ private fun OverlayCard(
     maxWidth: Dp,
     dismissOnScrim: Boolean,
     padded: Boolean,
+    tvBottomDocked: Boolean,
     focus: DialogFocus,
     isTop: () -> Boolean,
     pass: OverlayPass,
@@ -556,16 +558,25 @@ private fun OverlayCard(
             .fillMaxSize()
             .background(PlezyColors.Scrim)
             .pointerInput(onDismiss, dismissOnScrim) { detectTapGestures { if (dismissOnScrim) onDismiss() } },
-        contentAlignment = if (docked) Alignment.CenterEnd else Alignment.Center,
+        contentAlignment = when {
+            docked && tvBottomDocked -> Alignment.BottomCenter
+            docked -> Alignment.CenterEnd
+            else -> Alignment.Center
+        },
     ) {
         val padding = when {
+            docked && tvBottomDocked -> PaddingValues(16.dp)
             docked -> PaddingValues(start = 32.dp, end = 48.dp, top = 32.dp, bottom = 24.dp)
             padded -> PaddingValues(24.dp)
             else -> PaddingValues(0.dp)
         }
         val fit = remember { CardFit() }
         Column(
-            modifier = (if (docked) Modifier.padding(16.dp).sidePanel() else Modifier.padding(24.dp).widthIn(max = maxWidth).fillMaxWidth())
+            modifier = when {
+                docked && tvBottomDocked -> Modifier.padding(horizontal = 24.dp, vertical = 16.dp).fillMaxWidth()
+                docked -> Modifier.padding(16.dp).sidePanel()
+                else -> Modifier.padding(24.dp).widthIn(max = maxWidth).fillMaxWidth()
+            }
                 .then(modifier)
                 .semantics {
                     if (title != null) paneTitle = title

@@ -333,6 +333,7 @@ fun NavigationScaffold(
 internal class SidebarEntry {
     var enter: (() -> Boolean)? = null
     var fallback: (() -> Boolean)? = null
+    var focusSidebar: (() -> Boolean)? = null
 }
 
 internal val LocalSidebarEntry = staticCompositionLocalOf<SidebarEntry?> { null }
@@ -351,7 +352,10 @@ private class SideFocus {
 
     /** The screen's place: [screenGroup], left to the navigation and returned to from it. */
     val screen = FocusRequester()
-    val paneEntry = SidebarEntry().also { it.fallback = ::focusScreenFallback }
+    val paneEntry = SidebarEntry().also {
+        it.fallback = ::focusScreenFallback
+        it.focusSidebar = ::enter
+    }
     var refocus by mutableIntStateOf(0)
 
     /** Fallback when a screen's custom entry cannot focus a specific item: restore saved child or enter the group. */
