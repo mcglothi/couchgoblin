@@ -2,6 +2,7 @@ package com.edde746.plezy.app
 
 import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.settings.SettingsSections
+import com.edde746.plezy.presentation.navigation.SidebarLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -262,6 +263,42 @@ class ControlSettingsTest {
             val rows = app.graph.data.deviceSettings.value(AppSettings.libraryLockGates)
             assertEquals(200, control.call("POST", "/settings/import", "{\"document\":$document}").status)
             assertEquals(rows, app.graph.data.deviceSettings.value(AppSettings.libraryLockGates))
+        } finally { app.close(); Dispatchers.resetMain() }
+    }
+
+    @Test
+    fun `settings import reports legacy sidebar choices as migrated`(): Unit = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val app = AppSession(testGraph(), FakeAppPlatform())
+        try {
+            runCurrent()
+            val document = """{"syncFormat":1,"updatedAt":"2026-01-01T00:00:00Z","updatedBy":"old","prefs":{"sidebar_library_pins":{"type":"stringList","value":["server:shows","server:movies"],"modifiedAt":"2026-01-01T00:00:00Z"},"sidebar_shortcuts":{"type":"stringList","value":["REQUESTS"],"modifiedAt":"2026-01-01T00:00:00Z"},"show_explore_tab":{"type":"bool","value":false,"modifiedAt":"2026-01-01T00:00:00Z"}}}"""
+
+            val result = responseJson(AppControl(app).call("POST", "/settings/import", "{\"document\":$document}").body)
+
+            assertEquals(setOf("sidebar_library_pins", "sidebar_shortcuts", "show_explore_tab"), result["migrated"]!!.jsonArray.map { it.jsonPrimitive.content }.toSet())
+            assertFalse(result["skipped"]!!.jsonArray.map { it.jsonPrimitive.content }.any { it.startsWith("sidebar_") || it == "show_explore_tab" })
+            assertEquals(listOf("library:server:shows", "library:server:movies"), app.graph.data.deviceSettings.value(AppSettings.sidebarLayout)
+                .filter { it.id.startsWith("library:") && it.visible }.map { it.id })
+            assertFalse(app.graph.data.deviceSettings.value(AppSettings.sidebarLayout).single { it.id == SidebarLayout.EXPLORE }.visible)
+        } finally { app.close(); Dispatchers.resetMain() }
+    }
+
+    @Test
+    fun `settings import restores hidden portable preferences and explains exclusions`(): Unit = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val app = AppSession(testGraph(), FakeAppPlatform())
+        try {
+            runCurrent()
+            val document = """{"syncFormat":1,"updatedAt":"2026-01-01T00:00:00Z","updatedBy":"old","prefs":{"friends_activity":{"type":"bool","value":true,"modifiedAt":"2026-01-01T00:00:00Z"},"base16_installed":{"type":"string","value":"[]","modifiedAt":"2026-01-01T00:00:00Z"},"scoped_player_pref_values":{"type":"string","value":"{}","modifiedAt":"2026-01-01T00:00:00Z"},"tv_corner_spotlight_backdrop":{"type":"bool","value":true,"modifiedAt":"2026-01-01T00:00:00Z"},"background_download_warning_ack":{"type":"bool","value":true,"modifiedAt":"2026-01-01T00:00:00Z"}}}"""
+
+            val result = responseJson(AppControl(app).call("POST", "/settings/import", "{\"document\":$document}").body)
+
+            assertEquals(3, result["applied"]!!.jsonPrimitive.int)
+            assertTrue(app.graph.data.deviceSettings.value(AppSettings.friendsActivity))
+            val reasons = result["skippedReasons"]!!.jsonObject
+            assertTrue(reasons["tv_corner_spotlight_backdrop"]!!.jsonPrimitive.content.isNotBlank())
+            assertTrue(reasons["background_download_warning_ack"]!!.jsonPrimitive.content.isNotBlank())
         } finally { app.close(); Dispatchers.resetMain() }
     }
 }

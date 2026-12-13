@@ -799,8 +799,13 @@ class AppSession(
     val sidebarLayout: StateFlow<List<SidebarLayoutItem>> by lazy {
         combine(setting(AppSettings.sidebarLayout), sidebarLibraryChoices, legacySidebar) { saved, choices, legacy ->
             val keys = (if (legacy.pins.isEmpty()) choices.map { it.globalKey } else legacy.pins + choices.map { it.globalKey }).distinct()
+            val explicitlyPinned = saved.filter { it.kind == SidebarLayoutKind.LIBRARY && it.visible }.mapTo(hashSetOf()) { it.id }
             val defaults = SidebarLayout.legacy(keys, legacy.shortcuts, legacy.explore, legacy.downloads, legacy.mediaManager)
-                .map { item -> if (item.kind == SidebarLayoutKind.LIBRARY && !legacy.libraries) item.copy(visible = false) else item }
+                .map { item ->
+                    if (item.kind == SidebarLayoutKind.LIBRARY && (!legacy.libraries || (explicitlyPinned.isNotEmpty() && item.id !in explicitlyPinned))) {
+                        item.copy(visible = false)
+                    } else item
+                }
             SidebarLayout.merge(saved, defaults)
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
     }
@@ -861,8 +866,13 @@ class AppSession(
             graph.data.deviceSettings.value(AppSettings.sidebarShortcuts),
         )
         val keys = (if (legacy.pins.isEmpty()) sidebarLibraryChoices.value.map { it.globalKey } else legacy.pins + sidebarLibraryChoices.value.map { it.globalKey }).distinct()
+        val explicitlyPinned = stored.filter { it.kind == SidebarLayoutKind.LIBRARY && it.visible }.mapTo(hashSetOf()) { it.id }
         val defaults = SidebarLayout.legacy(keys, legacy.shortcuts, legacy.explore, legacy.downloads, legacy.mediaManager)
-            .map { item -> if (item.kind == SidebarLayoutKind.LIBRARY && !legacy.libraries) item.copy(visible = false) else item }
+            .map { item ->
+                if (item.kind == SidebarLayoutKind.LIBRARY && (!legacy.libraries || (explicitlyPinned.isNotEmpty() && item.id !in explicitlyPinned))) {
+                    item.copy(visible = false)
+                } else item
+            }
         val resolved = SidebarLayout.merge(stored, defaults)
         if (stored != resolved) graph.data.deviceSettings.set(AppSettings.sidebarLayout, resolved)
         return resolved

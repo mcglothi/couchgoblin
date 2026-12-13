@@ -9,6 +9,8 @@ import com.edde746.plezy.data.settings.settingsJson
 import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.settings.LibraryPrefs
 import com.edde746.plezy.settings.isBuiltInShaderPreset
+import com.edde746.plezy.presentation.navigation.SidebarLayout
+import com.edde746.plezy.presentation.navigation.SidebarLayoutKind
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -59,7 +61,7 @@ class SettingsBackup internal constructor(private val db: Db) {
 
     /** Fork: checks remote-control entries before the caller starts the all-or-nothing import transaction. */
     internal fun controlEntriesAccepted(writes: Map<String, JsonObject>): Boolean = writes.all { (key, raw) ->
-        val setting = portableSettings[key] ?: return@all false
+        val setting = portableSettings[key] ?: return@all key in LEGACY_SIDEBAR_KEYS
         val type = (raw["type"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return@all false
         val value = raw["value"] ?: return@all false
         type == setting.entryType() && value.isOfType(type) &&
@@ -85,9 +87,10 @@ class SettingsBackup internal constructor(private val db: Db) {
 
     /** Like [applyEntries], plus the keys whose values were actually accepted by the shared import validation. */
     internal suspend fun applyEntriesAccepted(writes: Map<String, JsonObject>, removes: Set<String>): AppliedEntries {
+        val migration = migrateLegacySidebarEntries(writes)
         val pending = mutableListOf<PendingWrite>()
         var skipped = 0
-        for ((key, raw) in writes) {
+        for ((key, raw) in migration.writes) {
             val setting = portableSettings[key]
             val type = (raw["type"] as? JsonPrimitive)?.takeIf { it.isString }?.content
             val value = raw["value"] ?: JsonNull
@@ -109,8 +112,11 @@ class SettingsBackup internal constructor(private val db: Db) {
             }
             removals.forEach(q.deviceSettingQueries::delete)
         }
-        return AppliedEntries(ImportResult(pending.size + removals.size, skipped),
-            pending.mapTo(linkedSetOf()) { it.key } + removals)
+        return AppliedEntries(
+            ImportResult(pending.size + removals.size, skipped),
+            pending.mapTo(linkedSetOf()) { it.key } + removals,
+            migration.migrated,
+        )
     }
     /**
      * The settings file of this device's exportable settings and the library settings of [profileScope] (none without
@@ -180,13 +186,12 @@ class SettingsBackup internal constructor(private val db: Db) {
         if (version > FORMAT_VERSION) throw InvalidExportFileException("Unsupported formatVersion: $version")
         val prefs = file["prefs"] as? JsonObject ?: throw InvalidExportFileException("Missing prefs object")
 
+        val migration = migrateLegacySidebarEntries(prefs.mapNotNull { (key, entry) ->
+            (entry as? JsonObject)?.let { key to it }
+        }.toMap())
         val pending = mutableListOf<PendingWrite>()
-        var skipped = 0
-        for ((fileKey, rawEntry) in prefs) {
-            if (rawEntry !is JsonObject) {
-                skipped++
-                continue
-            }
+        var skipped = prefs.values.count { it !is JsonObject }
+        for ((fileKey, rawEntry) in migration.writes) {
             var key = fileKey
             var type = (rawEntry["type"] as? JsonPrimitive)?.takeIf { it.isString }?.content
             var value = rawEntry["value"] ?: JsonNull
@@ -286,6 +291,54 @@ class SettingsBackup internal constructor(private val db: Db) {
 
     private class PendingWrite(val key: String, val value: JsonElement, val profile: Boolean, val obsoleteKey: String? = null)
 
+    /**
+     * Turns the retired sidebar preferences into their one portable replacement before any import path validates or
+     * writes them. A real layout is authoritative, so an export from a newer device never gets rewritten by stale
+     * legacy rows in the same document.
+     */
+    private fun migrateLegacySidebarEntries(writes: Map<String, JsonObject>): SidebarMigration {
+        val legacy = writes.filterKeys { it in LEGACY_SIDEBAR_KEYS }
+        if (legacy.isEmpty()) return SidebarMigration(writes, emptySet())
+
+        val migrated = legacy.filter { (key, entry) -> legacyValueIsWellFormed(key, entry) }.keys
+        val normalized = LinkedHashMap(writes)
+        normalized.keys.removeAll(migrated)
+        if (AppSettings.sidebarLayout.key in writes || migrated.isEmpty()) return SidebarMigration(normalized, migrated)
+
+        fun bool(key: String, default: Boolean): Boolean = legacy[key]?.let { entry ->
+            (entry["value"] as? JsonPrimitive)?.takeIf { (entry["type"] as? JsonPrimitive)?.content == TYPE_BOOL }?.booleanOrNull
+        } ?: default
+        fun stringList(key: String): List<String> = (legacy[key]?.get("value") as? JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.takeIf { it.isString }?.content }
+            .orEmpty()
+
+        val pins = stringList(AppSettings.sidebarLibraryPins.key)
+        val layout = SidebarLayout.legacy(
+            libraryKeys = pins,
+            shortcutIds = stringList(AppSettings.sidebarShortcuts.key),
+            showExplore = bool(AppSettings.showExploreTab.key, true),
+            showDownloads = bool(AppSettings.downloadsInSidebar.key, true),
+            mediaManager = bool(AppSettings.mediaManagerSidebar.key, true),
+        ).map { item ->
+            if (item.kind == SidebarLayoutKind.LIBRARY && !bool(AppSettings.sidebarLibraries.key, true)) item.copy(visible = false) else item
+        }
+        val value = settingsJson.encodeToJsonElement(AppSettings.sidebarLayout.serializer, layout)
+        normalized[AppSettings.sidebarLayout.key] = exportEntry(AppSettings.sidebarLayout, value)
+            ?: error("Sidebar layout must be serializable")
+        return SidebarMigration(normalized, migrated)
+    }
+
+    private fun legacyValueIsWellFormed(key: String, entry: JsonObject): Boolean {
+        val type = (entry["type"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        val value = entry["value"] ?: return false
+        return when (key) {
+            AppSettings.sidebarLibraryPins.key, AppSettings.sidebarShortcuts.key -> type == TYPE_STRING_LIST && value.isStringList()
+            else -> type == TYPE_BOOL && value.boolean() != null
+        }
+    }
+
+    private data class SidebarMigration(val writes: Map<String, JsonObject>, val migrated: Set<String>)
+
     companion object {
         /** The file format this build writes and the newest it reads. */
         const val FORMAT_VERSION = 1
@@ -328,6 +381,14 @@ class SettingsBackup internal constructor(private val db: Db) {
         }
         private val legacyByKey by lazy { AppSettings.legacyBoolEnums.associateBy { it.legacyKey } }
         private val legacyBySettingKey by lazy { AppSettings.legacyBoolEnums.associateBy { it.setting.key } }
+        internal val LEGACY_SIDEBAR_KEYS = setOf(
+            AppSettings.sidebarLibraries.key,
+            AppSettings.sidebarLibraryPins.key,
+            AppSettings.mediaManagerSidebar.key,
+            AppSettings.sidebarShortcuts.key,
+            AppSettings.showExploreTab.key,
+            AppSettings.downloadsInSidebar.key,
+        )
 
         private fun buildDeviceEntries(device: Map<String, String>): Map<String, JsonObject> {
             val prefs = LinkedHashMap<String, JsonObject>()
@@ -460,4 +521,4 @@ class SettingsBackup internal constructor(private val db: Db) {
 }
 
 /** Internal sync result: rejected remote values must not advance its merge ledger. */
-internal data class AppliedEntries(val result: ImportResult, val keys: Set<String>)
+internal data class AppliedEntries(val result: ImportResult, val keys: Set<String>, val migrated: Set<String> = emptySet())
