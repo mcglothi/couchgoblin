@@ -105,8 +105,9 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
     /** The activity showing the app, while one does. */
     var activity: Activity? = null
 
-    /** The activity owns its result launcher; this platform owns the common callback boundary. */
-    var voiceInputLauncher: ((Intent, (String) -> Unit) -> Unit)? = null
+    /** The activity owns its result launcher; this platform owns the callback so recreation cannot lose it. */
+    var voiceInputLauncher: ((Intent) -> Unit)? = null
+    private var pendingVoiceResult: ((String) -> Unit)? = null
     private val voiceRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     override val voiceInputAvailable: Boolean
@@ -120,10 +121,25 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
     override fun startVoiceInput(onResult: (String) -> Unit) {
         val activity = activity ?: return
         val intent = recognizerIntent()
-        if (intent.resolveActivity(activity.packageManager) != null) voiceInputLauncher?.invoke(intent, onResult)
+        if (intent.resolveActivity(activity.packageManager) != null && voiceInputLauncher != null) {
+            pendingVoiceResult = onResult
+            voiceInputLauncher?.invoke(intent)
+        }
     }
 
-    fun requestVoiceInput() = voiceRequests.tryEmit(Unit)
+    /** Delivers a successful recognition result from whichever activity instance owns the launcher. */
+    fun deliverVoiceInput(words: String) {
+        pendingVoiceResult?.invoke(words)
+        pendingVoiceResult = null
+    }
+
+    /** A hardware assistant key is ours only while an available TV-search collector can handle it. */
+    fun requestVoiceInput(): Boolean = voiceInputAvailable && voiceRequests.subscriptionCount.value > 0 && voiceRequests.tryEmit(Unit)
+
+    /** Avoid retaining a field callback when the launcher rejects an otherwise available recognizer. */
+    fun clearVoiceInput() {
+        pendingVoiceResult = null
+    }
 
     private fun recognizerIntent() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)

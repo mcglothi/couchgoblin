@@ -19,4 +19,10 @@ class TvSearchFocusTest {
         val state = SearchUiState("", SearchPhase.IDLE, emptyList(), SearchFilter.All, emptyList(), false)
         assertNull(tvSearchFocusTarget(state))
     }
+
+    @Test
+    fun `keyboard right ignores recent outside idle`() {
+        val state = SearchUiState("", SearchPhase.EMPTY, emptyList(), SearchFilter.All, emptyList(), false, recentSearches = listOf("Dune"))
+        assertNull(tvSearchFocusTarget(state))
+    }
 }

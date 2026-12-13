@@ -391,7 +391,7 @@ internal fun AccountField(
     val fieldModifier = modifier
         .fillMaxWidth()
         .focusRequester(entryFocus)
-        .then(tvTextEntryModifier { tvKeyboardOpen = true })
+        .then(tvTextEntryModifier(keyboard) { tvKeyboardOpen = true })
         .then(keyboard.modifier)
         .onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -453,6 +453,6 @@ internal fun AccountField(
         },
         submit,
         secret = secure,
-        onUseSystemKeyboard = { keyboard.startTyping(); entryFocus.requestFocus(); systemKeyboard?.show() },
+        onUseSystemKeyboard = { keyboard.startTyping(); withFrameNanos { }; entryFocus.requestFocus(); systemKeyboard?.show() },
     )
 }

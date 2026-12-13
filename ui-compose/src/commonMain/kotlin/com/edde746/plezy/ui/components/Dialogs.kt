@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -137,7 +138,7 @@ fun TextFieldDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(field)
-                .then(tvTextEntryModifier { tvKeyboardOpen = true })
+                .then(tvTextEntryModifier(keyboard) { tvKeyboardOpen = true })
                 .then(keyboard.modifier)
                 .onPreviewKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown || multiline) return@onPreviewKeyEvent false
@@ -174,7 +175,7 @@ fun TextFieldDialog(
         { state.setTextAndPlaceCursorAtEnd(it) },
         submit,
         secret = password,
-        onUseSystemKeyboard = { keyboard.startTyping(); field.requestFocus(); systemKeyboard?.show() },
+        onUseSystemKeyboard = { keyboard.startTyping(); withFrameNanos { }; field.requestFocus(); systemKeyboard?.show() },
     )
 }
 

@@ -30,6 +30,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -122,6 +123,7 @@ internal fun SearchField(
     LaunchedEffect(systemKeyboardRequest) {
         if (systemKeyboardRequest > 0) {
             keyboard.startTyping()
+            withFrameNanos { }
             fieldFocus.requestFocus()
             systemKeyboard?.show()
         }

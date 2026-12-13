@@ -8,6 +8,7 @@ import android.app.SearchManager
 import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Intent
+import android.content.ActivityNotFoundException
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
@@ -75,11 +76,10 @@ class PlezyActivity : ComponentActivity() {
     private var product: ProductApp? = null
     private var pictureInPicture: PictureInPicture? = null
     private var playerOrientation: PlayerOrientation? = null
-    private var voiceResult: ((String) -> Unit)? = null
     private val voiceInput = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val words = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
-        if (!words.isNullOrEmpty()) voiceResult?.invoke(words)
-        voiceResult = null
+        if (result.resultCode == RESULT_OK && !words.isNullOrEmpty()) plezy.platform.deliverVoiceInput(words)
+        else plezy.platform.clearVoiceInput()
     }
 
     /** The user left since the last start (Home, Recents, Back at the root): a picked launcher icon applies as it stops. */
@@ -107,9 +107,14 @@ class PlezyActivity : ComponentActivity() {
         }
         val plezy = plezy
         plezy.platform.activity = this
-        plezy.platform.voiceInputLauncher = { intent, result ->
-            voiceResult = result
-            voiceInput.launch(intent)
+        plezy.platform.voiceInputLauncher = { intent ->
+            try {
+                voiceInput.launch(intent)
+            } catch (_: ActivityNotFoundException) {
+                plezy.platform.clearVoiceInput()
+            } catch (_: SecurityException) {
+                plezy.platform.clearVoiceInput()
+            }
         }
         // Before the activity starts: an external player's or the document picker's result reaches the launcher this
         // activity registers, also one started from an activity this one replaces.
@@ -248,7 +253,8 @@ class PlezyActivity : ComponentActivity() {
      */
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val voiceKey = event.action == KeyEvent.ACTION_DOWN && (event.keyCode == KeyEvent.KEYCODE_SEARCH || event.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST)
+        val voiceKey = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+            (event.keyCode == KeyEvent.KEYCODE_SEARCH || event.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST)
         val app = product?.root?.app ?: launch?.devApp
         if (voiceKey && app?.navigator?.current == Route.Search && plezy.platform.requestVoiceInput()) return true
         return plezy.platform.musicSystem.dispatch(event) || super.dispatchKeyEvent(event)

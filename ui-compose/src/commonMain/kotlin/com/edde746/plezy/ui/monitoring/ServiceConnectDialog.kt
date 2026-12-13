@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -43,7 +44,7 @@ internal fun ServiceConnectDialog(service: MonitorService, onSave: (String, Stri
                 Text(when (credentials) { ServiceCredentials.API_KEY -> T.monitoring.keyHelp; ServiceCredentials.PASSWORD_ONLY -> T.monitoring.passwordHelp; ServiceCredentials.USER_PASSWORD -> T.monitoring.credentialsHelp })
                 PasswordField(state = secret, label = if (credentials == ServiceCredentials.API_KEY) T.arr.apiKey else T.monitoring.password,
                     error = error, readOnly = keyboard.readOnly,
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus).then(tvTextEntryModifier { tvKeyboardOpen = true }).then(keyboard.modifier).layoutProbe("monitor.secret"))
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).then(tvTextEntryModifier(keyboard) { tvKeyboardOpen = true }).then(keyboard.modifier).layoutProbe("monitor.secret"))
                 OverlayActions {
                     PlezyButton(T.common.cancel, onDismiss, style = ButtonStyle.TEXT)
                     PlezyButton(T.common.save, {
@@ -71,7 +72,7 @@ internal fun ServiceConnectDialog(service: MonitorService, onSave: (String, Stri
                     else error = T.monitoring.invalidConnection
                 },
                 secret = true,
-                onUseSystemKeyboard = { keyboard.startTyping(); focus.requestFocus(); systemKeyboard?.show() },
+                onUseSystemKeyboard = { keyboard.startTyping(); withFrameNanos { }; focus.requestFocus(); systemKeyboard?.show() },
             )
         }
     }
