@@ -1,6 +1,7 @@
 package com.edde746.plezy.importer
 
 import android.database.Cursor
+import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -10,14 +11,21 @@ import kotlin.random.Random
 /**
  * Android: the framework's SQLite, without its localized collators: those make it create its own `android_metadata`
  * table in the file, and an empty database from the earlier releases would then no longer read as empty.
+ *
+ * The error handler does nothing: the framework's default deletes a database it finds corrupt. This open also folds
+ * the app's own write-ahead log before every start (`prepareOpen`), so the default would erase the user's data
+ * without a word; kept, the open fails and the start offers the reset (DataFault).
  */
 internal actual fun openEarlierReleaseSqlite(path: String): EarlierReleaseSqlite = AndroidEarlierReleaseSqlite(
     SQLiteDatabase.openDatabase(
         path,
         null,
         SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+        KeepCorruptDatabase,
     ),
 )
+
+private val KeepCorruptDatabase = DatabaseErrorHandler { }
 
 private class AndroidEarlierReleaseSqlite(private val database: SQLiteDatabase) : EarlierReleaseSqlite {
     override fun execute(sql: String, args: List<String>) {
