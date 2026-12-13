@@ -361,6 +361,7 @@ internal class SettingsControl(private val control: AppControl) {
         val remote = try { RemoteDoc.decode(json.encodeToString(JsonElement.serializer(), document).encodeToByteArray()) }
         catch (_: Exception) { return ControlResponse.error(400, "Invalid settings sync document") }
         val skipped = linkedSetOf<String>()
+        val skippedReasons = linkedMapOf<String, String>()
         val writes = linkedMapOf<String, JsonObject>()
         val removes = linkedSetOf<String>()
         var gates: List<String>? = null
@@ -368,15 +369,21 @@ internal class SettingsControl(private val control: AppControl) {
             if (key == SyncKeys.PIN_LOCK_GATES) {
                 gates = (entry.value?.get("value") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }
                 if (gates == null) skipped += key
-            } else if (key !in controllableByKey) {
+            } else if (key !in controllableByKey && key !in IMPORTABLE_HIDDEN_KEYS && key !in SettingsBackup.LEGACY_SIDEBAR_KEYS) {
                 skipped += key
+                skippedReasons[key] = EXCLUDED_IMPORT_REASONS[key] ?: "This setting is not supported by this build"
             } else if (entry.value == null) removes += key else writes[key] = entry.value
         }
         if (!backup.controlEntriesAccepted(writes)) return ControlResponse.error(400, "Invalid settings value")
         val applied = backup.applyEntriesAccepted(writes, removes)
         // Lock gates last, and only through the sync bridge: refused while the lock is closed, never an alwaysOn gate.
         gates?.let { if (!com.edde746.plezy.settings.sync.LibraryLockSyncGates(app.servers.libraryLocks).apply(syncableGates(it))) skipped += SyncKeys.PIN_LOCK_GATES }
-        return ok(obj("applied" to applied.result.keysImported, "skipped" to skipped.toList()))
+        return ok(obj(
+            "applied" to applied.result.keysImported,
+            "migrated" to applied.migrated.toList(),
+            "skipped" to skipped.toList(),
+            "skippedReasons" to JsonObject(skippedReasons.mapValues { JsonPrimitive(it.value) }),
+        ))
     }
 
     internal companion object {
@@ -400,6 +407,19 @@ internal class SettingsControl(private val control: AppControl) {
             AppSettings.backgroundDownloadWarningAck.key,
             AppSettings.friendsActivity.key,
             AppSettings.scopedPlayerPrefValues.key,
+        )
+
+        /** Hidden from the generic editor, but still real portable preferences accepted from a settings document. */
+        internal val IMPORTABLE_HIDDEN_KEYS = setOf(
+            AppSettings.base16Installed.key,
+            AppSettings.friendsActivity.key,
+            AppSettings.scopedPlayerPrefValues.key,
+        )
+
+        /** Keys retained for compatibility but deliberately not restored onto another device. */
+        internal val EXCLUDED_IMPORT_REASONS = mapOf(
+            AppSettings.tvCornerSpotlightBackdrop.key to "Retired setting retained only for settings-file round trips",
+            AppSettings.backgroundDownloadWarningAck.key to "Device-local warning acknowledgement",
         )
     }
 }

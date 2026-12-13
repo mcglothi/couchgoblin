@@ -4,6 +4,9 @@ import com.edde746.plezy.data.TestClock
 import com.edde746.plezy.data.db.Device_setting
 import com.edde746.plezy.data.db.Profile_setting
 import com.edde746.plezy.data.testData
+import com.edde746.plezy.presentation.navigation.SidebarLayout
+import com.edde746.plezy.presentation.navigation.SidebarLayoutKind
+import com.edde746.plezy.settings.AppSettings
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -228,6 +231,44 @@ class SettingsBackupTest {
     fun aStereoDownmixBackupRestoresAsTheStereoChannelLimit() = runTest {
         assertEquals(ImportResult(1, 0), import("audio_downmix" to entry("bool", true)))
         assertEquals(str("stereo"), stored("audio_channel_limit"))
+    }
+
+    @Test
+    fun oldSidebarChoicesBecomeOneOrderedLayout() = runTest {
+        val result = import(
+            "sidebar_library_pins" to entry("stringList", stringList("server:shows", "server:movies")),
+            "sidebar_libraries" to entry("bool", true),
+            "sidebar_shortcuts" to entry("stringList", stringList("REQUESTS", "MEDIA_MANAGER")),
+            "media_manager_sidebar" to entry("bool", false),
+            "show_explore_tab" to entry("bool", false),
+            "downloads_in_sidebar" to entry("bool", false),
+        )
+
+        val expected = SidebarLayout.legacy(
+            listOf("server:shows", "server:movies"), listOf("REQUESTS", "MEDIA_MANAGER"),
+            showExplore = false, showDownloads = false, mediaManager = false,
+        )
+        assertEquals(ImportResult(1, 0), result)
+        assertEquals(Json.parseToJsonElement(Json.encodeToString(AppSettings.sidebarLayout.serializer, expected)), Json.parseToJsonElement(stored("sidebar_layout")!!))
+        assertEquals(listOf("library:server:shows", "library:server:movies"), expected.filter { it.kind == SidebarLayoutKind.LIBRARY && it.visible }.map { it.id })
+        assertFalse(expected.single { it.id == SidebarLayout.EXPLORE }.visible)
+        assertFalse(expected.single { it.id == SidebarLayout.DOWNLOADS }.visible)
+        assertFalse(expected.single { it.id == SidebarLayout.shortcutId(com.edde746.plezy.presentation.navigation.SidebarShortcut.MEDIA_MANAGER) }.visible)
+    }
+
+    @Test
+    fun canonicalSidebarLayoutWinsOverLegacySidebarChoices() = runTest {
+        val canonical = listOf(
+            com.edde746.plezy.presentation.navigation.SidebarLayoutItem(SidebarLayout.HOME, SidebarLayoutKind.DESTINATION, true),
+            com.edde746.plezy.presentation.navigation.SidebarLayoutItem(SidebarLayout.SETTINGS, SidebarLayoutKind.DESTINATION, true),
+        )
+        import(
+            "sidebar_layout" to entry("string", Json.encodeToString(AppSettings.sidebarLayout.serializer, canonical)),
+            "sidebar_library_pins" to entry("stringList", stringList("server:movies")),
+            "show_explore_tab" to entry("bool", false),
+        )
+
+        assertEquals(Json.parseToJsonElement(Json.encodeToString(AppSettings.sidebarLayout.serializer, canonical)), Json.parseToJsonElement(stored("sidebar_layout")!!))
     }
 
     @Test

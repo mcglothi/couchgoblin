@@ -64,6 +64,24 @@ class SettingsSyncIntegrationTest {
         Device(clazz, host, if (scheduled) StandardTestDispatcher(testScheduler) else null).also { devices += it }
 
     @Test
+    fun pullingAnOldSidebarDocumentUsesTheSharedMigration() = runTest {
+        val host = host()
+        val target = device(SyncDeviceClass.TV, host)
+        val at = Instant.parse("2026-01-01T00:00:00Z")
+        target.configure()
+        host.plant(SHARED, mapOf(
+            "sidebar_library_pins" to remote("stringList", JsonArray(listOf(JsonPrimitive("server:shows"), JsonPrimitive("server:movies"))), at),
+            "show_explore_tab" to remote("bool", JsonPrimitive(false), at),
+        ), at)
+
+        target.pull()
+
+        val layout = target.value(AppSettings.sidebarLayout)
+        assertEquals(listOf("library:server:shows", "library:server:movies"), layout.filter { it.id.startsWith("library:") && it.visible }.map { it.id })
+        assertFalse(layout.single { it.id == "dest:explore" }.visible)
+    }
+
+    @Test
     fun twoDevicesRoundTrip() = runTest {
         val host = host()
         val a = device(SyncDeviceClass.TV, host)

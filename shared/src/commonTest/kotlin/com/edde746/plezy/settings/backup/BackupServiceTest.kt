@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -20,6 +21,26 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class BackupServiceTest {
+    @Test fun restoringAnOldSnapshotUsesTheSharedSidebarMigration() = runTest {
+        val target = BackupTestData()
+        try {
+            fun entry(type: String, value: kotlinx.serialization.json.JsonElement) = buildJsonObject { put("type", type); put("value", value) }
+            val pins = buildJsonArray { add(JsonPrimitive("server:shows")); add(JsonPrimitive("server:movies")) }
+            val snapshot = BackupSnapshot(
+                JsonObject(mapOf(
+                    "sidebar_library_pins" to entry("stringList", pins),
+                    "show_explore_tab" to entry("bool", JsonPrimitive(false)),
+                )), "old", Instant.DISTANT_PAST, "old", "Old TV", SyncDeviceClass.TV.id,
+            ).encode()
+
+            target.service().applyRestore(target.service().prepareRestore(snapshot))
+
+            val layout = target.data.deviceSettings.value(AppSettings.sidebarLayout)
+            assertEquals(listOf("library:server:shows", "library:server:movies"), layout.filter { it.id.startsWith("library:") && it.visible }.map { it.id })
+            assertFalse(layout.single { it.id == "dest:explore" }.visible)
+        } finally { target.close() }
+    }
+
     @Test fun snapshotsFilterPrivateRowsAndEncryptedSecretsNeverAppearInBytes() = runTest {
         val fixture = BackupTestData()
         try {
