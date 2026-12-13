@@ -10,8 +10,9 @@ import com.edde746.plezy.data.recovery.PurgeableDatabase
 import kotlinx.io.files.Path
 
 /**
- * The Android database, in the app's private databases directory ([Context.getDatabasePath]). Android's backups and
- * device-to-device transfers carry it (`res/xml/backup_rules.xml`); it holds no tokens, which stay in the secret store.
+ * The Android database, in the app's private databases directory ([Context.getDatabasePath]). Android backup is off
+ * (`allowBackup="false"`): a suspected system restore wiped an install once, settings and tokens alike. It holds no tokens, which
+ * stay in the secret store.
  */
 actual class DatabaseFactory private constructor(context: Context, private val name: String?) {
     private val context: Context = context.applicationContext ?: context
