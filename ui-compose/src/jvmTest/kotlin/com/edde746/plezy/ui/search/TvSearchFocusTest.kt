@@ -47,4 +47,10 @@ class TvSearchFocusTest {
         assertEquals("result/person", tvSearchUpTarget(state))
         assertTrue(tvSearchDownReturnsToKeyboard(state))
     }
+
+    @Test
+    fun `up targets failure action`() {
+        val state = SearchUiState("jean", SearchPhase.FAILED, emptyList(), SearchFilter.All, emptyList(), false)
+        assertEquals("failed/action", tvSearchUpTarget(state))
+    }
 }

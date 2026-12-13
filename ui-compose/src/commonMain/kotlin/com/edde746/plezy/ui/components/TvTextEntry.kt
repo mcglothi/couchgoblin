@@ -89,12 +89,13 @@ fun TvTextEntryDialog(
             onDone = { runDoneAfterDismiss = true; onDismiss() },
             secret = secret,
             onMic = if (canUseVoiceInput(secret, platform.voiceInputAvailable)) ({ platform.startVoiceInput(onText) }) else null,
-            onUseSystemKeyboard = {
-                openSystemKeyboardAfterDismiss = true
-                onDismiss()
+            onUseSystemKeyboard = onUseSystemKeyboard?.let {
+                {
+                    openSystemKeyboardAfterDismiss = true
+                    onDismiss()
+                }
             },
             initialFocus = initialFocus,
-            onBack = { onDismiss(); true },
         )
     }
 }

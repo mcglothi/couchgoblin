@@ -1,6 +1,9 @@
 package com.edde746.plezy.ui.components
 
+import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -22,9 +25,10 @@ class TvKeyboardStateTest {
         assertEquals(
             listOf(
                 listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
+                listOf(".", "@", "_", "/", ":", "\$", "#", "%", "&", "!"),
                 listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
                 listOf("a", "s", "d", "f", "g", "h", "j", "k", "l", "-"),
-                listOf("Caps", "z", "x", "c", "v", "b", "n", "m", "Delete"),
+                listOf("Shift", "z", "x", "c", "v", "b", "n", "m", "Delete"),
             ),
             keyboardRows(TvKeyboardState()),
         )
@@ -32,25 +36,97 @@ class TvKeyboardStateTest {
 
     @Test
     fun `keyboard rows wrap at both ends`() {
-        val rows = keyboardRows(TvKeyboardState()) + listOf(keyboardActionRow(hasMic = true, hasSystemKeyboard = true, page = TvKeyboardPage.LETTERS))
-        rows.forEach { row ->
-            assertEquals(row.last(), keyboardWrap(row, row.first(), right = false))
-            assertEquals(row.first(), keyboardWrap(row, row.last(), right = true))
+        listOf(TvKeyboardPage.LETTERS, TvKeyboardPage.SYMBOLS).forEach { page ->
+            val rows = keyboardRows(TvKeyboardState(page = page)) + listOf(keyboardActionRow(hasMic = true, hasSystemKeyboard = true, page = page))
+            rows.forEach { row ->
+                assertEquals(row.last(), keyboardWrap(row, row.first(), right = false))
+                assertEquals(row.first(), keyboardWrap(row, row.last(), right = true))
+            }
         }
     }
 
     @Test
-    fun `letters change case with caps`() {
-        assertEquals("q", keyboardRows(TvKeyboardState(caps = false))[1].first())
-        assertEquals("Q", keyboardRows(TvKeyboardState(caps = true))[1].first())
+    fun `shift changes letter labels`() {
+        assertEquals("q", keyboardRows(TvKeyboardState())[2].first())
+        assertEquals("Q", keyboardRows(TvKeyboardState(shift = TvKeyboardShift.SHIFT))[2].first())
+        assertEquals("Q", keyboardRows(TvKeyboardState(shift = TvKeyboardShift.CAPS_LOCK))[2].first())
     }
 
     @Test
     fun `symbols toggle swaps letters`() {
         val symbols = TvKeyboardState().reduce(TvKeyboardAction.TogglePage)
         assertEquals(TvKeyboardPage.SYMBOLS, symbols.page)
-        assertEquals(listOf(".", ":", "/", "_", "@", "?", "=", "&", "#", "%"), keyboardRows(symbols)[1])
+        assertEquals(
+            listOf(
+                listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
+                listOf("(", ")", "[", "]", "{", "}", "+", "=", "?", "~"),
+                listOf("*", "'", "\"", ",", ";", "|", "\\", "`", "^", "<"),
+                listOf(">", "-", "€", "£", "¥", "§", "©", "®", "±", "×"),
+                listOf("÷", "°", "•", "…", "«", "»", "¿", "¡", "¬", "Delete"),
+            ),
+            keyboardRows(symbols),
+        )
         assertEquals("ABC", keyboardActionRow(hasMic = true, hasSystemKeyboard = true, page = symbols.page).first())
+    }
+
+    @Test
+    fun `shift is one shot`() {
+        val shifted = TvKeyboardState().reduce(TvKeyboardAction.ToggleShift)
+        val typed = shifted.reduce(TvKeyboardAction.Type("Q"))
+        assertEquals("Q", typed.text)
+        assertEquals(TvKeyboardShift.OFF, typed.shift)
+    }
+
+    @Test
+    fun `caps lock persists until turned off`() {
+        val caps = TvKeyboardState().reduce(TvKeyboardAction.ToggleShift).reduce(TvKeyboardAction.ToggleShift)
+        val typed = caps.reduce(TvKeyboardAction.Type("Q")).reduce(TvKeyboardAction.Type("W"))
+        assertEquals("QW", typed.text)
+        assertEquals(TvKeyboardShift.CAPS_LOCK, typed.shift)
+        assertEquals(TvKeyboardShift.OFF, typed.reduce(TvKeyboardAction.ToggleShift).shift)
+    }
+
+    @Test
+    fun `symbols leave one shot shift on`() {
+        val shifted = TvKeyboardState().reduce(TvKeyboardAction.ToggleShift)
+        assertEquals(TvKeyboardShift.SHIFT, shifted.reduce(TvKeyboardAction.Type(".")).shift)
+        assertEquals(TvKeyboardShift.SHIFT, shifted.reduce(TvKeyboardAction.Type("1")).shift)
+    }
+
+    @Test
+    fun `hardware typing leaves shift unchanged`() {
+        val shifted = TvKeyboardState().reduce(TvKeyboardAction.ToggleShift)
+        val typed = shifted.reduce(TvKeyboardAction.HardwareType("q"))
+        assertEquals("q", typed.text)
+        assertEquals(TvKeyboardShift.SHIFT, typed.shift)
+    }
+
+    @Test
+    fun `requester slots keep action row stable`() {
+        val lettersActionRow = keyboardRows(TvKeyboardState()).size
+        val symbolsActionRow = keyboardRows(TvKeyboardState(page = TvKeyboardPage.SYMBOLS)).size
+        assertEquals(5, lettersActionRow)
+        assertEquals(lettersActionRow, symbolsActionRow)
+        assertEquals(
+            keyboardRequesterSlot(lettersActionRow, 0),
+            keyboardRequesterSlot(symbolsActionRow, 0),
+        )
+        assertEquals(50, keyboardRequesterSlot(5, 0))
+        assertEquals(59, keyboardRequesterSlot(5, 9))
+    }
+
+    @OptIn(InternalComposeUiApi::class)
+    @Test
+    fun `back press runs once`() {
+        val press = BackPress()
+        var calls = 0
+        assertTrue(press.handle(KeyEvent(Key.Back, KeyEventType.KeyDown)) { calls++ })
+        press.end()
+        assertTrue(press.handle(KeyEvent(Key.Back, KeyEventType.KeyUp)) { calls++ })
+        assertEquals(0, calls)
+        assertTrue(press.handle(KeyEvent(Key.Back, KeyEventType.KeyDown)) { calls++ })
+        assertTrue(press.handle(KeyEvent(Key.Back, KeyEventType.KeyUp)) { calls++ })
+        assertEquals(1, calls)
     }
 
     @Test

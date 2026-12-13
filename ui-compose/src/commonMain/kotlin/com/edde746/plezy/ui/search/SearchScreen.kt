@@ -249,6 +249,7 @@ private fun TvSearchScreen(
             state = state,
             store = store,
             memory = memory,
+            list = list,
             onReturnToKeyboard = { keyboardFocus.requestFocus() || grid.requestFocus() },
             modifier = Modifier.weight(1f),
         )
@@ -273,6 +274,7 @@ private fun TvSearchResultsRow(
     state: SearchUiState,
     store: SearchStore,
     memory: FocusMemory,
+    list: LazyListState,
     onReturnToKeyboard: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -285,7 +287,12 @@ private fun TvSearchResultsRow(
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 items(state.recentSearches, key = { "recent/$it" }) { term ->
                     PlezySurface(
-                        onClick = { store.setQuery(term); store.submit() },
+                        onClick = {
+                            // Keep a mounted keyboard key focused before this card is replaced by LoadingState.
+                            onReturnToKeyboard()
+                            store.setQuery(term)
+                            store.submit()
+                        },
                         modifier = Modifier.width(180.dp).rememberFocus(memory, "recent/$term").then(moveDown).layoutProbe("search.recent.$term"),
                         color = PlezyColors.SurfaceHigh,
                     ) {
@@ -296,7 +303,7 @@ private fun TvSearchResultsRow(
         }
         state.results.isNotEmpty() -> Column(modifier) {
             SectionTitle("Results")
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().layoutProbe("search.results", reportsFocus = false)) {
+            LazyRow(state = list, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().layoutProbe("search.results", reportsFocus = false)) {
                 items(state.results, key = ::resultKey) { result ->
                     val focus = Modifier.rememberFocus(memory, resultKey(result)).then(moveDown).layoutProbe("search.result.${result.key}")
                     when (result) {
@@ -308,7 +315,7 @@ private fun TvSearchResultsRow(
             }
         }
         else -> Box(modifier) {
-            SearchBody(state, store, memory, rememberLazyListState(), app::signInAgain, { app.navigator.navigate(it) })
+            SearchBody(state, store, memory, rememberLazyListState(), app::signInAgain, { app.navigator.navigate(it) }, { onReturnToKeyboard() })
         }
     }
 }
@@ -352,6 +359,7 @@ internal fun SearchFilters(state: SearchUiState, store: SearchStore, memory: Foc
 }
 
 private const val FIELD_KEY = "field"
+private const val FAILED_ACTION_KEY = "failed/action"
 
 /** The results column hands Left or Back to the TV keyboard instead of leaving Search. */
 @Composable
@@ -367,6 +375,16 @@ private fun Modifier.returnToKeyboard(onReturn: (() -> Unit)?): Modifier {
 }
 }
 
+/** A failure action directly above the dock returns Down to its last focused key. */
+private fun Modifier.returnDownToKeyboard(onReturn: (() -> Unit)?): Modifier = if (onReturn == null) this else onPreviewKeyEvent { event ->
+    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+        onReturn()
+        true
+    } else {
+        false
+    }
+}
+
 /** How many frames a landed search's first result has to compose and take focus. */
 private const val FIRST_RESULT_FRAMES = 30
 
@@ -378,7 +396,7 @@ internal fun tvSearchFocusTarget(state: SearchUiState): String? =
 
 /** Up from the number row prefers the shelf, then filters, then the search field. */
 internal fun tvSearchUpTarget(state: SearchUiState): String? =
-    tvSearchFocusTarget(state) ?: state.filters.firstOrNull()?.let { "filter/0" } ?: FIELD_KEY
+    tvSearchFocusTarget(state) ?: FAILED_ACTION_KEY.takeIf { state.phase == SearchPhase.FAILED } ?: state.filters.firstOrNull()?.let { "filter/0" } ?: FIELD_KEY
 
 /** Every item in the one TV shelf hands Down to the last focused keyboard key. */
 internal fun tvSearchDownReturnsToKeyboard(state: SearchUiState): Boolean = tvSearchFocusTarget(state) != null
@@ -405,10 +423,10 @@ internal fun SearchBody(state: SearchUiState, store: SearchStore, memory: FocusM
         }
         state.phase == SearchPhase.IDLE -> EmptyState(T.search.enterTitleActorOrKeyword, title = T.search.searchYourMedia, icon = PlezyIcons.Search)
         state.phase == SearchPhase.FAILED && expired != null -> EmptyState(expired, title = T.search.sessionExpired, icon = PlezyIcons.Lock) {
-            PlezyButton(T.connections.signInAgain, signInAgain, Modifier.returnToKeyboard(onReturnToKeyboard).layoutProbe("search.signInAgain"), style = ButtonStyle.PRIMARY)
+            PlezyButton(T.connections.signInAgain, signInAgain, Modifier.rememberFocus(memory, FAILED_ACTION_KEY).returnToKeyboard(onReturnToKeyboard).returnDownToKeyboard(onReturnToKeyboard).layoutProbe("search.signInAgain"), style = ButtonStyle.PRIMARY)
         }
         state.phase == SearchPhase.FAILED -> EmptyState(T.explore.searchFailed, icon = PlezyIcons.Error) {
-            PlezyButton(T.nav.retry, store::refresh, Modifier.returnToKeyboard(onReturnToKeyboard).layoutProbe("search.retry"), style = ButtonStyle.PRIMARY, icon = PlezyIcons.Refresh)
+            PlezyButton(T.nav.retry, store::refresh, Modifier.rememberFocus(memory, FAILED_ACTION_KEY).returnToKeyboard(onReturnToKeyboard).returnDownToKeyboard(onReturnToKeyboard).layoutProbe("search.retry"), style = ButtonStyle.PRIMARY, icon = PlezyIcons.Refresh)
         }
         state.phase == SearchPhase.EMPTY -> EmptyState(T.search.tryDifferentTerm, title = T.messages.noResultsFound, icon = PlezyIcons.Search)
         state.results.isEmpty() -> LoadingState()

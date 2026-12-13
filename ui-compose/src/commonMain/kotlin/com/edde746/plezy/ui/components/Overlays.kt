@@ -509,7 +509,7 @@ fun ModalOverlay(
     tvBottomDocked: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (LocalInlineOverlay.current) {
+    if (LocalInlineOverlay.current && !tvBottomDocked) {
         InlineOverlay(title, onDismiss, modifier, initialFocus, content)
         return
     }
