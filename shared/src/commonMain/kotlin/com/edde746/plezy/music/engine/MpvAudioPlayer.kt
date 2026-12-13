@@ -200,6 +200,10 @@ class MpvAudioPlayer internal constructor(
         setProperty("volume", percent.coerceIn(0.0, 100.0).toString())
     }
 
+    override suspend fun setLooping(enabled: Boolean) = serial {
+        setProperty("loop-file", if (enabled) "inf" else "no")
+    }
+
     override suspend fun setAudioDevice(name: String) = serial { setProperty("audio-device", name) }
 
     override suspend fun setAudioPassthrough(enabled: Boolean) = serial {

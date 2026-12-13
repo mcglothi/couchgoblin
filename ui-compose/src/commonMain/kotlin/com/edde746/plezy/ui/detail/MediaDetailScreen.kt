@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -75,6 +76,10 @@ import kotlin.math.roundToInt
 fun MediaDetailScreen(app: AppSession, route: Route.MediaDetail, modifier: Modifier = Modifier) {
     val store = remember(app, route) { app.mediaDetail(route) } ?: return
     val state by store.state.collectAsState()
+    SideEffect { app.themeMusic.setRequested(store, app.themeMusicSource(store.themeItem())) }
+    DisposableEffect(app, store) {
+        onDispose { app.themeMusic.clearRequested(store) }
+    }
     var toast by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state.message) {
         state.message?.let {

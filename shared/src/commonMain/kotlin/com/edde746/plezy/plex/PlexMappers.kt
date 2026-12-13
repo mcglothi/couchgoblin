@@ -177,6 +177,9 @@ object PlexMappers {
             subtype = json.plexString("subtype"),
             serverId = serverId?.value,
             serverName = serverName,
+            themePath = json.plexString("theme"),
+            parentThemePath = json.plexString("parentTheme"),
+            grandparentThemePath = json.plexString("grandparentTheme"),
             raw = rawMetadata(json),
         )
     }

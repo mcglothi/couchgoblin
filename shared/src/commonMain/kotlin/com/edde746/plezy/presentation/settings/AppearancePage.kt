@@ -17,6 +17,7 @@ import com.edde746.plezy.settings.SidebarPosition
 import com.edde746.plezy.settings.ViewMode
 import com.edde746.plezy.settings.VisualEffects
 import com.edde746.plezy.settings.TvKeyboardMode
+import com.edde746.plezy.settings.ThemeMusicVolume
 import com.edde746.plezy.strings.T
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -53,7 +54,7 @@ internal class AppearancePage(
                 AppSettings.episodeAction, AppSettings.useGlobalHubs, AppSettings.showServerNameOnHubs, AppSettings.showExploreTab,
                 AppSettings.alwaysKeepSidebarOpen, AppSettings.groupLibrariesByServer, AppSettings.showNavBarLabels,
                 AppSettings.showUnwatchedCount, AppSettings.liveTvDefaultFavorites,
-                AppSettings.homeBackdrop, AppSettings.homeTrailerPreviews, AppSettings.homePreviewDelay, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries, AppSettings.sidebarLibraryPins, AppSettings.sidebarLayout, AppSettings.downloadsInSidebar, AppSettings.mediaManagerSidebar,
+                AppSettings.homeBackdrop, AppSettings.homeTrailerPreviews, AppSettings.homePreviewDelay, AppSettings.themeMusic, AppSettings.themeMusicVolume, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries, AppSettings.sidebarLibraryPins, AppSettings.sidebarLayout, AppSettings.downloadsInSidebar, AppSettings.mediaManagerSidebar,
                 AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions, AppSettings.searchSeerr, AppSettings.seerrRequests, AppSettings.streamingServices, AppSettings.homeReadyToWatch,
                 AppSettings.homeFocusInfoTitleSize, AppSettings.homeCardSize,
                 AppSettings.homeBecauseYouWatched, AppSettings.homeTopRated, AppSettings.homeMoreFromPerson, AppSettings.homeFinishCollection, AppSettings.showOriginalTitles, AppSettings.libraryQuickFilters,
@@ -193,6 +194,15 @@ internal class AppearancePage(
                 "home_preview_delay", AppSettings.homePreviewDelay, T.settings.homePreviewDelay,
                 listOf(2, 3, 5).map { Choice(it, it.toString(), T.settings.secondsUnit(it.toString())) }, SettingIcon.INFO,
                 caption = T.settings.homePreviewDelayDescription,
+            ) else null,
+            if (facts.tv) rows.toggle("theme_music", AppSettings.themeMusic, T.settings.themeMusic, T.settings.themeMusicDescription, SettingIcon.MUSIC) else null,
+            if (facts.tv && value(AppSettings.themeMusic)) rows.choice(
+                "theme_music_volume", AppSettings.themeMusicVolume, T.settings.themeMusicVolume,
+                choices(ThemeMusicVolume.entries, { when (it) {
+                    ThemeMusicVolume.LOW -> T.settings.themeMusicVolumeLow
+                    ThemeMusicVolume.MEDIUM -> T.settings.themeMusicVolumeMedium
+                    ThemeMusicVolume.HIGH -> T.settings.themeMusicVolumeHigh
+                } }), SettingIcon.VOLUME,
             ) else null,
             // Fork: Home card size is set as a percentage in Sizes (Home Screen · Posters / Landscape), like every other size.
             if (compose) rows.toggle(HOME_SHORTCUTS, AppSettings.homeShortcuts, T.settings.homeShortcuts, T.settings.homeShortcutsDescription, SettingIcon.VIDEO_LIBRARY) else null,

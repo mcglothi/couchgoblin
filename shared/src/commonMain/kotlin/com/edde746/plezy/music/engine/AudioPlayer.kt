@@ -92,6 +92,10 @@ interface AudioPlayer {
     @Throws(Exception::class)
     suspend fun setVolume(percent: Double)
 
+    /** Repeat the current entry indefinitely where the audio engine supports it. */
+    @Throws(Exception::class)
+    suspend fun setLooping(enabled: Boolean) {}
+
     /** The output device's mpv name (`audio-device`), "auto" for the system's; applied before the first open. */
     @Throws(Exception::class)
     suspend fun setAudioDevice(name: String)
