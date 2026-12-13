@@ -10,12 +10,15 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
+import com.edde746.plezy.presentation.settings.SettingCheckOption
+import com.edde746.plezy.presentation.settings.SettingChecklistRow
 import com.edde746.plezy.presentation.settings.SettingColorRow
 import com.edde746.plezy.presentation.settings.SettingNumberRow
 import com.edde746.plezy.presentation.settings.SettingTextRow
@@ -53,6 +56,22 @@ class SettingsOverlaysTest {
         waitForIdle()
         assertEquals(listOf("500", "30"), saved)
         assertTrue(!open, "the overlay stayed open on a stored value")
+    }
+
+    /** Fork: the reorderable checklists (sidebar shortcuts, library pins) open and reorder instead of crashing. */
+    @Test
+    fun theSidebarShortcutsChecklistOpensAndReorders() = runComposeUiTest {
+        val saved = mutableListOf<List<String>>()
+        val row = SettingChecklistRow(
+            "sidebar_shortcuts", "Sidebar shortcuts", "2 shown", null,
+            listOf(SettingCheckOption("MEDIA_MANAGER", "Media manager", true), SettingCheckOption("CALENDAR", "Calendar", true), SettingCheckOption("REQUESTS", "Requests", false)),
+        )
+        overlay { ChecklistSheet(row, onSave = { saved += it }, onDismiss = { open = false }) }
+        onNodeWithText("Calendar").assertIsDisplayed()
+        onAllNodesWithText(T.libraries.moveDown)[0].performClick()
+        onNodeWithText(T.common.save).performClick()
+        waitForIdle()
+        assertEquals(listOf(listOf("CALENDAR", "MEDIA_MANAGER")), saved)
     }
 
     /**
