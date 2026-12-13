@@ -1067,6 +1067,9 @@ class MediaDetailStore(
     /** The item as it shows now, for its ⋮ menu; null until it loads and offline (no menu there). */
     fun menuItem(): MediaItem? = item?.takeIf { !offline }?.let(deps.watchState::apply)
 
+    /** The show or season whose detail page owns a possible Plex theme. */
+    fun themeItem(): MediaItem? = item
+
     /**
      * The episode row [episodeId] as it shows now, for its menu, offline too: there it marks the one episode watched or
      * unwatched and deletes its download.

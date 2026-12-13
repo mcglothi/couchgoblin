@@ -9,7 +9,7 @@ object SettingsSections {
     private val appearance = setOf(
         "theme_mode", "custom_theme_palette", "background_texture", "corner_glow", "base16_scheme", "base16_accent",
         "base16_installed", "visual_effects", "view_mode", "library_density", "grid_spacing", "automotive_ui_scale",
-        "show_hero_section", "home_backdrop", "home_trailer_previews", "home_preview_delay", "home_focus_info",
+        "show_hero_section", "home_backdrop", "home_trailer_previews", "home_preview_delay", "theme_music", "theme_music_volume", "home_focus_info",
         "home_focus_info_size", "home_focus_info_artwork", "home_focus_info_title_size", "home_shortcuts", "home_card_size",
         "full_screen_descriptions", "merge_duplicate_copies", "search_seerr", "seerr_requests", "home_ready_to_watch",
         "home_because_you_watched", "home_top_rated", "home_more_from_person", "home_finish_collection",

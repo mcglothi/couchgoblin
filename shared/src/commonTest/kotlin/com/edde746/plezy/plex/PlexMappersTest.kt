@@ -253,6 +253,17 @@ class PlexMappersTest {
     }
 
     @Test
+    fun `maps Plex theme parentTheme and grandparentTheme metadata`() {
+        val item = item(
+            """{"ratingKey":"510","type":"season","theme":"/library/metadata/510/theme/1",
+               "parentTheme":"/library/metadata/500/theme/2","grandparentTheme":"/library/metadata/400/theme/3"}""",
+        )
+        assertEquals("/library/metadata/510/theme/1", item.themePath)
+        assertEquals("/library/metadata/500/theme/2", item.parentThemePath)
+        assertEquals("/library/metadata/400/theme/3", item.grandparentThemePath)
+    }
+
+    @Test
     fun `episode carries parent season and grandparent show refs`() {
         val item = item(
             """{"ratingKey":"520","type":"episode","title":"Pilot","index":1,"parentIndex":1,"parentRatingKey":"510",

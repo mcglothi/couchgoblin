@@ -123,6 +123,10 @@ internal fun AmbientIdleSurface(
 /** Fork: the in-app and Android Dream share the same single-decode, screen-sized renderer and current-profile hubs. */
 @Composable
 fun AmbientScreensaver(app: AppSession) {
+    DisposableEffect(app) {
+        app.themeMusic.setScreensaverActive(true)
+        onDispose { app.themeMusic.setScreensaverActive(false) }
+    }
     val discover by app.discover.collectAsState()
     val home by discover.state.collectAsState()
     val items = remember(home) { ambientItems(home) }

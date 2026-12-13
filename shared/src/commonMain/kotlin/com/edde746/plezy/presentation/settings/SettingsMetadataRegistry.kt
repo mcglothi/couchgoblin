@@ -476,6 +476,8 @@ object SettingsMetadataRegistry {
         AppSettings.homeFocusInfo.key to (T.settings.homeFocusInfo to T.settings.homeFocusInfoDescription),
         AppSettings.homeTrailerPreviews.key to (T.settings.homeTrailerPreviews to T.settings.homeTrailerPreviewsDescription),
         AppSettings.homePreviewDelay.key to (T.settings.homePreviewDelay to T.settings.homePreviewDelayDescription),
+        AppSettings.themeMusic.key to (T.settings.themeMusic to T.settings.themeMusicDescription),
+        AppSettings.themeMusicVolume.key to (T.settings.themeMusicVolume to null),
         AppSettings.homeShortcuts.key to (T.settings.homeShortcuts to T.settings.homeShortcutsDescription),
         AppSettings.homeFocusInfoSize.key to (T.settings.homeFocusInfoSize to T.settingsSections.panelSizeDescription),
         AppSettings.homeFocusInfoTitleSize.key to (T.settings.homeFocusInfoTitleSize to T.settingsSections.panelTitleDescription),

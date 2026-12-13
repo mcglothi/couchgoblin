@@ -290,6 +290,7 @@ private fun settingDescription(id: String): String? = when (id) {
     "text_scale_sidebar", "text_scale_cards", "text_scale_descriptions" -> T.settingsSections.textDescription
     "home_trailer_previews" -> T.settings.homeTrailerPreviewsDescription
     "home_preview_delay" -> T.settings.homePreviewDelayDescription
+    "theme_music" -> T.settings.themeMusicDescription
     "home_focus_info_size" -> T.settingsSections.panelSizeDescription
     "home_focus_info_title_size" -> T.settingsSections.panelTitleDescription
     "display_switch_delay" -> T.settingsSections.displayDelayDescription

@@ -33,6 +33,14 @@ class AppSettingsTest {
         assertFailsWith<IllegalArgumentException> { AppSettings.validate(AppSettings.homePreviewDelay, 4) }
     }
 
+    @Test
+    fun themeMusicDefaultsAndRegistersForPortableSettings(): Unit = runTest {
+        assertTrue(settings.value(AppSettings.themeMusic))
+        assertEquals(ThemeMusicVolume.LOW, settings.value(AppSettings.themeMusicVolume))
+        assertTrue(AppSettings.themeMusic in AppSettings.all)
+        assertTrue(AppSettings.themeMusicVolume in AppSettings.all)
+    }
+
     /** Fork: Tim's bedroom Shield choices are the fresh install defaults. */
     @Test
     fun bedroomDefaultsAreUsedOnFreshInstalls(): Unit = runTest {

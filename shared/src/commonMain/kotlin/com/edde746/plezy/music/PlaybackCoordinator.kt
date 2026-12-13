@@ -13,7 +13,12 @@ import kotlin.coroutines.cancellation.CancellationException
 class PlaybackCoordinator {
     // Fork: previews relinquish their decoder before either real playback path creates one.
     var stopHomePreview: (() -> Unit)? = null
-    fun beforePlayback() { stopHomePreview?.invoke() }
+    /** Theme audio is separate from a music session, but real playback always supersedes it. */
+    var stopThemeMusic: (() -> Unit)? = null
+    fun beforePlayback() {
+        stopHomePreview?.invoke()
+        stopThemeMusic?.invoke()
+    }
     private val previewRetirements = mutableListOf<kotlinx.coroutines.Deferred<Unit>>()
     fun retiringHomePreview(retirement: kotlinx.coroutines.Deferred<Unit>) { previewRetirements += retirement }
     suspend fun awaitHomePreviewReleased() {

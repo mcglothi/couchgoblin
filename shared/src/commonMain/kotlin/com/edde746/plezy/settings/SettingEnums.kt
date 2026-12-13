@@ -49,6 +49,14 @@ enum class GridSpacing {
     @SerialName("spacious") SPACIOUS,
 }
 
+/** Background theme-music level on a title's detail page. */
+@Serializable
+enum class ThemeMusicVolume(val percent: Double) {
+    @SerialName("low") LOW(20.0),
+    @SerialName("medium") MEDIUM(35.0),
+    @SerialName("high") HIGH(50.0),
+}
+
 /** Fork: where the TV sidebar's destinations sit ([AppSettings.sidebarPosition]); upstream centres them. */
 @Serializable
 enum class SidebarPosition {

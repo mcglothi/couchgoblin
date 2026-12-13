@@ -41,6 +41,8 @@ import com.edde746.plezy.model.AccountRef
 import com.edde746.plezy.model.ServerId
 import com.edde746.plezy.model.buildGlobalKey
 import com.edde746.plezy.music.MusicPlaybackService
+import com.edde746.plezy.music.ThemeMusicPlayer
+import com.edde746.plezy.music.ThemeMusicSource
 import com.edde746.plezy.music.MusicSessionStore
 import com.edde746.plezy.music.MusicSourceResolver
 import com.edde746.plezy.music.PlaybackMusicSourceResolver
@@ -2017,6 +2019,29 @@ class AppSession(
                 servers.offlineWatchSync.queueProgressUpdate(serverId, itemId, viewOffsetMs, durationMs)
             },
         )
+    }
+
+    /** Quiet show themes use their own audio core and never join or interrupt the user's music queue. */
+    val themeMusic = ThemeMusicPlayer(
+        scope = graph.scope,
+        audioPlayerFactory = platform::createMusicAudioPlayer,
+        settings = graph.data.deviceSettings,
+        music = music.state,
+        foreground = graph.foreground,
+        playbackActive = player.map { it != null }.stateIn(scope, SharingStarted.Eagerly, player.value != null),
+        coordinator = graph.playbackCoordinator,
+    )
+
+    /** Resolves only a Plex show or season's server-relative theme path; movies and episodes never get one. */
+    fun themeMusicSource(item: MediaItem?): ThemeMusicSource? {
+        if (item == null) return null
+        val path = when (item.kind) {
+            MediaKind.SHOW -> item.themePath
+            MediaKind.SEASON -> item.themePath ?: item.parentThemePath ?: item.grandparentThemePath
+            else -> null
+        } ?: return null
+        val client = ServerId.tryParse(item.serverId)?.let(servers.manager::client) as? PlexClient ?: return null
+        return ThemeMusicSource(client.absoluteUrl(path), client.streamHeaders)
     }
 
     init {

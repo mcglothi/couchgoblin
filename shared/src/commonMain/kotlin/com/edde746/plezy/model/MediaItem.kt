@@ -95,6 +95,12 @@ data class MediaItem(
     val serverName: String? = null,
     /** Plex only: the folder listing a [MediaKind.FOLDER] row opens; Jellyfin folders open by [id]. */
     val backendFolderKey: String? = null,
+    /** Plex only: this item's theme audio path, when the server provides one. */
+    val themePath: String? = null,
+    /** Plex only: the immediate parent's theme audio path (normally a show's for a season). */
+    val parentThemePath: String? = null,
+    /** Plex only: the show's theme audio path carried on an episode. */
+    val grandparentThemePath: String? = null,
     val raw: JsonObject? = null,
 ) {
     /** Fork: a distinct original title for video panels; music uses originalTitle for artist credits. */
