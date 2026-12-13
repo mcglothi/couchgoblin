@@ -189,14 +189,16 @@ internal fun ChecklistSheet(row: SettingChecklistRow, onSave: (List<String>) -> 
                             Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            // Fork: TextAndTrailing takes exactly one trailing layout node, so the reorder buttons and the
+                            // tick box share one Row (two siblings crashed Sidebar shortcuts / library pins on open).
                             TextAndTrailing(text = { RowText(option.label, option.subtitle) }, trailing = {
-                                if (row.id == "sidebar_shortcuts" || row.id == "sidebar_library_pins") {
-                                    Row {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (row.id == "sidebar_shortcuts" || row.id == "sidebar_library_pins") {
                                         PlezyButton(T.libraries.moveUp, { if (index > 0) ordered = ordered.toMutableList().also { list -> list.add(index - 1, list.removeAt(index)) } }, style = ButtonStyle.TEXT, enabled = index > 0)
                                         PlezyButton(T.libraries.moveDown, { if (index < ordered.lastIndex) ordered = ordered.toMutableList().also { list -> list.add(index + 1, list.removeAt(index)) } }, style = ButtonStyle.TEXT, enabled = index < ordered.lastIndex)
                                     }
+                                    RowCheckbox(on)
                                 }
-                                RowCheckbox(on)
                             }, modifier = Modifier.weight(1f))
                         }
                     }
