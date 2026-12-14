@@ -49,6 +49,12 @@ class TvSearchFocusTest {
     }
 
     @Test
+    fun `dismissal falls back to the search field without results`() {
+        val state = SearchUiState("", SearchPhase.IDLE, emptyList(), SearchFilter.All, emptyList(), false)
+        assertEquals("field", tvSearchUpTarget(state))
+    }
+
+    @Test
     fun `up targets failure action`() {
         val state = SearchUiState("jean", SearchPhase.FAILED, emptyList(), SearchFilter.All, emptyList(), false)
         assertEquals("failed/action", tvSearchUpTarget(state))

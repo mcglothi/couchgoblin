@@ -451,7 +451,6 @@ internal fun AccountField(
             text.setTextAndPlaceCursorAtEnd(typed)
             onValueChange(typed)
         },
-        submit,
         secret = secure,
         onUseSystemKeyboard = { keyboard.startTyping(); withFrameNanos { }; entryFocus.requestFocus(); systemKeyboard?.show() },
     )

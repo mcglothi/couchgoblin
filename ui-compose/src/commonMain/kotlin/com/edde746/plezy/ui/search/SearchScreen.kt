@@ -104,7 +104,6 @@ import com.edde746.plezy.ui.theme.LocalPlezyDimens
 import com.edde746.plezy.ui.theme.PlezyColors
 import com.edde746.plezy.ui.theme.contentDirection
 import com.edde746.plezy.ui.app.LocalPlezyPlatform
-import com.edde746.plezy.ui.navigation.LocalSidebarEntry
 import kotlinx.coroutines.flow.filter
 
 /**
@@ -218,10 +217,20 @@ private fun TvSearchScreen(
     val grid = remember { FocusRequester() }
     val keyboardFocus = rememberTvKeyboardFocus()
     val systemField = remember { FocusRequester() }
-    val sidebar = LocalSidebarEntry.current
+    var keyboardOpen by remember { mutableStateOf(true) }
+    fun dismissKeyboard() {
+        keyboardOpen = false
+        if (tvSearchUpTarget(state)?.let(memory::focus) != true) systemField.requestFocus()
+    }
+    fun openKeyboard(): Boolean {
+        keyboardOpen = true
+        return true
+    }
+    LaunchedEffect(keyboardOpen) {
+        if (keyboardOpen) grid.requestFocus()
+    }
     var systemKeyboardRequest by remember { mutableStateOf(0) }
     val platform = LocalPlezyPlatform.current
-    LaunchedEffect(grid) { if (!keyboardFocus.requestFocus()) grid.requestFocus() }
     LaunchedEffect(platform, store) {
         platform.voiceInputRequests.collect {
             platform.startVoiceInput { words ->
@@ -239,9 +248,13 @@ private fun TvSearchScreen(
             onSubmit = { store.submit(); false },
             probe = "search.field",
             clearProbe = "search.clear",
-            fieldModifier = Modifier.focusRequester(systemField).rememberFocus(memory, FIELD_KEY),
+            fieldModifier = Modifier.focusRequester(systemField).rememberFocus(memory, FIELD_KEY).onPreviewKeyEvent { event ->
+                if (!keyboardOpen && event.type == KeyEventType.KeyDown &&
+                    (event.key == Key.DirectionCenter || event.key == Key.ButtonA || event.key == Key.Enter || event.key == Key.NumPadEnter)) openKeyboard() else false
+            },
             searching = state.searching,
             systemKeyboardRequest = systemKeyboardRequest,
+            handleBack = false,
         )
         SearchFilters(state, store, memory, list, PaddingValues())
         TvSearchResultsRow(
@@ -250,21 +263,22 @@ private fun TvSearchScreen(
             store = store,
             memory = memory,
             list = list,
-            onReturnToKeyboard = { keyboardFocus.requestFocus() || grid.requestFocus() },
+            onReturnToKeyboard = { if (!keyboardOpen) openKeyboard() else keyboardFocus.requestFocus() || grid.requestFocus() },
             modifier = Modifier.weight(1f),
         )
-        TvKeyboard(
+        if (keyboardOpen) TvKeyboard(
             TvKeyboardState(state.query),
             { next -> store.setQuery(next.text) },
-            onDone = store::submit,
+            onDone = { dismissKeyboard(); store.submit() },
             onMic = if (platform.voiceInputAvailable) ({ platform.startVoiceInput { words -> store.setQuery(words); store.submit() } }) else null,
-            onUseSystemKeyboard = { systemKeyboardRequest++ },
+            onUseSystemKeyboard = { keyboardOpen = false; systemKeyboardRequest++ },
             onMoveUpFromTopRow = { tvSearchUpTarget(state)?.let(memory::focus) ?: false },
-            onBack = { sidebar?.focusSidebar?.invoke() == true },
+            onBack = { dismissKeyboard(); true },
             initialFocus = grid,
             focus = keyboardFocus,
         )
     }
+    SystemBackHandler(enabled = keyboardOpen) { dismissKeyboard() }
 }
 
 /** The TV result area is deliberately one horizontal shelf, including local recents before a query. */
