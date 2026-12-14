@@ -66,7 +66,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class HomeFocusTest {
     private var focusInfo = false
-    private var panelSize = 55
+    private var panelSize = 100
     private var shieldSize = false
     private var load by mutableStateOf(LoadState.CONTENT)
     private var continueWatching by mutableStateOf<HubUi?>(null)
@@ -140,7 +140,7 @@ class HomeFocusTest {
     @Test
     fun theFirstShelfHeadingIsNotCutOffUnderTheDetailsPanel() = runComposeUiTest {
         focusInfo = true
-        panelSize = 100
+        panelSize = 150
         load = LoadState.LOADING
         continueWatching = hub(CONTINUE_WATCHING, "Continue Watching", "Resume", "Again").let { h ->
             h.copy(items = h.items.map { it.copy(summary = "A summary that wraps onto a second line at TV sizes ".repeat(2)) })

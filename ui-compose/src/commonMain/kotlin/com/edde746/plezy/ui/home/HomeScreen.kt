@@ -281,14 +281,14 @@ internal fun HomeContent(
         // it (2.x's hero) where the user keeps the panel's artwork, else the blurred backdrop where that is on.
         val focusInfo = showsBackdrop && appearance.homeFocusInfo
         if (focusInfo && appearance.homeFocusInfoArtwork) {
-            Box(Modifier.fillMaxWidth().fillMaxHeight((0.4f + 0.4f * appearance.homeFocusInfoSize).coerceAtMost(1f))) {
+            Box(Modifier.fillMaxWidth().fillMaxHeight((0.4f + 0.4f * (0.55f + appearance.homeFocusInfoSize - 1f)).coerceAtMost(1f))) {
                 // Fork: the trailer replaces the hero's picture, retaining its text and normal Select actions.
                 HomeTrailerPreviewBackdrop(preview) {
                     Backdrop(heightFraction = 1f, sharp = true) { backdropCard(currentShelves, focusedCard) }
                 }
             }
         } else if (focusInfo) {
-            Box(Modifier.fillMaxWidth().fillMaxHeight((0.4f + 0.4f * appearance.homeFocusInfoSize).coerceAtMost(1f))) {
+            Box(Modifier.fillMaxWidth().fillMaxHeight((0.4f + 0.4f * (0.55f + appearance.homeFocusInfoSize - 1f)).coerceAtMost(1f))) {
                 HomeTrailerPreviewBackdrop(preview) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                         if (appearance.homeBackdrop) Backdrop(heightFraction = 1f) { backdropCard(currentShelves, focusedCard) }
@@ -362,21 +362,28 @@ internal fun HomeContent(
                 sectionTitleStyle().lineHeight.toDp() + MaterialTheme.typography.titleMedium.lineHeight.toDp() * (2f * appearance.textScales.cards)
             }
             val reserve = cardHeight + textRoom + 64.dp + statusBarOverlap
-            // Fork: the panel never shrinks below its title, caption, badges and one line of description; the rows
-            // move down for it (the next row may sit partly below the screen) instead of the description vanishing.
+            // Fork: 100% retains the former 55% panel; the lower end can omit the description.
             val minHero = with(LocalDensity.current) {
                 val titleSize = appearance.homeFocusInfoTitleSize * appearance.textScales.titles
                 val title = maxOf(MaterialTheme.typography.displaySmall.lineHeight.toDp() * titleSize, FOCUS_LOGO_HEIGHT * titleSize)
-                val description = MaterialTheme.typography.bodyLarge.lineHeight.toDp() * appearance.textScales.descriptions + 16.dp
-                // Fork: the original-language line (one 6 dp gap and a bodySmall line) when it is shown.
-                val original = if (appearance.showOriginalTitles) MaterialTheme.typography.bodySmall.lineHeight.toDp() + 6.dp else 0.dp
-                title + original + MaterialTheme.typography.titleLarge.lineHeight.toDp() + 28.dp * appearance.textScales.metadata + description + FOCUS_INFO_CHROME + statusBarOverlap
+                val original = if (appearance.showOriginalTitles) MaterialTheme.typography.bodySmall.lineHeight.toDp() + 4.dp else 0.dp
+                title + original + maxOf(MaterialTheme.typography.titleLarge.lineHeight.toDp(), 28.dp * appearance.textScales.metadata) + FOCUS_INFO_CHROME + statusBarOverlap
             }
-            // Fork: the setting spans the room there is: 0% the smallest panel, 100% the largest leaving one row.
             val smallest = minOf(minHero, maxHeight * 0.7f)
-            val largest = (maxHeight - reserve).coerceAtLeast(smallest)
-            val heroHeight = if (appearance.tv) smallest + (largest - smallest) * appearance.homeFocusInfoSize
-                else maxHeight * (0.25f + 0.4f * appearance.homeFocusInfoSize)
+            val oldMinimum = with(LocalDensity.current) {
+                val titleSize = appearance.homeFocusInfoTitleSize * appearance.textScales.titles
+                val title = maxOf(MaterialTheme.typography.displaySmall.lineHeight.toDp() * titleSize, FOCUS_LOGO_HEIGHT * titleSize)
+                val original = if (appearance.showOriginalTitles) MaterialTheme.typography.bodySmall.lineHeight.toDp() + 6.dp else 0.dp
+                val description = MaterialTheme.typography.bodyLarge.lineHeight.toDp() * appearance.textScales.descriptions + 16.dp
+                minOf(title + original + MaterialTheme.typography.titleLarge.lineHeight.toDp() + 28.dp * appearance.textScales.metadata + description + 42.dp + statusBarOverlap, maxHeight * 0.7f)
+            }
+            val largest = (maxHeight - reserve).coerceAtLeast(oldMinimum)
+            val middle = oldMinimum + (largest - oldMinimum) * 0.55f
+            val size = appearance.homeFocusInfoSize.coerceIn(0.5f, 1.5f)
+            val heroHeight = if (appearance.tv) {
+                if (size <= 1f) smallest + (middle - smallest) * ((size - 0.5f) * 2f)
+                else middle + (largest - middle) * ((size - 1f) * 2f)
+            } else maxHeight * (0.25f + 0.4f * (0.55f + (size - 1f)))
           Column(Modifier.fillMaxSize()) {
             if (focusInfo) FocusInfo({ backdropCard(currentShelves, focusedCard) }, Modifier.height(heroHeight).clipToBounds())
             TouchPullToRefresh(refreshing, actions.refresh, Modifier.fillMaxWidth().weight(1f)) {

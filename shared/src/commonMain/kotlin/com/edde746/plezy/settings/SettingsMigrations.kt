@@ -13,12 +13,19 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlin.math.roundToInt
 
 /**
  * The changes Plezy makes to stored settings as it upgrades them. [applyStartupMigrations] runs as the app starts;
  * [applyLegacyMigrations] once on settings imported from Plezy's earlier releases, whose older shapes it rewrites
  * (both are safe to run again: what is migrated already stays).
  */
+internal fun migratedFocusInfoSize(old: Int): Int {
+    val value = old.coerceIn(0, 100)
+    return (if (value <= 55) 50 + value * 50f / 55 else 100 + (value - 55) * 50f / 45).roundToInt()
+}
+
 object SettingsMigrations {
     /**
      * Rewrites the shapes of Plezy's earlier releases into today's settings:
@@ -57,6 +64,7 @@ object SettingsMigrations {
             }
             writeSetting(AppSettings.playerScopeGlobalsReset, true)
         }
+        migrateFocusInfoSize()
         migrateSidebarShortcuts()
         canonicalizeRelay()
         rehomePlexHomeScopes()
@@ -74,6 +82,17 @@ object SettingsMigrations {
     private const val LEGACY_USE_SEASON_POSTER = "use_season_poster"
     private const val LEGACY_MPV_CONFIG_ENTRIES = "mpv_config_entries"
     private const val TAG = "settings"
+
+    // Fork: the old default (55) is the new midpoint; preserve both endpoints too.
+    private fun Tx.migrateFocusInfoSize() {
+        val marker = "home_focus_info_size_v2_migrated"
+        if (raw(marker) != null) return
+        val old = (raw(AppSettings.homeFocusInfoSize.key) as? JsonPrimitive)?.intOrNull
+        if (old != null) {
+            writeSetting(AppSettings.homeFocusInfoSize, migratedFocusInfoSize(old))
+        }
+        put(marker, JsonPrimitive(true))
+    }
 
     private fun Tx.migrateLibraryDensity() {
         val stored = raw(AppSettings.libraryDensity.key) as? JsonPrimitive ?: return

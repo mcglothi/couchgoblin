@@ -346,7 +346,7 @@
     "homeFocusInfo": "Focused Item Details",
     "sidebarLibraries": "Libraries in Sidebar",
     "sidebarLibrariesDescription": "Sidebar: adds your library shortcuts below the main navigation. Choose which libraries appear in Sidebar Shortcuts.",
-    "homeFocusInfoSize": "Details Panel",
+    "homeFocusInfoSize": "Details panel height",
     "homeFocusInfoSizeSmaller": "More rows",
     "homeFocusInfoSizeLarger": "More details",
     "homeFocusInfoTitleSize": "Show Title",
