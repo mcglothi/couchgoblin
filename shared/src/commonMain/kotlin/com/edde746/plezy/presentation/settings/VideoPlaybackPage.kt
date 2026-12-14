@@ -164,7 +164,7 @@ internal class VideoPlaybackPage(
             rows.choice(
                 AUDIO_CHANNELS, T.settings.audioChannelLimit,
                 choices(AudioChannels.entries, ::channelsLabel) { channelsDescription(it, facts.supportsAudioPassthrough) }, channels,
-                SettingIcon.SPEAKER,
+                SettingIcon.SPEAKER, caption = T.settings.audioChannelLimitDescription,
             ) { write(AppSettings.audioChannelLimit, it) },
             // Fork: show the legacy boost as the effective style without rewriting the saved value.
             rows.choice("downmix_style", T.ambient.downmixStyle,

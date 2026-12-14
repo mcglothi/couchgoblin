@@ -170,7 +170,7 @@ internal fun taskSection(id: String, group: String): String = when {
     id in setOf("add_connection", "account_preferences", "services", "server_health", "download_clients_enabled", "tautulli_activity_enabled") -> "connections"
     group == "integrations" -> "playback"
     id in setOf("media_manager_sidebar", "search_seerr", "seerr_requests", "streaming_services", "home_ready_to_watch", "show_explore_tab") -> "requests"
-    id in setOf("theme", "base16_accent", "background_texture", "corner_glow", "focus_glow", "app_icon", "visual_effects", "library_density", "grid_spacing", "home_card_size", "home_focus_info_title_size", "text_scale_sidebar", "text_scale_descriptions", "text_scale_cards") -> "appearance"
+    id in setOf("edit_sidebar", "theme", "base16_accent", "background_texture", "corner_glow", "focus_glow", "app_icon", "visual_effects", "library_density", "grid_spacing", "home_card_size", "home_focus_info_title_size", "text_scale_sidebar", "text_scale_descriptions", "text_scale_cards") -> "appearance"
     id.startsWith("remote_control") || id == "voice_play" || group in setOf("controls", "casting", "remoteControl") -> "remote"
     id == "require_profile_selection_on_open" || group in setOf("connections", "logout", "downloads") -> "profiles"
     group in setOf("audio", "subtitles") || id == "music_quality_preset" -> "audio"
@@ -294,6 +294,8 @@ private fun settingDescription(id: String): String? = when (id) {
     "home_focus_info_size" -> T.settingsSections.panelSizeDescription
     "home_focus_info_title_size" -> T.settingsSections.panelTitleDescription
     "display_switch_delay" -> T.settingsSections.displayDelayDescription
+    "audio_channel_limit" -> T.settings.audioChannelLimitDescription
+    "edit_sidebar" -> T.settings.editSidebarDescription
     "night_mode" -> T.ambient.nightModeDescription
     "downmix_style" -> T.ambient.downmixDescription
     "ambient_screensaver_minutes" -> T.ambient.screensaverDescription

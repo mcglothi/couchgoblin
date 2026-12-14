@@ -46,6 +46,9 @@ enum class SettingsPageId(val rows: Boolean) {
     /** Fork: guided Backup & Sync (snapshots, restores, destinations and optional Git sync): BackupSyncPage. */
     SETTINGS_SYNC(false),
 
+    /** Fork: the unified sidebar visibility and order editor. */
+    SIDEBAR_EDITOR(false),
+
     /** Open source licenses ([ThirdPartyNotices]); `arg` the package for its detail. */
     LICENSES(false),
 

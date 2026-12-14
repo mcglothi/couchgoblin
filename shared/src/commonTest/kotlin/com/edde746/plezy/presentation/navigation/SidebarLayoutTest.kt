@@ -49,6 +49,20 @@ class SidebarLayoutTest {
         assertEquals(SidebarLayout.shortcutId(SidebarShortcut.CALENDAR), moved.first().id)
     }
 
+    @Test fun unifiedMoveRetainsHiddenAndUnavailableEntriesAndClampsAtEnds() {
+        val layout = listOf(
+            SidebarLayoutItem(SidebarLayout.HOME, SidebarLayoutKind.DESTINATION, true),
+            SidebarLayoutItem("library:offline", SidebarLayoutKind.LIBRARY, false),
+            SidebarLayoutItem("shortcut:CALENDAR", SidebarLayoutKind.SHORTCUT, true),
+            SidebarLayoutItem(SidebarLayout.DOWNLOADS, SidebarLayoutKind.DESTINATION, false),
+        )
+        val moved = SidebarLayout.move(layout, "library:offline", 50)
+        assertEquals(layout[1], moved.last())
+        assertEquals(moved, SidebarLayout.move(moved, "library:offline", 1))
+        assertEquals(layout, SidebarLayout.reorder(moved, layout.map { it.id }))
+        assertEquals(layout, SidebarLayout.move(layout, "missing", -1))
+    }
+
     @Test fun reorderingLibrariesKeepsDestinationsInPlaceAndOfflineEntries() {
         val layout = SidebarLayout.legacy(listOf("offline", "movies", "shows"), emptyList(), true, true, true)
         val reordered = SidebarLayout.reorderKind(

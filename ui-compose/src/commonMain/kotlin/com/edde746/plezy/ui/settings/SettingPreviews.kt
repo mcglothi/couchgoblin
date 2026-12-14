@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -42,9 +43,23 @@ internal object SettingPreviews {
         "library_density", "home_focus_info_size", "home_focus_info_title_size",
         "text_scale_sidebar", "text_scale_descriptions", "text_scale_cards",
     )
-    private val choices = setOf("view_mode", "grid_spacing", "episode_poster_mode", "sidebar_position")
+    private val choices = setOf("view_mode", "grid_spacing", "episode_poster_mode", "sidebar_position", "home_card_size")
+    val sidebarIds = setOf("sidebar_position", "sidebar_libraries", "sidebar_library_pins", "sidebar_shortcuts", "edit_sidebar", "group_libraries_by_server")
 
-    fun has(id: String): Boolean = id in SUBTITLE_PREVIEW_IDS || id in sliders || id in choices || id.startsWith("size/") || id.startsWith("text_scale_")
+    fun has(id: String): Boolean = id in sidebarIds || id in SUBTITLE_PREVIEW_IDS || id in sliders || id in choices || id.startsWith("size/") || id.startsWith("text_scale_")
+
+    // Fork: a semantic target, rather than an arbitrary focused card, identifies what changes.
+    fun highlight(id: String): String? = when {
+        id == "home_focus_info_size" -> "details"
+        id == "home_focus_info_title_size" || id == "text_scale_titles" -> "title"
+        id == "text_scale_descriptions" -> "description"
+        id == "text_scale_headers" -> "headers"
+        id == "text_scale_metadata" -> "metadata"
+        id == "text_scale_cards" -> "cardText"
+        id in sidebarIds || id == "text_scale_sidebar" -> "sidebar"
+        id.startsWith("size/") || id == "home_card_size" -> "cards"
+        else -> null
+    }
 
     /** The value [row] holds now, as [Preview] takes it. */
     fun current(row: SettingRow): Pair<String?, Float?> = when (row) {
@@ -57,11 +72,16 @@ internal object SettingPreviews {
 
 private val Card = RoundedCornerShape(4.dp)
 
+/** An inset accent outline reserves no space, so changing the target cannot resize the mock-up. */
+@Composable
+private fun Modifier.highlight(active: Boolean, target: String): Modifier =
+    if (active) this.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(3.dp)).testTag("preview.highlight.$target") else this
+
 /** A card silhouette; the focused one carries the accent ring the app uses. */
 @Composable
-private fun MiniCard(width: Dp, height: Dp, focused: Boolean = false) {
+private fun MiniCard(width: Dp, height: Dp, focused: Boolean = false, highlight: Boolean = false) {
     Box(
-        Modifier.size(width, height).background(PlezyColors.SurfaceHighest, Card)
+        Modifier.size(width, height).highlight(highlight, "cards").background(PlezyColors.SurfaceHighest, Card)
             .then(if (focused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, Card) else Modifier),
     )
 }
@@ -109,7 +129,7 @@ internal fun SettingPreview(id: String, option: String?, value: Float?, modifier
                 val landscape = id.endsWith(".landscape")
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
                     repeat(3) { i ->
-                        MiniCard((if (landscape) 96.dp else 48.dp) * factor, (if (landscape) 54.dp else 72.dp) * factor, focused = i == 0)
+                        MiniCard((if (landscape) 96.dp else 48.dp) * factor, (if (landscape) 54.dp else 72.dp) * factor, focused = i == 0, highlight = true)
                     }
                 }
             }
@@ -118,7 +138,7 @@ internal fun SettingPreview(id: String, option: String?, value: Float?, modifier
                 style = MaterialTheme.typography.bodyMedium.scaledBy((value ?: 100f) / 100f),
             )
             id == "text_scale_headers" -> Text(T.sizes.previewHeader, style = MaterialTheme.typography.titleMedium.scaledBy((value ?: 100f) / 100f))
-            id == "text_scale_sidebar" -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            id == "text_scale_sidebar" -> Column(Modifier.highlight(true, "sidebar").padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(T.common.search, T.settings.homeScreen).forEach {
                     Text(it, style = MaterialTheme.typography.titleSmall.scaledBy((value ?: 100f) / 100f))
                 }
@@ -172,10 +192,10 @@ internal fun SettingPreview(id: String, option: String?, value: Float?, modifier
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { repeat(6) { MiniCard(40.dp * factor, 58.dp * factor, it == 0) } }
                 }
             }
-            id == "sidebar_position" -> Screen {
+            id in SettingPreviews.sidebarIds -> Screen {
                 Row(Modifier.fillMaxHeight()) {
                     Column(
-                        Modifier.width(28.dp).fillMaxHeight().background(PlezyColors.SurfaceHigh, RoundedCornerShape(4.dp)).padding(5.dp),
+                        Modifier.width(28.dp).fillMaxHeight().highlight(true, "sidebar").background(PlezyColors.SurfaceHigh, RoundedCornerShape(4.dp)).padding(5.dp),
                         verticalArrangement = if (option == "TOP") Arrangement.spacedBy(5.dp, Alignment.Top) else Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
                     ) { repeat(4) { Box(Modifier.size(18.dp, 8.dp).background(if (it == 1) MaterialTheme.colorScheme.primary else PlezyColors.MutedContent.copy(alpha = 0.5f), RoundedCornerShape(2.dp))) } }
                     Column(Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -200,6 +220,7 @@ private val MOCK_HOME = setOf(
  */
 @Composable
 private fun MockHome(id: String, value: Float?) {
+    val target = SettingPreviews.highlight(id)
     val a = com.edde746.plezy.ui.theme.LocalAppearance.current
     val v = value?.div(100f)
     val scales = a.textScales
@@ -229,19 +250,21 @@ private fun MockHome(id: String, value: Float?) {
             .border(1.dp, PlezyColors.Hairline, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp)),
     ) {
         Column(Modifier.padding(start = 10.dp, end = 6.dp, top = 6.dp)) {
-            Column(Modifier.fillMaxWidth().height(hero * k).clip(RoundedCornerShape(0.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(T.sizes.previewTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Column(Modifier.fillMaxWidth().height(hero * k).highlight(target == "details", "details").clip(RoundedCornerShape(0.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(T.sizes.previewTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.highlight(target == "title", "title"),
                     style = type.displaySmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold).scaledBy(titleScale * k))
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { repeat(3) { Bar(18.dp * meta, 6.dp * meta) } }
-                Text(T.sizes.previewDescription, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(200.dp),
+                Row(Modifier.highlight(target == "metadata", "metadata"), horizontalArrangement = Arrangement.spacedBy(3.dp)) { repeat(3) { Bar(18.dp * meta, 6.dp * meta) } }
+                Text(T.sizes.previewDescription, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(200.dp).highlight(target == "description", "description"),
                     style = type.bodyLarge.scaledBy(desc * k))
             }
-            listOf(landscape to true, poster to false).forEach { (factor, wide) ->
-                Text(T.sizes.previewHeader, maxLines = 1, style = type.titleMedium.scaledBy(headers * k), modifier = Modifier.padding(top = 3.dp))
+            // Fork: bring the affected row into view, like scrolling Home, so its outline is never below the frame.
+            val cardRows = if (id == "size/home.poster") listOf(poster to false, landscape to true) else listOf(landscape to true, poster to false)
+            cardRows.forEach { (factor, wide) ->
+                Text(T.sizes.previewHeader, maxLines = 1, style = type.titleMedium.scaledBy(headers * k), modifier = Modifier.padding(top = 3.dp).highlight(target == "headers", "headers"))
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(top = 2.dp)) {
                     repeat(6) { i ->
-                        Column {
-                            MiniCard((if (wide) 260.dp else 150.dp) * factor * k, (if (wide) 146.dp else 225.dp) * factor * k, focused = wide && i == 0)
+                        Column(Modifier.highlight(target == "cardText", "cardText")) {
+                            MiniCard((if (wide) 260.dp else 150.dp) * factor * k, (if (wide) 146.dp else 225.dp) * factor * k, focused = false, highlight = target == "cards" && (if (id.endsWith(".landscape")) wide else !wide))
                             Bar((if (wide) 60.dp else 36.dp) * factor * k * cardsText, 3.dp * cardsText)
                         }
                     }

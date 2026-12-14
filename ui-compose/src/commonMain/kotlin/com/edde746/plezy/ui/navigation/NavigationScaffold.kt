@@ -222,6 +222,7 @@ fun NavigationScaffold(
     shortcuts: List<RailExtra> = emptyList(),
     /** Unified IDs; the TV drawer uses this to place shortcuts among destinations instead of tacking them on last. */
     sidebarOrder: List<String> = emptyList(),
+    onEditSidebar: (() -> Unit)? = null,
     requests: RailExtra? = null,
     manager: RailExtra? = null,
     /** Fork: the app lock's icon (lock now, or unlock with the PIN). */
@@ -321,7 +322,7 @@ fun NavigationScaffold(
             CompositionLocalProvider(LocalOverlayOpeners provides false) {
                 when (kind) {
                     NavigationKind.RAIL -> Rail(destinations, selected, onSelect, railExtra, footer, nav, barLabels, shortcuts, requests, manager, lock, currentOnLeaveNavigation)
-                    NavigationKind.TV_SIDE -> TvSideNavigation(destinations, selected, onSelect, railExtra, footer, nav, atRoot, sideLibraries, shortcuts, sidebarOrder, requests, manager, lock, currentOnLeaveNavigation)
+                    NavigationKind.TV_SIDE -> androidx.compose.runtime.CompositionLocalProvider(LocalSidebarEditor provides onEditSidebar) { TvSideNavigation(destinations, selected, onSelect, railExtra, footer, nav, atRoot, sideLibraries, shortcuts, sidebarOrder, onEditSidebar, requests, manager, lock, currentOnLeaveNavigation) }
                     NavigationKind.BAR -> Unit
                 }
             }
@@ -858,6 +859,7 @@ private fun TvSideNavigation(
     libraries: List<SideLibrary> = emptyList(),
     shortcuts: List<RailExtra> = emptyList(),
     sidebarOrder: List<String> = emptyList(),
+    onEditSidebar: (() -> Unit)? = null,
     requests: RailExtra? = null,
     manager: RailExtra? = null,
     /** Fork: the app lock's icon (lock now, or unlock with the PIN). */
@@ -892,7 +894,13 @@ private fun TvSideNavigation(
                 }
                 // Fork: Left from the screen lands on the item of the screen showing, not the one level with focus.
                 .focusEntry(nav.entry.takeIf { selected != null }, current = nav.current)
-                .backToScreen(nav),
+                .backToScreen(nav)
+                .then(if (onEditSidebar != null) Modifier.menuGestures(onEditSidebar) else Modifier)
+                .onPreviewKeyEvent { event ->
+                    if (onEditSidebar != null && event.type == KeyEventType.KeyDown && event.key == Key.Menu) {
+                        onEditSidebar(); true
+                    } else false
+                },
         ) {
             // Fork: the profile avatar heads the TV sidebar beside the app title.
             Box(Modifier.fillMaxWidth().padding(bottom = 16.dp)) { footer?.invoke(open, false) }
@@ -904,13 +912,47 @@ private fun TvSideNavigation(
             val atTop = listed || appearance.sidebarAtTop
             ScaledText(appearance.textScales.sidebar) {
             Column(
-                Modifier.weight(1f).fillMaxWidth().then(if (listed) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                Modifier.weight(1f).fillMaxWidth().then(if (listed || sidebarOrder.isNotEmpty()) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                 verticalArrangement = if (atTop) Arrangement.spacedBy(if (listed) 4.dp else 8.dp) else Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             ) {
                 val entered = selected ?: destinations.first()
                 // Fork: a pushed screen with its own item (Media Manager, a pinned shortcut) is the current one; the
                 // destination under it still shows selected but must not hold [SideFocus.current] too, or Left lands on it.
                 val extraCurrent = manager?.selected == true || lock?.selected == true || requests?.selected == true || shortcuts.any { it.selected }
+                if (sidebarOrder.isNotEmpty()) {
+                    // Fork: render exactly the editor's order, including libraries moved outside their original group.
+                    val hasCurrentLibrary = libraries.any { it.current }
+                    val destinationMap = destinations.associateBy { "dest:${it.name.lowercase()}" }
+                    val libraryMap = libraries.associateBy { "library:${it.key}" }
+                    val shortcutMap = shortcuts.associateBy { "shortcut:" + it.probe.removePrefix("nav.shortcut.").uppercase() }
+                    val ids = (sidebarOrder + destinationMap.keys + libraryMap.keys + shortcutMap.keys).distinct()
+                    for (id in ids) key(id) {
+                        val destination = destinationMap[id]
+                        val library = libraryMap[id]
+                        val shortcut = shortcutMap[id]
+                        when {
+                            library != null -> TvItem(library.label, "nav.library.${library.key}",
+                                { tint -> Icon(library.icon, null, Modifier.size(20.dp), tint = tint) },
+                                library.current && selected == TopLevelDestination.LIBRARIES, open,
+                                (if (library.current) nav.itemModifier(TopLevelDestination.LIBRARIES, entered) else Modifier)
+                                    .then(nav.currentModifier(library.current && selected == TopLevelDestination.LIBRARIES && !extraCurrent)), library.subtitle,
+                                onClick = { library.onClick(); if (library.current && selected == TopLevelDestination.LIBRARIES && !extraCurrent && atRoot) nav.returnToScreen() })
+                            shortcut != null -> TvItem(shortcut.label, shortcut.probe, shortcut.icon, shortcut.selected, open,
+                                nav.currentModifier(shortcut.selected), shortcut.subtitle,
+                                onClick = { shortcut.onClick(); if (shortcut.selected) nav.returnToScreen() })
+                            destination != null -> TvItem(destination.label, "nav.${destination.probeName}",
+                                { tint -> Icon(destination.icon(), null, Modifier.size(24.dp), tint = tint) },
+                                destination == selected && !(destination == TopLevelDestination.LIBRARIES && hasCurrentLibrary), open,
+                                (if (destination == TopLevelDestination.LIBRARIES && hasCurrentLibrary) Modifier else nav.itemModifier(destination, entered))
+                                    .then(nav.currentModifier(!extraCurrent && destination == selected && !(destination == TopLevelDestination.LIBRARIES && hasCurrentLibrary))),
+                                onClick = { onSelect(destination); if (destination == selected && !extraCurrent && atRoot) nav.returnToScreen() })
+                        }
+                    }
+                    // Transient controls are not persisted sidebar entries.
+                    listOfNotNull(extra, manager, lock, requests).forEach { item ->
+                        TvItem(item.label, item.probe, item.icon, item.selected, open, nav.currentModifier(item.selected), item.subtitle, item.onClick)
+                    }
+                } else {
                 val shownShortcuts = mutableSetOf<String>()
                 fun shortcutId(shortcut: RailExtra) = "shortcut:" + shortcut.probe.removePrefix("nav.shortcut.").uppercase()
                 fun rank(id: String) = sidebarOrder.indexOf(id).takeIf { it >= 0 } ?: Int.MAX_VALUE
@@ -977,6 +1019,7 @@ private fun TvSideNavigation(
                     },
                     moving = movingPin == "shortcut:${shortcut.probe}", onMove = shortcut.onMove,
                     onStartMove = { if (shortcut.onMove != null) movingPin = "shortcut:${shortcut.probe}" }, onFinishMove = { movingPin = null })
+                }
             }
             }
 
@@ -1020,6 +1063,8 @@ private fun Modifier.towardTvColumn(entry: FocusRequester): Modifier {
 }
 
 /** A TV item: a pill that rests surfaceHigh while [selected] and turns the primary fill with focus (no growth). */
+private val LocalSidebarEditor = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+
 @Composable
 private fun TvItem(
     label: String,
@@ -1056,7 +1101,7 @@ private fun TvItem(
         selected = selected,
         contentAlignment = Alignment.CenterStart,
         grows = false,
-        onLongClick = onMove?.let { { menu = true } },
+        onLongClick = LocalSidebarEditor.current ?: onMove?.let { { menu = true } },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The icon keeps its place (the middle of the collapsed column) as the column widens.

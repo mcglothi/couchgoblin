@@ -522,7 +522,7 @@ object SettingsMetadataRegistry {
         AppSettings.audioPassthrough.key to (T.settings.audioPassthrough to T.settings.audioPassthroughDescription),
         AppSettings.nightMode.key to (T.ambient.nightMode to T.ambient.nightModeDescription),
         AppSettings.audioNormalization.key to (T.videoSettings.audioNormalization to T.settings.audioNormalizationDescription),
-        AppSettings.audioChannelLimit.key to (T.settings.audioChannelLimit to null),
+        AppSettings.audioChannelLimit.key to (T.settings.audioChannelLimit to T.settings.audioChannelLimitDescription),
         AppSettings.downmixStyle.key to (T.ambient.downmixStyle to T.ambient.downmixDescription),
         AppSettings.downmixCenterBoost.key to (T.settings.downmixCenterBoost to T.settingsSections.centerBoostDescription),
         AppSettings.audioDownmixNormalize.key to (T.settings.audioDownmixNormalize to T.settings.audioDownmixNormalizeDescription),

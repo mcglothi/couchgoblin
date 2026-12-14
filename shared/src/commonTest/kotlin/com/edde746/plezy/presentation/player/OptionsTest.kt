@@ -54,7 +54,7 @@ class OptionsTest {
             state.options.map { it.id to it.value },
         )
         assertEquals(
-            listOf(PlayerOptionId.AUDIO_NORMALIZATION to "Off", PlayerOptionId.AUDIO_CHANNELS to "Original"),
+            listOf(PlayerOptionId.AUDIO_NORMALIZATION to "Off", PlayerOptionId.AUDIO_CHANNELS to "All channels (up to 7.1)"),
             state.audioOptions.map { it.id to it.value },
         )
         assertEquals("Letterbox", state.videoFit?.value, "the fit is the aspect button's, not an option")
