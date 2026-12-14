@@ -1,5 +1,7 @@
 package com.edde746.plezy.ui.home
 
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -301,7 +303,11 @@ internal fun HomeContent(
         val platformScroll = LocalBringIntoViewSpec.current
         // On TV a shelf counts as in view only above the overscan-safe band along the bottom edge.
         val safeBottom = with(LocalDensity.current) { (if (dimens.focusGrows) TvSafeVertical else 0.dp).toPx() }
-        val stayInView = remember(platformScroll, safeBottom) { StayInViewSpec(platformScroll, after = safeBottom) }
+        // Fork: focus in the first shelf keeps the list at its top, its heading clear of the details panel above: the
+        // shelf wholly on screen doesn't creep up out of the TV's bottom margin, and coming back to it scrolls to the top.
+        val inFirstShelf = remember { booleanArrayOf(false) }
+        val topScope = rememberCoroutineScope()
+        val stayInView = remember(platformScroll, safeBottom) { StayInViewSpec(platformScroll, after = safeBottom, holdWhenOnScreen = { inFirstShelf[0] }) }
         val keys = remember(continueWatching, loading, hubs, showsShortcuts) {
             buildList {
                 if (continueWatching != null || loading) add(CONTINUE_WATCHING)
@@ -315,6 +321,9 @@ internal fun HomeContent(
                 .rememberFocus(memory, cardKey(hub, card))
                 .onFocusChanged {
                     if (it.hasFocus) {
+                        val first = keys.firstOrNull().let { it == hub.id || it == CONTINUE_WATCHING && hub.id == continueWatching?.id }
+                        inFirstShelf[0] = first
+                        if (first) topScope.launch { list.scrollToTopIfFirstFits() }
                         focusedCard = card.id
                         preview?.focus(cardKey(hub, card), card.id)
                     } else {
@@ -473,6 +482,21 @@ private fun KeepAtTop(state: LazyListState, firstKey: Any?, focus: FocusMemory, 
 }
 
 private class FirstKey(var key: Any?, var card: String?)
+
+/**
+ * Fork: back to the list's top, its first item's heading in full, once a scroll in progress has ended, when the first
+ * item still fits wholly on screen there; otherwise the list stays where focus brought it.
+ */
+private suspend fun LazyListState.scrollToTopIfFirstFits() {
+    // Focus's own scroll to the card starts on the next frame; let it bring the shelf in, then settle.
+    withFrameNanos {}
+    withFrameNanos {}
+    snapshotFlow { isScrollInProgress }.first { !it }
+    if (firstVisibleItemIndex != 0 || firstVisibleItemScrollOffset == 0) return
+    val info = layoutInfo
+    val first = info.visibleItemsInfo.firstOrNull { it.index == 0 } ?: return
+    if (info.beforeContentPadding + first.size <= info.viewportSize.height) animateScrollToItem(0)
+}
 
 /**
  * The backgrounds of the card that has focus ([card], read only here so focus moves don't recompose Home) in turn

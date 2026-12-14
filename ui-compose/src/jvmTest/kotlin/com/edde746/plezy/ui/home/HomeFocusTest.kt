@@ -48,7 +48,10 @@ import com.edde746.plezy.ui.focus.rememberFocus
 import com.edde746.plezy.ui.movieCard
 import coil3.SingletonImageLoader
 import kotlin.test.AfterTest
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.unit.dp
 import kotlin.test.Test
+import kotlin.test.assertTrue
 import kotlin.test.assertEquals
 
 /**
@@ -63,6 +66,8 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class HomeFocusTest {
     private var focusInfo = false
+    private var panelSize = 55
+    private var shieldSize = false
     private var load by mutableStateOf(LoadState.CONTENT)
     private var continueWatching by mutableStateOf<HubUi?>(null)
     private var recent by mutableStateOf(hub("recent", "Recently Added", "Alpha", "Bravo", "Charlie"))
@@ -129,6 +134,33 @@ class HomeFocusTest {
         onNode(card("Alpha")).assertIsFocused()
         continueWatching = hub(CONTINUE_WATCHING, "Continue Watching", "Resume")
         onNode(card("Resume")).assertIsFocused()
+    }
+
+    /** Fork: with the details panel shown, the first shelf's heading stays wholly in view as Home loads and focuses. */
+    @Test
+    fun theFirstShelfHeadingIsNotCutOffUnderTheDetailsPanel() = runComposeUiTest {
+        focusInfo = true
+        panelSize = 100
+        load = LoadState.LOADING
+        continueWatching = hub(CONTINUE_WATCHING, "Continue Watching", "Resume", "Again").let { h ->
+            h.copy(items = h.items.map { it.copy(summary = "A summary that wraps onto a second line at TV sizes ".repeat(2)) })
+        }
+        shieldSize = true
+        home()
+        load = LoadState.CONTENT
+        onNode(card("Resume")).assertIsFocused()
+        waitForIdle()
+        fun assertHeadingInFull(step: String) {
+            waitForIdle()
+            val heading = onNodeWithText("Continue Watching").fetchSemanticsNode()
+            assertTrue(heading.boundsInRoot.height >= heading.size.height - 1f, "$step: heading clipped: ${heading.boundsInRoot} of ${heading.size}")
+        }
+        assertHeadingInFull("first focus")
+        key(Key.DirectionDown)
+        onNode(card("Alpha")).assertIsFocused()
+        key(Key.DirectionUp)
+        onNode(card("Resume")).assertIsFocused()
+        assertHeadingInFull("back up from the next shelf")
     }
 
     /** Focus a key took to the navigation stays there while Home loads again. */
@@ -400,8 +432,10 @@ class HomeFocusTest {
      * a platform without reduced motion.
      */
     private fun ComposeUiTest.home() = setContent {
+      // A Shield at 4K draws 960 x 540 dp.
+      androidx.compose.foundation.layout.Box(if (shieldSize) androidx.compose.ui.Modifier.requiredSize(960.dp, 540.dp) else androidx.compose.ui.Modifier) {
         CompositionLocalProvider(LocalPlezyPlatform provides TestPlatform(FormFactor.TV)) {
-            TvFrame(settings = com.edde746.plezy.presentation.theme.AppearanceSettings(homeShortcuts = !focusInfo, homeFocusInfo = focusInfo), onView = { onView }) {
+            TvFrame(settings = com.edde746.plezy.presentation.theme.AppearanceSettings(homeShortcuts = !focusInfo, homeFocusInfo = focusInfo, homeFocusInfoSize = panelSize, showOriginalTitles = shieldSize), onView = { onView }) {
                 val state = HomeUiState(
                     load = load,
                     continueWatching = continueWatching.takeIf { load == LoadState.CONTENT },
@@ -438,6 +472,7 @@ class HomeFocusTest {
                 )
             }
         }
+      }
     }
 
     private fun MediaCardUi.withBackdrop(name: String) = copy(backdrops = listOf(Artwork.fixed("https://art.test/$name.jpg")!!))

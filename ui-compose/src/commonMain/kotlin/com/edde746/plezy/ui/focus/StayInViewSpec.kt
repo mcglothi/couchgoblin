@@ -14,8 +14,15 @@ import androidx.compose.foundation.layout.size
  * element wholly on screen but within them moves the least that clears them, into the room between them (the first one
  * back to its place at rest); one past an edge comes in as [platform] brings it.
  */
-internal class StayInViewSpec(private val platform: BringIntoViewSpec, private val before: Float = 0f, private val after: Float = 0f) : BringIntoViewSpec {
+internal class StayInViewSpec(
+    private val platform: BringIntoViewSpec,
+    private val before: Float = 0f,
+    private val after: Float = 0f,
+    /** Fork: while true, an element wholly on screen stays put even within [before]/[after] (Home's first shelf). */
+    private val holdWhenOnScreen: () -> Boolean = { false },
+) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
+        holdWhenOnScreen() && offset >= 0f && offset + size <= containerSize -> 0f
         offset >= before && offset + size <= containerSize - after -> 0f
         offset >= 0f && offset + size <= containerSize -> if (offset < before) offset - before else offset + size - (containerSize - after)
         else -> platform.calculateScrollDistance(offset - before, size, containerSize - before - after)
