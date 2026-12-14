@@ -77,9 +77,18 @@ class PlezyActivity : ComponentActivity() {
     private var pictureInPicture: PictureInPicture? = null
     private var playerOrientation: PlayerOrientation? = null
     private val voiceInput = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val words = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
-        if (result.resultCode == RESULT_OK && !words.isNullOrEmpty()) plezy.platform.deliverVoiceInput(words)
-        else plezy.platform.clearVoiceInput()
+        val data = result.data
+        // Fork: Google TV's recognizer (katniss) may answer with the words as a search query rather than
+        // EXTRA_RESULTS; read either. Logs the result's shape (never the words) so a silent miss can be traced.
+        val words = (data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            ?: data?.getStringExtra(android.app.SearchManager.QUERY)
+            ?: data?.getStringArrayExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull())?.trim()
+        android.util.Log.i("CouchGoblinVoice", "result code=${result.resultCode} extras=${data?.extras?.keySet()} words=${!words.isNullOrEmpty()}")
+        if (!words.isNullOrEmpty() && (result.resultCode == RESULT_OK || data?.hasExtra(android.app.SearchManager.QUERY) == true)) {
+            plezy.platform.deliverVoiceInput(words)
+        } else {
+            plezy.platform.clearVoiceInput()
+        }
     }
 
     /** The user left since the last start (Home, Recents, Back at the root): a picked launcher icon applies as it stops. */
