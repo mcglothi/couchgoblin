@@ -129,6 +129,7 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
 
     /** Delivers a successful recognition result from whichever activity instance owns the launcher. */
     fun deliverVoiceInput(words: String) {
+        if (pendingVoiceResult == null) android.util.Log.w("CouchGoblinVoice", "words arrived with no screen waiting for them")
         pendingVoiceResult?.invoke(words)
         pendingVoiceResult = null
     }
