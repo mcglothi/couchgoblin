@@ -22,6 +22,19 @@ class SettingsMigrationsTest {
         data.db.write { SettingsMigrations.applyLegacyMigrations(this) }
     }
 
+    @Test
+    fun focusInfoSizeMigrationPreservesEndpointsAndDefaultOnce() = runTest {
+        for ((old, expected) in listOf(0 to 50, 55 to 100, 100 to 150)) {
+            assertEquals(expected, migratedFocusInfoSize(old))
+        }
+        data.store("home_focus_info_size", "55")
+        SettingsMigrations.applyStartupMigrations(data)
+        assertEquals(100, settings.value(AppSettings.homeFocusInfoSize))
+        settings.set(AppSettings.homeFocusInfoSize, 75)
+        SettingsMigrations.applyStartupMigrations(data)
+        assertEquals(75, settings.value(AppSettings.homeFocusInfoSize))
+    }
+
     // ---- Legacy toggles replaced by enums ---------------------------------------------------------------------------
 
     @Test

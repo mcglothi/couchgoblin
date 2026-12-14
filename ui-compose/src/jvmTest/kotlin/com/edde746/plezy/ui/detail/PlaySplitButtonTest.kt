@@ -38,8 +38,7 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * Play's split capsule ([PlaySplitButton]) on a phone, a TV and a desktop: the chevron's end rounds as much as Play's
- * start, half the capsule's drawn height, though the chevron is narrower than it is tall.
+ * Play and its separate circular versions button on phone, TV and desktop.
  */
 @OptIn(ExperimentalTestApi::class)
 class PlaySplitButtonTest {
@@ -98,6 +97,8 @@ class PlaySplitButtonTest {
         val image = pixels!!
         val play = placed.getValue("detail.play")
         val chevron = placed.getValue("detail.versions")
+        assertTrue(chevron.left > play.right, "The buttons need a visible gap")
+        assertTrue(abs(chevron.width - chevron.height) < 1f, "Versions must be round")
         val top = play.top.toInt()
         val bottom = play.bottom.toInt()
         val middle = (top + bottom) / 2

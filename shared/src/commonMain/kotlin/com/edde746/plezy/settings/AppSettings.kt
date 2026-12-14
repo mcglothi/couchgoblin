@@ -92,7 +92,7 @@ object AppSettings {
 
     /** Fork: the focused-item panel's share of Home's height, in percent ([homeFocusInfoSize]). */
     /** Fork: 0 is the smallest panel that keeps a line of description, 100 the largest that keeps one row of cards. */
-    val FOCUS_INFO_SIZE_RANGE: IntRange = 0..100
+    val FOCUS_INFO_SIZE_RANGE: IntRange = 50..150
 
     /** Fork: the panel's logo or title size, in percent ([homeFocusInfoTitleSize]). */
     val FOCUS_INFO_TITLE_SIZE_RANGE: IntRange = 50..200
@@ -207,7 +207,7 @@ object AppSettings {
     val homeFocusInfo = bool("home_focus_info", true, R_E)
 
     /** Fork: the focused-item panel's share of Home's height, in percent. */
-    val homeFocusInfoSize = int("home_focus_info_size", 55, R_E, FOCUS_INFO_SIZE_RANGE)
+    val homeFocusInfoSize = int("home_focus_info_size", 100, R_E, FOCUS_INFO_SIZE_RANGE)
 
     /** Fork: the focused item's background picture, sharp, behind the panel (2.x's hero) instead of the blurred backdrop. */
     val homeFocusInfoArtwork = bool("home_focus_info_artwork", true, R_E)

@@ -51,7 +51,7 @@ data class AppearanceSettings(
     val textScaleSidebar: Int = 110,
     val textScaleDescriptions: Int? = null,
     val textScaleCards: Int = 100,
-    val homeFocusInfoSize: Int = 55,
+    val homeFocusInfoSize: Int = 100,
     val homeFocusInfoArtwork: Boolean = true,
     val homeShortcuts: Boolean = false,
     val fullScreenDescriptions: Boolean = false,
@@ -180,7 +180,7 @@ data class Appearance(
     /** Fork: the text sizes of the sidebar, descriptions and cards, as factors of the theme's (1 upstream). */
     val textScales: TextScales = TextScales(),
     /** Fork: the focused-item panel's share of Home's height (0.25 to 0.65). */
-    val homeFocusInfoSize: Float = 0.55f,
+    val homeFocusInfoSize: Float = 1f,
     /** Fork: the focused item's background picture, sharp, behind the panel. */
     val homeFocusInfoArtwork: Boolean = true,
     /** Fork: Home's shortcut chip row shows. */

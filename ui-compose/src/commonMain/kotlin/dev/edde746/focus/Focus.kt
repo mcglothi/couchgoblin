@@ -174,7 +174,7 @@ private val MaxFocusGrowth = 8.dp
 private val RingGap = 2.dp
 
 /** Fork: the width of each of the two strokes of the halo around focus on TV ([FocusLook.halo]). */
-private val HaloWidth = 3.dp
+private val HaloWidth = 2.dp
 
 private data class FocusIndicationElement(
     val shape: Shape,

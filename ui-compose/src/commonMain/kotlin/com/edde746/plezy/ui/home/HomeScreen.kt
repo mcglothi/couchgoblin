@@ -287,14 +287,14 @@ internal fun HomeContent(
         // it (2.x's hero) where the user keeps the panel's artwork, else the blurred backdrop where that is on.
         val focusInfo = showsBackdrop && appearance.homeFocusInfo
         if (focusInfo && appearance.homeFocusInfoArtwork) {
-            Box(Modifier.fillMaxWidth().fillMaxHeight((0.4f + 0.4f * appearance.homeFocusInfoSize).coerceAtMost(1f))) {
+            Box(Modifier.fillMaxWidth().fillMaxHeight((0.4f + 0.4f * (0.55f + appearance.homeFocusInfoSize - 1f)).coerceAtMost(1f))) {
                 // Fork: the trailer replaces the hero's picture, retaining its text and normal Select actions.
                 HomeTrailerPreviewBackdrop(preview) {
                     Backdrop(heightFraction = 1f, sharp = true) { backdropCard(currentShelves, focusedCard) }
                 }
             }
         } else if (focusInfo) {
-            Box(Modifier.fillMaxWidth().fillMaxHeight((0.4f + 0.4f * appearance.homeFocusInfoSize).coerceAtMost(1f))) {
+            Box(Modifier.fillMaxWidth().fillMaxHeight((0.4f + 0.4f * (0.55f + appearance.homeFocusInfoSize - 1f)).coerceAtMost(1f))) {
                 HomeTrailerPreviewBackdrop(preview) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                         if (appearance.homeBackdrop) Backdrop(heightFraction = 1f) { backdropCard(currentShelves, focusedCard) }
@@ -331,7 +331,9 @@ internal fun HomeContent(
                     if (it.hasFocus) {
                         val first = keys.firstOrNull().let { it == hub.id || it == CONTINUE_WATCHING && hub.id == continueWatching?.id }
                         inFirstShelf[0] = first
-                        if (first) topScope.launch { list.scrollToTopIfFirstFits() }
+                        // Fork: any shelf focus enters keeps its heading in view (the first shelf: the list's top).
+                        val index = if (hub.id == continueWatching?.id) keys.indexOf(CONTINUE_WATCHING) else keys.indexOf(hub.id)
+                        if (index >= 0) topScope.launch { list.revealShelfHeading(index) }
                         focusedCard = card.id
                         preview?.focus(cardKey(hub, card), card.id)
                     } else {
@@ -370,21 +372,28 @@ internal fun HomeContent(
                 sectionTitleStyle().lineHeight.toDp() + MaterialTheme.typography.titleMedium.lineHeight.toDp() * (2f * appearance.textScales.cards)
             }
             val reserve = cardHeight + textRoom + 64.dp + statusBarOverlap
-            // Fork: the panel never shrinks below its title, caption, badges and one line of description; the rows
-            // move down for it (the next row may sit partly below the screen) instead of the description vanishing.
+            // Fork: 100% retains the former 55% panel; the lower end can omit the description.
             val minHero = with(LocalDensity.current) {
                 val titleSize = appearance.homeFocusInfoTitleSize * appearance.textScales.titles
                 val title = maxOf(MaterialTheme.typography.displaySmall.lineHeight.toDp() * titleSize, FOCUS_LOGO_HEIGHT * titleSize)
-                val description = MaterialTheme.typography.bodyLarge.lineHeight.toDp() * appearance.textScales.descriptions + 16.dp
-                // Fork: the original-language line (one 6 dp gap and a bodySmall line) when it is shown.
-                val original = if (appearance.showOriginalTitles) MaterialTheme.typography.bodySmall.lineHeight.toDp() + 6.dp else 0.dp
-                title + original + MaterialTheme.typography.titleLarge.lineHeight.toDp() + 28.dp * appearance.textScales.metadata + description + FOCUS_INFO_CHROME + statusBarOverlap
+                val original = if (appearance.showOriginalTitles) MaterialTheme.typography.bodySmall.lineHeight.toDp() + 4.dp else 0.dp
+                title + original + maxOf(MaterialTheme.typography.titleLarge.lineHeight.toDp(), 28.dp * appearance.textScales.metadata) + FOCUS_INFO_CHROME + statusBarOverlap
             }
-            // Fork: the setting spans the room there is: 0% the smallest panel, 100% the largest leaving one row.
             val smallest = minOf(minHero, maxHeight * 0.7f)
-            val largest = (maxHeight - reserve).coerceAtLeast(smallest)
-            val heroHeight = if (appearance.tv) smallest + (largest - smallest) * appearance.homeFocusInfoSize
-                else maxHeight * (0.25f + 0.4f * appearance.homeFocusInfoSize)
+            val oldMinimum = with(LocalDensity.current) {
+                val titleSize = appearance.homeFocusInfoTitleSize * appearance.textScales.titles
+                val title = maxOf(MaterialTheme.typography.displaySmall.lineHeight.toDp() * titleSize, FOCUS_LOGO_HEIGHT * titleSize)
+                val original = if (appearance.showOriginalTitles) MaterialTheme.typography.bodySmall.lineHeight.toDp() + 6.dp else 0.dp
+                val description = MaterialTheme.typography.bodyLarge.lineHeight.toDp() * appearance.textScales.descriptions + 16.dp
+                minOf(title + original + MaterialTheme.typography.titleLarge.lineHeight.toDp() + 28.dp * appearance.textScales.metadata + description + 42.dp + statusBarOverlap, maxHeight * 0.7f)
+            }
+            val largest = (maxHeight - reserve).coerceAtLeast(oldMinimum)
+            val middle = oldMinimum + (largest - oldMinimum) * 0.55f
+            val size = appearance.homeFocusInfoSize.coerceIn(0.5f, 1.5f)
+            val heroHeight = if (appearance.tv) {
+                if (size <= 1f) smallest + (middle - smallest) * ((size - 0.5f) * 2f)
+                else middle + (largest - middle) * ((size - 1f) * 2f)
+            } else maxHeight * (0.25f + 0.4f * (0.55f + (size - 1f)))
           Column(Modifier.fillMaxSize()) {
             if (focusInfo) FocusInfo({ backdropCard(currentShelves, focusedCard) }, Modifier.height(heroHeight).clipToBounds())
             TouchPullToRefresh(refreshing, actions.refresh, Modifier.fillMaxWidth().weight(1f)) {
@@ -523,18 +532,19 @@ private fun KeepAtTop(state: LazyListState, firstKey: Any?, focus: FocusMemory, 
 private class FirstKey(var key: Any?, var card: String?)
 
 /**
- * Fork: back to the list's top, its first item's heading in full, once a scroll in progress has ended, when the first
- * item still fits wholly on screen there; otherwise the list stays where focus brought it.
+ * Fork: once focus's own scroll has settled, a shelf whose heading sits above the list's top edge scrolls down to show
+ * it whole, its top at the list's start (the first shelf: the list's top), when the whole shelf fits there; otherwise
+ * the list stays where focus brought it.
  */
-private suspend fun LazyListState.scrollToTopIfFirstFits() {
+private suspend fun LazyListState.revealShelfHeading(index: Int) {
     // Focus's own scroll to the card starts on the next frame; let it bring the shelf in, then settle.
     withFrameNanos {}
     withFrameNanos {}
     snapshotFlow { isScrollInProgress }.first { !it }
-    if (firstVisibleItemIndex != 0 || firstVisibleItemScrollOffset == 0) return
     val info = layoutInfo
-    val first = info.visibleItemsInfo.firstOrNull { it.index == 0 } ?: return
-    if (info.beforeContentPadding + first.size <= info.viewportSize.height) animateScrollToItem(0)
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+    if (item.offset >= 0) return
+    if (info.beforeContentPadding + item.size <= info.viewportSize.height) animateScrollToItem(index)
 }
 
 /**

@@ -185,7 +185,6 @@ fun TextFieldDialog(
         title,
         state.text.toString(),
         { state.setTextAndPlaceCursorAtEnd(it) },
-        submit,
         secret = password,
         onUseSystemKeyboard = { keyboard.startTyping(); withFrameNanos { }; field.requestFocus(); systemKeyboard?.show() },
     )

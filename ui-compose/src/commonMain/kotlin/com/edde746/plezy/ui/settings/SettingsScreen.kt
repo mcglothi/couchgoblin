@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,6 +72,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -173,6 +176,7 @@ fun SettingsScreen(app: AppSession, route: Route, modifier: Modifier = Modifier)
                 SettingsPageId.MANAGE_LIBRARIES -> ManageLibrariesPage(app)
                 SettingsPageId.PIN_LOCK -> PinLockPage(app)
                 SettingsPageId.SETTINGS_SYNC -> BackupSyncPage(app)
+                SettingsPageId.SIDEBAR_EDITOR -> SidebarEditorScreen(app)
                 SettingsPageId.LICENSES -> LicensesScreen(app, route, arg)
             }
         }
@@ -648,19 +652,30 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
                     }
                 }
             } else if (tv && infoRow != null && detail != null) {
-                val close = remember { FocusRequester() }
-                Column(Modifier.weight(1f).fillMaxHeight().onPreviewKeyEvent {
-                    if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft) { closeInfo(); true } else false
-                }) {
-                    PlezyButton(T.common.back, closeInfo, Modifier.focusRequester(close))
-                    FocusInspector(infoRow, detail, store, app, closeInfo, Modifier.weight(1f).fillMaxWidth())
+                androidx.compose.runtime.key(infoId) {
+                    SettingsInfoPane(closeInfo, Modifier.weight(1f).fillMaxHeight()) {
+                        FocusInspector(infoRow, detail, store, app, closeInfo, Modifier.fillMaxSize())
+                    }
                 }
-                LaunchedEffect(infoId) { close.requestFocus() }
             }
         }
     }
     if (restore) RestoreFocus(memory, ready = !state.loading && targetReady && (id == SettingsPageId.HUB || infoId == null), fallback = target ?: if (id == SettingsPageId.HUB && beside) HubGeneral else firstFocusRow(shown.map { (_, rows) -> rows }))
     SettingsDialogsContent(dialogs, app, store, inlineRows = tv)
+}
+
+/** Fork: the inspector owns a clipped viewport below Back, outside the button's focus bounds. */
+@Composable
+internal fun SettingsInfoPane(onClose: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val close = remember { FocusRequester() }
+    Column(modifier.padding(8.dp).onPreviewKeyEvent {
+        if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft) { onClose(); true } else false
+    }) {
+        PlezyButton(T.common.back, onClose, Modifier.focusRequester(close).testTag("settings.info.back"), grows = false)
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().testTag("settings.info.viewport")) { content() }
+    }
+    LaunchedEffect(Unit) { close.requestFocus() }
 }
 
 /**
@@ -1159,7 +1174,7 @@ private fun RowHeading(title: String, subtitle: String?, icon: androidx.compose.
 /** Fork: The inspector stays outside the scrolling list so a remote can reach setup and reset directly. */
 @Composable
 private fun FocusInspector(row: SettingRow, detail: SettingInspector, store: SettingsPageStore, app: AppSession, beforeSetup: () -> Unit, modifier: Modifier) {
-    Column(modifier.verticalScroll(rememberScrollState()).background(PlezyColors.Surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.clipToBounds().verticalScroll(rememberScrollState()).background(PlezyColors.Surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(if (detail.profile) T.settingsSections.scopeProfile else T.settingsSections.scopeDevice, Modifier.background(PlezyColors.SurfaceHigh, MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 4.dp), color = PlezyColors.TextMuted, style = MaterialTheme.typography.labelMedium)
         if (detail.advanced) Text(T.settingsSections.advanced, color = PlezyColors.PrimaryText, style = MaterialTheme.typography.labelMedium)
         Text(row.title, style = MaterialTheme.typography.titleLarge)

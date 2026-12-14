@@ -20,6 +20,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -58,6 +59,50 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class DetailTvFocusTest {
     private val probe = FocusedProbe()
+
+    @Test
+    fun anEpisodeOpenedDirectlyStartsOnItsSeasonAndCanBrowseToSeasonOne() = runComposeUiTest {
+        val fixture = DetailFixture.show(tv = true, opened = { Route.MediaDetail(com.edde746.plezy.model.ServerId(DetailFixture.SERVER), "s2e2") })
+        detail(fixture)
+        assertEquals("detail.play", probe.focused)
+        press(Key.DirectionDown)
+        assertEquals("detail.goToShow", probe.focused)
+        press(Key.DirectionDown)
+        assertEquals("detail.season.1", probe.focused)
+        press(Key.DirectionDown)
+        assertEquals("detail.episode.s2e2", probe.focused)
+        press(Key.DirectionUp)
+        press(Key.DirectionLeft)
+        press(Key.DirectionCenter)
+        assertEquals(0, fixture.store.state.value.selectedSeason)
+        press(Key.DirectionDown)
+        assertEquals("detail.episode.s1e1", probe.focused)
+        press(Key.DirectionCenter)
+        assertEquals("s1e1", (fixture.plays.single() as PlayRequest.Item).itemId)
+        press(Key.DirectionUp)
+        press(Key.DirectionUp)
+        // The separate Go to show control remains reachable by the remote.
+        repeat(8) { if (probe.focused != "detail.goToShow") press(Key.DirectionDown) }
+        assertEquals("detail.goToShow", probe.focused)
+        press(Key.DirectionCenter)
+        assertEquals("show", (fixture.navigator.current as Route.MediaDetail).itemId)
+    }
+
+    @Test
+    fun actionHelpFollowsRemoteFocusAndClearsOutsideTheRow() = runComposeUiTest {
+        detail(DetailFixture.movie(tv = true))
+        onNodeWithText(T.discover.helpPlay).assertIsDisplayed()
+        press(Key.DirectionRight)
+        assertEquals("detail.versions", probe.focused)
+        onNodeWithText(T.discover.helpVersions).assertIsDisplayed()
+        val play = onNodeWithText(T.common.play).getBoundsInRoot()
+        val versions = onNode(hasContentDescription(T.mediaMenu.playVersion)).getBoundsInRoot()
+        assertTrue(versions.left > play.right)
+        press(Key.DirectionRight)
+        onNodeWithText(T.discover.helpTrailer).assertIsDisplayed()
+        press(Key.DirectionDown)
+        onNodeWithText(T.discover.helpTrailer).assertDoesNotExist()
+    }
 
     @Test
     fun aMoviesActionRowRunsPlayVersionsTrailerDownloadWatchedThenMore() = runComposeUiTest {
@@ -136,8 +181,8 @@ class DetailTvFocusTest {
     @Test
     fun anEpisodeCardShowsTheEpisodesOwnNumberWhenEarlierEpisodesAreMissing() = runComposeUiTest {
         detail(DetailFixture.show(tv = true, firstEpisode = 2))
-        onNode(episode("2. Episode 2")).assert(hasText("2"))
-        onNode(episode("3. Episode 3")).assert(hasText("3"))
+        onNode(episode("2. Episode 2")).assert(hasText("2", substring = true)) // Fork: the on-deck episode reads "▶ 2"
+        onNode(episode("3. Episode 3")).assert(hasText("3", substring = true))
     }
 
     @Test

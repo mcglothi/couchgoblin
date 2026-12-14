@@ -76,7 +76,7 @@ internal fun FocusInfo(card: () -> MediaCardUi?, modifier: Modifier = Modifier) 
     Box(
         modifier
             .fillMaxWidth()
-            .padding(start = dimens.screenPadding, end = dimens.screenPadding, top = 20.dp, bottom = 4.dp)
+            .padding(start = dimens.screenPadding, end = dimens.screenPadding, top = 12.dp, bottom = 4.dp)
             .testTag("home.focusInfo"),
         // Fork: anchored at the top, so the title stays put from item to item; a short description leaves the room
         // under it to the artwork.
@@ -98,15 +98,15 @@ internal fun FocusInfo(card: () -> MediaCardUi?, modifier: Modifier = Modifier) 
 internal val FOCUS_LOGO_HEIGHT = 72.dp
 internal val FOCUS_LOGO_WIDTH = 400.dp
 
-/** Fork: the panel's own padding (20 top, 4 bottom) and the three 6 dp gaps between its lines, for HomeScreen's minimum. */
-internal val FOCUS_INFO_CHROME = 42.dp
+/** Fork: panel padding and gaps reserved by HomeScreen's minimum. */
+internal val FOCUS_INFO_CHROME = 28.dp
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun FocusInfoContent(item: MediaCardUi, onRead: () -> Unit) {
     Column(
         Modifier.widthIn(max = 760.dp).fillMaxHeight(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         val titleSize = LocalAppearance.current.homeFocusInfoTitleSize * LocalAppearance.current.textScales.titles
         val title = @Composable {
@@ -141,21 +141,20 @@ private fun FocusInfoContent(item: MediaCardUi, onRead: () -> Unit) {
         // The caption names the episode ("S1 E4 · Title") on Continue Watching; for a movie it is only the year, which
         // the metadata line already has.
         val caption = item.caption?.takeIf { item.metadata == null || !item.metadata!!.contains(it) }
-        if (caption != null) {
-            Text(
-                caption,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (caption != null) Text(
+                caption, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-        }
-        item.metadata?.let {
-            // Fork: one line of badges, so the room HomeScreen reserves for them is the room they take.
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), maxLines = 1) {
-                it.split(" · ", " • ").filter { label -> label.isNotBlank() }.forEach { label -> com.edde746.plezy.ui.components.Badge(label) }
+            item.metadata?.split(" · ", " • ")?.filter { it.isNotBlank() }?.forEach { label ->
+                com.edde746.plezy.ui.components.Badge(label)
             }
         }
-        item.summary?.let {
+        item.summary?.takeIf { LocalAppearance.current.homeFocusInfoSize > 0.6f }?.let {
             // As many lines as the panel has room for, cut short with an ellipsis; it takes focus (Up from the rows),
             // and Select opens it in full.
             PlezySurface(

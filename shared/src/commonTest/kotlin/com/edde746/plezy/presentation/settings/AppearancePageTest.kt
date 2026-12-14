@@ -16,6 +16,19 @@ import kotlin.test.assertTrue
 
 /** Settings → Appearance. */
 class AppearancePageTest {
+    @Test fun oneSidebarEditorReplacesBothShortcutLists() = runTest {
+        val fixture = settingsFixture(SettingsPlatform(os = "Android", isTv = true, formFactor = FormFactor.TV))
+        val page = fixture.page(SettingsPageId.GENERAL, "section/appearance")
+        runCurrent()
+        assertEquals(T.settings.editSidebar, page.rowOf<SettingLinkRow>("edit_sidebar").title)
+        assertFalse(page.has("sidebar_library_pins"))
+        assertFalse(page.has("sidebar_shortcuts"))
+        page.store.activate("edit_sidebar")
+        runCurrent()
+        assertEquals(SettingsEvent.Open(SettingsPageId.SIDEBAR_EDITOR), page.events.last())
+        fixture.checkFailures()
+    }
+
     /** Fork: opt-in and discrete delays are offered only where the embedded native surface is implemented. */
     @Test
     fun trailerPreviewSettingsDefaultOffAndDelayFollowsOptIn() = runTest {
