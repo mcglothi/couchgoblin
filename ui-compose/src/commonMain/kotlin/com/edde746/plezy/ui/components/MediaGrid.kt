@@ -98,6 +98,7 @@ fun MediaGrid(
     layerMotion: Boolean = false,
     header: LazyGridScope.() -> Unit = {},
 ) {
+    val selection = LocalBulkSelection.current
     val dimens = LocalPlezyDimens.current
     // A plain state set only when the count changes: the items read it, and a read of layoutInfo (or a state derived
     // from it) would schedule every card's composition on each frame the grid scrolls.
@@ -141,20 +142,26 @@ fun MediaGrid(
                     item == null -> if (list) Box(Modifier.fillMaxWidth().height(rowArtworkWidth(shape) / shape.aspectRatio + RowInset * 2)) else BlankCard(shape, Modifier.fillMaxWidth())
                     list -> MediaRow(
                         item,
-                        onClick = remember(onClick, item) { { onClick(item) } },
-                        modifier = cardModifier(index, item),
+                        onClick = remember(onClick, item, selection) { { if (selection?.click(item.id) != true) onClick(item) } },
+                        modifier = cardModifier(index, item).bulkSelection(selection, item.id),
                         shape = shape,
                         density = appearance.libraryDensity,
-                        onLongClick = remember(onLongClick, item) { onLongClick?.let { cb -> { cb(item) } } },
+                        onLongClick = remember(onLongClick, item, selection) {
+                            if (selection == null && onLongClick == null) null
+                            else { { if (selection?.start(item.id) != true) onLongClick?.invoke(item) } }
+                        },
                     )
                     // One text measurer for every card's labels, and their reserved line heights measured once.
                     else -> CompositionLocalProvider(LocalCardText provides cardText) {
                         PosterCard(
                             item,
-                            onClick = remember(onClick, item) { { onClick(item) } },
-                            modifier = (if (motion != null) Modifier.drawnNearView(motion, gutter) else Modifier).then(cardModifier(index, item)).fillMaxWidth(),
+                            onClick = remember(onClick, item, selection) { { if (selection?.click(item.id) != true) onClick(item) } },
+                            modifier = (if (motion != null) Modifier.drawnNearView(motion, gutter) else Modifier).then(cardModifier(index, item)).bulkSelection(selection, item.id).fillMaxWidth(),
                             shape = shape,
-                            onLongClick = remember(onLongClick, item) { onLongClick?.let { cb -> { cb(item) } } },
+                            onLongClick = remember(onLongClick, item, selection) {
+                                if (selection == null && onLongClick == null) null
+                                else { { if (selection?.start(item.id) != true) onLongClick?.invoke(item) } }
+                            },
                             position = if (keepSemantics) position(index, count, columns) else null,
                             titleLines = GridLayout.titleLines(appearance.libraryDensity),
                         )

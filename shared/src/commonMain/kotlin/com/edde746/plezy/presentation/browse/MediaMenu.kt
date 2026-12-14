@@ -740,6 +740,88 @@ class MediaMenu(
         null
     }
 
+    /** Fork: same permission gates as an item's menu; unknown rights never expose Delete. */
+    fun canBulkDelete(items: List<MediaItem>): Boolean = items.any { item ->
+        val target = MenuTarget.Item(fresh(item))
+        reachable(item) && gates(item, ServerId.tryParse(item.serverId), carriedDeletePermission(target), 0).canDeleteFromServer
+    }
+
+    /** As opening a single-item menu does, resolve rights absent from the loaded card. */
+    suspend fun resolveBulkDelete(items: List<MediaItem>): Boolean = items.mapBulk { item ->
+        val permission = deletePermission(MenuTarget.Item(fresh(item)))
+        reachable(item) && gates(item, ServerId.tryParse(item.serverId), permission, 0).canDeleteFromServer
+    }.any { it }
+
+    /** Fork: one authorization, one confirmation, bounded calls, and one outcome for the whole snapshot. */
+    fun bulk(items: List<MediaItem>, action: BulkMediaAction, finished: () -> Unit = {}) {
+        if (busy || items.isEmpty()) return
+        val snapshot = items.distinctBy { it.globalKey }.map(fresh)
+        busy = true
+        runAction("bulk.$action") {
+            try {
+                val results = if (action == BulkMediaAction.DELETE) {
+                    if (!authorizeDelete()) return@runAction
+                    val prepared = whileBusy {
+                        snapshot.mapBulk { item ->
+                            try {
+                                if (!bulkDeleteAllowed(item)) null else item to deletionImpact(item, clientOf(item.serverId))
+                            } catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { null }
+                        }
+                    }.filterNotNull()
+                    if (prepared.isNotEmpty()) {
+                        val warning = prepared.mapNotNull { (item, impact) ->
+                            deleteWarning(item, impact)?.let { "${formatMediaTargetLabel(item)}: $it" }
+                        }.joinToString("\n\n").ifEmpty { null }
+                        val confirm = MenuPrompt.Confirm(
+                            title = T.bulkSelection.deleteTitle,
+                            message = T.bulkSelection.deleteMessage(n = prepared.size) +
+                                if (prepared.size < snapshot.size) " " + T.bulkSelection.skippedDelete(n = snapshot.size - prepared.size) else "",
+                            confirmLabel = if (prepared.any { it.second?.isUnverified == true }) T.mediaMenu.deleteAnyway else T.common.delete,
+                            warning = warning,
+                        )
+                        if (ask<Boolean>(confirm) != true) return@runAction
+                    }
+                    whileBusy { prepared.mapBulk { (item, impact) -> attempt { performDelete(item, impact) } } } +
+                        List(snapshot.size - prepared.size) { false }
+                } else {
+                    whileBusy { snapshot.mapBulk { item -> attempt {
+                        watchActions.setWatched(item, action == BulkMediaAction.WATCHED) != WatchMarkOutcome.SKIPPED
+                    } } }
+                }
+                val succeeded = results.count { it }
+                val failed = results.size - succeeded
+                val summary = when (action) {
+                    BulkMediaAction.WATCHED -> T.bulkSelection.markedWatched(n = succeeded)
+                    BulkMediaAction.UNWATCHED -> T.bulkSelection.markedUnwatched(n = succeeded)
+                    BulkMediaAction.DELETE -> T.bulkSelection.deleted(n = succeeded)
+                }
+                show(summary + if (failed > 0) "; " + T.bulkSelection.failures(n = failed) else "", isError = failed > 0)
+                finished()
+            } finally {
+                mutableRevision.update { it + 1 }
+            }
+        }
+    }
+
+    private suspend fun bulkDeleteAllowed(item: MediaItem): Boolean {
+        val (_, permission) = deletable(MenuTarget.Item(item)) ?: return false
+        if (!reachable(item)) return false
+        // Always recheck the server, even if the card carried a previously allowed answer.
+        val allowed = askDeletePermission(permission, item)
+        return gates(item, ServerId.tryParse(item.serverId), allowed, 0).canDeleteFromServer
+    }
+
+    private suspend fun deletionImpact(item: MediaItem, client: MediaBackend): DeleteImpact? =
+        if (item.kind == MediaKind.EPISODE || item.kind == MediaKind.MOVIE) resolveDeleteImpact(item, client) else null
+
+    private suspend fun performDelete(item: MediaItem, impact: DeleteImpact?): Boolean {
+        if (!clientOf(item.serverId).deleteMediaItem(item)) return false
+        deletions.notifyDeletedItem(item)
+        impact?.sharedWith?.forEach { deletions.notifyDeletedItem(it) }
+        return true
+    }
+
     private suspend fun deleteFromServer(item: MediaItem) {
         if (!authorizeDelete()) return
         val client = clientOf(item.serverId)
@@ -752,7 +834,7 @@ class MediaMenu(
             if (allowed != true) return show(T.mediaMenu.mediaFailedToDelete, isError = true)
         }
         val kind = item.kind
-        val impact = if (kind == MediaKind.EPISODE || kind == MediaKind.MOVIE) whileBusy { resolveDeleteImpact(item, client) } else null
+        val impact = whileBusy { deletionImpact(item, client) }
         val confirm = MenuPrompt.Confirm(
             title = deleteTitle(kind),
             message = T.mediaMenu.confirmDeleteTarget(title = formatMediaTargetLabel(item)),
@@ -761,7 +843,7 @@ class MediaMenu(
         )
         if (ask<Boolean>(confirm) != true) return
         val deleted = try {
-            client.deleteMediaItem(item)
+            performDelete(item, impact)
         } catch (e: CancellationException) {
             throw e
         } catch (e: MediaDeletionRefusedException) {
@@ -774,8 +856,6 @@ class MediaMenu(
         }
         if (!deleted) return show(T.mediaMenu.mediaFailedToDelete, isError = true)
         show(T.mediaMenu.mediaDeletedSuccessfully)
-        deletions.notifyDeletedItem(item)
-        impact?.sharedWith?.forEach { deletions.notifyDeletedItem(it) }
     }
 
     private suspend fun awaitLaunch(launch: PlayQueueLaunch) {

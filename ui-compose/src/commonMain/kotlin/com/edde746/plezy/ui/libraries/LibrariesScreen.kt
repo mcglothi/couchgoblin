@@ -768,51 +768,59 @@ internal fun Modifier.handsFocusBack(shown: Boolean, onEmptied: () -> Unit): Mod
 private fun BrowseTab(browse: LibraryBrowseStore, store: LibrariesScreenStore, focus: LibrariesFocus, appearance: Appearance) {
     val state by browse.state.collectAsState()
     val cardLookup = remember(state.cards) { { index: Int -> state.cards[index] } }
+    // Fork: scoped selection intercepts the grid gestures below.
     val onOpen = remember(store) { { item: MediaCardUi -> store.open(item.id) } }
     val onMenu = remember(store) { { item: MediaCardUi -> store.menu(item.id) } }
     // Fork: facets load after the first page and the setting avoids all extra work when hidden.
     val quick = appearance.tv && appearance.libraryQuickFilters && appearance.viewMode == ViewMode.GRID && state.grouping != BrowseGrouping.FOLDERS
     LaunchedEffect(browse, quick, state.load, state.filters) { if (quick) browse.loadQuickFilters() }
-    Column(Modifier.fillMaxSize()) {
-        if (quick && browse.quickFilterChips.isNotEmpty()) LibraryQuickFilterChips(
-            browse.quickFilterChips, state.selectedFilters, browse::toggleQuickFilter,
-            Modifier.padding(horizontal = LocalPlezyDimens.current.screenPadding, vertical = 6.dp),
-        )
-        Box(Modifier.weight(1f)) {
-            when {
-                state.load == LoadState.ERROR -> ErrorState(state.error.orEmpty(), onRetry = browse::reload)
-                state.grouping == BrowseGrouping.FOLDERS -> FolderTree(browse, store, focus)
-                // A letter's reload (Jellyfin, Emby) keeps the bar beside the spinner, so a drag along it carries on.
-                state.load == LoadState.LOADING && state.alphaLetters.isEmpty() -> LoadingState()
-                state.load == LoadState.EMPTY && state.emptyLetter == null && state.filtersActive -> EmptyState(T.libraries.noItemsMatchFilters, icon = PlezyIcons.FilterAlt) {
-                    PlezyButton(T.libraries.resetFilters, onClick = { browse.applyFilters(emptyList()) }, icon = PlezyIcons.ClearAll)
+    com.edde746.plezy.ui.components.BulkSelectionHost(
+        menu = store.bulkMenu,
+        loaded = state.cards.values.mapNotNull { browse.item(it.id) },
+        resetKey = listOf(browse, state.grouping, state.sort, state.selectedFilters, state.filterLetter),
+        refresh = browse::reload,
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            if (quick && browse.quickFilterChips.isNotEmpty()) LibraryQuickFilterChips(
+                browse.quickFilterChips, state.selectedFilters, browse::toggleQuickFilter,
+                Modifier.padding(horizontal = LocalPlezyDimens.current.screenPadding, vertical = 6.dp),
+            )
+            Box(Modifier.weight(1f)) {
+                when {
+                    state.load == LoadState.ERROR -> ErrorState(state.error.orEmpty(), onRetry = browse::reload)
+                    state.grouping == BrowseGrouping.FOLDERS -> FolderTree(browse, store, focus)
+                    // A letter's reload (Jellyfin, Emby) keeps the bar beside the spinner, so a drag along it carries on.
+                    state.load == LoadState.LOADING && state.alphaLetters.isEmpty() -> LoadingState()
+                    state.load == LoadState.EMPTY && state.emptyLetter == null && state.filtersActive -> EmptyState(T.libraries.noItemsMatchFilters, icon = PlezyIcons.FilterAlt) {
+                        PlezyButton(T.libraries.resetFilters, onClick = { browse.applyFilters(emptyList()) }, icon = PlezyIcons.ClearAll)
+                    }
+                    state.load == LoadState.EMPTY && state.emptyLetter == null -> EmptyState(T.libraries.thisLibraryIsEmpty, icon = PlezyIcons.Folder)
+                    else -> PagedItemsGrid(
+                        filterLetter = state.filterLetter,
+                        onClearLetter = browse::clearLetter,
+                        tab = LibraryTab.BROWSE,
+                        focus = focus,
+                        total = state.total,
+                        card = cardLookup,
+                        shape = state.shape,
+                        appearance = appearance,
+                        letters = state.alphaLetters,
+                        currentLetter = state.currentLetter,
+                        onLetter = browse::selectLetter,
+                        alphaRows = browse::alphaRows,
+                        empty = when {
+                            state.load == LoadState.LOADING -> ({ LoadingState() })
+                            else -> state.emptyLetter?.let { letter -> { EmptyState(T.libraries.noTitlesStartWith(letter), icon = PlezyIcons.SearchOff) } }
+                        },
+                        jumps = browse.jumps,
+                        onLayout = browse::setLayout,
+                        onVisible = browse::visibleRange,
+                        onScrolling = browse::setScrolling,
+                        onMissing = browse::ensureIndexLoaded,
+                        onClick = onOpen,
+                        onLongClick = onMenu,
+                    )
                 }
-                state.load == LoadState.EMPTY && state.emptyLetter == null -> EmptyState(T.libraries.thisLibraryIsEmpty, icon = PlezyIcons.Folder)
-                else -> PagedItemsGrid(
-                    filterLetter = state.filterLetter,
-                    onClearLetter = browse::clearLetter,
-                    tab = LibraryTab.BROWSE,
-                    focus = focus,
-                    total = state.total,
-                    card = cardLookup,
-                    shape = state.shape,
-                    appearance = appearance,
-                    letters = state.alphaLetters,
-                    currentLetter = state.currentLetter,
-                    onLetter = browse::selectLetter,
-                    alphaRows = browse::alphaRows,
-                    empty = when {
-                        state.load == LoadState.LOADING -> ({ LoadingState() })
-                        else -> state.emptyLetter?.let { letter -> { EmptyState(T.libraries.noTitlesStartWith(letter), icon = PlezyIcons.SearchOff) } }
-                    },
-                    jumps = browse.jumps,
-                    onLayout = browse::setLayout,
-                    onVisible = browse::visibleRange,
-                    onScrolling = browse::setScrolling,
-                    onMissing = browse::ensureIndexLoaded,
-                    onClick = onOpen,
-                    onLongClick = onMenu,
-                )
             }
         }
     }

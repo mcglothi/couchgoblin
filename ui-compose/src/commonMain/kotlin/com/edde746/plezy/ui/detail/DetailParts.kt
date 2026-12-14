@@ -1,5 +1,8 @@
 package com.edde746.plezy.ui.detail
 
+import com.edde746.plezy.ui.components.LocalBulkSelection
+import com.edde746.plezy.ui.components.bulkSelection
+
 import com.edde746.plezy.ui.components.FullTextOverlay
 import com.edde746.plezy.ui.theme.asDescription
 import com.edde746.plezy.ui.components.ArtworkPlaceholder
@@ -598,22 +601,23 @@ internal fun ExtrasShelf(extras: List<MediaCardUi>, focus: FocusMemory, intents:
 @Composable
 internal fun EpisodeRow(row: EpisodeRowUi, focus: FocusMemory, intents: DetailIntents, thumbnailWidth: Dp, modifier: Modifier = Modifier) {
     val probe = "detail.episode.${row.id}"
-    val openMenu = { intents.openEpisodeMenu(row.id) }
+    val selection = LocalBulkSelection.current
+    val openMenu = { if (selection?.start(row.id) != true) intents.openEpisodeMenu(row.id) }
     EpisodeListRow(
-        title = row.title,
+        title = if (selection?.selected(row.id) == true) "✓ ${row.title}" else row.title,
         // Up to two lines, broken only between facts (no-break spaces inside each, and before its dot), so no fact is
         // cut short or split: its audio and size read whole on a phone.
         infoLine = row.metadata.joinToString("\u00A0· ") { it.replace(' ', '\u00A0') }.ifEmpty { null },
         infoLines = 2,
         overview = row.summary,
-        onClick = { intents.store.playEpisode(row.id) },
-        modifier = modifier
+        onClick = { if (selection?.click(row.id) != true) intents.store.playEpisode(row.id) },
+        modifier = modifier.bulkSelection(selection, row.id)
             .rememberFocus(focus, episodeFocusKey(row.id))
             .menuGestures(openMenu)
             .layoutProbe(probe),
         onLongClick = openMenu,
         trailing = {
-            PlezyIconButton(PlezyIcons.MoreVert, T.common.options, openMenu, Modifier.overlayOpener().layoutProbe("$probe.menu"), style = IconButtonStyle.PLAIN, size = 32.dp)
+            PlezyIconButton(PlezyIcons.MoreVert, T.common.options, { intents.openEpisodeMenu(row.id) }, Modifier.overlayOpener().layoutProbe("$probe.menu"), style = IconButtonStyle.PLAIN, size = 32.dp)
         },
         badge = { row.download?.let { EpisodeDownloadMark(it) } },
     ) {

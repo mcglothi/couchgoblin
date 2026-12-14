@@ -1,5 +1,8 @@
 package com.edde746.plezy.ui.detail
 
+import com.edde746.plezy.ui.components.LocalBulkSelection
+import com.edde746.plezy.ui.components.bulkSelection
+
 import com.edde746.plezy.ui.theme.asDescription
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -382,15 +385,17 @@ private fun TvEpisodeDetails(episode: EpisodeRowUi, modifier: Modifier) {
 private fun TvEpisodeCard(episode: EpisodeRowUi, index: Int, focus: FocusMemory, intents: DetailIntents, onFocused: () -> Unit) {
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
-    val openMenu = { intents.openEpisodeMenu(episode.id) }
+    val selection = LocalBulkSelection.current
+    val openMenu = { if (selection?.start(episode.id) != true) intents.openEpisodeMenu(episode.id) }
     Box(
         Modifier
             .width(rowCardWidth(CardShape.WIDE))
+            .bulkSelection(selection, episode.id)
             .rememberFocus(focus, episodeFocusKey(episode.id))
             .onFocusChanged { if (it.isFocused) onFocused() }
             .menuGestures(openMenu)
             .semantics(mergeDescendants = true) { contentDescription = episode.title }
-            .combinedClickable(interactions, indication = null, onLongClick = openMenu) { intents.store.playEpisode(episode.id) }
+            .combinedClickable(interactions, indication = null, onLongClick = openMenu) { if (selection?.click(episode.id) != true) intents.store.playEpisode(episode.id) }
             .layoutProbe("detail.episode.${episode.id}"),
     ) {
         EpisodeThumbnail(
@@ -401,7 +406,7 @@ private fun TvEpisodeCard(episode: EpisodeRowUi, index: Int, focus: FocusMemory,
             progress = episode.progress?.toFloat(),
         )
         Text(
-            "${index + 1}",
+            if (selection?.selected(episode.id) == true) "✓ ${index + 1}" else "${index + 1}",
             Modifier.align(Alignment.BottomStart).padding(8.dp).alpha(if (focused) 1f else 0.7f),
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             color = Color.White,
