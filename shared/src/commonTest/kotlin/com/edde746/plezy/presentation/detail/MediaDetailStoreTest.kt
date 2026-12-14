@@ -168,6 +168,53 @@ class MediaDetailStoreTest {
     }
 
     @Test
+    fun `episode detail lazily browses its show and keeps the current season and episode`() = runTest {
+        scriptShow()
+        val episode = episodes(s2, 3)[1].copy(grandparentId = show.id)
+        backend.detail = { _, _ -> ItemWithOnDeck(episode, null) }
+        val gate = CompletableDeferred<Unit>()
+        backend.items = { gate.await(); show }
+        val store = store(episode.id, tv = true)
+        runCurrent()
+        assertTrue(store.state.value.ready)
+        assertTrue(store.state.value.seasons.isEmpty())
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(1, store.state.value.selectedSeason)
+        assertEquals(episode.id, store.state.value.initialEpisodeId)
+        assertEquals(show.id, store.state.value.showId)
+        assertEquals(listOf("s2e1", "s2e2", "s2e3"), store.state.value.episodes!!.rows.map { it.id })
+        store.selectSeason(0)
+        runCurrent()
+        store.playEpisode("s1e1")
+        assertEquals("s1e1", (plays.single() as PlayRequest.Item).itemId)
+    }
+
+    @Test
+    fun `merged versions name their servers and play the selected server coordinates`() = runTest {
+        val movie = item("m", MediaKind.MOVIE) { copy(guid = "plex://movie/example", serverName = "Farnsworth",
+            mediaVersions = listOf(MediaVersion("a", videoResolution = "1080"))) }
+        val other = movie.copy(id = "other", serverId = "harley", serverName = "Harley",
+            mediaVersions = listOf(MediaVersion("b", videoResolution = "4k")))
+        backend.detail = { _, _ -> ItemWithOnDeck(movie, null) }
+        val store = store("m", extra = { deps -> DetailDeps(
+            client = deps.client, watchActions = deps.watchActions, watchState = deps.watchState,
+            watchEvents = deps.watchEvents, deletions = deps.deletions, play = deps.play,
+            cardOptions = deps.cardOptions, tv = false, copiesOf = { listOf(other) }) })
+        runCurrent()
+        assertEquals("Farnsworth", store.state.value.serverName)
+        assertEquals(listOf("Harley"), store.state.value.otherServers)
+        assertTrue(store.state.value.actions.versions[1].startsWith("Harley · "))
+        store.playVersion(1)
+        val request = plays.single() as PlayRequest.Item
+        assertTrue(request.preserveServer)
+        assertEquals(ServerId("harley"), request.serverId)
+        assertEquals("other", request.itemId)
+        assertEquals("b", request.mediaSourceId)
+        assertTrue(request.strictMediaSelection)
+    }
+
+    @Test
     fun `a failed season switch shows its error not the previous season episodes`() = runTest {
         scriptShow(failSeason = "s2")
         val store = store("show")

@@ -59,6 +59,8 @@ sealed interface PlayRequest {
         val offline: Boolean = false,
         val roomStart: Boolean = false,
         val showPlay: Boolean = false,
+        /** Fork: detail names this server beside Play; keep it while retaining automatic version preferences. */
+        val preserveServer: Boolean = false,
     ) : PlayRequest {
         override val globalKey: String get() = buildGlobalKey(serverId, itemId)
     }

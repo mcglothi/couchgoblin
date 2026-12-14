@@ -8,16 +8,7 @@ import com.edde746.plezy.ui.theme.asDescription
 import com.edde746.plezy.ui.components.ArtworkPlaceholder
 import com.edde746.plezy.presentation.browse.PlaceholderKind
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -59,6 +50,8 @@ import androidx.compose.ui.draw.clip
 import com.edde746.plezy.image.Artwork
 import com.edde746.plezy.ui.components.DownloadMark
 import com.edde746.plezy.ui.components.icon
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
@@ -243,7 +236,7 @@ internal fun PlayButton(actions: DetailActionsUi, store: MediaDetailStore, modif
         onClick = store::play,
         onLongClick = if (actions.resume) store::playFromStart else null,
         onLongClickLabel = if (actions.resume) T.mediaMenu.playFromBeginning else null,
-        modifier = modifier.height(size).widthIn(min = PlayMinWidth).layoutProbe("detail.play"),
+        modifier = modifier.actionHelp(if (actions.resume) T.discover.helpResume else T.discover.helpPlay).height(size).widthIn(min = PlayMinWidth).layoutProbe("detail.play"),
         shape = shape,
         color = PlezyColors.Primary,
         contentColor = PlezyColors.OnPrimary,
@@ -262,9 +255,8 @@ internal fun PlayButton(actions: DetailActionsUi, store: MediaDetailStore, modif
 internal val PlayMinWidth = 120.dp
 
 /**
- * Play ([PlayButton]) with its chevron ([VersionsButton]) where it has one: one split capsule, Play its start and the
- * narrower chevron its end, a hairline between them, both the row's height; the chevron keeps its room where the label
- * is cut short. Focus keys `play` and `versions` in [focus].
+ * Play and its separate round versions button, with room for each focus highlight.
+ * Focus keys `play` and `versions` in [focus].
  */
 @Composable
 internal fun PlaySplitButton(actions: DetailActionsUi, store: MediaDetailStore, focus: FocusMemory) {
@@ -272,37 +264,14 @@ internal fun PlaySplitButton(actions: DetailActionsUi, store: MediaDetailStore, 
         PlayButton(actions, store, Modifier.rememberFocus(focus, PLAY_KEY))
         return
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        PlayButton(actions, store, Modifier.weight(1f, fill = false).rememberFocus(focus, PLAY_KEY), SplitStart)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        PlayButton(actions, store, Modifier.weight(1f, fill = false).rememberFocus(focus, PLAY_KEY))
         VersionsButton(actions, store, Modifier.rememberFocus(focus, "versions"))
     }
 }
 
-/** The start of Play's split capsule ([PlaySplitButton]); its end ([SplitEnd]) is [VersionsButton]'s. */
-private val SplitStart = CapsuleEnd(start = true)
-
-/** The end of Play's split capsule: [VersionsButton]'s. */
-private val SplitEnd = CapsuleEnd(start = false)
-
 /**
- * One end of a capsule, its two corners half the drawn height, so both ends of a split capsule round alike whatever
- * each half's width. A [RoundedCornerShape] can't: it scales its corners down to fit the shape's narrower side, which
- * on the chevron, narrower than it is tall, is its width.
- */
-private class CapsuleEnd(private val start: Boolean) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val round = CornerRadius(size.height / 2)
-        val roundsLeft = start == (layoutDirection == LayoutDirection.Ltr)
-        val left = if (roundsLeft) round else CornerRadius.Zero
-        val right = if (roundsLeft) CornerRadius.Zero else round
-        return Outline.Rounded(RoundRect(Rect(Offset.Zero, size), topLeft = left, topRight = right, bottomRight = right, bottomLeft = left))
-    }
-}
-
-/**
- * Play's chevron, the end of Play's split capsule ([PlaySplitButton]), narrower than the row's circles but its end as
- * round as Play's start (half the height), a hairline at
- * its start: a menu of the item's versions where it has several, the one Play plays
+ * A round versions button beside Play: a menu of the item's versions where it has several, the one Play plays
  * checked, then where the server transcodes the Quality submenu, the quality Play plays at checked (with one version,
  * its qualities are the menu); a pick plays it. Shown where [DetailActionsUi.versions] or [DetailActionsUi.qualities]
  * has entries ([hasVersionMenu]). Harness names `detail.versions`, `detail.version.<i>`, `detail.version.quality`,
@@ -315,15 +284,14 @@ internal fun VersionsButton(actions: DetailActionsUi, store: MediaDetailStore, m
     Box {
         PlezySurface(
             onClick = { open = true },
-            modifier = modifier.height(size).width(size * 0.8f).layoutProbe("detail.versions"),
-            shape = SplitEnd,
+            modifier = modifier.actionHelp(T.discover.helpVersions).size(size).layoutProbe("detail.versions"),
+            shape = CircleShape,
             color = PlezyColors.Primary,
             contentColor = PlezyColors.OnPrimary,
             enabled = actions.playEnabled,
             contentAlignment = Alignment.Center,
             hitTarget = true,
         ) {
-            Box(Modifier.align(Alignment.CenterStart).width(1.dp).fillMaxHeight(0.5f).background(LocalContentColor.current.copy(alpha = 0.3f)))
             Icon(PlezyIcons.KeyboardArrowDown, contentDescription = T.mediaMenu.playVersion, Modifier.size(size * 0.5f))
         }
         val versions = actions.versions.mapIndexed { index, name ->
@@ -348,7 +316,7 @@ internal fun VersionsButton(actions: DetailActionsUi, store: MediaDetailStore, m
 
 /** Whether Play has its chevron ([VersionsButton]). */
 internal val DetailActionsUi.hasVersionMenu: Boolean
-    get() = versions.isNotEmpty() || qualities.isNotEmpty()
+    get() = versions.isNotEmpty()
 
 /** The action row's optional buttons, in the row's order; [row] the same button as the ⋮ menu knows it. */
 internal enum class DetailAction(val row: RowAction) {
@@ -395,6 +363,13 @@ private val KeepOrder = listOf(DetailAction.WATCHED, DetailAction.SHUFFLE, Detai
 @Composable
 internal fun ActionButton(action: DetailAction, state: MediaDetailUiState, intents: DetailIntents, modifier: Modifier = Modifier) {
     val store = intents.store
+    val modifier = modifier.actionHelp(when (action) {
+        DetailAction.TRAILER -> T.discover.helpTrailer
+        DetailAction.SHUFFLE -> T.discover.helpShuffle
+        DetailAction.DOWNLOAD -> T.discover.helpDownload
+        DetailAction.WATCHED -> if (state.actions.watched) T.discover.helpUnwatched else T.discover.helpWatched
+        DetailAction.WATCHLIST -> T.discover.helpWatchlist
+    })
     when (action) {
         DetailAction.TRAILER ->
             PlezyIconButton(PlezyIcons.Trailer, T.tooltips.playTrailer, store::playTrailer, modifier.layoutProbe("detail.trailer"), style = IconButtonStyle.TONAL)
@@ -417,7 +392,7 @@ internal fun ActionButton(action: DetailAction, state: MediaDetailUiState, inten
  * rather than at the click's point ([anchorsMenus]). Harness name `detail.more`. */
 @Composable
 internal fun MoreButton(intents: DetailIntents, onRow: Set<RowAction>, modifier: Modifier = Modifier) {
-    PlezyIconButton(PlezyIcons.MoreVert, T.common.options, { intents.openMenu(onRow) }, modifier.overlayOpener().anchorsMenus().layoutProbe("detail.more"), style = IconButtonStyle.TONAL)
+    PlezyIconButton(PlezyIcons.MoreVert, T.common.options, { intents.openMenu(onRow) }, modifier.actionHelp(T.discover.helpMore).overlayOpener().anchorsMenus().layoutProbe("detail.more"), style = IconButtonStyle.TONAL)
 }
 
 /**
@@ -706,5 +681,35 @@ internal fun detailMenuExtras(store: MediaDetailStore, item: MediaItem): List<Me
         if (actions.resume && !playable) {
             add(MenuExtra("detail_play_from_beginning", T.mediaMenu.playFromBeginning, MenuIcon.REPLAY, leading = true) { store.playFromStart() })
         }
+    }
+}
+
+// Fork: descendants report their label; leaving the row hides it without changing its height.
+private val LocalActionHelp = staticCompositionLocalOf<(String) -> Unit> { {} }
+@Composable
+internal fun Modifier.actionHelp(text: String): Modifier {
+    val report = LocalActionHelp.current
+    return onFocusChanged { if (it.isFocused) report(text) }
+}
+
+@Composable
+internal fun DetailActionArea(state: MediaDetailUiState, intents: DetailIntents, focus: FocusMemory, content: @Composable () -> Unit) {
+    var help by remember { mutableStateOf("") }
+    var focused by remember { mutableStateOf(false) }
+    Column(Modifier.onFocusChanged { focused = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        CompositionLocalProvider(LocalActionHelp provides { help = it }) {
+            content()
+            state.showId?.let { id ->
+                PlezyButton(T.discover.goToShow, { intents.navigate(com.edde746.plezy.presentation.navigation.Route.MediaDetail(
+                    intents.store.routeServerId(), id)) }, Modifier.rememberFocus(focus, "show").actionHelp(T.discover.helpShow).layoutProbe("detail.goToShow"))
+            }
+        }
+        Text(if (focused) help else "", Modifier.heightIn(min = 20.dp).layoutProbe("detail.actionHelp"),
+            style = MaterialTheme.typography.bodySmall, color = PlezyColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        state.serverName?.let { name ->
+            Text(T.discover.fromServer(name), style = MaterialTheme.typography.bodySmall, color = PlezyColors.TextMuted)
+        }
+        if (state.otherServers.isNotEmpty()) Text(T.discover.alsoOnServers(state.otherServers.joinToString(", ")),
+            style = MaterialTheme.typography.bodySmall, color = PlezyColors.TextMuted)
     }
 }

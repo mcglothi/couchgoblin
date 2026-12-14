@@ -20,12 +20,12 @@ data class MediaDetailUiState(
     val kind: MediaKind?,
     val hero: DetailHeroUi?,
     val actions: DetailActionsUi,
-    /** A show's season tabs; empty for a flattened show and other kinds. */
+    /** A show's season tabs, also browsable from episode detail; empty for a flattened show. */
     val seasons: List<SeasonTabUi>,
     val selectedSeason: Int,
     /** The seasons' load: a show's tabs or its flattened episode list wait on it. */
     val seasonsLoad: SectionLoad,
-    /** The selected season's (or a flattened show's, or a season's own) episodes; null for movies and episodes. */
+    /** The selected season's (or a flattened show's, or a season's own) episodes; null for movies. */
     val episodes: EpisodeListUi?,
     val cast: List<CastUi>,
     /** Trailers and featurettes, played on select. */
@@ -68,6 +68,9 @@ data class MediaDetailUiState(
     val message: String? = null,
     /** The item was deleted: the screen leaves once it is the top screen, at once or when it shows again. */
     val gone: Boolean = false,
+    val serverName: String? = null,
+    val otherServers: List<String> = emptyList(),
+    val showId: String? = null,
 )
 
 /**

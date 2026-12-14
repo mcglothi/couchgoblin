@@ -1281,7 +1281,7 @@ class AppSession(
         graph.playbackCoordinator.beforePlayback()
         copyPlayJob?.cancel()
         copyPlayJob = scope.launch {
-            val selected = if (request is PlayRequest.Item && !request.offline && !request.roomStart && !request.strictMediaSelection &&
+            val selected = if (request is PlayRequest.Item && !request.offline && !request.roomStart && !request.strictMediaSelection && !request.preserveServer &&
                 graph.data.deviceSettings.value(AppSettings.mergeDuplicateCopies)) {
                 try { chooseCopy(request) ?: return@launch }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -2294,6 +2294,38 @@ class AppSession(
     }
 
     private fun detailDeps() = DetailDeps(
+        copiesOf = { target ->
+            if (!cardOptions.value.mergeDuplicateCopies) emptyList() else {
+                val known = duplicateCopies.copiesOf(target).toMutableList()
+                val source = ServerId.tryParse(target.serverId)?.let(servers.manager::client)
+                // Fork: details opened by a deep link may not have passed through a merged browse row.
+                // Use the same verified Plex lookups as playback, off the critical page-loading path.
+                if (source != null && target.copyIdentityKeys().isNotEmpty()) try {
+                    if (target.isMovie) {
+                        val ids = source.fetchExternalIds(target.id) ?: com.edde746.plezy.model.ExternalIds()
+                        known += servers.aggregation.findByExternalIdsAcrossServers(ids, target.kind,
+                            servers.manager.visibleOnlineClients.keys, plexGuid = target.guid?.takeIf { it.startsWith("plex://") }).items
+                    } else if (target.isEpisode && target.parentIndex != null && target.index != null) {
+                        val ids = target.grandparentId?.let { source.fetchExternalIds(it) } ?: com.edde746.plezy.model.ExternalIds()
+                        known += servers.aggregation.findTitleCopiesAcrossServers(com.edde746.plezy.model.TitleQuery.episode(
+                            target.grandparentTitle.orEmpty(), target.parentIndex, target.index, showIds = ids)).items
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { /* Known copies remain available when discovery fails. */ }
+                known.distinctBy { it.globalKey }.filter { copy ->
+                    ServerId.tryParse(copy.serverId) in servers.manager.visibleOnlineClients.keys &&
+                        copy.libraryGlobalKey !in servers.hiddenLibraries.state.value.hiddenLibraryKeys
+                }.map { copy ->
+                    val id = ServerId.tryParse(copy.serverId)
+                    val client = id?.let(servers.manager::client)
+                    if (client == null || copy.globalKey == target.globalKey) copy else {
+                        try { client.fetchItem(copy.id)?.let { com.edde746.plezy.model.mergeFetchedMediaItem(it, id, copy) } ?: copy }
+                        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (_: Exception) { copy }
+                    }
+                }
+            }
+        },
         client = servers.manager::client,
         watchActions = servers.watchActions,
         watchState = servers.watchState,

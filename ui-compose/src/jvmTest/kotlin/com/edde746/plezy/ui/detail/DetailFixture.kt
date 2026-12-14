@@ -119,6 +119,7 @@ internal class DetailFixture(
     private fun server(): MediaBackend =
         Proxy.newProxyInstance(MediaBackend::class.java.classLoader, arrayOf(MediaBackend::class.java, MediaDeletionPermission::class.java)) { proxy, method, args ->
             when {
+                method.name == "fetchItem" -> (listOf(item) + children.values.flatten()).firstOrNull { it.id == args[0] }
                 method.name == "fetchItemWithOnDeck" -> ItemWithOnDeck((listOf(item) + children.values.flatten()).firstOrNull { it.id == args[0] }, null)
                 method.name == "fetchChildren" -> children[args[0]].orEmpty()
                 method.name == "fetchChildrenPage" -> children[args[0]].orEmpty().let { LibraryPage(it, it.size) }

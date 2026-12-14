@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -188,7 +189,7 @@ internal fun TvDetailPage(state: MediaDetailUiState, hero: DetailHeroUi, focus: 
                                 .stopAt(HERO_STOP)
                                 .heroBack(intents),
                         ) {
-                            TvActionRow(state, focus, intents)
+                            DetailActionArea(state, intents, focus) { TvActionRow(state, focus, intents) }
                             if (state.tracks != null || state.tracksLoading) {
                                 TrackStatus(
                                     state.tracks,
@@ -394,9 +395,9 @@ private fun TvEpisodeCard(episode: EpisodeRowUi, index: Int, focus: FocusMemory,
             .rememberFocus(focus, episodeFocusKey(episode.id))
             .onFocusChanged { if (it.isFocused) onFocused() }
             .menuGestures(openMenu)
-            .semantics(mergeDescendants = true) { contentDescription = episode.title }
-            .combinedClickable(interactions, indication = null, onLongClick = openMenu) { if (selection?.click(episode.id) != true) intents.store.playEpisode(episode.id) }
-            .layoutProbe("detail.episode.${episode.id}"),
+            .semantics(mergeDescendants = true) { contentDescription = episode.title; selected = episode.onDeck }
+            .layoutProbe("detail.episode.${episode.id}")
+            .combinedClickable(interactions, indication = null, onLongClick = openMenu) { if (selection?.click(episode.id) != true) intents.store.playEpisode(episode.id) },
     ) {
         EpisodeThumbnail(
             episode.thumb,
@@ -406,7 +407,7 @@ private fun TvEpisodeCard(episode: EpisodeRowUi, index: Int, focus: FocusMemory,
             progress = episode.progress?.toFloat(),
         )
         Text(
-            if (selection?.selected(episode.id) == true) "✓ ${index + 1}" else "${index + 1}",
+            if (selection?.selected(episode.id) == true) "✓ ${index + 1}" else if (episode.onDeck) "▶ ${index + 1}" else "${index + 1}",
             Modifier.align(Alignment.BottomStart).padding(8.dp).alpha(if (focused) 1f else 0.7f),
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             color = Color.White,
@@ -415,12 +416,12 @@ private fun TvEpisodeCard(episode: EpisodeRowUi, index: Int, focus: FocusMemory,
 }
 
 /**
- * The key of the element the TV detail focuses first ([RestoreFocus]'s fallback): Play on a movie; on a show or season
+ * The key of the element the TV detail focuses first ([RestoreFocus]'s fallback): Play on a movie or episode; on a show or season
  * the selected season's episode the route names, else the on-deck one ([MediaDetailUiState.initialEpisodeId]), else
  * its first; Play otherwise.
  */
 internal fun tvFocusStart(state: MediaDetailUiState): String {
-    if (state.kind == MediaKind.MOVIE) return PLAY_KEY
+    if (state.kind == MediaKind.MOVIE || state.kind == MediaKind.EPISODE) return PLAY_KEY
     val episodes = state.episodes ?: return PLAY_KEY
     val rows = if (episodes.load == SectionLoad.CONTENT) episodes.rows else return PLAY_KEY
     val row = rows.firstOrNull { it.id == state.initialEpisodeId } ?: rows.firstOrNull() ?: return PLAY_KEY

@@ -431,17 +431,19 @@ private fun Headline(
 private fun DetailActions(state: MediaDetailUiState, focus: FocusMemory, intents: DetailIntents, modifier: Modifier) {
     val offered = offeredActions(state, intents)
     val actions = state.actions
-    ActionRow(
-        "detail.actions",
-        modifier,
-        shed = { slots ->
-            val shown = fitActions(offered, slots, actions.more)
-            for (action in shown) key(action) { ActionButton(action, state, intents, Modifier.rememberFocus(focus, "action/$action")) }
-            if (actions.more) MoreButton(intents, actions.onRow(shown), Modifier.rememberFocus(focus, "more"))
-        },
-    ) {
-        PlaySplitButton(actions, intents.store, focus)
-        if (!castInTopBar) CastButton(Modifier.rememberFocus(focus, "cast"), overPicture = true)
+    DetailActionArea(state, intents, focus) {
+        ActionRow(
+            "detail.actions",
+            modifier,
+            shed = { slots ->
+                val shown = fitActions(offered, slots, actions.more)
+                for (action in shown) key(action) { ActionButton(action, state, intents, Modifier.rememberFocus(focus, "action/$action")) }
+                if (actions.more) MoreButton(intents, actions.onRow(shown), Modifier.rememberFocus(focus, "more"))
+            },
+        ) {
+            PlaySplitButton(actions, intents.store, focus)
+            if (!castInTopBar) CastButton(Modifier.rememberFocus(focus, "cast").actionHelp(T.discover.helpCast), overPicture = true)
+        }
     }
 }
 
