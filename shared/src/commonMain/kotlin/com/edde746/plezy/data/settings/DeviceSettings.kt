@@ -141,6 +141,10 @@ data class DeviceSettings(
     val hdrToneMapping: HdrToneMapping = AppSettings.hdrToneMapping.default,
     /** [AppSettings.mpvConfigText]: the user's mpv.conf, which a video engine applies after its own options (`MpvUserConfig`). */
     val mpvConfigText: String = AppSettings.mpvConfigText.default,
+    /** Fork: [AppSettings.nightMode]: the engine starts with the fork's night-mode compressor ([com.edde746.plezy.playback.forkMpvConfig]). */
+    val nightMode: Boolean = AppSettings.nightMode.default,
+    /** Fork: [AppSettings.downmixStyle]: Surround-encoded starts the engine with a Pro Logic II stereo fold. */
+    val downmixStyle: com.edde746.plezy.playback.DownmixStyle? = AppSettings.downmixStyle.default,
 ) {
     /**
      * Whether passthrough is on for a [formFactor] device: the stored choice, else on for a TV (Android TV, Apple TV),
@@ -198,6 +202,8 @@ data class DeviceSettings(
                 subtitleRenderResolution = AppSettings.subtitleRenderResolution.value(),
                 hdrToneMapping = AppSettings.hdrToneMapping.value(),
                 mpvConfigText = AppSettings.mpvConfigText.value(),
+                nightMode = AppSettings.nightMode.value(),
+                downmixStyle = AppSettings.downmixStyle.value(),
             )
         }
     }

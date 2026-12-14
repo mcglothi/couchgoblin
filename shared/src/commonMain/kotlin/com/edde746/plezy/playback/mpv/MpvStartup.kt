@@ -15,7 +15,13 @@ object MpvStartup {
      * and its lines win over the app's later writes ([MpvUserConfig]). `hdr-enabled` and `hdr-tone-mapping` lines are
      * left out, with a warning: they are the player's HDR settings, not mpv options.
      */
-    fun userConfig(settings: DeviceSettings): MpvUserConfig = MpvUserConfig.of(settings.mpvConfigText, APP_SETTINGS, MpvLog.engine)
+    fun userConfig(settings: DeviceSettings): MpvUserConfig = MpvUserConfig.of(configText(settings), APP_SETTINGS, MpvLog.engine)
+
+    /** Fork: the fork's audio lines ([com.edde746.plezy.playback.forkMpvConfig]) ahead of the user's mpv.conf, whose lines win. */
+    fun configText(settings: DeviceSettings): String {
+        val fork = com.edde746.plezy.playback.forkMpvConfig(settings.nightMode, settings.downmixStyle, settings.audioChannels)
+        return listOf(fork, settings.mpvConfigText).filter { it.isNotBlank() }.joinToString("\n")
+    }
 
     /** The names of the user's mpv.conf that are the player's own settings, each with why its line is skipped. */
     val APP_SETTINGS: Map<String, String> = listOf("hdr-enabled", "hdr-tone-mapping").associateWith {

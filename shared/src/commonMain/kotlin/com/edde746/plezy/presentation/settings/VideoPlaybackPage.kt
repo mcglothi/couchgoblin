@@ -166,13 +166,11 @@ internal class VideoPlaybackPage(
             ) { write(AppSettings.audioChannelLimit, it) },
             // Fork: show the legacy boost as the effective style without rewriting the saved value.
             rows.choice("downmix_style", T.ambient.downmixStyle,
-                // Fork: Surround-encoded is left out while upstream's mpv-engine can't apply it (ForkAudio.kt).
-                choices(com.edde746.plezy.playback.DownmixStyle.entries - com.edde746.plezy.playback.DownmixStyle.SURROUND_ENCODED, { style -> when (style) {
+                choices(com.edde746.plezy.playback.DownmixStyle.entries, { style -> when (style) {
                     com.edde746.plezy.playback.DownmixStyle.STANDARD -> T.ambient.standard
                     com.edde746.plezy.playback.DownmixStyle.DIALOGUE_BOOST -> T.ambient.dialogueBoost
                     com.edde746.plezy.playback.DownmixStyle.SURROUND_ENCODED -> T.ambient.surroundEncoded
-                } }), com.edde746.plezy.playback.effectiveDownmixStyle(value(AppSettings.downmixStyle), value(AppSettings.downmixCenterBoost))
-                    .takeIf { it != com.edde746.plezy.playback.DownmixStyle.SURROUND_ENCODED } ?: com.edde746.plezy.playback.DownmixStyle.STANDARD,
+                } }), com.edde746.plezy.playback.effectiveDownmixStyle(value(AppSettings.downmixStyle), value(AppSettings.downmixCenterBoost)),
                 SettingIcon.SURROUND,
             ) { write(AppSettings.downmixStyle, it) },
             rows.number(
