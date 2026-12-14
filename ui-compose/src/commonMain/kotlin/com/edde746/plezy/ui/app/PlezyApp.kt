@@ -390,15 +390,15 @@ private fun ChromeContent(app: AppSession) {
     val hasSidebarLibraries = sidebarLayout.any { it.kind == SidebarLayoutKind.LIBRARY && it.visible }
     val shownLibrary = remember(app, tv, hasSidebarLibraries) { if (tv && hasSidebarLibraries) app.libraries() else null }
         ?.state?.collectAsState()?.value?.selected?.globalKey
-    val sideLibraries = remember(libraryRows, hasSidebarLibraries, tv, shownLibrary) {
+    val sideLibraries = remember(libraryRows, hasSidebarLibraries, tv, shownLibrary, sidebarLayout) {
         if (!tv || !hasSidebarLibraries) emptyList()
         else libraryRows.distinctBy { it.globalKey }.map { library -> SideLibrary(
             library.globalKey, library.title, library.serverName, libraryIcon(library.kind), current = library.globalKey == shownLibrary,
             onClick = { app.pickLibrary(library.globalKey) }, onMove = { delta -> app.moveSidebarLibraryPin(library.globalKey, delta) },
-        ) } + listOf(SideLibrary("all", T.libraries.allLibraries, null, PlezyIcons.VideoLibrary, onClick = {
+        ) } + (if (sidebarLayout.isNotEmpty()) emptyList() else listOf(SideLibrary("all", T.libraries.allLibraries, null, PlezyIcons.VideoLibrary, onClick = {
             app.shell.openAtRoot(TopLevelDestination.LIBRARIES)
             app.libraries()?.showLibraryPicker(true)
-        }))
+        })))
     }
     val lockState by app.libraryLocks.state.collectAsState()
     val pinnedShortcuts by app.pinnedShortcuts.collectAsState()
@@ -434,7 +434,7 @@ private fun ChromeContent(app: AppSession) {
         )
         val ordered = sidebarLayout.filter { it.kind == SidebarLayoutKind.DESTINATION && it.visible }
             .mapNotNull { byId[it.id] }.filter { it in available }
-        (ordered + available.filterNot { it in ordered }).distinct()
+        ordered.distinct()
     }
     Box(Modifier.fillMaxSize().trackMenuAnchor(menuAnchor).then(backKeys).desktopShortcuts(app)) {
         // The navigation container hands Back on only at a stack's root.
@@ -444,7 +444,13 @@ private fun ChromeContent(app: AppSession) {
         NavigationScaffold(
             destinations = sidebarDestinations,
             selected = highlighted,
-            onSelect = app.shell::select,
+            onSelect = { destination ->
+                // Fork: the unified Libraries entry replaces the old All Libraries shortcut.
+                if (tv && hasSidebarLibraries && destination == TopLevelDestination.LIBRARIES) {
+                    app.shell.openAtRoot(destination)
+                    app.libraries()?.showLibraryPicker(true)
+                } else app.shell.select(destination)
+            },
             // Phones keep the bar to top-level screens; wider windows keep the rail beside every screen.
             showNavigation = !(tv && (backStack.firstOrNull() == Route.Settings || TopLevelDestination.owner(screen) == TopLevelDestination.SETTINGS)) && screen != Route.Player && screen != Route.NowPlaying && TopLevelDestination.of(backStack.first()) != null &&
                 (!compact || TopLevelDestination.of(screen) != null),
@@ -462,6 +468,7 @@ private fun ChromeContent(app: AppSession) {
             sideLibraries = sideLibraries,
             shortcuts = sidebarShortcuts,
             sidebarOrder = sidebarLayout.map { it.id },
+            onEditSidebar = { app.navigator.navigate(Route.SettingsPage(com.edde746.plezy.presentation.settings.SettingsPageId.SIDEBAR_EDITOR)) },
             // Fork: the app lock's icon, once the lock is set up. One press locks; when locked, it asks for the PIN.
             lock = if (lockState.config.isSetUp && lockState.eligibility != LibraryLockEligibility.NOT_ADMIN) com.edde746.plezy.ui.navigation.RailExtra(
                 if (lockState.unlocked) T.libraries.locks.lockIcon else T.libraries.locks.unlockIcon, "nav.lock",

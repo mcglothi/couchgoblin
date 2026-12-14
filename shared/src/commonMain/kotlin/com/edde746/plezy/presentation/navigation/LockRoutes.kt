@@ -14,7 +14,7 @@ sealed interface RouteLock {
 
 /** Fork: the Settings section a settings page belongs to, for the app lock; null where only "All of Settings" applies. */
 fun settingsSection(page: SettingsPageId): LockGate? = when (page) {
-    SettingsPageId.APPEARANCE, SettingsPageId.THEME, SettingsPageId.CUSTOM_THEME -> LockGate.SETTINGS_APPEARANCE
+    SettingsPageId.APPEARANCE, SettingsPageId.SIDEBAR_EDITOR, SettingsPageId.THEME, SettingsPageId.CUSTOM_THEME -> LockGate.SETTINGS_APPEARANCE
     SettingsPageId.VIDEO_PLAYBACK, SettingsPageId.SUBTITLE_STYLING, SettingsPageId.SUBTITLE_FONT, SettingsPageId.MPV_CONFIG,
     SettingsPageId.EXTERNAL_PLAYER -> LockGate.SETTINGS_PLAYBACK
     SettingsPageId.ACCOUNT_PREFERENCES -> LockGate.SETTINGS_CONNECTIONS

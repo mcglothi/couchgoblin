@@ -25,6 +25,21 @@ import com.edde746.plezy.playback.AudioChannels as Channels
  * phones), the values they store, and the number and pattern dialogs' checks.
  */
 class VideoPlaybackPageTest {
+    @Test fun channelLabelsKeepTheExistingStoredEnumValues() = runTest {
+        val fixture = settingsFixture(SettingsPlatform(os = "Android", isTv = true, formFactor = FormFactor.TV))
+        val page = fixture.page(SettingsPageId.VIDEO_PLAYBACK)
+        runCurrent()
+        val row = page.rowOf<SettingChoiceRow>(Pb.AUDIO_CHANNELS)
+        assertEquals(listOf("All channels (up to 7.1)", "Limit to 5.1", "Stereo"), row.options.map { it.label })
+        assertEquals("Most channels sent to your TV or receiver. Passthrough audio (Dolby Atmos, DTS:X) is unaffected.", row.caption)
+        row.options.forEach { option ->
+            page.store.choose(Pb.AUDIO_CHANNELS, option.id)
+            runCurrent()
+            assertEquals(Channels.valueOf(option.id), fixture.data.deviceSettings.value(AppSettings.audioChannelLimit))
+        }
+        fixture.checkFailures()
+    }
+
     private val androidPhone = SettingsPlatform(os = "Android", formFactor = FormFactor.HANDHELD)
     private val appleTv = SettingsPlatform(os = "tvOS", isTv = true, formFactor = FormFactor.TV, appleTv = true, hasFileDialogs = false)
     private val androidTv = SettingsPlatform(os = "Android", isTv = true, formFactor = FormFactor.TV)
