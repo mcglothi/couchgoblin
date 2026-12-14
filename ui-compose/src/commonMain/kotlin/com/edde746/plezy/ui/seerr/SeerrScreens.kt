@@ -300,7 +300,6 @@ private fun Field(
         label,
         state.text.toString(),
         { typed -> state.setTextAndPlaceCursorAtEnd(typed); onText(typed) },
-        done,
         secret = secure,
         onUseSystemKeyboard = { keyboard.startTyping(); withFrameNanos { }; entryFocus.requestFocus(); systemKeyboard?.show() },
     )

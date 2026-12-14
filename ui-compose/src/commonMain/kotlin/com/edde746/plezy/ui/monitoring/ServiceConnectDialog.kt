@@ -63,14 +63,6 @@ internal fun ServiceConnectDialog(service: MonitorService, onSave: (String, Stri
                 if (credentials == ServiceCredentials.API_KEY) T.arr.apiKey else T.monitoring.password,
                 secret.text.toString(),
                 { secret.setTextAndPlaceCursorAtEnd(it) },
-                {
-                    val key = if (credentials == ServiceCredentials.API_KEY) secret.text.toString() else ""
-                    val user = if (credentials == ServiceCredentials.USER_PASSWORD) username.text.toString() else ""
-                    val password = if (credentials == ServiceCredentials.API_KEY) "" else secret.text.toString()
-                    if (runCatching { ServiceConnection(url.text.toString(), key, user, password).validate(service) }.isSuccess)
-                        onSave(url.text.toString(), key, user, password)
-                    else error = T.monitoring.invalidConnection
-                },
                 secret = true,
                 onUseSystemKeyboard = { keyboard.startTyping(); withFrameNanos { }; focus.requestFocus(); systemKeyboard?.show() },
             )

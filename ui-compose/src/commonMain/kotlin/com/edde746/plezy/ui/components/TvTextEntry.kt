@@ -54,18 +54,11 @@ fun TvTextEntryDialog(
     title: String,
     text: String,
     onText: (String) -> Unit,
-    onDone: () -> Unit,
     secret: Boolean = false,
     onUseSystemKeyboard: (suspend () -> Unit)? = null,
 ) {
-    var runDoneAfterDismiss by remember { mutableStateOf(false) }
     var openSystemKeyboardAfterDismiss by remember { mutableStateOf(false) }
-    LaunchedEffect(open, runDoneAfterDismiss, openSystemKeyboardAfterDismiss) {
-        if (!open && runDoneAfterDismiss) {
-            runDoneAfterDismiss = false
-            withFrameNanos { }
-            onDone()
-        }
+    LaunchedEffect(open, openSystemKeyboardAfterDismiss) {
         if (!open && openSystemKeyboardAfterDismiss) {
             openSystemKeyboardAfterDismiss = false
             withFrameNanos { }
@@ -86,7 +79,8 @@ fun TvTextEntryDialog(
         TvKeyboard(
             state = TvKeyboardState(text),
             onStateChange = { onText(it.text) },
-            onDone = { runDoneAfterDismiss = true; onDismiss() },
+            onDone = onDismiss,
+            onBack = { onDismiss(); true },
             secret = secret,
             onMic = if (canUseVoiceInput(secret, platform.voiceInputAvailable)) ({ platform.startVoiceInput(onText) }) else null,
             onUseSystemKeyboard = onUseSystemKeyboard?.let {

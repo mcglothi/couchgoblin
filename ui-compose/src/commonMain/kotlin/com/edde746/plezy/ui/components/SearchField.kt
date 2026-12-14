@@ -94,6 +94,7 @@ internal fun SearchField(
     fieldModifier: Modifier = Modifier,
     searching: Boolean = false,
     systemKeyboardRequest: Int = 0,
+    handleBack: Boolean = true,
 ) {
     val field = rememberTextFieldState(text)
     // What the field last handed out: a text that differs was set from elsewhere.
@@ -129,7 +130,7 @@ internal fun SearchField(
         }
     }
     val submit = { if (onSubmit()) focusManager.moveFocus(FocusDirection.Down) }
-    SystemBackHandler(enabled = focused && (field.text.isNotEmpty() || rail)) {
+    SystemBackHandler(enabled = handleBack && focused && (field.text.isNotEmpty() || rail)) {
         if (field.text.isNotEmpty()) field.clearText() else focusManager.moveFocus(towardsRail)
     }
     Box(modifier.fillMaxWidth()) {
