@@ -8,7 +8,6 @@ import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.settings.WebUiLockMode
 import com.edde746.plezy.settings.StartupSection
 import com.edde746.plezy.strings.InterfaceLocale
-import com.edde746.plezy.strings.Locales
 import com.edde746.plezy.strings.T
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +29,7 @@ internal class GeneralPage(
         follow(session.profiles) { profileCount = it.size }
         follow(InterfaceLocale.tag) {}
         follow(session.remoteControl) { remoteControl = it }
+        follow(InterfaceLocale.chosen) {}
         start(
             listOf(AppSettings.appLocale, AppSettings.startupSection, AppSettings.requireProfileSelectionOnOpen, AppSettings.forceTvMode, AppSettings.startInFullscreen, AppSettings.remoteControl, AppSettings.webUiEnabled, AppSettings.webUiLock, AppSettings.remoteControlPort, AppSettings.remoteControlName),
         )
@@ -119,7 +119,7 @@ internal class GeneralPage(
                         } else null,
                         remoteControl?.let { info ->
                             rows.number(REMOTE_CONTROL_PORT, AppSettings.remoteControlPort, T.settings.remoteControlPort,
-                                { it.toString() }, "Port", "", SettingIcon.TUNE)
+                                { it.toString() }, "", SettingIcon.TUNE)
                         },
                         remoteControl?.let {
                             val name = value(AppSettings.remoteControlName)
@@ -178,24 +178,21 @@ internal class GeneralPage(
     }
 
     /**
-     * The interface language: every language named in itself, the one in use shown and marked in the menu (the
-     * device's while none was chosen); a pick switches the interface at once. No "system" option: only Reset returns to
-     * the device's languages.
+     * The interface language: System (the device's languages, the language they give under it), then every language
+     * named in itself; the chosen one is marked, System while none is. A pick switches the interface at once.
      */
     private fun languageRow(rows: Rows): SettingChoiceRow {
-        val stored = AppLocale.fromStored(value(AppSettings.appLocale))
-        val shown = Locales.resolve(T.locale).let { tag -> LANGUAGE_CHOICES.firstOrNull { (locale, _) -> locale.tag == tag } }
+        val system = AppLocale.forTag(InterfaceLocale.systemLanguage())
+        val systemChoice = Choice<AppLocale?>(null, SYSTEM_LANGUAGE, T.settings.systemLanguage, LANGUAGE_CHOICES.first { it.first == system }.second)
         return rows.choice(
             LANGUAGE,
             T.settings.language,
-            LANGUAGE_CHOICES.map { (locale, name) -> Choice<AppLocale?>(locale, locale.storedName, name) },
-            stored ?: shown?.first,
+            listOf(systemChoice) + LANGUAGE_CHOICES.map { (locale, name) -> Choice<AppLocale?>(locale, locale.storedName, name) },
+            InterfaceLocale.chosen.value?.let(AppLocale::forTag),
             SettingIcon.LANGUAGE,
-            unselectedLabel = shown?.second.orEmpty(),
         ) { picked ->
-            val locale = checkNotNull(picked)
-            InterfaceLocale.setChosen(locale.tag)
-            write(AppSettings.appLocale, locale.storedName)
+            InterfaceLocale.setChosen(picked?.tag)
+            write(AppSettings.appLocale, picked?.storedName)
         }
     }
 
@@ -209,6 +206,7 @@ internal class GeneralPage(
         const val REMOTE_CONTROL_TOKEN = "remote_control_token"
         const val REMOTE_CONTROL_NAME = "remote_control_name"
         const val LANGUAGE = "language"
+        const val SYSTEM_LANGUAGE = "system"
         const val STARTUP_SECTION = "startup_section"
         const val REQUIRE_PROFILE_SELECTION = "require_profile_selection_on_open"
         const val FORCE_TV_MODE = "force_tv_mode"

@@ -22,7 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.edde746.plezy.settings.TvKeyboardMode
 import com.edde746.plezy.ui.app.LocalPlezyPlatform
-import com.edde746.plezy.ui.focus.KeyboardOnSelect
+import dev.edde746.focus.KeyboardOnSelect
 import com.edde746.plezy.ui.theme.LocalAppearance
 
 /** Whether a TV text field should use the built-in keyboard rather than the platform IME. */

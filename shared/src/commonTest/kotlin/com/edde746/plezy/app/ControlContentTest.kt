@@ -1,5 +1,6 @@
 package com.edde746.plezy.app
 
+import com.edde746.plezy.testmain.MainSwitch
 import com.edde746.plezy.control.ControlRequest
 import com.edde746.plezy.presentation.navigation.excludedFromPlay
 import com.edde746.plezy.profiles.LocalProfile
@@ -18,7 +19,7 @@ class ControlContentTest {
     }
 
     @Test fun profilePinIsNeverEchoedAndLockoutSurvivesANewControl(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val clock = MutableClock(1_000_000)
         val data = testData().also {
             it.profiles.upsert(LocalProfile("owner", "Owner", createdAt = 0))
@@ -38,11 +39,11 @@ class ControlContentTest {
             clock.millis += 30_000
             val switched = reloadedControl.handle(ControlRequest("POST", "/profiles/switch", """{"id":"kid","pin":"2468"}"""))
             assertEquals(200, switched.status); assertEquals("kid", app.profiles.active.value?.id); assertFalse(switched.body.contains("2468"))
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test fun lockedLibraryFilterAndSettingsGateKeepProtectedContentOutOfReach(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val data = testData().also {
             it.profiles.upsert(LocalProfile("owner", "Owner", createdAt = 0)); ProfileIdentity(it).setActiveProfileId("owner")
             it.deviceSettings.set(AppSettings.libraryLockOwner, "owner")
@@ -55,6 +56,6 @@ class ControlContentTest {
             assertFalse(excludedFromPlay("server:public", emptySet(), setOf("server:private")))
             val response = AppControl(app).handle(ControlRequest("POST", "/libraries", """{"hidden":{}}"""))
             assertEquals(403, response.status); assertTrue(response.body.contains("gate"))
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 }

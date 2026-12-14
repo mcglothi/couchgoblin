@@ -44,6 +44,9 @@ kotlin {
             // Navigation 3: it draws the shared PlezyNavigator's back stack (a StateFlow the app owns), so screens
             // navigate through their stores' host interfaces and routes stay plain Kotlin values.
             api(libs.navigation3.ui)
+            // Fork: D-pad, remote and keyboard focus is kmp-kit's compose-focus 0.1.1, vendored into this module's
+            // dev.edde746.focus sources (see src/commonMain/kotlin/dev/edde746/focus/VENDORED.md) for the TV focus
+            // look, the sidebar's Right entry and focusEntry's current item.
             // Posters and backgrounds through the app's HttpClient (AppGraph.http).
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)
@@ -63,6 +66,8 @@ kotlin {
             // The artwork loader's tests answer its requests.
             implementation(libs.ktor.client.mock)
         }
+        // Dispatchers.Main for tests, set once per test process: shared's (commonTest, testmain/), compiled here too.
+        jvmTest.configure { kotlin.srcDir("../shared/src/commonTest/kotlin/com/edde746/plezy/testmain") }
     }
 }
 

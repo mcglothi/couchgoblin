@@ -569,7 +569,7 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
             card = card,
             source = parts.takeIf { it.isNotEmpty() }?.joinToString(SOURCE_SEPARATOR),
             backend = item.backend,
-            label = listOfNotNull(card.title, card.caption.takeIf { titledByShow }).joinToString(", "),
+            label = listOfNotNull(card.title, card.caption.takeIf { titledByShow }).joinToString(T.detail.listSeparator),
         )
     }
 
@@ -627,5 +627,5 @@ private fun kindLabel(kind: MediaKind): String = when (kind) {
 internal fun sessionExpiredMessage(servers: List<String>): String? = when (servers.size) {
     0 -> null
     1 -> T.search.sessionExpiredMessageOne(servers.single())
-    else -> T.search.sessionExpiredMessageMany(servers.joinToString(", "))
+    else -> T.search.sessionExpiredMessageMany(servers.joinToString(T.detail.listSeparator))
 }

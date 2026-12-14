@@ -1,5 +1,6 @@
 package com.edde746.plezy.app
 
+import com.edde746.plezy.testmain.MainSwitch
 import com.edde746.plezy.control.ControlRequest
 import com.edde746.plezy.log.CrashLogRecord
 import com.edde746.plezy.log.ExitInfoRecord
@@ -24,7 +25,7 @@ import kotlin.test.*
 
 class ControlDiagnosticsTest {
     @Test fun diagnosticsAreAvailableThroughTheRouterWithThreadCensus(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val app = AppSession(testGraph(), FakeAppPlatform())
         try {
             runCurrent()
@@ -37,11 +38,11 @@ class ControlDiagnosticsTest {
             assertTrue(threads["total"]!!.jsonPrimitive.int >= 0)
             val groups = threads["groups"]!!.jsonArray
             assertTrue(groups.size <= 15)
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test fun statusIncludesBuildIdentity(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val info = BuildInfo("0.1.0", "19da377", "2026-12-11", BuildFlavor.SIDELOADED)
         val app = AppSession(testGraph(buildInfo = info), FakeAppPlatform())
         try {
@@ -52,11 +53,11 @@ class ControlDiagnosticsTest {
             assertTrue(response.body.contains("\"commit\":\"19da377\""))
             assertTrue(response.body.contains("\"buildDate\":\"2026-12-11\""))
             assertTrue(response.body.contains("\"flavor\":\"sideloaded\""))
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test fun lockedLogsAndCrashesReturnGateBeforeReadingThem(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val data = testData().also {
             it.profiles.upsert(LocalProfile("owner", "Owner", createdAt = 0)); ProfileIdentity(it).setActiveProfileId("owner")
             it.deviceSettings.set(AppSettings.libraryLockOwner, "owner")
@@ -69,11 +70,11 @@ class ControlDiagnosticsTest {
             assertEquals(403, logsResponse.status); assertTrue(logsResponse.body.contains("gate"))
             val crashesResponse = control.handle(ControlRequest("GET", "/crashes", null))
             assertEquals(403, crashesResponse.status); assertTrue(crashesResponse.body.contains("gate"))
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test fun logsRedactASyncTokenSetAfterTheLineWasWritten(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val app = AppSession(testGraph(), FakeAppPlatform())
         try {
             runCurrent()
@@ -89,11 +90,11 @@ class ControlDiagnosticsTest {
             val probed = control.handle(ControlRequest("POST", "/logs", """{"query":"$token"}"""))
             assertEquals(200, probed.status)
             assertEquals(0, responseJson(probed.body)["lines"]!!.jsonArray.size)
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test fun logsSupportLevelQueryLinesAndPersistedSourceFilters(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val previousStore = PersistentLog.store
         val fakeStore = FakePersistentLogStore(
             entries = listOf(
@@ -141,12 +142,12 @@ class ControlDiagnosticsTest {
         } finally {
             PersistentLog.store = previousStore
             app.close()
-            Dispatchers.resetMain()
+            MainSwitch.reset()
         }
     }
 
     @Test fun crashesEndpointReturnsExitInfoAndPersistedCrashRecords(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val previousStore = PersistentLog.store
         val census = ThreadCensus(
             total = 412,
@@ -210,7 +211,7 @@ class ControlDiagnosticsTest {
         } finally {
             PersistentLog.store = previousStore
             app.close()
-            Dispatchers.resetMain()
+            MainSwitch.reset()
         }
     }
 

@@ -57,4 +57,10 @@ object SeerrPermission {
     /** Whether [permissions] may request a movie ([movie]) or a show: REQUEST, or REQUEST_MOVIE / REQUEST_TV. */
     fun canRequest(permissions: Int, movie: Boolean): Boolean =
         has(permissions, REQUEST, if (movie) REQUEST_MOVIE else REQUEST_TV)
+
+    /**
+     * Whether [permissions] may pick a request's destination (server, profile, folder, tags): REQUEST_ADVANCED, or
+     * MANAGE_REQUESTS, which Seerr's permission editor shows as granting Advanced Requests with it.
+     */
+    fun canRequestAdvanced(permissions: Int): Boolean = has(permissions, REQUEST_ADVANCED, MANAGE_REQUESTS)
 }

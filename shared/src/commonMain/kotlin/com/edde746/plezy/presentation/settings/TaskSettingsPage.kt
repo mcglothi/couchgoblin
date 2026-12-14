@@ -3,7 +3,7 @@ package com.edde746.plezy.presentation.settings
 import com.edde746.plezy.data.settings.DeviceSettingsRepository
 import com.edde746.plezy.servers.childScope
 import com.edde746.plezy.settings.AppSettings
-import com.edde746.plezy.trackers.TrackerService
+import dev.edde746.trackers.TrackerService
 import com.edde746.plezy.strings.T
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -219,12 +219,12 @@ internal fun settingBlocker(id: String, values: Map<String, Any?>, seerr: Boolea
         id == "seerr_requests" && values[AppSettings.showExploreTab.key] != true -> need(T.settingsSections.exploreBlock, "requests#show_explore_tab", T.settings.showExploreTab)
         // Fork: nullable passthrough defaults on for TV; resolve it using the task page's device facts.
         id == "night_mode" && AppSettings.audioPassthroughOn(values[AppSettings.audioPassthrough.key] as Boolean?, tv) -> need(T.ambient.passthroughBlock, "audio#audio_passthrough", T.settings.audioPassthrough)
-        id == "downmix_style" && values[AppSettings.audioChannelLimit.key] != com.edde746.plezy.playback.AudioChannels.STEREO -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
+        id == "downmix_style" && values[AppSettings.audioChannelLimit.key] != dev.edde746.mpv.engine.AudioChannels.STEREO -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
         id == "downmix_center_boost" && values[AppSettings.downmixStyle.key] in setOf(com.edde746.plezy.playback.DownmixStyle.STANDARD, com.edde746.plezy.playback.DownmixStyle.SURROUND_ENCODED) -> need(T.ambient.styleBlock, "audio#downmix_style", T.ambient.downmixStyle)
         id == "audio_passthrough" && values[AppSettings.audioNormalization.key] == true -> need(T.settingsSections.normalizationBlock, "audio#audio_normalization", T.videoSettings.audioNormalization)
-        id == "audio_passthrough" && values[AppSettings.audioChannelLimit.key] != com.edde746.plezy.playback.AudioChannels.ORIGINAL -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
-        id == "downmix_center_boost" && values[AppSettings.audioChannelLimit.key] != com.edde746.plezy.playback.AudioChannels.STEREO -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
-        id == "audio_downmix_normalize" && values[AppSettings.audioChannelLimit.key] == com.edde746.plezy.playback.AudioChannels.ORIGINAL -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
+        id == "audio_passthrough" && values[AppSettings.audioChannelLimit.key] != dev.edde746.mpv.engine.AudioChannels.ORIGINAL -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
+        id == "downmix_center_boost" && values[AppSettings.audioChannelLimit.key] != dev.edde746.mpv.engine.AudioChannels.STEREO -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
+        id == "audio_downmix_normalize" && values[AppSettings.audioChannelLimit.key] == dev.edde746.mpv.engine.AudioChannels.ORIGINAL -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
         id == "display_switch_delay" && listOf(AppSettings.matchContentFrameRate, AppSettings.matchContentResolution, AppSettings.matchRefreshRate, AppSettings.matchDynamicRange).none { values[it.key] == true } -> need(T.settingsSections.matchingBlock, "video#match_content_frame_rate", T.settings.videoAndDisplay)
         id == "dv_conversion_mode" && values[AppSettings.disableDolbyVision.key] == true -> need(T.settingsSections.dvBlock, "video#disable_dolby_vision", T.settings.disableDolbyVision)
         id.startsWith("home_focus_info_") && values[AppSettings.homeFocusInfo.key] != true -> need(T.settingsSections.panelBlock, "home#home_focus_info", T.settings.homeFocusInfo)

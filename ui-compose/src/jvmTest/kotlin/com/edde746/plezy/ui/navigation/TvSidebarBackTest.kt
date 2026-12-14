@@ -47,10 +47,10 @@ import com.edde746.plezy.ui.components.OverlayHostBox
 import com.edde746.plezy.ui.components.PlezyButton
 import com.edde746.plezy.ui.components.SystemBackHandler
 import com.edde746.plezy.ui.components.backOnKeyUp
-import com.edde746.plezy.ui.focus.LocalScreenFocus
-import com.edde746.plezy.ui.focus.ScreenFocus
-import com.edde746.plezy.ui.focus.arrowKeyFocus
-import com.edde746.plezy.ui.focus.focusGate
+import dev.edde746.focus.LocalScreenFocus
+import dev.edde746.focus.ScreenFocus
+import dev.edde746.focus.arrowKeyFocus
+import dev.edde746.focus.focusGate
 import com.edde746.plezy.ui.home.HomeActions
 import com.edde746.plezy.ui.home.HomeContent
 import com.edde746.plezy.ui.icons.PlezyIcons

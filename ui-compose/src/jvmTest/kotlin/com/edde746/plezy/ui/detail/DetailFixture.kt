@@ -32,6 +32,7 @@ import com.edde746.plezy.servers.OfflineWatchDownloads
 import com.edde746.plezy.servers.OfflineWatchProvider
 import com.edde746.plezy.servers.OfflineWatchQueue
 import com.edde746.plezy.servers.OfflineWatchSyncService
+import com.edde746.plezy.servers.RemovalNotifier
 import com.edde746.plezy.servers.WatchActions
 import com.edde746.plezy.servers.WatchClients
 import com.edde746.plezy.servers.WatchStateNotifier
@@ -107,6 +108,7 @@ internal class DetailFixture(
         watchActions = watchActions,
         deletions = DeletionNotifier(),
         libraryRefresh = LibraryRefreshNotifier(),
+        removals = RemovalNotifier(),
         addedToList = { _, _ -> },
         play = { plays += it },
         launchQueue = { error("play queues are not part of these tests") },
@@ -125,7 +127,7 @@ internal class DetailFixture(
                 method.name == "fetchExtras" -> extras
                 method.name == "fetchRelatedHubs" -> related
                 method.name == "fetchDeletePermission" -> true
-                method.name == "carriedDeletePermission" -> null
+                method.name == "carriedDeletePermission" -> true
                 method.name.startsWith("getServerId") -> SERVER
                 method.name == "getServerName" -> "Server"
                 method.name == "getBackend" -> BackendKind.JELLYFIN
@@ -209,10 +211,12 @@ internal class DetailFixture(
          * A show of two seasons (or one per entry of [watched]) of [episodes] episodes each, one actor and a long
          * overview, which can shuffle. [watched] gives each season's count of watched episodes; without it the seasons
          * carry no counts. [opened] picks the route the detail opens on from the seasons (default: the show's own).
+         * [firstEpisode] is each season's first episode number, the ones before it missing.
          */
         fun show(
             tv: Boolean,
             episodes: Int = 3,
+            firstEpisode: Int = 1,
             watched: List<Int> = emptyList(),
             opened: ((List<MediaItem>) -> Route.MediaDetail)? = null,
         ): DetailFixture {
@@ -222,7 +226,7 @@ internal class DetailFixture(
                 }
             }
             val rows = seasons.associate { season ->
-                season.id to (1..episodes).map { n ->
+                season.id to (firstEpisode until firstEpisode + episodes).map { n ->
                     item("${season.id}e$n", MediaKind.EPISODE, "Episode $n") { copy(index = n, parentIndex = season.index, parentId = season.id, grandparentId = "show") }
                 }
             }

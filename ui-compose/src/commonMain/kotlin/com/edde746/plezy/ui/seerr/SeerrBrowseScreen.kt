@@ -13,6 +13,7 @@ import com.edde746.plezy.presentation.seerr.SeerrBrowseChoice
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.ui.components.*
 import com.edde746.plezy.ui.focus.*
+import dev.edde746.focus.*
 import com.edde746.plezy.ui.theme.LocalPlezyDimens
 
 /** Fork: Seerr discovery, one paged feed at a time; a card opens the existing detail and request flow. */

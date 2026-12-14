@@ -3,12 +3,12 @@ package com.edde746.plezy.presentation.player
 import com.edde746.plezy.data.settings.DolbyVisionConversion
 import com.edde746.plezy.input.Hotkeys
 import com.edde746.plezy.model.MediaItem
-import com.edde746.plezy.playback.AudioChannels
-import com.edde746.plezy.playback.CustomShader
-import com.edde746.plezy.playback.Downmix
-import com.edde746.plezy.playback.ShaderPreset
-import com.edde746.plezy.playback.VideoFit
 import com.edde746.plezy.settings.AppSettings
+import dev.edde746.mpv.engine.AudioChannels
+import dev.edde746.mpv.engine.CustomShader
+import dev.edde746.mpv.engine.Downmix
+import dev.edde746.mpv.engine.ShaderPreset
+import dev.edde746.mpv.engine.VideoFit
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -70,7 +70,7 @@ interface PlayerPreferences {
     /** Keeps HDR output on or off (`AppSettings.enableHdr`) once the engine took it. */
     fun setHdr(enabled: Boolean)
 
-    /** Keeps the audio output the engine plays to ([AudioDevice.name][com.edde746.plezy.playback.AudioDevice.name]) for the players to come. */
+    /** Keeps the audio output the engine plays to ([AudioDevice.name][dev.edde746.mpv.engine.AudioDevice.name]) for the players to come. */
     fun setAudioOutputDevice(name: String)
 }
 
@@ -119,13 +119,17 @@ data class PlayerChoices(
     /** The small seek step in seconds: arrows, the seek shortcuts, a remote's fast forward and rewind. */
     val seekSeconds: Int = 10,
     val acceleratingSeek: Boolean = false,
+    /** Fork: Night mode, played through the engine's loudness compressor (com.edde746.plezy.playback.forkDownmix). */
+    val nightMode: Boolean = false,
     val stillWatchingEpisodes: Int = 3,
     /** The large seek step in seconds: Shift + arrows. */
     val longSeekSeconds: Int = 30,
     /**
      * The D-pad drives the player (seeks with the controls down, keeps paused controls up): the setting, null while
-     * unset (on for TV, off elsewhere).
+     * unset (on for TV and in [forceTvMode], off elsewhere).
      */
     val playerNavigation: Boolean? = null,
+    /** Force TV mode: the device is used as a TV, so the D-pad drives the player unless [playerNavigation] is off. */
+    val forceTvMode: Boolean = false,
     val hotkeys: Hotkeys = Hotkeys.DEFAULT,
 )

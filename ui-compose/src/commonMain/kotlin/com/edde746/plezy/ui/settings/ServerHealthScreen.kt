@@ -19,9 +19,9 @@ import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.ui.monitoring.ServiceConnectDialog
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.ui.components.*
-import com.edde746.plezy.ui.focus.RestoreFocus
-import com.edde746.plezy.ui.focus.rememberFocus
-import com.edde746.plezy.ui.focus.rememberFocusMemory
+import dev.edde746.focus.RestoreFocus
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
 import com.edde746.plezy.ui.navigation.statusBarOverlap
 import com.edde746.plezy.ui.probe.layoutProbe
 import com.edde746.plezy.ui.theme.LocalPlezyDimens

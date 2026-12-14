@@ -59,10 +59,10 @@ import com.edde746.plezy.ui.components.PlezySurface
 import com.edde746.plezy.ui.components.ScreenHeader
 import com.edde746.plezy.model.FormFactor
 import com.edde746.plezy.ui.adaptive.LocalWindowLayout
-import com.edde746.plezy.ui.focus.RestoreFocus
+import dev.edde746.focus.RestoreFocus
 import com.edde746.plezy.ui.focus.enterSelected
-import com.edde746.plezy.ui.focus.rememberFocus
-import com.edde746.plezy.ui.focus.rememberFocusMemory
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
 import com.edde746.plezy.ui.navigation.statusBarOverlap
 import com.edde746.plezy.ui.probe.layoutProbe
 import com.edde746.plezy.ui.theme.LocalPlezyDimens
@@ -129,7 +129,7 @@ fun CalendarScreen(app: AppSession) {
 
 /** Fork: month navigation remains in the screen header, before the day grid in D-pad order. */
 @Composable
-private fun RowScope.CalendarHeaderActions(memory: com.edde746.plezy.ui.focus.FocusMemory, calendarPinned: Boolean, toggleShortcut: (SidebarShortcut) -> Unit, changeMonth: (Int) -> Unit, today: () -> Unit) {
+private fun RowScope.CalendarHeaderActions(memory: dev.edde746.focus.FocusMemory, calendarPinned: Boolean, toggleShortcut: (SidebarShortcut) -> Unit, changeMonth: (Int) -> Unit, today: () -> Unit) {
     PlezyChip(T.arr.previousMonth, false, { changeMonth(-1) }, Modifier.rememberFocus(memory, "calendar.previous").layoutProbe("calendar.previous"))
     PlezyChip(T.arr.today, false, today, Modifier.rememberFocus(memory, "calendar.today").layoutProbe("calendar.today"))
     PlezyChip(T.arr.nextMonth, false, { changeMonth(1) }, Modifier.rememberFocus(memory, "calendar.next").layoutProbe("calendar.next"))
@@ -139,7 +139,7 @@ private fun RowScope.CalendarHeaderActions(memory: com.edde746.plezy.ui.focus.Fo
 /** Fork: filters group events as the TV-facing labels describe, while the store keeps the underlying kinds typed. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun CalendarFilters(state: CalendarUiState, memory: com.edde746.plezy.ui.focus.FocusMemory, toggle: (Set<CalendarEventKind>) -> Unit, missing: () -> Unit, padding: androidx.compose.ui.unit.Dp) {
+private fun CalendarFilters(state: CalendarUiState, memory: dev.edde746.focus.FocusMemory, toggle: (Set<CalendarEventKind>) -> Unit, missing: () -> Unit, padding: androidx.compose.ui.unit.Dp) {
     val tv = setOf(CalendarEventKind.EPISODE)
     val premieres = setOf(CalendarEventKind.SEASON_PREMIERE, CalendarEventKind.SEASON_FINALE, CalendarEventKind.SERIES_FINALE)
     FlowRow(Modifier.padding(horizontal = padding), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -154,13 +154,13 @@ private fun CalendarFilters(state: CalendarUiState, memory: com.edde746.plezy.ui
 
 /** Fork: one group chip controls one or more calendar event kinds without encoding category strings. */
 @Composable
-private fun CalendarFilterChip(label: String, kinds: Set<CalendarEventKind>, state: CalendarUiState, memory: com.edde746.plezy.ui.focus.FocusMemory, toggle: (Set<CalendarEventKind>) -> Unit, probe: String) {
+private fun CalendarFilterChip(label: String, kinds: Set<CalendarEventKind>, state: CalendarUiState, memory: dev.edde746.focus.FocusMemory, toggle: (Set<CalendarEventKind>) -> Unit, probe: String) {
     PlezyChip(label, kinds.all { it in state.kinds }, { toggle(kinds) }, Modifier.rememberFocus(memory, "calendar.filter.$probe").layoutProbe("calendar.filter.$probe"))
 }
 
 /** Fork: a disconnected calendar directs viewers to the only screen that can connect Arr services. */
 @Composable
-private fun CalendarEmptyConnection(app: AppSession, memory: com.edde746.plezy.ui.focus.FocusMemory, padding: androidx.compose.ui.unit.Dp) {
+private fun CalendarEmptyConnection(app: AppSession, memory: dev.edde746.focus.FocusMemory, padding: androidx.compose.ui.unit.Dp) {
     Column(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(T.arr.calendarNotConnected, color = PlezyColors.TextMuted)
         PlezyButton(T.arr.openMediaManager, { app.navigator.navigate(Route.Arr()) }, Modifier.rememberFocus(memory, "calendar.manager").layoutProbe("calendar.manager"))
@@ -169,7 +169,7 @@ private fun CalendarEmptyConnection(app: AppSession, memory: com.edde746.plezy.u
 
 /** Fork: shows all forty-two visible days; day cells remain keyboard and remote focus targets outside the month too. */
 @Composable
-private fun CalendarGrid(month: LocalDate, selected: LocalDate, today: LocalDate, events: List<CalendarEvent>, memory: com.edde746.plezy.ui.focus.FocusMemory, onSelect: (LocalDate) -> Unit, onOpen: (LocalDate) -> Unit, modifier: Modifier) {
+private fun CalendarGrid(month: LocalDate, selected: LocalDate, today: LocalDate, events: List<CalendarEvent>, memory: dev.edde746.focus.FocusMemory, onSelect: (LocalDate) -> Unit, onOpen: (LocalDate) -> Unit, modifier: Modifier) {
     val range = visibleCalendarRange(month)
     val byDay = events.groupBy { it.date }
     // Fork: Left from events returns to the day that opened them, not the row beside the event.
@@ -190,7 +190,7 @@ private fun CalendarGrid(month: LocalDate, selected: LocalDate, today: LocalDate
 
 /** Fork: each day uses at most three kind-coloured dots, with a count for events beyond that compact summary. */
 @Composable
-private fun CalendarDay(day: LocalDate, month: LocalDate, selected: LocalDate, today: LocalDate, events: List<CalendarEvent>, memory: com.edde746.plezy.ui.focus.FocusMemory, onSelect: (LocalDate) -> Unit, onOpen: (LocalDate) -> Unit, modifier: Modifier) {
+private fun CalendarDay(day: LocalDate, month: LocalDate, selected: LocalDate, today: LocalDate, events: List<CalendarEvent>, memory: dev.edde746.focus.FocusMemory, onSelect: (LocalDate) -> Unit, onOpen: (LocalDate) -> Unit, modifier: Modifier) {
     val currentMonth = day.month == month.month && day.year == month.year
     val color = when {
         day == selected -> PlezyColors.AccentRest
@@ -224,7 +224,7 @@ private fun CalendarLegend() {
 
 /** Fork: selected-day details and the next fortnight share one focusable, poster-free event row treatment. */
 @Composable
-private fun CalendarEventList(selectedDay: LocalDate, today: LocalDate, selected: List<CalendarEvent>, upcoming: List<CalendarEvent>, memory: com.edde746.plezy.ui.focus.FocusMemory, modifier: Modifier) {
+private fun CalendarEventList(selectedDay: LocalDate, today: LocalDate, selected: List<CalendarEvent>, upcoming: List<CalendarEvent>, memory: dev.edde746.focus.FocusMemory, modifier: Modifier) {
     val list = rememberLazyListState()
     // Fork: a new day shows its own top, wherever the list had been scrolled.
     LaunchedEffect(selectedDay) { list.scrollToItem(0) }
@@ -240,7 +240,7 @@ private fun CalendarEventList(selectedDay: LocalDate, today: LocalDate, selected
 
 /** Fork: calendar entries stay poster-less and compact while still giving a remote a full focus target. */
 @Composable
-private fun CalendarEventRow(event: CalendarEvent, memory: com.edde746.plezy.ui.focus.FocusMemory, section: String) {
+private fun CalendarEventRow(event: CalendarEvent, memory: dev.edde746.focus.FocusMemory, section: String) {
     PlezySurface({}, Modifier.fillMaxWidth().rememberFocus(memory, "calendar.$section.${eventKey(event)}").layoutProbe("calendar.$section.${eventKey(event)}"), grows = false, color = PlezyColors.SurfaceHigh) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(kindColor(event.kind), CircleShape))

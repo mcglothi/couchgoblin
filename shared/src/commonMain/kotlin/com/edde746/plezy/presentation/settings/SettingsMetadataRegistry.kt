@@ -7,10 +7,10 @@ import com.edde746.plezy.data.settings.DolbyVisionConversion
 import com.edde746.plezy.data.settings.SkipMode
 import com.edde746.plezy.model.EpisodePosterMode
 import com.edde746.plezy.model.SpecialsOrdering
-import com.edde746.plezy.playback.AudioChannels
+import dev.edde746.mpv.engine.AudioChannels
 import com.edde746.plezy.playback.DownmixStyle
-import com.edde746.plezy.playback.ShaderPreset
-import com.edde746.plezy.playback.VideoFit
+import dev.edde746.mpv.engine.ShaderPreset
+import dev.edde746.mpv.engine.VideoFit
 import com.edde746.plezy.presentation.navigation.NavigationTabs
 import com.edde746.plezy.presentation.navigation.SidebarShortcut
 import com.edde746.plezy.presentation.player.PlayerOptions
@@ -38,7 +38,7 @@ import com.edde746.plezy.settings.VisualEffects
 import com.edde746.plezy.settings.TvKeyboardMode
 import com.edde746.plezy.settings.camelName
 import com.edde746.plezy.strings.T
-import com.edde746.plezy.trackers.TrackerService
+import dev.edde746.trackers.TrackerService
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.SerialKind
 import kotlinx.serialization.descriptors.StructureKind
@@ -185,7 +185,7 @@ object SettingsMetadataRegistry {
             key == AppSettings.sidebarShortcuts.key ->
                 SidebarShortcut.entries.map { WebSettingOption(JsonPrimitive(it.name), shortcutLabel(it)) }
             key == AppSettings.homePreviewDelay.key ->
-                listOf(2, 3, 5).map { WebSettingOption(JsonPrimitive(it), T.settings.secondsUnit(it.toString())) }
+                listOf(2, 3, 5).map { WebSettingOption(JsonPrimitive(it), T.settings.secondsUnit(it)) }
             key == AppSettings.ambientScreensaverMinutes.key ->
                 listOf(0, 5, 10, 15, 30).map {
                     WebSettingOption(JsonPrimitive(it), if (it == 0) T.common.off else T.ambient.minutes(it.toString()))

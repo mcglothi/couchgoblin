@@ -488,7 +488,7 @@ class PlexMappersTest {
     // mediaHub
 
     @Test
-    fun `hub with mixed type items maps to MediaHub with neutral items`() {
+    fun `hub with mixed type items maps to MediaHub with neutral items`() = runTest {
         val hub = PlexMappers.mediaHub(
             obj(
                 """{"key":"/hubs/movie.recentlyAdded","title":"Recently Added Movies","type":"movie",
@@ -515,7 +515,7 @@ class PlexMappersTest {
     }
 
     @Test
-    fun `Directory entries without type are inferred folder vs show`() {
+    fun `Directory entries without type are inferred folder vs show`() = runTest {
         val hub = PlexMappers.mediaHub(
             obj(
                 """{"key":"/hubs/foo","title":"Foo","type":"mixed","Directory":[
@@ -529,7 +529,7 @@ class PlexMappersTest {
     }
 
     @Test
-    fun `parses Metadata and Directory together`() {
+    fun `parses Metadata and Directory together`() = runTest {
         val hub = PlexMappers.mediaHub(
             obj(
                 """{"key":"/hubs/foo","title":"Foo","type":"mixed",
@@ -544,7 +544,7 @@ class PlexMappersTest {
     }
 
     @Test
-    fun `a hub omits only the malformed sibling`() {
+    fun `a hub omits only the malformed sibling`() = runTest {
         val hub = PlexMappers.mediaHub(
             obj(
                 """{"key":"/hubs/cc004","title":"Synthetic hub","type":"movie","Metadata":[
@@ -559,7 +559,7 @@ class PlexMappersTest {
     }
 
     @Test
-    fun `hub size defaults to the item count`() {
+    fun `hub size defaults to the item count`() = runTest {
         val hub = PlexMappers.mediaHub(obj("""{"key":"/hubs/x","title":"X","Metadata":[{"ratingKey":"1","type":"movie"}]}"""))
         assertEquals(1, hub.size)
         assertEquals("hub", hub.type)

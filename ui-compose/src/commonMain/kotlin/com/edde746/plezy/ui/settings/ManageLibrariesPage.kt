@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.edde746.plezy.app.AppSession
 import com.edde746.plezy.model.FormFactor
 import com.edde746.plezy.model.MediaLibrary
+import com.edde746.plezy.presentation.libraries.LibrariesLoad
 import com.edde746.plezy.presentation.libraries.LibrariesUiState
 import com.edde746.plezy.presentation.libraries.LibraryAdminAction
 import com.edde746.plezy.presentation.settings.SettingChoiceOption
@@ -31,6 +32,8 @@ import com.edde746.plezy.strings.isolate
 import com.edde746.plezy.ui.adaptive.LocalWindowLayout
 import com.edde746.plezy.ui.components.ConfirmDialog
 import com.edde746.plezy.ui.components.EmptyState
+import com.edde746.plezy.ui.components.ErrorState
+import com.edde746.plezy.ui.components.LoadingState
 import com.edde746.plezy.ui.components.GroupGap
 import com.edde746.plezy.ui.components.ItemMenuEntry
 import com.edde746.plezy.ui.components.OrderedRow
@@ -41,10 +44,10 @@ import com.edde746.plezy.ui.components.ReorderState
 import com.edde746.plezy.ui.components.rememberReorderState
 import com.edde746.plezy.ui.components.reorderHandle
 import com.edde746.plezy.ui.components.reorderItem
-import com.edde746.plezy.ui.focus.FocusMemory
-import com.edde746.plezy.ui.focus.RestoreFocus
-import com.edde746.plezy.ui.focus.rememberFocus
-import com.edde746.plezy.ui.focus.rememberFocusMemory
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.RestoreFocus
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
 import com.edde746.plezy.ui.icons.PlezyIcons
 import com.edde746.plezy.ui.probe.layoutProbe
 
@@ -58,7 +61,7 @@ internal fun ManageLibrariesPage(app: AppSession) {
     // Fork: the PIN lock's per-library checkboxes, the same stored value as the PIN Lock page's.
     val lock = rememberLockUi(app, toasts)
     SettingsPageFrame(T.libraries.manageLibraries, app, hub = false, toasts, scrolled = { list.canScrollBackward }) {
-        ManageLibrariesPane(state, store::adminActions, store::runAdminAction, store::moveLibrary, store::setHidden, list, store::setCollectionsOwnSection, lock)
+        ManageLibrariesPane(state, store::adminActions, store::runAdminAction, store::moveLibrary, store::setHidden, store::refresh, list, store::setCollectionsOwnSection, lock)
     }
 }
 
@@ -67,7 +70,9 @@ internal fun ManageLibrariesPage(app: AppSession) {
  * an [OrderedRow] with its switch at its end, which shows or hides it. A library moves by its drag handle (mouse, touch;
  * a press on the handle only drags) or its menu (a click or Enter on the row, ⋮, a right click or the Menu key): Move up
  * and Move down; on TV by its ↑ and ↓ buttons instead. Where the user administers its server, its menu adds the admin
- * actions ([actionsFor]), each asking first and then running ([onAction]).
+ * actions ([actionsFor]), each asking first and then running ([onAction]). While the libraries load a spinner shows
+ * (never "No libraries found"), the page holding focus until the first row takes it; a failed load shows its error with
+ * Retry ([onRetry]).
  *
  * Harness names: `settings.libraries.row.<i>` with `.handle`, `.switch`, `.more` (⋮), its menu `.menu.<up|down|scan|
  * analyze|refresh_metadata|empty_trash>` and TV's `.up` and `.down`; the question `libraries.adminConfirm` with
@@ -80,16 +85,24 @@ internal fun ManageLibrariesPane(
     onAction: (MediaLibrary, LibraryAdminAction) -> Unit,
     onMove: (globalKey: String, toIndex: Int) -> Unit,
     onHidden: (globalKey: String, hide: Boolean) -> Unit,
+    onRetry: () -> Unit,
     list: LazyListState = rememberLazyListState(),
     onCollectionsOwnSection: (Boolean) -> Unit = {},
     lock: PinLockUi? = null,
 ) {
     val libraries = state.libraries
-    if (libraries.isEmpty()) return EmptyState(T.libraries.noLibrariesFound, icon = PlezyIcons.VideoLibrary)
+    val memory = rememberFocusMemory()
+    RestoreFocus(memory, ready = libraries.isNotEmpty(), fallback = libraries.firstOrNull()?.globalKey)
+    if (libraries.isEmpty()) {
+        return when (state.load) {
+            LibrariesLoad.LOADING -> LoadingState()
+            LibrariesLoad.ERROR -> ErrorState(state.error ?: T.errors.unableToLoad(T.libraries.title), onRetry = onRetry)
+            else -> EmptyState(T.libraries.noLibrariesFound, icon = PlezyIcons.VideoLibrary)
+        }
+    }
     val tv = LocalWindowLayout.current.formFactor == FormFactor.TV
     val reorder = rememberReorderState(GroupGap)
     val multiple = libraries.mapNotNullTo(HashSet()) { it.serverId }.size > 1
-    val memory = rememberFocusMemory()
     var asking by remember { mutableStateOf<Pair<MediaLibrary, LibraryAdminAction>?>(null) }
     SettingsList(state = list) {
         // Fork: use the existing settings choice row for device collection placement.
@@ -157,7 +170,6 @@ internal fun ManageLibrariesPane(
             destructive = action.destructive,
         )
     }
-    RestoreFocus(memory, ready = true, fallback = libraries.first().globalKey)
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package com.edde746.plezy.app
 
+import com.edde746.plezy.testmain.MainSwitch
 import com.edde746.plezy.arr.ArrConnections
 import com.edde746.plezy.arr.ArrService
 import com.edde746.plezy.control.ControlRequest
@@ -49,7 +50,7 @@ class AppControlConnectionsTest {
 
     @Test
     fun lockedRemoteEndpointsReturnForbiddenWithoutOpeningAPinPrompt(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val data = testData()
         data.profiles.upsert(LocalProfile(id = "owner", displayName = "Owner", createdAt = 0))
         ProfileIdentity(data).setActiveProfileId("owner")
@@ -68,13 +69,13 @@ class AppControlConnectionsTest {
             assertEquals(403, lockRow.status)
         } finally {
             app.close()
-            Dispatchers.resetMain()
+            MainSwitch.reset()
         }
     }
 
     @Test
     fun provisioningStoresKeysButNeverReturnsThem(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val data = testData()
         data.profiles.upsert(LocalProfile(id = "a", displayName = "Ann", createdAt = 0))
         ProfileIdentity(data).setActiveProfileId("a")
@@ -103,7 +104,7 @@ class AppControlConnectionsTest {
             assertFalse(invalid.body.contains("private-test-key"))
         } finally {
             app.close()
-            Dispatchers.resetMain()
+            MainSwitch.reset()
         }
     }
 }

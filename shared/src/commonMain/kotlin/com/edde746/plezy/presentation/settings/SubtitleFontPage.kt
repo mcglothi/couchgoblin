@@ -2,11 +2,11 @@ package com.edde746.plezy.presentation.settings
 
 import com.edde746.plezy.data.settings.DeviceSettingsRepository
 import com.edde746.plezy.log.Log
-import com.edde746.plezy.playback.ImportedSubtitleFont
-import com.edde746.plezy.playback.NotAFontException
-import com.edde746.plezy.playback.SubtitleFonts
 import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.strings.T
+import dev.edde746.mpv.engine.ImportedSubtitleFont
+import dev.edde746.mpv.engine.NotAFontException
+import dev.edde746.mpv.engine.SubtitleFonts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +24,8 @@ internal class SubtitleFontPage(
     settings: DeviceSettingsRepository,
     private val fonts: SubtitleFonts,
     parentScope: CoroutineScope,
+    /** Fork: a family's regular face's file, for its sample ([com.edde746.plezy.app.AppPlatform.subtitleFontPreviewFile]). */
+    private val previewFile: (family: String) -> String? = { null },
 ) : RowPageStore(settings, parentScope, { T.subtitlingStyling.font }) {
     /** The system's families and the imported fonts; null until first read. */
     private val lists = MutableStateFlow<Lists?>(null)
@@ -64,7 +66,7 @@ internal class SubtitleFontPage(
         val system = lists.system.filter { it !in importedFamilies }.map { family ->
             // Fork: each family's name in its own face, so it can be judged before it is picked.
             rows.option(SYSTEM + family, family, T.subtitlingStyling.fontSample, chosen == family) { pick(family) }
-                .copy(previewFamily = family, previewFile = fonts.previewFile(family))
+                .copy(previewFamily = family, previewFile = previewFile(family))
         }
         return listOfNotNull(
             SettingsGroup("default", null, default, footer = T.subtitlingStyling.fontFootnote),

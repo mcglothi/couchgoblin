@@ -50,7 +50,6 @@ val kidProfile = PlexHomeProfile(
     parentConnectionId = "acct-1",
     plexHomeUserUuid = "bbbbbbbbbbbbbbbb",
     plexAdmin = false,
-    plexRestricted = false,
     plexProtected = true,
 )
 

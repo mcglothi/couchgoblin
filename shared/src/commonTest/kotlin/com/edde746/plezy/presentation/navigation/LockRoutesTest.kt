@@ -6,7 +6,7 @@ import com.edde746.plezy.servers.LibraryLockConfig
 import com.edde746.plezy.servers.LibraryLockEligibility
 import com.edde746.plezy.servers.LibraryLockState
 import com.edde746.plezy.servers.LockGate
-import com.edde746.plezy.trackers.TrackerService
+import dev.edde746.trackers.TrackerService
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

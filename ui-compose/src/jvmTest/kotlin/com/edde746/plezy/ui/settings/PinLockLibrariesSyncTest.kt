@@ -96,7 +96,7 @@ class PinLockLibrariesSyncTest {
                         if (onPinPage) {
                             PinLockPane(ui, libraries.libraries)
                         } else {
-                            ManageLibrariesPane(libraries, { emptyList() }, { _, _ -> }, { _, _ -> }, { _, _ -> }, lock = ui)
+                            ManageLibrariesPane(libraries, { emptyList() }, { _, _ -> }, { _, _ -> }, { _, _ -> }, onRetry = {}, lock = ui)
                         }
                     }
                 }

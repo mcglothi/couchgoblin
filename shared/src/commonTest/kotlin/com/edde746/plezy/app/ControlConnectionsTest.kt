@@ -1,5 +1,6 @@
 package com.edde746.plezy.app
 
+import com.edde746.plezy.testmain.MainSwitch
 import com.edde746.plezy.arr.ArrConnections
 import com.edde746.plezy.arr.ArrService
 import com.edde746.plezy.control.ControlRequest
@@ -14,7 +15,7 @@ import kotlin.test.*
 
 class ControlConnectionsTest {
     @Test fun connectionCredentialModesAreWriteOnly(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val data = testData().also { it.profiles.upsert(LocalProfile("owner", "Owner", createdAt = 0)); ProfileIdentity(it).setActiveProfileId("owner") }
         val app = AppSession(testGraph(data), FakeAppPlatform())
         try {
@@ -39,11 +40,11 @@ class ControlConnectionsTest {
             for (secret in listOf("arr-key-secret", "download-user", "download-password", "deluge-password")) assertFalse(listed.body.contains(secret))
             assertEquals("arr-key-secret", ArrConnections(app.graph.secrets, "owner").get(ArrService.SONARR)?.apiKey)
             assertEquals("download-password", ServiceConnections(app.graph.secrets, "owner").get(MonitorService.NZBGET)?.password)
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test fun lockedConnectionsDoNotStoreRequestedConnection(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val data = testData().also {
             it.profiles.upsert(LocalProfile("owner", "Owner", createdAt = 0)); ProfileIdentity(it).setActiveProfileId("owner")
             it.deviceSettings.set(AppSettings.libraryLockOwner, "owner")
@@ -55,6 +56,6 @@ class ControlConnectionsTest {
             assertEquals(403, response.status); assertTrue(response.body.contains("gate"))
             assertNull(ArrConnections(app.graph.secrets, "owner").get(ArrService.SONARR))
             assertFalse(response.body.contains("blocked-key"))
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 }

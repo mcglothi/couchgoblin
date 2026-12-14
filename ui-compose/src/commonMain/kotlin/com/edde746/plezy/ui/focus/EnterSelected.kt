@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusEnterExitScope
 import androidx.compose.ui.focus.focusProperties
+import dev.edde746.focus.FocusMemory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 

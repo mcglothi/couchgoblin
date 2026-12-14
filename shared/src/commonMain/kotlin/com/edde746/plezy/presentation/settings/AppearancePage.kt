@@ -192,7 +192,7 @@ internal class AppearancePage(
             if (facts.android && facts.tv) rows.toggle("home_trailer_previews", AppSettings.homeTrailerPreviews, T.settings.homeTrailerPreviews, T.settings.homeTrailerPreviewsDescription, SettingIcon.VIDEO_LIBRARY) else null,
             if (facts.android && facts.tv && value(AppSettings.homeTrailerPreviews)) rows.choice(
                 "home_preview_delay", AppSettings.homePreviewDelay, T.settings.homePreviewDelay,
-                listOf(2, 3, 5).map { Choice(it, it.toString(), T.settings.secondsUnit(it.toString())) }, SettingIcon.INFO,
+                listOf(2, 3, 5).map { Choice(it, it.toString(), T.settings.secondsUnit(it)) }, SettingIcon.INFO,
                 caption = T.settings.homePreviewDelayDescription,
             ) else null,
             if (facts.tv) rows.toggle("theme_music", AppSettings.themeMusic, T.settings.themeMusic, T.settings.themeMusicDescription, SettingIcon.MUSIC) else null,

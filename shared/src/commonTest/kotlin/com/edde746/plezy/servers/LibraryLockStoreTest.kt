@@ -34,7 +34,7 @@ class LibraryLockStoreTest {
         assertEquals(LibraryLockEligibility.APP_PIN, libraryLockEligibility(parentProfile.copy(plexProtected = false)))
         assertEquals(LibraryLockEligibility.NOT_ADMIN, libraryLockEligibility(kidProfile))
         // A kid's Home user stays NOT_ADMIN however it is flagged otherwise: restricted or not, PIN or not.
-        assertEquals(LibraryLockEligibility.NOT_ADMIN, libraryLockEligibility(kidProfile.copy(plexRestricted = true, plexProtected = false)))
+        assertEquals(LibraryLockEligibility.NOT_ADMIN, libraryLockEligibility(kidProfile.copy(plexProtected = false)))
         assertEquals(LibraryLockEligibility.APP_PIN, libraryLockEligibility(openLocalProfile))
         assertEquals(LibraryLockEligibility.PROFILE_PIN, libraryLockEligibility(openLocalProfile.copy(pinHash = computePinHash("1234"))))
         assertEquals(LibraryLockEligibility.NO_PROFILE, libraryLockEligibility(null))

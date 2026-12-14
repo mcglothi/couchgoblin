@@ -1,5 +1,6 @@
 package com.edde746.plezy.app
 
+import com.edde746.plezy.testmain.MainSwitch
 import com.edde746.plezy.control.ControlRequest
 import com.edde746.plezy.presentation.navigation.Route
 import com.edde746.plezy.presentation.navigation.SidebarLayout
@@ -17,7 +18,7 @@ import kotlin.test.*
 
 class ControlNavigationTest {
     @Test fun navigateAndSidebarUseTheRouter(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val app = AppSession(testGraph(), FakeAppPlatform())
         try {
             runCurrent(); val control = AppControl(app)
@@ -25,11 +26,11 @@ class ControlNavigationTest {
             assertEquals(200, navigation.status); assertEquals(Route.Search, app.navigator.current)
             val sidebar = control.handle(ControlRequest("GET", "/sidebar", null))
             assertEquals(200, sidebar.status); assertTrue(sidebar.body.contains("available"))
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test fun sidebarPinsApiReordersUnifiedLibraryLayoutWithoutDroppingOfflineKeys(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val data = testData().also { it.deviceSettings.set(AppSettings.sidebarLibraryPins, listOf("offline", "movies", "shows")) }
         val app = AppSession(testGraph(data), FakeAppPlatform())
         try {
@@ -42,11 +43,11 @@ class ControlNavigationTest {
                     .filter { it.kind == SidebarLayoutKind.LIBRARY }
                     .mapNotNull { SidebarLayout.libraryKey(it.id) },
             )
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test fun unifiedSidebarRoundTripsAndRejectsStaleRevision(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val app = AppSession(testGraph(), FakeAppPlatform())
         try {
             runCurrent()
@@ -64,11 +65,11 @@ class ControlNavigationTest {
             assertEquals(200, saved.status)
             val stale = control.handle(ControlRequest("POST", "/sidebar", "{\"revision\":$revision,\"items\":[$items]}"))
             assertEquals(409, stale.status)
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test fun lockedSettingsNavigationLeavesCurrentRouteUntouched(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val data = testData().also {
             it.profiles.upsert(LocalProfile("owner", "Owner", createdAt = 0)); ProfileIdentity(it).setActiveProfileId("owner")
             it.deviceSettings.set(AppSettings.libraryLockOwner, "owner")
@@ -78,6 +79,6 @@ class ControlNavigationTest {
             runCurrent(); val before = app.navigator.current
             val response = AppControl(app).handle(ControlRequest("POST", "/navigate", """{"to":"settings"}"""))
             assertEquals(403, response.status); assertTrue(response.body.contains("gate")); assertEquals(before, app.navigator.current)
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 }

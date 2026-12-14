@@ -1,5 +1,6 @@
 package com.edde746.plezy.app
 
+import com.edde746.plezy.testmain.MainSwitch
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -9,8 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.test.resetMain
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,7 +19,7 @@ import kotlin.test.assertTrue
 class ControlSyncTest {
     @Test
     fun syncUsesForgejoEndToEndAndNeverReturnsItsToken(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val http = HttpClient(MockEngine { request ->
             when {
                 request.url.encodedPath == "/api/v1/repos/o/r/branches/main" -> respond("{}", HttpStatusCode.OK)
@@ -57,6 +56,6 @@ class ControlSyncTest {
             assertTrue(expired.status == 410 || expired.status == 404)
             val pushed = control.call("POST", "/sync/push")
             assertEquals(200, pushed.status); assertFalse(pushed.body.contains(token))
-        } finally { app.close(); http.close(); Dispatchers.resetMain() }
+        } finally { app.close(); http.close(); MainSwitch.reset() }
     }
 }

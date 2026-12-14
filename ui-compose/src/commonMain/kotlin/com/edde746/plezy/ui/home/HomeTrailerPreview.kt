@@ -13,11 +13,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.MaterialTheme
 import com.edde746.plezy.app.AppSession
 import com.edde746.plezy.playback.*
+import dev.edde746.mpv.engine.*
 import com.edde746.plezy.presentation.home.*
 import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.ui.app.LocalPlezyPlatform
 import com.edde746.plezy.ui.components.LocalAppVisible
-import com.edde746.plezy.ui.focus.LocalScreenFocus
+import dev.edde746.focus.LocalScreenFocus
 import com.edde746.plezy.ui.image.LocalArtworkDisplay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.async
@@ -46,7 +47,7 @@ internal class HomePreviewPlayer(val engine: PlayerEngine, private val awaitNati
         loadId = engine.load(LoadRequest(
             source.url,
             // Fork: tiny fixed cache, hardware decode, no user shaders or expensive playback filters.
-            PlaybackOptions(HardwareDecoder.ANDROID.hwdec, 8L shl 20, 0),
+            PlaybackOptions(HardwareDecoder.ANDROID.hwdec, 8L shl 20, 0, cacheAutomatic = false),
             startSeconds = startSeconds,
         ))
         engine.setPaused(false)

@@ -11,6 +11,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -36,7 +37,9 @@ import androidx.compose.ui.unit.sp
 import com.edde746.plezy.presentation.theme.base16.Base16Tokens
 import com.edde746.plezy.presentation.theme.Palette
 import com.edde746.plezy.strings.InterfaceLocale
-import com.edde746.plezy.ui.focus.FocusVisibleRipple
+import com.edde746.plezy.ui.focus.plezyFocusLook
+import dev.edde746.focus.FocusVisibleIndication
+import dev.edde746.focus.LocalFocusLook
 
 /**
  * The colours the UI draws with, derived from a theme's [palette]: its six colours, and the tones built from them (a
@@ -79,6 +82,9 @@ class PlezyColorSet(val palette: Palette, val tokens: Base16Tokens? = null) {
     /** Dropdown menus, hovered or pressed raised fills: a step past [surfaceHigh]. */
     val surfaceHighest = raise
     val textFaint = dim
+
+    /** A text field's outline at rest: the text at half strength, at least 3:1 on the background and the surface. */
+    val fieldBorder = text.copy(alpha = 0.5f)
     val hoverTint = text.copy(alpha = 0.12f)
     val isDark: Boolean = palette.isDark
 
@@ -193,6 +199,9 @@ object PlezyColors {
     /** Disabled text and placeholder icons. */
     val TextFaint: Color @Composable @ReadOnlyComposable get() = LocalPlezyColors.current.textFaint
 
+    /** A text field's outline at rest (Material's `outline`). */
+    val FieldBorder: Color @Composable @ReadOnlyComposable get() = LocalPlezyColors.current.fieldBorder
+
     /**
      * Hovered or pressed, a control that rests transparent or translucent takes this tint over what lies under it,
      * never a solid surface.
@@ -223,7 +232,7 @@ object PlezyColors {
     val Warning: Color @Composable @ReadOnlyComposable get() = LocalPlezyColors.current.warning
     val Success: Color @Composable @ReadOnlyComposable get() = LocalPlezyColors.current.success
 
-    /** The player's live dot, beside LIVE in [OnVideo]: the one red of a live playback. */
+    /** The red of live: the player's live dot, beside LIVE in [OnVideo], and the Live TV guide's line at now. */
     val Live = Color(0xFFE5251B)
 
     /** The track under the player's timeline and volume, filled in [OnVideo]. */
@@ -288,7 +297,7 @@ private fun colorScheme(colors: PlezyColorSet): ColorScheme {
         onError = if (colors.isDark) Color.Black else Color.White,
         errorContainer = colors.error.copy(alpha = 0.24f).compositeOver(colors.background),
         onErrorContainer = colors.text,
-        outline = colors.text.copy(alpha = 0.38f),
+        outline = colors.fieldBorder,
         outlineVariant = colors.outline,
         scrim = Color.Black,
         surfaceBright = colors.surfaceHighest,
@@ -388,8 +397,8 @@ internal val onVideoColors = PlezyColorSet(OnVideoPalette)
  * The app's type, shapes and motion in [colors] ([LocalPlezyColors] and Material's scheme from them), with their text
  * colour as the content colour wherever no Surface sets its own, the type in the interface language
  * ([InterfaceLocale]). A sheet or dialog, which the app's root composes, takes the [colors] of where it opens through
- * it. Clickable elements without an indication of their own get Material's ripple, its focus layer drawn only while
- * focus shows ([FocusVisibleRipple]).
+ * it, and focus looks as they say ([plezyFocusLook]). Clickable elements without an indication of their own get
+ * Material's ripple, its focus layer drawn only while focus shows ([FocusVisibleRipple]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -402,7 +411,11 @@ fun ColorsTheme(colors: PlezyColorSet, content: @Composable () -> Unit) {
             LocalPlezyColors provides colors,
             LocalContentColor provides colors.text,
             LocalIndication provides FocusVisibleRipple,
-            content = content,
-        )
+        ) {
+            CompositionLocalProvider(LocalFocusLook provides plezyFocusLook(), content = content)
+        }
     }
 }
+
+/** Material's ripple, its focus layer drawn only while focus shows ([dev.edde746.focus.isFocusVisible]). */
+private val FocusVisibleRipple = FocusVisibleIndication(ripple())

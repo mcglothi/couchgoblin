@@ -1,6 +1,7 @@
 package com.edde746.plezy.ui.home
 
 import com.edde746.plezy.playback.*
+import dev.edde746.mpv.engine.*
 import com.edde746.plezy.presentation.home.TrailerPreviewSource
 import java.lang.reflect.Proxy
 import kotlin.test.*

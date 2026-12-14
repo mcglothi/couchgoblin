@@ -1,14 +1,13 @@
 package com.edde746.plezy.app
 
+import com.edde746.plezy.testmain.MainSwitch
 import com.edde746.plezy.updates.UpdateInstallerControl
 import com.edde746.plezy.updates.UpdateStatus
 import com.edde746.plezy.updates.parseLatestApkRelease
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonPrimitive
@@ -27,7 +26,7 @@ class ControlUpdatesTest {
 
     @Test
     fun getUpdatesIsCachedWithoutNetworkCallAndPostCheckRefreshesCache(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         var checkCalls = 0
         val installer = object : UpdateInstallerControl {
             override suspend fun updateStatus(): UpdateStatus {
@@ -75,13 +74,13 @@ class ControlUpdatesTest {
             assertEquals("2026-12-12T20:00:00Z", cachedJson["checkedAt"]!!.jsonPrimitive.content)
         } finally {
             app.close()
-            Dispatchers.resetMain()
+            MainSwitch.reset()
         }
     }
 
     @Test
     fun github404NoReleaseReturnsNoUpdateAvailableWithoutError(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val installer = object : UpdateInstallerControl {
             override suspend fun updateStatus(): UpdateStatus {
                 val parsed = parseLatestApkRelease(404, """{"message":"Not Found"}""", "0.1.0", listOf("arm64-v8a"))
@@ -104,13 +103,13 @@ class ControlUpdatesTest {
             assertEquals(JsonNull, body["error"])
         } finally {
             app.close()
-            Dispatchers.resetMain()
+            MainSwitch.reset()
         }
     }
 
     @Test
     fun updateErrorsReturnStructuredResponsesNever500(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val installer = object : UpdateInstallerControl {
             override suspend fun updateStatus(): UpdateStatus = error("Update check answered HTTP 503")
             override suspend fun installUpdate(): UpdateStatus = error("Allow CouchGoblin to install unknown apps")
@@ -133,7 +132,7 @@ class ControlUpdatesTest {
             assertTrue(responseJson(failedInstall.body)["error"]!!.jsonPrimitive.content.contains("unknown apps"))
         } finally {
             app.close()
-            Dispatchers.resetMain()
+            MainSwitch.reset()
         }
     }
 }

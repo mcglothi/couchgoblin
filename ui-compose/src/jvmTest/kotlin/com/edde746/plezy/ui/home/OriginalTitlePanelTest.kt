@@ -23,7 +23,7 @@ class OriginalTitlePanelTest {
     private val card = MediaItem("1", BackendKind.PLEX, MediaKind.MOVIE, title = "English name", originalTitle = "原題").toCardUi(null)
     private val hero = DetailHeroUi(title = "English name", episodeTitle = null, logo = null, backdrops = emptyList(), poster = null,
         tagline = null, metadata = emptyList(), genres = emptyList(), summary = null, qualityLabels = emptyList(), sizeLabel = null,
-        edition = null, ratings = emptyList(), originalTitle = "原題")
+        edition = null, ratings = emptyList(), ratingsLine = false, originalTitle = "原題")
     @Test fun subtitlesAppearInBothPanelsByDefault() = runComposeUiTest {
         setContent { TvFrame { Column {
             FocusInfo({ card }, Modifier.height(220.dp))

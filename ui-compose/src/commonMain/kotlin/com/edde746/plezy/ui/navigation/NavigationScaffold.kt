@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -49,6 +50,7 @@ import androidx.compose.material3.NavigationItemColors
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarDefaults
 import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -106,6 +108,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -122,7 +125,7 @@ import com.edde746.plezy.presentation.probeName
 import com.edde746.plezy.ui.adaptive.LocalWindowLayout
 import com.edde746.plezy.ui.adaptive.LocalWindowSize
 import com.edde746.plezy.ui.adaptive.NavigationKind
-import com.edde746.plezy.ui.components.LocalOverlayOpeners
+import dev.edde746.focus.LocalOverlayOpeners
 import com.edde746.plezy.ui.components.ItemMenu
 import com.edde746.plezy.ui.components.ItemMenuEntry
 import com.edde746.plezy.ui.components.PlezySurface
@@ -130,8 +133,8 @@ import com.edde746.plezy.ui.components.SystemBackHandler
 import com.edde746.plezy.ui.components.appArea
 import com.edde746.plezy.ui.components.fadeStops
 import com.edde746.plezy.ui.components.menuGestures
-import com.edde746.plezy.ui.focus.focusEntry
-import com.edde746.plezy.ui.focus.isFocusVisible
+import dev.edde746.focus.focusEntry
+import dev.edde746.focus.isFocusVisible
 import com.edde746.plezy.ui.icons.PlezyIcons
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.ui.image.effectMillis
@@ -329,14 +332,13 @@ fun NavigationScaffold(
     }
 }
 
-/** Fork: a screen may choose the deliberate Right entry target instead of its last geometric child. */
-internal class SidebarEntry {
-    var enter: (() -> Boolean)? = null
-    var fallback: (() -> Boolean)? = null
-    var focusSidebar: (() -> Boolean)? = null
-}
+/**
+ * Fork: a screen may choose the deliberate Right entry target instead of its last geometric child. The class and its
+ * local live in the vendored focus library (dev.edde746.focus, see VENDORED.md) so its RestoreFocus can register too.
+ */
+internal typealias SidebarEntry = dev.edde746.focus.SidebarEntry
 
-internal val LocalSidebarEntry = staticCompositionLocalOf<SidebarEntry?> { null }
+internal val LocalSidebarEntry = dev.edde746.focus.LocalSidebarEntry
 
 /** The rail's or TV column's focus: whether it has it, its items, the one focused last, and Back's hold on the first. */
 @Stable
@@ -540,14 +542,27 @@ internal val BarHeightWithoutLabels = 56.dp
 
 /**
  * A phone bar's last item, the running profile: its [name] (cut short to the item's width) under its [avatar], drawn
- * at the size given. Its pick opens [menu] at it (given the destinations the bar leaves to it, whether it is open, and
- * its dismissal): the profile menu, which holds Settings and what the bar has no place for.
+ * at the size given, with the offline mark on the avatar's corner while [offline] ([OfflineMark]). Its pick opens
+ * [menu] at it (given the destinations the bar leaves to it, whether it is open, and its dismissal): the profile menu,
+ * which holds Settings and what the bar has no place for, and Reconnect while offline.
  */
 class BarProfile(
     val name: String,
     val avatar: @Composable (size: Dp) -> Unit,
+    val offline: Boolean,
     val menu: @Composable (held: List<TopLevelDestination>, open: Boolean, onDismiss: () -> Unit) -> Unit,
 )
+
+/**
+ * The offline mark on a profile avatar's lower trailing corner, [size] across: the crossed cloud on a disc of the
+ * background's colour, which parts it from the avatar. Harness name `nav.offline`.
+ */
+@Composable
+internal fun OfflineMark(size: Dp, modifier: Modifier = Modifier) {
+    Surface(modifier.size(size).layoutProbe("nav.offline"), shape = CircleShape, color = PlezyColors.Background) {
+        Box(contentAlignment = Alignment.Center) { Icon(PlezyIcons.CloudOff, contentDescription = null, Modifier.size(size * 0.7f), tint = PlezyColors.TextMuted) }
+    }
+}
 
 /**
  * The phone's bar: Material 3 Expressive's short navigation bar, icon over label ([labels]; icons alone in a 56 dp bar
@@ -608,13 +623,19 @@ private fun BottomBar(
                     Box(propagateMinConstraints = true) {
                         BarItem(
                             profile.name,
-                            { profile.avatar(BarIconSize) },
+                            {
+                                Box {
+                                    profile.avatar(BarIconSize)
+                                    if (profile.offline) OfflineMark(BarMarkSize, Modifier.align(Alignment.BottomEnd).offset(BarMarkOverhang, BarMarkOverhang))
+                                }
+                            },
                             selected in held,
                             "nav.profile",
                             labels,
                             labelSize,
                             colors,
                             description = T.navigation.profileMenu(profile.name),
+                            state = if (profile.offline) T.downloads.syncRuleOffline else null,
                         ) { menuOpen = true }
                         profile.menu(held, menuOpen) { menuOpen = false }
                     }
@@ -626,7 +647,8 @@ private fun BottomBar(
 
 /**
  * One of [BottomBar]'s items: its [icon] over its [label] ([labels]; else the icon alone, named [label]). The icon is
- * never read out on its own (an avatar's initial): the item reads as [label], or as [description] where given.
+ * never read out on its own (an avatar's initial): the item reads as [label], or as [description] where given, and
+ * [state] where given ("Offline").
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -639,12 +661,22 @@ private fun BarItem(
     labelSize: TextUnit,
     colors: NavigationItemColors,
     description: String? = null,
+    state: String? = null,
     onClick: () -> Unit,
 ) {
     ShortNavigationBarItem(
         selected = selected,
         onClick = onClick,
-        modifier = Modifier.layoutProbe(probe).then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
+        modifier = Modifier.layoutProbe(probe).then(
+            if (description != null) {
+                Modifier.semantics {
+                    contentDescription = description
+                    if (state != null) stateDescription = state
+                }
+            } else {
+                Modifier
+            },
+        ),
         icon = { Box(Modifier.clearAndSetSemantics { if (!labels && description == null) contentDescription = label }) { icon() } },
         label = if (labels) {
             { Box(if (description != null) Modifier.clearAndSetSemantics {} else Modifier) { NavigationLabel(label, LocalTextStyle.current, labelSize) } }
@@ -657,6 +689,10 @@ private fun BarItem(
 
 /** A bar item's icon's side, Material's. */
 private val BarIconSize = 24.dp
+
+/** The offline mark's side on a bar item's avatar, and how far it reaches past the avatar's edge. */
+private val BarMarkSize = 16.dp
+private val BarMarkOverhang = 4.dp
 
 /** The on-screen keyboard's height in px over the window; the window's IME inset unless provided (tests). */
 internal val LocalKeyboardHeight = staticCompositionLocalOf<(@Composable () -> Int)> { { WindowInsets.ime.getBottom(LocalDensity.current) } }
