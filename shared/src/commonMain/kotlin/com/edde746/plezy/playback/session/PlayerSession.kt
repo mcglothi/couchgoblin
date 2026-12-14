@@ -388,4 +388,5 @@ data class NextEpisode(
     val countdownSeconds: Int = 10,
     /** The next episode's still for up next's card (a download's saved one offline); null without one. */
     val imageUrl: String? = null,
+    val seriesAutoplay: Boolean = true,
 )

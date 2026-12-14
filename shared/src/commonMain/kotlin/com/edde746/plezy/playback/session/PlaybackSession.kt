@@ -1588,6 +1588,7 @@ class PlaybackSession(
             subtitle = code.takeIf { title != null },
             autoplay = env.settings.value(AppSettings.autoPlayNextEpisode),
             countdownSeconds = env.settings.value(AppSettings.playNextCountdown),
+            seriesAutoplay = current?.item?.let { env.queue.isSeriesQueue(it) } == true,
             // Offline, the still the download saved.
             imageUrl = if (backend != null) imageOf(backend, next.thumbPath) else env.resolver.downloadedArtwork(next, next.thumbPath),
         )

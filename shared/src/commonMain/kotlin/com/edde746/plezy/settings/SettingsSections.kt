@@ -31,7 +31,7 @@ object SettingsSections {
         "match_content_frame_rate", "match_content_resolution", "match_refresh_rate",
         "match_dynamic_range", "display_switch_delay", "dv_conversion_mode", "disable_dolby_vision", "hdr_sdr_conversion",
         "default_quality_preset", "cellular_quality_preset", "direct_play_covered_quality", "refused_video_codecs",
-        "auto_play_next_episode", "shuffle_starts_from_beginning", "play_next_countdown", "gesture_brightness_swipe",
+        "auto_play_next_episode", "still_watching_episodes", "accelerating_seek", "shuffle_starts_from_beginning", "play_next_countdown", "gesture_brightness_swipe",
         "gesture_volume_swipe", "gesture_pinch_to_zoom", "remember_brightness_level", "remembered_brightness_level",
         "deinterlace_mode", "player_always_on_top", "specials_ordering", "use_external_player", "selected_external_player",
         "custom_external_players", "auto_pip", "exit_fullscreen_on_player_close", "ambient_lighting", "mpv_config_text",

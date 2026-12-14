@@ -118,6 +118,8 @@ data class PlayerChoices(
     val rememberedBrightness: Double = -1.0,
     /** The small seek step in seconds: arrows, the seek shortcuts, a remote's fast forward and rewind. */
     val seekSeconds: Int = 10,
+    val acceleratingSeek: Boolean = false,
+    val stillWatchingEpisodes: Int = 3,
     /** The large seek step in seconds: Shift + arrows. */
     val longSeekSeconds: Int = 30,
     /**

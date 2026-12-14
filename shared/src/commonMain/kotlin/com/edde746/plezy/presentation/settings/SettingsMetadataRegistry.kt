@@ -538,6 +538,8 @@ object SettingsMetadataRegistry {
         AppSettings.sleepTimerDuration.key to (T.settings.defaultSleepTimer to null),
         AppSettings.audioSyncOffset.key to (T.videoSettings.audioSync to null),
         AppSettings.subtitleSyncOffset.key to (T.videoSettings.subtitleSync to null),
+        AppSettings.stillWatchingEpisodes.key to ("Ask if still watching" to null),
+        AppSettings.acceleratingSeek.key to ("Seek style" to null),
         AppSettings.autoPlayNextEpisode.key to (T.settings.autoPlayNextEpisode to T.settings.autoPlayNextEpisodeDescription),
         AppSettings.shuffleStartsFromBeginning.key to (T.settings.shuffleStartsFromBeginning to T.settings.shuffleStartsFromBeginningDescription),
         AppSettings.playNextCountdown.key to (T.settings.playNextCountdown to null),

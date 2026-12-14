@@ -240,6 +240,7 @@ internal class VideoPlaybackPage(
     }
 
     private fun seekRows(rows: Rows): List<SettingRow> = listOf(
+        rows.choice("accelerating_seek", AppSettings.acceleratingSeek, "Seek style", listOf(Choice(false, "fixed", "Fixed"), Choice(true, "accelerating", "Accelerating")), SettingIcon.REPLAY_10),
         rows.number(SEEK_SMALL, AppSettings.seekTimeSmall, T.settings.smallSkipDuration, ::seconds, T.settings.secondsLabel, T.settings.secondsShort, SettingIcon.REPLAY_10),
         rows.number(SEEK_LARGE, AppSettings.seekTimeLarge, T.settings.largeSkipDuration, ::seconds, T.settings.secondsLabel, T.settings.secondsShort, SettingIcon.REPLAY_30),
         rows.number(REWIND_ON_RESUME, AppSettings.rewindOnResume, T.settings.rewindOnResume, ::seconds, T.settings.secondsLabel, T.settings.secondsShort, SettingIcon.REPLAY),
@@ -251,6 +252,7 @@ internal class VideoPlaybackPage(
 
     private fun autoPlayRows(rows: Rows): List<SettingRow> = listOf(
         rows.toggle(AUTO_PLAY_NEXT, AppSettings.autoPlayNextEpisode, T.settings.autoPlayNextEpisode, T.settings.autoPlayNextEpisodeDescription, SettingIcon.PLAYLIST_PLAY),
+        rows.choice("still_watching_episodes", AppSettings.stillWatchingEpisodes, "Ask if still watching", listOf(0, 2, 3, 4, 6).map { Choice(it, it.toString(), if (it == 0) "Off" else "After $it episodes") }, SettingIcon.TIMER),
         rows.toggle(SHUFFLE_FROM_BEGINNING, AppSettings.shuffleStartsFromBeginning, T.settings.shuffleStartsFromBeginning, T.settings.shuffleStartsFromBeginningDescription, SettingIcon.SHUFFLE),
         rows.number(
             PLAY_NEXT_COUNTDOWN, AppSettings.playNextCountdown, T.settings.playNextCountdown,
@@ -389,7 +391,7 @@ internal class VideoPlaybackPage(
             AppSettings.audioNormalization, AppSettings.nightMode, AppSettings.downmixStyle, AppSettings.audioChannelLimit, AppSettings.downmixCenterBoost, AppSettings.audioDownmixNormalize,
             AppSettings.maxVolume, AppSettings.defaultQualityPreset, AppSettings.cellularQualityPreset, AppSettings.directPlayCoveredQuality,
             AppSettings.refusedVideoCodecs, AppSettings.musicQualityPreset, AppSettings.seekTimeSmall, AppSettings.seekTimeLarge,
-            AppSettings.rewindOnResume, AppSettings.sleepTimerDuration, AppSettings.autoPlayNextEpisode, AppSettings.shuffleStartsFromBeginning,
+            AppSettings.rewindOnResume, AppSettings.sleepTimerDuration, AppSettings.autoPlayNextEpisode, AppSettings.stillWatchingEpisodes, AppSettings.acceleratingSeek, AppSettings.shuffleStartsFromBeginning,
             AppSettings.playNextCountdown, AppSettings.skipIntroMode, AppSettings.skipCreditsMode, AppSettings.forceSkipMarkerFallback,
             AppSettings.autoSkipDelay, AppSettings.introPattern, AppSettings.creditsPattern, AppSettings.rememberTrackSelections,
             AppSettings.followServerTrackSelections, AppSettings.resumeMusicOnLaunch, AppSettings.showChapterMarkersOnTimeline,

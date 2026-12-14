@@ -383,8 +383,8 @@ internal fun StillWatchingCard(stillWatching: StillWatchingState, focus: PlayerF
                     grows = false,
                 )
                 PlezyButton(
-                    T.player.stillWatching.pause,
-                    onClick = { onCommand(PlayerCommand.Pause) },
+                    if (stillWatching.stopPlayback) "Stop" else T.player.stillWatching.pause,
+                    onClick = { onCommand(if (stillWatching.stopPlayback) PlayerCommand.Close else PlayerCommand.Pause) },
                     modifier = Modifier.fillMaxHeight().layoutProbe("player.stillWatching.pause"),
                     style = ButtonStyle.SECONDARY,
                     grows = false,

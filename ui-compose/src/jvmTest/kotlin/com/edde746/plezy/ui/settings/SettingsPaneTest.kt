@@ -221,6 +221,6 @@ class SettingsPaneTest {
         /** A row only General has; only Appearance; only Video Playback. */
         const val GeneralRow = "settings.row.language"
         const val AppearanceRow = "settings.row.theme"
-        const val PlaybackRow = "settings.row.auto_play_next_episode"
+        const val PlaybackRow = "settings.row.seek_time_small"
     }
 }

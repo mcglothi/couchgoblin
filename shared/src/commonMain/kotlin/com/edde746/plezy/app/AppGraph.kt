@@ -257,6 +257,8 @@ class AppGraph internal constructor(
             AppSettings.rememberedBrightnessLevel, AppSettings.seekTimeSmall, AppSettings.seekTimeLarge,
             AppSettings.videoPlayerNavigationEnabled, AppSettings.keyboardHotkeys, AppSettings.downmixCenterBoost,
             AppSettings.audioDownmixNormalize, AppSettings.showPlaybackInfo, AppSettings.autoHidePlaybackInfo, AppSettings.ambientLighting, AppSettings.downmixStyle, AppSettings.nightMode,
+            // Fork: player protection and seek style.
+            AppSettings.stillWatchingEpisodes, AppSettings.acceleratingSeek,
         )
 
         override val choices = combine(settings.observe(), settings.observe(player)) { it, values ->
@@ -284,6 +286,8 @@ class AppGraph internal constructor(
                 rememberBrightness = values[6] as Boolean,
                 rememberedBrightness = values[7] as Double,
                 seekSeconds = values[8] as Int,
+                stillWatchingEpisodes = values[19] as Int,
+                acceleratingSeek = values[20] as Boolean,
                 longSeekSeconds = values[9] as Int,
                 playerNavigation = values[10] as Boolean?,
                 hotkeys = Hotkeys.decode(values[11] as JsonObject),

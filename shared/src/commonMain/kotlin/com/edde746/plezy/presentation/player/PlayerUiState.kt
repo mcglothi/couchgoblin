@@ -760,6 +760,7 @@ data class StillWatchingState(
     val countdown: String,
     val secondsLeft: Int,
     val progress: Float,
+    val stopPlayback: Boolean = false,
 )
 
 /**

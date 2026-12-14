@@ -497,6 +497,7 @@ class AppSessionPlayTest {
         // Fork: +1 for the observed remote_control_port setting (the control server rebinds on change).
         // Fork: +1 for the observed web_ui_enabled setting (re-advertised in the DNS-SD TXT record).
         // Fork: +2 for the observed theme_music and theme_music_volume settings.
-        const val MAX_SETTINGS_READS = 29
+        // Fork: observe pass-out protection and seek style.
+        const val MAX_SETTINGS_READS = 31
     }
 }

@@ -287,6 +287,12 @@ class PlayerStore(
     private var hiddenSubtitle: Long? = null
     /** The keys' settings ([PlayerChoices]). */
     private var seekSeconds = 10.0
+    private var acceleratingSeek = false
+    private var holdingSeek = false
+    private var stillWatchingLimit = 3
+    private val autoplayProtection = AutoplayProtection()
+    private var protectionSeconds: Int? = null
+    private var protectionJob: Job? = null
     private var longSeekSeconds = 30.0
     private var playerNavigation: Boolean? = null
     private var hotkeys = Hotkeys.DEFAULT
@@ -569,7 +575,10 @@ class PlayerStore(
      * also send when a menu goes by itself (a room that ended takes its panel along).
      */
     fun dispatch(command: PlayerCommand) {
-        if (command != PlayerCommand.CloseMenu) interruptPrompt()
+        if (command != PlayerCommand.CloseMenu) {
+            if (protectionSeconds == null) autoplayProtection.reset()
+            interruptPrompt()
+        }
         execute(command)
     }
 
@@ -580,6 +589,7 @@ class PlayerStore(
     fun onInput(event: InputEvent): Boolean {
         // A finger still on the glass after the player went: nothing is left to drive.
         if (released) return false
+        if (event is InputEvent.KeyDown && event.source == KeySource.REMOTE && protectionSeconds == null) autoplayProtection.reset()
         if (lock != null && event.touchesVideo()) return onLockedTouch(event)
         // Focus moving by itself (to a prompt as it shows) is no input of the viewer's.
         if (event !is InputEvent.ControlFocus) interruptPrompt()
@@ -896,7 +906,7 @@ class PlayerStore(
             return true
         }
         // The sleep timer's question and the error card hold buttons of their own.
-        if ((sleep.asking != null || info.failure != null) && (PlayerKeys.isDirection(key) || key == InputKey.SELECT)) return false
+        if ((sleep.asking != null || protectionSeconds != null || info.failure != null) && (PlayerKeys.isDirection(key) || key == InputKey.SELECT)) return false
         zapDirection(key)?.let { up ->
             if (!event.repeat) zap(up)
             consumedKeys += key
@@ -971,6 +981,7 @@ class PlayerStore(
     }
 
     private fun onKeyUp(event: InputEvent.KeyUp): Boolean {
+        if (event.key == InputKey.LEFT || event.key == InputKey.RIGHT) holdingSeek = false
         navigationKeys.remove(event.key)?.let { navigation ->
             when {
                 navigation == NavigationKey.PHYSICAL_ESCAPE && config.escapeLeavesFullscreen && ownsFullscreen && menu == null && !directional() ->
@@ -1073,7 +1084,8 @@ class PlayerStore(
     private fun hiddenSeek(forward: Boolean, repeat: Boolean) {
         if (!canControl()) return refuse()
         if (!keySeekable()) return
-        val moved = burst.step(forward, repeat, seekSeconds, displayPosition(), seekDuration(), live = rewindWindow() != null)
+        if (repeat) holdingSeek = true
+        val moved = burst.step(forward, repeat, seekSeconds, displayPosition(), seekDuration(), live = rewindWindow() != null, accelerating = acceleratingSeek)
         update { registerSkipBadge(forward, abs(moved)) }
     }
 
@@ -1081,7 +1093,7 @@ class PlayerStore(
     private fun timelineSeek(forward: Boolean, repeat: Boolean) {
         if (!canControl()) return refuse()
         if (!keySeekable()) return
-        update { burst.step(forward, repeat, seekSeconds, displayPosition(), seekDuration(), live = rewindWindow() != null) }
+        update { burst.step(forward, repeat, seekSeconds, displayPosition(), seekDuration(), live = rewindWindow() != null, accelerating = acceleratingSeek) }
     }
 
     /** A seek shortcut: [seconds] onto the burst, the badge showing what it moved. */
@@ -1347,7 +1359,14 @@ class PlayerStore(
                 sleep.cancel()
                 closePage(PlayerMenu.SLEEP_TIMER)
             }
-            PlayerCommand.KeepWatching -> update { sleep.keepWatching() }
+            PlayerCommand.KeepWatching -> update {
+                if (protectionSeconds != null) {
+                    protectionJob?.cancel()
+                    protectionSeconds = null
+                    autoplayProtection.reset()
+                    playNextEpisode()
+                } else sleep.keepWatching()
+            }
             is PlayerCommand.SetAutoPlayNext -> if (info.nextEpisode != null) session.setAutoPlayNext(command.enabled)
             is PlayerCommand.SetAudioNormalization -> update {
                 normalization = command.enabled
@@ -2533,7 +2552,7 @@ class PlayerStore(
             advancedInPictureInPicture != engineState.loadId
         ) {
             advancedInPictureInPicture = engineState.loadId
-            return playNextEpisode()
+            return playNextEpisode(automatic = true)
         }
         // From the credits when the chapters have them (unless the profile turned credits off), else the countdown's
         // length before the end; without auto-play at the end, where it waits to be asked without a countdown.
@@ -2548,8 +2567,8 @@ class PlayerStore(
         val countdown = next?.countdownSeconds?.takeIf { next.autoplay && !info.stoppedByServer }
         // While the skip button counts down to the next episode, it is up next; while the sleep timer asks whether
         // anyone is still watching, up next waits for the answer.
-        val held = skip.counting && skip.segment?.toEnd == true || sleep.asking != null
-        if (upNext.follow(displayPosition(), duration, atItemEnd(), start, countdown, held)) playNextEpisode()
+        val held = skip.counting && skip.segment?.toEnd == true || sleep.asking != null || protectionSeconds != null
+        if (upNext.follow(displayPosition(), duration, atItemEnd(), start, countdown, held)) playNextEpisode(automatic = true)
         // A retry's countdown runs at the end, the finished video standing still; in the background, or while video may
         // not play (the profile picker over the player), neither runs.
         upNext.tickWhile(playing = !scrubber.active && !backgrounded && host.playbackAllowed && (status() == PlaybackStatus.PLAYING || upNext.retrying))
@@ -2560,7 +2579,7 @@ class PlayerStore(
      * where the sleep timer stopped the video at its end.
      */
     private fun followEnd() {
-        if (!info.ended || !atItemEnd() || leavingAtEnd || stoppedAtEnd || watchUi?.canChangeEpisode == false) return
+        if (protectionSeconds != null || !info.ended || !atItemEnd() || leavingAtEnd || stoppedAtEnd || watchUi?.canChangeEpisode == false) return
         leavingAtEnd = true
         scope.launch { host.close() }
     }
@@ -2589,12 +2608,28 @@ class PlayerStore(
         }
     }
 
-    private fun onUpNextStep(): Unit = update { if (upNext.step()) playNextEpisode() }
+    private fun onUpNextStep(): Unit = update { if (upNext.step()) playNextEpisode(automatic = true) }
 
-    private fun onSkipTick(): Unit = update { if (skip.tick()) skipSegment() }
+    private fun onSkipTick(): Unit = update { if (skip.tick()) skipSegment(automatic = true) }
 
     /** The next episode or queue item; the queue's entry after the one playing while the lookup hasn't named it yet. */
-    private fun playNextEpisode() {
+    private fun playNextEpisode(automatic: Boolean = false) {
+        if (automatic) {
+            if (protectionSeconds != null) return
+            if (autoplayProtection.shouldAsk(stillWatchingLimit, info.nextEpisode?.seriesAutoplay == true, info.nextEpisode?.let { "${it.title}|${it.subtitle}" })) {
+                upNext.finish()
+                protectionSeconds = 60
+                protectionJob?.cancel()
+                protectionJob = scope.launch {
+                    repeat(60) {
+                        delay(1.seconds)
+                        update { protectionSeconds = (protectionSeconds ?: return@update) - 1 }
+                    }
+                    host.close()
+                }
+                return
+            }
+        } else autoplayProtection.reset()
         abandonBurst()
         upNext.finish()
         // Moving on answers "Still watching?": the timer starts its minutes again.
@@ -2646,12 +2681,12 @@ class PlayerStore(
      * the next episode when its credits run to the end and up next stands for them. Credits to the end of a room's file
      * end the room's media for everyone instead ([PlayerWatch.endMedia]): this file's end needn't be the room's.
      */
-    private fun skipSegment() {
+    private fun skipSegment(automatic: Boolean = false) {
         val segment = skip.segment ?: return
         if (!engineState.loaded) return
         skip.markSkipped(segment)
         if (playsNextEpisode(segment)) {
-            playNextEpisode()
+            playNextEpisode(automatic = automatic)
             return
         }
         val room = watch?.takeIf { it.routesControls }
@@ -2725,6 +2760,8 @@ class PlayerStore(
             touch.refresh(rememberedLevel())
         }
         seekSeconds = choices.seekSeconds.toDouble()
+        acceleratingSeek = choices.acceleratingSeek
+        stillWatchingLimit = choices.stillWatchingEpisodes
         longSeekSeconds = choices.longSeekSeconds.toDouble()
         playerNavigation = choices.playerNavigation
         hotkeys = choices.hotkeys
@@ -2994,7 +3031,7 @@ class PlayerStore(
             controlsVisible = controlsVisible(),
             playPauseFocus = playPauseFocus(),
             seekSeconds = seekSeconds.roundToInt(),
-            skipBadge = if (badgeShown) SkipBadge(badgeForward, skipBadgeLabel(badgeTotal.roundToInt()), badgeSerial) else null,
+            skipBadge = if (badgeShown) SkipBadge(badgeForward, if (holdingSeek && burst.target != null) formatTimecode(burst.target!!) else skipBadgeLabel(badgeTotal.roundToInt()), badgeSerial) else null,
             mode = when {
                 window != null -> PlaybackMode.LIVE_WINDOW
                 info.live -> PlaybackMode.LIVE
@@ -3059,7 +3096,8 @@ class PlayerStore(
             ),
             videoFit = PlayerOptions.videoFit(fit),
             prompt = prompt(),
-            stillWatching = sleep.asking?.let(PlayerStates::stillWatching),
+            stillWatching = protectionSeconds?.let { PlayerStates.stillWatching(it).copy(countdown = "Stopping in $it seconds", progress = 1f - it / 60f, stopPlayback = true) }
+                ?: sleep.asking?.let(PlayerStates::stillWatching),
             error = info.failure?.let(PlayerStates::error),
             osd = osd,
             osdIcon = osdIcon,

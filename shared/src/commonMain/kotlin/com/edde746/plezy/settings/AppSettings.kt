@@ -433,6 +433,9 @@ object AppSettings {
     /** Video codec ids (`av1`, `hevc`) this machine refuses: the server transcodes them (desktop). */
     val refusedVideoCodecs = setting("refused_video_codecs", emptyList(), stringList, R)
     val autoPlayNextEpisode = bool("auto_play_next_episode", true, R_E)
+    // Fork: consecutive automatic episodes before asking; zero disables the prompt.
+    val stillWatchingEpisodes = int("still_watching_episodes", 3, R_E, 0..6)
+    val acceleratingSeek = bool("accelerating_seek", false, R_E)
 
     /** Shuffled queues start every episode from its beginning. */
     val shuffleStartsFromBeginning = bool("shuffle_starts_from_beginning", false, R_E)
@@ -730,7 +733,7 @@ object AppSettings {
             matchContentResolution, matchRefreshRate, matchDynamicRange, displaySwitchDelay, dvConversionMode,
             disableDolbyVision, hdrSdrConversion,
             defaultQualityPreset, cellularQualityPreset, directPlayCoveredQuality, refusedVideoCodecs,
-            autoPlayNextEpisode, shuffleStartsFromBeginning, playNextCountdown, gestureBrightnessSwipe,
+            autoPlayNextEpisode, stillWatchingEpisodes, acceleratingSeek, shuffleStartsFromBeginning, playNextCountdown, gestureBrightnessSwipe,
             gestureVolumeSwipe, gesturePinchToZoom, rememberBrightnessLevel, rememberedBrightnessLevel, deinterlaceMode,
             playerAlwaysOnTop, specialsOrdering, useExternalPlayer, selectedExternalPlayer, customExternalPlayers,
             autoPip, exitFullscreenOnPlayerClose, ambientLighting, mpvConfigText, mpvConfigPresets, globalShaderPreset,

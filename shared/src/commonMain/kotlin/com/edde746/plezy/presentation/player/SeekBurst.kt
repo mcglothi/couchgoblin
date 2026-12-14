@@ -34,13 +34,13 @@ internal class SeekBurst(
      * within [MIN_STEP_SECONDS]..[MAX_STEP_SECONDS], whole seconds within [MIN_LIVE_STEP_SECONDS]..[MAX_LIVE_STEP_SECONDS]
      * on a [live] window. Returns the seconds moved (negative backward).
      */
-    fun step(forward: Boolean, repeat: Boolean, stepSeconds: Double, from: Double, duration: Double, live: Boolean = false): Double {
+    fun step(forward: Boolean, repeat: Boolean, stepSeconds: Double, from: Double, duration: Double, live: Boolean = false, accelerating: Boolean = false): Double {
         if (this.forward != forward) {
             this.forward = forward
             repeats = 0
         }
         if (repeat) repeats += 1
-        val multiplier = if (repeat) steppedMultiplier(repeats) else 1.0
+        val multiplier = if (repeat && accelerating) steppedMultiplier(repeats) else 1.0
         val raw = (stepSeconds * multiplier).coerceIn(MIN_STEP_SECONDS, MAX_STEP_SECONDS)
         val step = if (live) raw.roundToLong().toDouble().coerceIn(MIN_LIVE_STEP_SECONDS, MAX_LIVE_STEP_SECONDS) else raw
         return seekBy(if (forward) step else -step, from, duration)

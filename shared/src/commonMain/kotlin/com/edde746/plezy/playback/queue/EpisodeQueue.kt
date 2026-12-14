@@ -105,6 +105,10 @@ class EpisodeQueue(
     private val seriesEpisodes = LinkedHashMap<String, List<MediaItem>>()
     private var primedKey: String? = null
 
+    /** Whether this queue was created for the current series rather than a playlist or collection. */
+    fun isSeriesQueue(item: MediaItem): Boolean = !playbackState.isQueueActive ||
+        (item.grandparentId != null && playbackState.shuffleContextKey == item.grandparentId)
+
     /** Whether the queue plays shuffled. */
     val shuffled: Boolean get() = playbackState.isShuffleActive
 

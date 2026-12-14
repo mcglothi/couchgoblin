@@ -24,7 +24,7 @@ import kotlin.time.Duration.Companion.seconds
  */
 class KeySeekTest {
     /** On a TV remote, ten minutes into an hour, the controls down. */
-    private fun remoteTest(body: PlayerHarness.() -> Unit) = playerTest(InputProfile.TV) {
+    private fun remoteTest(body: PlayerHarness.() -> Unit) = playerTest(InputProfile.TV, preferences = PlayerChoices(acceleratingSeek = true)) {
         playing(position = 600.0, duration = 3600.0)
         advance(5.seconds)
         assertFalse(state.controlsVisible)
@@ -92,7 +92,7 @@ class KeySeekTest {
     @Test
     fun aHeldRewindOfFractionalStepsReadsTheDistanceTravelled() = playerTest(
         InputProfile.TV,
-        preferences = PlayerChoices(seekSeconds = 5),
+        preferences = PlayerChoices(seekSeconds = 5, acceleratingSeek = true),
     ) {
         playing(position = 25.0, duration = 3600.0)
         advance(5.seconds)
@@ -113,6 +113,16 @@ class KeySeekTest {
     }
 
     @Test
+    fun fixedStyleRepeatsUseTheSameStep() = playerTest(InputProfile.TV) {
+        playing(position = 600.0, duration = 3600.0)
+        advance(5.seconds)
+        input(InputEvent.KeyDown(InputKey.RIGHT, source = KeySource.REMOTE))
+        repeat(8) { input(InputEvent.KeyDown(InputKey.RIGHT, repeat = true, source = KeySource.REMOTE)) }
+        input(InputEvent.KeyUp(InputKey.RIGHT))
+        assertEquals(listOf(690.0), engine.seeks.map { it.first })
+    }
+
+    @Test
     fun theTiersAndTheStepClamp() {
         assertEquals(1.5, SeekBurst.steppedMultiplier(1))
         assertEquals(1.5, SeekBurst.steppedMultiplier(5))
@@ -124,7 +134,7 @@ class KeySeekTest {
     }
 
     @Test
-    fun aStepIsClampedToTwoMinutes() = playerTest(InputProfile.TV, preferences = PlayerChoices(seekSeconds = 60)) {
+    fun aStepIsClampedToTwoMinutes() = playerTest(InputProfile.TV, preferences = PlayerChoices(seekSeconds = 60, acceleratingSeek = true)) {
         playing(position = 600.0, duration = 3600.0)
         advance(5.seconds)
         input(InputEvent.KeyDown(InputKey.RIGHT, source = KeySource.REMOTE))
@@ -237,7 +247,7 @@ class KeySeekTest {
     }
 
     @Test
-    fun theFocusedTimelineSeeksInBurstsWithoutTheBadge() = playerTest(InputProfile.TV) {
+    fun theFocusedTimelineSeeksInBurstsWithoutTheBadge() = playerTest(InputProfile.TV, preferences = PlayerChoices(acceleratingSeek = true)) {
         playing(position = 600.0, duration = 3600.0)
         dispatch(PlayerCommand.ShowControls)
         input(InputEvent.ControlFocus(onControl = true))
@@ -305,7 +315,7 @@ class KeySeekTest {
     }
 
     @Test
-    fun aLiveWindowsStepsAreWholeSeconds() = playerTest(InputProfile.TV, preferences = PlayerChoices(seekSeconds = 10)) {
+    fun aLiveWindowsStepsAreWholeSeconds() = playerTest(InputProfile.TV, preferences = PlayerChoices(seekSeconds = 10, acceleratingSeek = true)) {
         sessionInfo {
             it.copy(live = true, liveWindow = LiveWindow(600.0, 2.0, joinedBehindSeconds = 100.0, joinedPositionSeconds = 0.0, joinedAt = timeSource.markNow()))
         }
