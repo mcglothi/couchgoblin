@@ -223,7 +223,7 @@ private fun MockHome(id: String, value: Float?) {
     val minHero = maxOf(lh(type.displaySmall) * titleScale, com.edde746.plezy.ui.home.FOCUS_LOGO_HEIGHT * titleScale) + lh(type.titleLarge) + 28.dp * meta +
         lh(type.bodyLarge) * desc + 16.dp + com.edde746.plezy.ui.home.FOCUS_INFO_CHROME
     val smallest = minOf(minHero, 540.dp * 0.7f)
-    val hero = smallest + ((540.dp - reserve).coerceAtLeast(smallest) - smallest) * share
+    val hero = smallest + ((540.dp - reserve).coerceAtLeast(smallest) - smallest) * (0.55f + (share - 1f) * 0.9f).coerceIn(0f, 1f)
     Box(
         Modifier.width(320.dp).height(180.dp).background(PlezyColors.Surface, RoundedCornerShape(8.dp))
             .border(1.dp, PlezyColors.Hairline, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp)),

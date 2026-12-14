@@ -46,7 +46,7 @@ class AppSettingsTest {
     fun bedroomDefaultsAreUsedOnFreshInstalls(): Unit = runTest {
         assertEquals(1, settings.value(AppSettings.libraryDensity))
         assertTrue(settings.value(AppSettings.homeFocusInfo))
-        assertEquals(55, settings.value(AppSettings.homeFocusInfoSize))
+        assertEquals(100, settings.value(AppSettings.homeFocusInfoSize))
         assertFalse(settings.value(AppSettings.homeShortcuts))
         assertEquals(3, settings.value(AppSettings.homeCardSize))
         assertTrue(settings.value(AppSettings.searchSeerr))
