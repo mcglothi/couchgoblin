@@ -97,8 +97,16 @@ fun MediaDetailScreen(app: AppSession, route: Route.MediaDetail, modifier: Modif
         }
     }
     val intents = remember(app, store, watchlist) { detailIntents(route, store, watchlist, app.mediaActions.menu, app.navigator) }
-    DetailContent(state, intents, modifier) {
-        toast?.let { TimedToast(it, "detail.toast", onShown = { toast = null }, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalPlezyDimens.current.sectionSpacing)) }
+    com.edde746.plezy.ui.components.BulkSelectionHost(
+        menu = app.mediaActions.menu,
+        loaded = state.episodes?.rows.orEmpty().mapNotNull { store.episodeItem(it.id) },
+        resetKey = state.selectedSeason,
+        refresh = store::refreshAfterBulk,
+        modifier = modifier,
+    ) {
+        DetailContent(state, intents) {
+            toast?.let { TimedToast(it, "detail.toast", onShown = { toast = null }, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalPlezyDimens.current.sectionSpacing)) }
+        }
     }
 }
 

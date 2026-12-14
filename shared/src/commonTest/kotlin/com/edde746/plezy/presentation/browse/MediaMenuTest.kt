@@ -1799,6 +1799,119 @@ class MediaMenuTest {
         assertEquals(listOf(LibraryRefreshType.COLLECTIONS, LibraryRefreshType.COLLECTIONS), changes)
     }
 
+    @Test fun bulkWatchContinuesAfterFailuresDeduplicatesAndRefreshesOnce() = runTest {
+        val server = plex()
+        server.markWatchedHandler = { if (it.id == "bad") error("failed") }
+        val menu = menu()
+        var refreshes = 0
+        menu.bulk(listOf(episode, episode, episode.copy(id = "bad"), episode.copy(id = "good")), BulkMediaAction.WATCHED) { refreshes++ }
+        advanceUntilIdle()
+        assertEquals(1, refreshes)
+        assertEquals(MenuMessage("Marked 2 watched; 1 failed or skipped", true), menu.message.value)
+        assertEquals(3, server.calls.count { it.startsWith("markWatched:") })
+        server.markUnwatchedHandler = { }
+        menu.bulk(listOf(episode), BulkMediaAction.UNWATCHED)
+        advanceUntilIdle()
+        assertEquals(MenuMessage("Marked 1 unwatched"), menu.message.value)
+    }
+
+    @Test fun bulkDeleteAuthorizesOnceConfirmsCountAndSharedWarningAndNotifies() = runTest {
+        val server = plex()
+        admins += server.serverId
+        val shared = "/tv/bb/S01E02-E03.mkv"
+        server.files("ep-2" to listOf(shared), "ep-3" to listOf(shared), "ep-4" to listOf("/tv/bb/S01E04.mkv"))
+        val events = collect(deletions)
+        var authorizations = 0
+        var refreshes = 0
+        val menu = menu(authorizeDelete = { authorizations++; true })
+        assertTrue(menu.resolveBulkDelete(listOf(episode)))
+        menu.bulk(listOf(episode, episode.copy(id = "ep-4")), BulkMediaAction.DELETE) { refreshes++ }
+        advanceUntilIdle()
+        assertEquals(1, authorizations)
+        val confirm = assertIs<MenuPrompt.Confirm>(menu.prompt.value)
+        assertEquals(T.bulkSelection.deleteTitle, confirm.title)
+        assertTrue(confirm.message.contains("2 items"))
+        assertTrue(confirm.warning.orEmpty().contains(T.mediaMenu.deleteSharedFileHeading(n = 1)))
+        assertTrue(confirm.warning.orEmpty().contains("Episode 3"))
+        assertTrue(server.deleted.isEmpty())
+        menu.confirm(true)
+        advanceUntilIdle()
+        assertEquals(setOf("ep-2", "ep-4"), server.deleted.toSet())
+        assertEquals(setOf("ep-2", "ep-3", "ep-4"), events.map { it.itemId }.toSet())
+        assertEquals(MenuMessage("Deleted 2 items"), menu.message.value)
+        assertEquals(1, refreshes)
+    }
+
+    @Test fun bulkDeleteSkipsDisallowedServerAndRechecksStalePermission() = runTest {
+        var allowed = true
+        val server = plex(permission = { allowed })
+        admins += server.serverId
+        server.carried = true
+        val denied = plex("denied", permission = { false })
+        admins += denied.serverId
+        val menu = menu()
+        assertTrue(menu.canBulkDelete(listOf(episode)))
+        allowed = false
+        menu.bulk(listOf(episode, episode.copy(serverId = "denied")), BulkMediaAction.DELETE)
+        advanceUntilIdle()
+        assertNull(menu.prompt.value)
+        assertEquals(MenuMessage("Deleted 0 items; 2 failed or skipped", true), menu.message.value)
+        assertTrue(server.deleted.isEmpty())
+        assertTrue(denied.deleted.isEmpty())
+    }
+
+    @Test fun bulkDeleteReportsServerFailuresAndHonorsHomeRole() = runTest {
+        val server = plex()
+        admins += server.serverId
+        server.carried = true
+        profile = PlexHomeProfile("child", "Child", parentConnectionId = "c", plexHomeUserUuid = "u", plexAdmin = false)
+        val menu = menu()
+        assertFalse(menu.canBulkDelete(listOf(episode)))
+        assertFalse(menu.resolveBulkDelete(listOf(episode)))
+        menu.bulk(listOf(episode), BulkMediaAction.DELETE)
+        advanceUntilIdle()
+        assertTrue(server.deleted.isEmpty())
+        assertEquals(MenuMessage("Deleted 0 items; 1 failed or skipped", true), menu.message.value)
+        profile = null
+        server.files("ep-2" to listOf("/tv/bb/S01E02.mkv"))
+        server.deleteAnswer = { throw MediaDeletionRefusedException() }
+        menu.bulk(listOf(episode), BulkMediaAction.DELETE)
+        advanceUntilIdle()
+        menu.confirm(true)
+        advanceUntilIdle()
+        assertTrue(server.deleted.isEmpty())
+        assertEquals(MenuMessage("Deleted 0 items; 1 failed or skipped", true), menu.message.value)
+    }
+
+    @Test fun bulkDeleteRespectsLockCancellationAndPartialPermissionFailures() = runTest {
+        val server = plex()
+        admins += server.serverId
+        server.files("ep-2" to listOf("/tv/bb/S01E02.mkv"))
+        var unlocked = false
+        var authorizations = 0
+        val menu = menu(authorizeDelete = { authorizations++; unlocked })
+        val items = listOf(episode, episode.copy(id = "unknown", serverId = "unknown"))
+        menu.bulk(items, BulkMediaAction.DELETE)
+        advanceUntilIdle()
+        assertEquals(1, authorizations)
+        assertNull(menu.prompt.value)
+        assertNull(menu.message.value)
+        unlocked = true
+        menu.bulk(items, BulkMediaAction.DELETE)
+        advanceUntilIdle()
+        assertEquals(T.bulkSelection.deleteMessage(n = 1) + " " + T.bulkSelection.skippedDelete(n = 1), assertIs<MenuPrompt.Confirm>(menu.prompt.value).message)
+        menu.confirm(false)
+        advanceUntilIdle()
+        assertTrue(server.deleted.isEmpty())
+        assertNull(menu.message.value)
+        menu.bulk(items, BulkMediaAction.DELETE)
+        advanceUntilIdle()
+        menu.confirm(true)
+        advanceUntilIdle()
+        assertEquals(listOf("ep-2"), server.deleted)
+        assertEquals(MenuMessage("Deleted 1 item; 1 failed or skipped", true), menu.message.value)
+    }
+
     private fun TestScope.menu(
         providers: List<MenuEntryProvider> = emptyList(),
         launchQueue: (QueueLaunch) -> PlayQueueLaunch = { throw AssertionError("no queue launch expected") },

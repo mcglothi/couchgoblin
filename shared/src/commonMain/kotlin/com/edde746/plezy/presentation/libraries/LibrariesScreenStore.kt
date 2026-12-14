@@ -517,6 +517,9 @@ class LibrariesScreenStore(
         navigate(Route.HubDetail(hubId, hub.title))
     }
 
+    /** Fork: the shared action owner for a library selection. */
+    val bulkMenu: MediaMenu? get() = menu
+
     /**
      * Opens the menu of the card [cardId] of the current tab ([MediaMenu]): a playlist's, or an item's (as Continue
      * Watching's in that Recommended row). Genre tiles have none.

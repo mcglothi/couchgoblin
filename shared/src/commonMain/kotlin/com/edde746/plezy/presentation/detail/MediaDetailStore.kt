@@ -1070,6 +1070,9 @@ class MediaDetailStore(
     /** The show or season whose detail page owns a possible Plex theme. */
     fun themeItem(): MediaItem? = item
 
+    /** Fork: refresh server counts and the loaded episode pages after a batch. */
+    fun refreshAfterBulk() = reload()
+
     /**
      * The episode row [episodeId] as it shows now, for its menu, offline too: there it marks the one episode watched or
      * unwatched and deletes its download.

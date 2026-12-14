@@ -896,6 +896,38 @@
     "channelsMono": "Mono",
     "dolbyVisionProfile": "Profile ${profile}"
   },
+  "bulkSelection": {
+    "selected": {
+      "one": "${n} selected",
+      "other": "${n} selected"
+    },
+    "selectAllLoaded": "Select all loaded",
+    "deleteTitle": "Delete selected items?",
+    "deleteMessage": {
+      "one": "${n} item will be deleted from the server.",
+      "other": "${n} items will be deleted from the server."
+    },
+    "skippedDelete": {
+      "one": "${n} item cannot be deleted and will be skipped.",
+      "other": "${n} items cannot be deleted and will be skipped."
+    },
+    "markedWatched": {
+      "one": "Marked ${n} watched",
+      "other": "Marked ${n} watched"
+    },
+    "markedUnwatched": {
+      "one": "Marked ${n} unwatched",
+      "other": "Marked ${n} unwatched"
+    },
+    "deleted": {
+      "one": "Deleted ${n} item",
+      "other": "Deleted ${n} items"
+    },
+    "failures": {
+      "one": "${n} failed or skipped",
+      "other": "${n} failed or skipped"
+    }
+  },
   "mediaMenu": {
     "markAsWatched": "Mark as Watched",
     "markAsUnwatched": "Mark as Unwatched",
