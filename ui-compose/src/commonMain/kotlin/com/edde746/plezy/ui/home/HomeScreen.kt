@@ -323,7 +323,9 @@ internal fun HomeContent(
                     if (it.hasFocus) {
                         val first = keys.firstOrNull().let { it == hub.id || it == CONTINUE_WATCHING && hub.id == continueWatching?.id }
                         inFirstShelf[0] = first
-                        if (first) topScope.launch { list.scrollToTopIfFirstFits() }
+                        // Fork: any shelf focus enters keeps its heading in view (the first shelf: the list's top).
+                        val index = if (hub.id == continueWatching?.id) keys.indexOf(CONTINUE_WATCHING) else keys.indexOf(hub.id)
+                        if (index >= 0) topScope.launch { list.revealShelfHeading(index) }
                         focusedCard = card.id
                         preview?.focus(cardKey(hub, card), card.id)
                     } else {
@@ -491,18 +493,19 @@ private fun KeepAtTop(state: LazyListState, firstKey: Any?, focus: FocusMemory, 
 private class FirstKey(var key: Any?, var card: String?)
 
 /**
- * Fork: back to the list's top, its first item's heading in full, once a scroll in progress has ended, when the first
- * item still fits wholly on screen there; otherwise the list stays where focus brought it.
+ * Fork: once focus's own scroll has settled, a shelf whose heading sits above the list's top edge scrolls down to show
+ * it whole, its top at the list's start (the first shelf: the list's top), when the whole shelf fits there; otherwise
+ * the list stays where focus brought it.
  */
-private suspend fun LazyListState.scrollToTopIfFirstFits() {
+private suspend fun LazyListState.revealShelfHeading(index: Int) {
     // Focus's own scroll to the card starts on the next frame; let it bring the shelf in, then settle.
     withFrameNanos {}
     withFrameNanos {}
     snapshotFlow { isScrollInProgress }.first { !it }
-    if (firstVisibleItemIndex != 0 || firstVisibleItemScrollOffset == 0) return
     val info = layoutInfo
-    val first = info.visibleItemsInfo.firstOrNull { it.index == 0 } ?: return
-    if (info.beforeContentPadding + first.size <= info.viewportSize.height) animateScrollToItem(0)
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+    if (item.offset >= 0) return
+    if (info.beforeContentPadding + item.size <= info.viewportSize.height) animateScrollToItem(index)
 }
 
 /**

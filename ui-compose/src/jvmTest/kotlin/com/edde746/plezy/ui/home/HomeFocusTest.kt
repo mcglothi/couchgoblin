@@ -68,6 +68,7 @@ class HomeFocusTest {
     private var focusInfo = false
     private var panelSize = 100
     private var shieldSize = false
+    private var extraHubs = emptyList<HubUi>()
     private var load by mutableStateOf(LoadState.CONTENT)
     private var continueWatching by mutableStateOf<HubUi?>(null)
     private var recent by mutableStateOf(hub("recent", "Recently Added", "Alpha", "Bravo", "Charlie"))
@@ -161,6 +162,38 @@ class HomeFocusTest {
         key(Key.DirectionUp)
         onNode(card("Resume")).assertIsFocused()
         assertHeadingInFull("back up from the next shelf")
+    }
+
+    /** Fork: moving up into any shelf shows its heading whole, however many shelves the list went down first. */
+    @Test
+    fun movingUpIntoAShelfShowsItsHeading() = runComposeUiTest {
+        focusInfo = true
+        panelSize = 100
+        shieldSize = true
+        continueWatching = hub(CONTINUE_WATCHING, "Continue Watching", "Resume", "Again")
+        recent = hub("recent", "Recently Added", "Alpha", "Bravo")
+        extraHubs = listOf(hub("popular", "Popular", "Delta", "Echo"), hub("top", "Top Rated", "Foxtrot", "Golf"), hub("more", "More", "Hotel", "India"))
+        home()
+        onNode(card("Resume")).assertIsFocused()
+        fun assertHeadingInFull(title: String, step: String) {
+            waitForIdle()
+            val heading = onNodeWithText(title).fetchSemanticsNode()
+            assertTrue(heading.boundsInRoot.height >= heading.size.height - 1f, "$step: $title heading clipped: ${heading.boundsInRoot} of ${heading.size}")
+        }
+        repeat(4) { key(Key.DirectionDown) }
+        onNode(card("Hotel")).assertIsFocused()
+        key(Key.DirectionUp)
+        onNode(card("Foxtrot")).assertIsFocused()
+        assertHeadingInFull("Top Rated", "up once")
+        key(Key.DirectionUp)
+        onNode(card("Delta")).assertIsFocused()
+        assertHeadingInFull("Popular", "up twice")
+        key(Key.DirectionUp)
+        onNode(card("Alpha")).assertIsFocused()
+        assertHeadingInFull("Recently Added", "up three times")
+        key(Key.DirectionUp)
+        onNode(card("Resume")).assertIsFocused()
+        assertHeadingInFull("Continue Watching", "up four times")
     }
 
     /** Focus a key took to the navigation stays there while Home loads again. */
@@ -439,7 +472,7 @@ class HomeFocusTest {
                 val state = HomeUiState(
                     load = load,
                     continueWatching = continueWatching.takeIf { load == LoadState.CONTENT },
-                    hubs = if (load == LoadState.CONTENT) listOf(recent) else emptyList(),
+                    hubs = if (load == LoadState.CONTENT) listOf(recent) + extraHubs else emptyList(),
                     hubsLoading = false,
                     error = null,
                 )
