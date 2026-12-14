@@ -56,7 +56,8 @@ internal object Bootstrap {
         val buildInfo = BuildInfo(version, commit, buildDate, flavor)
         return AppBootstrap.product(
             device.database, device.secrets, flavor, version, startup, buildInfo = buildInfo, earlierRelease = earlierRelease(dataDir),
-            downloadTempDirectory = device.downloadTemp, buildLabel = build?.let { "$version+$it" } ?: version,
+            // Fork: no Plezy-Build number in CouchGoblin jars (commit and date are in buildInfo), so the label is the version.
+            downloadTempDirectory = device.downloadTemp, buildLabel = version,
         )
     }
 
