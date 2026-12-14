@@ -136,6 +136,6 @@ private fun actionRowHeight(): Dp {
 }
 
 /** The gap between an [ActionRow]'s controls, and between its lines. */
-private val ActionGap = 10.dp
+private val ActionGap = 12.dp
 
 private enum class Slot { CONTENT, SHED }

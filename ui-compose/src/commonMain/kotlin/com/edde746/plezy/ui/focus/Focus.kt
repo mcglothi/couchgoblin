@@ -96,7 +96,7 @@ private enum class FocusStyle { ARTWORK, CONTROL, CONTROL_RING, CONTROL_INSET }
 private val MaxFocusGrowth = 8.dp
 
 /** Fork: the width of each of the two strokes of the halo around focus on TV (FocusIndicationNode.drawTvFocus). */
-private val HaloWidth = 3.dp
+private val HaloWidth = 2.dp
 
 /** The gap between a control's edge and its ring: outside it ([focusGrowth] with `ring`) or inside it ([focusInset]). */
 private val RingGap = 2.dp
