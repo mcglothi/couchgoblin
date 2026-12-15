@@ -564,6 +564,17 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
         return YouTubeLauncher.launch(videoId, isTelevision) { intent -> start(activity, intent) }
     }
 
+    // Fork: use the Android DRM player only for Free on Plex Widevine streams.
+    override val supportsWidevineDrm: Boolean
+        get() = runCatching { android.media.MediaDrm.isCryptoSchemeSupported(java.util.UUID.fromString("edef8ba9-79d6-4ace-a3c8-27dcd51d21ed")) }.getOrDefault(false)
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    override fun playDrmStream(stream: com.edde746.plezy.plex.tv.PlexVodStream, title: String?): Boolean {
+        val activity = activity ?: return false
+        if (stream.drm == null || !supportsWidevineDrm) return false
+        return start(activity, FreePlexPlayerActivity.intent(activity, stream, title))
+    }
+
     /** The web view an in-app [openUrl] shows over the activity on TV, until [closeInAppBrowser] or Back. */
     private var webView: Dialog? = null
 

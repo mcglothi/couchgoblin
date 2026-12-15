@@ -1087,8 +1087,14 @@ class AppSession(
                 opening = route.item,
                 playFreePlex = { item ->
                     val source = catalog.state.value.connected.filterIsInstance<PlexCatalogSource>().firstOrNull()
-                    val stream = source?.resolveVodStream(item)
-                    if (stream == null) false else { play(PlayRequest.Url(stream.url, headers = stream.headers, title = item.title)); true }
+                    // Fork: route Widevine Free on Plex streams to the Android DRM player; clear streams stay on mpv.
+                    val stream = source?.resolveVodStream(item, supportsWidevine = platform.supportsWidevineDrm)
+                    com.edde746.plezy.plex.tv.routeVodStream(
+                        stream = stream,
+                        title = item.title,
+                        playClear = { play(it) },
+                        playDrm = { drmStream, title -> platform.playDrmStream(drmStream, title) },
+                    )
                 },
                 sources = catalog.state,
                 seerrPermissions = seerr.permissions,

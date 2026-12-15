@@ -123,6 +123,18 @@ interface AppPlatform {
     fun openYouTubeVideo(videoId: String): Boolean =
         com.edde746.plezy.youtube.YouTubeClient.watchUrl(videoId)?.let(::openUrl) ?: false
 
+    // Fork: Android can hand protected Free on Plex streams to its native DRM player.
+    /**
+     * Fork: Whether this platform has a native Widevine DRM player for Free on Plex DASH streams (Android Media3).
+     */
+    val supportsWidevineDrm: Boolean get() = false
+
+    /**
+     * Fork: Plays a Widevine-protected Free on Plex DASH stream in the platform's DRM player without reporting
+     * history to Plex. Returns false on platforms without DRM playback so the caller shows the unavailable message.
+     */
+    fun playDrmStream(stream: com.edde746.plezy.plex.tv.PlexVodStream, title: String?): Boolean = false
+
     /**
      * Opens the `http`/`https` [url] as [mode] asks: [BrowserMode.EXTERNAL] is [openUrl]; an in-app mode shows it over
      * the app, where the platform has such a view (Android's Custom Tabs and web view, Safari's view on iPhone and
