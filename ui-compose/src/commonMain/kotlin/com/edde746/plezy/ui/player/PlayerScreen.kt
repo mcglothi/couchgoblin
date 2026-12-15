@@ -628,6 +628,16 @@ private fun BoxScope.PlayerOverlays(
             state.osd?.let { OsdMessage(it, state.osdIcon?.vector, state.hdrPicture) }
         }
     }
+    // Fork: reuse the controls timeline while remote seeks are pending, without taking remote focus.
+    if (state.seekOverlayVisible && !state.controlsVisible && state.hasFirstFrame) {
+        TimelineRow(
+            timeline = timeline, liveWindow = state.mode == PlaybackMode.LIVE_WINDOW,
+            seekable = false, endsAt = false, stacked = false,
+            onCommand = onCommand, onTimelineFocusChanged = {}, onVertical = { false },
+            showDuration = true,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = metrics.edge, vertical = metrics.vertical),
+        )
+    }
     SeekMessage(state.skipBadge, state.hdrPicture, metrics.edge)
     PlayPauseMessage(state.transportFlash, state.hdrPicture, Modifier.align(Alignment.Center))
 

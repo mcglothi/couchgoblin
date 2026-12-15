@@ -46,11 +46,16 @@ class KeySeekTest {
     fun aRightArrowTapSeeksWithoutRaisingTheChrome() = remoteTest {
         input(InputEvent.KeyDown(InputKey.RIGHT, source = KeySource.REMOTE))
         assertFalse(state.controlsVisible, "seeking must not cover the picture")
+        assertTrue(state.seekOverlayVisible)
+        assertEquals(610.0, timeline.scrub?.seconds)
         assertEquals("10s", state.skipBadge?.label)
         assertTrue(state.skipBadge!!.forward)
         input(InputEvent.KeyUp(InputKey.RIGHT))
         assertFalse(state.controlsVisible)
         assertEquals(listOf(610.0), engine.seeks.map { it.first })
+        assertTrue(state.seekOverlayVisible)
+        advance(5.seconds + 1.milliseconds)
+        assertFalse(state.seekOverlayVisible)
     }
 
     @Test

@@ -15,6 +15,15 @@ class StayInViewSpecTest {
     }
     private val spec = StayInViewSpec(pivot, before = 80f, after = 80f)
 
+    // Fork: Home shelves must not pivot cards that already fit in the row.
+    @Test
+    fun visibleShelfCardsDoNotScrollTowardTheTvPivot() {
+        val row = StayInViewSpec(pivot)
+        assertEquals(0f, row.calculateScrollDistance(0f, 120f, 600f))
+        assertEquals(0f, row.calculateScrollDistance(480f, 120f, 600f))
+        assertEquals(1481f, row.calculateScrollDistance(481f, 120f, 600f))
+    }
+
     @Test
     fun anElementClearOfTheBandsStays() {
         assertEquals(0f, spec.calculateScrollDistance(offset = 80f, size = 96f, containerSize = 880f))

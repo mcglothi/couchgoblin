@@ -36,6 +36,18 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalTestApi::class)
 class PlayerChromeTest {
+    // Fork: a pending remote seek exposes the same timeline even with the controls hidden.
+    @Test
+    fun hiddenControlsShowTimelineDuringSeekBurst() = runComposeUiTest {
+        val probe = PlayerProbe()
+        player(FormFactor.TV, probe = probe) {
+            testPlayerState().copy(controlsVisible = false, seekOverlayVisible = true)
+        }
+        waitForIdle()
+        assertTrue("player.scrub" in probe.bounds)
+        assertTrue("player.duration" in probe.bounds)
+    }
+
     /** An episode's header: the series as the title, the episode line under it. */
     @Test
     fun theHeaderShowsTheTitleAndTheEpisodeLine() = runComposeUiTest {

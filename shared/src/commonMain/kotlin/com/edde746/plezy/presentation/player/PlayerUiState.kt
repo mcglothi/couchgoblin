@@ -156,6 +156,8 @@ data class PlayerUiState(
     val osdIcon: OsdIcon? = null,
     val transportFlash: TransportFlash? = null,
     val skipBadge: SkipBadge? = null,
+    // Fork: show the timeline for a hidden-controls remote seek.
+    val seekOverlayVisible: Boolean = false,
     val rotationLocked: Boolean? = null,
     val alwaysOnTop: Boolean? = null,
     val settingsHighlighted: Boolean = false,

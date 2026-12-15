@@ -104,6 +104,7 @@ import com.edde746.plezy.ui.components.CyclingBackdrop
 import com.edde746.plezy.ui.components.EmptyState
 import com.edde746.plezy.ui.components.ErrorState
 import com.edde746.plezy.ui.components.HubRow
+import com.edde746.plezy.ui.components.LocalCardFocusRevealsLabels
 import com.edde746.plezy.ui.components.LocalCardText
 import com.edde746.plezy.ui.components.LoadingShelf
 import com.edde746.plezy.ui.components.rememberCardText
@@ -342,8 +343,10 @@ internal fun HomeContent(
                 }
                 .then(if (hub.continueWatching) Modifier.playKey { actions.open(hub, card) } else Modifier)
         }
+        // Fork: a visible card stays put instead of jumping to the TV focus pivot.
+        val rowScroll = remember(platformScroll) { StayInViewSpec(platformScroll) }
         val shelf = @Composable { hub: HubUi, index: Int ->
-            CompositionLocalProvider(LocalBringIntoViewSpec provides platformScroll) {
+            CompositionLocalProvider(LocalBringIntoViewSpec provides rowScroll, LocalCardFocusRevealsLabels provides false) {
                 HubRow(
                     hub,
                     LocalAppearance.current,

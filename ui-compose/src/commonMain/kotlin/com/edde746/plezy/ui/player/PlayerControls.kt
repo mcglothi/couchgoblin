@@ -966,7 +966,7 @@ private fun presentMovableButtons(state: PlayerUiState): Set<MovableBarButton> {
  * focused bar go where [onVertical] takes them, unless the remote is scrubbing it.
  */
 @Composable
-private fun TimelineRow(
+internal fun TimelineRow(
     timeline: StateFlow<TimelineState>,
     liveWindow: Boolean,
     seekable: Boolean,
@@ -976,6 +976,8 @@ private fun TimelineRow(
     onTimelineFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onVertical: (up: Boolean) -> Boolean,
+    // Fork: the hidden-controls seek overlay shows total duration.
+    showDuration: Boolean = false,
 ) {
     val metrics = rememberPlayerMetrics()
     val style = timeStyle()
@@ -999,6 +1001,10 @@ private fun TimelineRow(
 
     @Composable
     fun Remaining() {
+        if (showDuration) {
+            TimeLabel(now.duration, style, PlezyColors.OnVideo, "player.duration")
+            return
+        }
         if (now.remaining.isEmpty()) return
         val clock = endsAt && now.finishClock.isNotEmpty()
         Text(

@@ -106,9 +106,12 @@ internal fun rememberHomeTrailerPreview(app: AppSession): HomeTrailerPreview {
         appearance.tv && foreground && visible && onView &&
         playback == null && music.currentTrack == null
     val canStart by rememberUpdatedState(permitted)
-    val preview = remember(app, platform, sound) {
+    // Fork: one controller for Home's lifetime. Keying it on the sound setting rebuilt it when the setting's first value
+    // arrived (false → stored true), leaving the posters wired to the old one, so no trailer ever started.
+    val soundNow by rememberUpdatedState(sound)
+    val preview = remember(app, platform) {
         val controller = TrailerPreviewController(scope, app::homePreviewSource,
-            { platform.createHomePreview(sound)?.let { engine -> HomePreviewPlayer(engine, sound) { platform.awaitHomePreviewReleased(engine) } } },
+            { platform.createHomePreview(soundNow)?.let { engine -> HomePreviewPlayer(engine, soundNow) { platform.awaitHomePreviewReleased(engine) } } },
             { canStart && app.graph.foreground.value && app.homePreviewIdle })
         val retire = { resetFocus: Boolean ->
             controller.close(resetFocus)?.let { player ->

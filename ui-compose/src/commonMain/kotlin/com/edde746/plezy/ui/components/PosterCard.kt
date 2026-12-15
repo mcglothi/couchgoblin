@@ -25,6 +25,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusEventModifierNode
 import androidx.compose.ui.focus.FocusState
+import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -266,8 +267,8 @@ fun CardArtwork(item: MediaCardUi, modifier: Modifier, shape: Shape = MaterialTh
 }
 
 /**
- * Brings the card, its labels too, into view as focus comes into it, and keeps whether it has focus in [focused]: one
- * node, without a coroutine scope a card.
+ * Tracks focus in [focused] and normally brings the card and its labels into view. Home lets the artwork focus
+ * request handle visibility, so the two requests do not compete.
  */
 private data class InViewOnFocusElement(val focused: MutableState<Boolean>) : ModifierNodeElement<InViewOnFocusNode>() {
     override fun create() = InViewOnFocusNode(focused)
@@ -277,12 +278,16 @@ private data class InViewOnFocusElement(val focused: MutableState<Boolean>) : Mo
     }
 }
 
+// Fork: Home relies on the artwork focus request alone to avoid competing row scrolls.
+internal val LocalCardFocusRevealsLabels = staticCompositionLocalOf { true }
+
 private class InViewOnFocusNode(var focused: MutableState<Boolean>) :
     Modifier.Node(),
+    androidx.compose.ui.node.CompositionLocalConsumerModifierNode,
     FocusEventModifierNode {
     override fun onFocusEvent(focusState: FocusState) {
         if (focusState.hasFocus == focused.value) return
-        if (focusState.hasFocus) coroutineScope.launch { bringIntoView() }
+        if (focusState.hasFocus && currentValueOf(LocalCardFocusRevealsLabels)) coroutineScope.launch { bringIntoView() }
         focused.value = focusState.hasFocus
     }
 }

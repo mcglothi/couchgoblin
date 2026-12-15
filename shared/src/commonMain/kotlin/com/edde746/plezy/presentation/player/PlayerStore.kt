@@ -284,7 +284,21 @@ class PlayerStore(
     /** The engine's restarts when it took the viewer's subtitle seek: the room hears where the next one lands. */
     private var subtitleSeekRestarts: Int? = null
     /** A burst of key seeks gathered into one ([SeekBurst]): its target is the position the timeline shows meanwhile. */
-    private val burst = SeekBurst(scope) { target -> seekFromControls(target, showControls = false) }
+    private val burst = SeekBurst(scope) { target ->
+        seekFromControls(target, showControls = false)
+        if (seekOverlayVisible) restartSeekOverlayTimer()
+    }
+    // Fork: keep the timeline up for the normal controls delay after the burst settles.
+    private var seekOverlayVisible = false
+    private var seekOverlayJob: Job? = null
+
+    private fun restartSeekOverlayTimer() {
+        seekOverlayJob?.cancel()
+        seekOverlayJob = scope.launch {
+            delay(chrome.hideDelay)
+            update { seekOverlayVisible = false }
+        }
+    }
     /** The navigation each held Back, Escape or Backspace stands for: it acts as the key comes up. */
     private val navigationKeys = mutableMapOf<InputKey, NavigationKey>()
     /** The play/pause focus requests so far ([PlayerUiState.playPauseFocus]). */
@@ -1127,7 +1141,13 @@ class PlayerStore(
         if (!keySeekable()) return
         if (repeat) holdingSeek = true
         val moved = burst.step(forward, repeat, seekSeconds, displayPosition(), seekDuration(), live = rewindWindow() != null, accelerating = acceleratingSeek)
-        update { registerSkipBadge(forward, abs(moved)) }
+        update {
+            registerSkipBadge(forward, abs(moved))
+            if (burst.target != null) {
+                seekOverlayVisible = true
+                restartSeekOverlayTimer()
+            }
+        }
     }
 
     /** A direction key on the focused timeline: a step of the burst, which the timeline shows. */
@@ -3134,6 +3154,7 @@ class PlayerStore(
             playPauseFocus = playPauseFocus(),
             seekSeconds = seekSeconds.roundToInt(),
             assistiveTechnology = assistiveTechnology,
+            seekOverlayVisible = seekOverlayVisible,
             skipBadge = if (badgeShown) SkipBadge(badgeForward, if (holdingSeek && burst.target != null) formatTimecode(burst.target!!) else skipBadgeLabel(badgeTotal.roundToInt()), badgeSerial) else null,
             mode = when {
                 window != null -> PlaybackMode.LIVE_WINDOW
@@ -3247,13 +3268,15 @@ class PlayerStore(
     }
 
     private fun buildTimeline(): TimelineState {
-        val position = displayPosition()
+        // Fork: the label remains at the playing position while the bubble marks the pending target.
+        val position = if (seekOverlayVisible && burst.target != null) playedPosition() else displayPosition()
         motion = playheadMotion(position)
-        val preview = scrubber.preview
+        val preview = scrubber.preview ?: burst.target?.takeIf { seekOverlayVisible }
+        val previewOrigin = if (scrubber.preview != null) scrubber.origin else playedPosition()
         val window = rewindWindow()
         if (window != null) {
             val now = clock.now().toEpochMilliseconds()
-            val scrub = preview?.let { PlayerStates.rewindScrub(it, scrubber.origin, window.windowSeconds, now, use24HourClock) }
+            val scrub = preview?.let { PlayerStates.rewindScrub(it, previewOrigin, window.windowSeconds, now, use24HourClock) }
             return PlayerStates.rewindTimeline(position, window, scrub, now, use24HourClock)
         }
         if (info.live) return PlayerStates.liveTimeline(position)
@@ -3267,7 +3290,7 @@ class PlayerStore(
             duration = duration,
             cacheEnd = engineState.cacheEndSeconds,
             chapters = if (info.chapterMarks) chapterMarks(chapters to duration) else emptyList(),
-            scrub = preview?.let { previewAt(it, scrubber.origin) },
+            scrub = preview?.let { previewAt(it, previewOrigin) },
             motion = motion,
         ).copy(hover = hoverFraction?.takeIf { preview == null && duration > 0 }?.let { fraction ->
             // The whole second under the mouse, without an offset (no scrub started): a move within it shows the same tooltip.
