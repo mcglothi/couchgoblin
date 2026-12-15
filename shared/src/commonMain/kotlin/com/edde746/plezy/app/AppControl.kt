@@ -59,11 +59,13 @@ internal class AppControl(internal val app: AppSession) {
     private val updates = UpdatesControl(this)
     private val theme = ThemeControl(this)
     private val webUiSecurity = WebUiSecurityControl(this)
+    // Fork: playback handoff receiver (`POST /handoff`).
+    private val handoff = HandoffControl(this)
     private val schema = SchemaControl(this, settings) { routes }
 
     /** Every endpoint, in the order `/schema` lists them. */
     internal val routes: List<ControlRoute> by lazy {
-        coreRoutes() + schema.routes() + theme.routes() + settings.routes() + webUiSecurity.routes() + lock.routes() + sync.routes() + backup.routes() +
+        coreRoutes() + handoff.routes() + schema.routes() + theme.routes() + settings.routes() + webUiSecurity.routes() + lock.routes() + sync.routes() + backup.routes() +
             connections.routes() + mediaManager.routes() + content.routes() + navigation.routes() + diagnostics.routes() + updates.routes()
     }
 
@@ -135,14 +137,12 @@ internal class AppControl(internal val app: AppSession) {
     }
 
     private fun peers(): JsonObject = obj(
-        "peers" to app.controlPeers().mapNotNull { peer ->
-            val host = peer.hosts.firstOrNull() ?: return@mapNotNull null
+        "peers" to app.controlPeers().map { peer ->
             obj(
-                "name" to (peer.txt["name"] ?: peer.instance),
-                "host" to host,
-                // Control peers that do not advertise an override retain the documented default.
-                "port" to (peer.txt["controlPort"]?.toIntOrNull() ?: com.edde746.plezy.control.ControlServer.PORT),
-                "webUiEnabled" to (peer.txt["webUi"] == "1" || peer.txt["webUiEnabled"] == "true"),
+                "name" to peer.name,
+                "host" to peer.host,
+                "port" to peer.port,
+                "webUiEnabled" to peer.webUiEnabled,
             )
         },
     )

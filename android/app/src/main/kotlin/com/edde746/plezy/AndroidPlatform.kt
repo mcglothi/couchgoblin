@@ -423,6 +423,9 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
     /** DNS-SD for casting through the system's NsdManager. */
     override val castDiscovery = NsdCastDiscovery(this.context)
 
+    /** Fork: DNS-SD for CouchGoblin remote-control discovery and handoff (`_couchgoblin._tcp`). */
+    override val controlDiscovery = NsdCastDiscovery(this.context, com.edde746.plezy.control.ControlServer.SERVICE_TYPE)
+
     /** The subtitles' fonts: the system's, and the imported ones on phones and tablets (a TV has no file picker). */
     override val subtitleFonts = AndroidSubtitleFonts(this.context, if (isTelevision) null else File(this.context.filesDir, IMPORTED_FONTS))
 

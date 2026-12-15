@@ -63,6 +63,7 @@ import com.edde746.plezy.presentation.player.MediaControls
 import com.edde746.plezy.presentation.player.PlayerConfig
 import com.edde746.plezy.presentation.player.BackgroundPolicy
 import com.edde746.plezy.presentation.player.PlayerHost
+import com.edde746.plezy.presentation.player.PlayerHandoff
 import com.edde746.plezy.presentation.player.PlayerLifecycle
 import com.edde746.plezy.presentation.player.PlayerStore
 import com.edde746.plezy.settings.AppSettings
@@ -157,6 +158,8 @@ internal class PlaybackController(
     private val playExternally: (suspend (MediaItem, PlayRequest.Item) -> ExternalLaunchOutcome)? = null,
     private val car: () -> CarUxRestrictions? = { null },
     private val accountPreferences: AccountPreferencesController,
+    // Fork: optional factory creating the "Continue on…" handoff bridge for server-item playbacks.
+    private val createHandoff: ((PlayRequest, PlayerSession, () -> Double, CoroutineScope) -> PlayerHandoff?)? = null,
 ) {
     private val mutableActive = MutableStateFlow<ActivePlayback?>(null)
 
@@ -424,11 +427,20 @@ internal class PlaybackController(
         }
         // A server item's store commands the session's engine: its seeks are in the item's time (a stacked item's other
         // part opens), and a pause or play while a file reopens (the next episode) is how the new file opens.
+        var storeRef: PlayerStore? = null
+        val handoff = createHandoff?.invoke(
+            request,
+            session,
+            { storeRef?.timeline?.value?.positionSeconds ?: session.engineState.value.positionSeconds },
+            playbackScope,
+        )
         val store = PlayerStore(
             (session as? PlaybackSession)?.engine ?: playback.engine, session, host, graph.playerPreferences, config, playbackScope,
             shaderFiles = platform.shaderFiles, importsShaders = platform.hasFileDialogs, ambientLighting = ambientLighting,
             fullscreen = platform.isFullscreen, ownsFullscreen = ownsFullscreen && platform.isFullscreen,
+            handoff = handoff,
         )
+        storeRef = store
         val controls = playback.mediaControls?.let { MediaControls(store, session, it, playbackScope) }
         val discord = platform.discordPresence?.let {
             DiscordPresence(

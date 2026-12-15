@@ -1314,6 +1314,26 @@ class AppSession(
         },
         car = { music.car },
         accountPreferences = accountPreferences,
+        // Fork: "Continue on…" LAN handoff for server-item playbacks.
+        createHandoff = { request, session, positionSeconds, playbackScope ->
+            (request as? PlayRequest.Item)?.let { itemRequest ->
+                ContinueOnController(
+                    peers = lanPeers,
+                    credentials = handoffCredentials,
+                    client = handoffClient,
+                    currentTarget = {
+                        val opened = (session as? com.edde746.plezy.playback.session.PlaybackSession)?.opened?.value
+                        val serverId = opened?.item?.serverId ?: itemRequest.serverId.value
+                        val ratingKey = opened?.item?.id ?: itemRequest.itemId
+                        val positionMs = (positionSeconds() * 1000.0).toLong().coerceAtLeast(0L)
+                        com.edde746.plezy.control.HandoffPayload(serverId, ratingKey, positionMs)
+                    },
+                    stopLocal = { navigator.pop(Route.Player) },
+                    notify = ::notify,
+                    scope = playbackScope,
+                )
+            }
+        },
     )
 
     init {
@@ -1393,6 +1413,32 @@ class AppSession(
             if (cast.takes(selected)) return@launch
             playbacks.play(watch.roomOwned(selected))
         }
+    }
+
+    /**
+     * Fork: starts (or seeks/resumes) playback locally for a `POST /handoff` request on this device's own server
+     * connection, without bouncing the play to a cast target or opening a copy-picker dialog.
+     */
+    internal fun acceptHandoff(serverId: ServerId, item: com.edde746.plezy.model.MediaItem, positionMs: Long?) {
+        graph.playbackCoordinator.beforePlayback()
+        copyPlayJob?.cancel()
+        val key = com.edde746.plezy.model.buildGlobalKey(serverId, item.id)
+        val active = playbacks.active.value
+        if (active != null && (playbacks.playingKey.value == key || active.request.globalKey == key)) {
+            if (positionMs != null) active.store.dispatch(com.edde746.plezy.input.PlayerCommand.SeekTo(positionMs / 1000.0))
+            active.store.dispatch(com.edde746.plezy.input.PlayerCommand.Play)
+            navigator.navigate(Route.Player)
+            return
+        }
+        playbacks.play(
+            PlayRequest.Item(
+                serverId = serverId,
+                itemId = item.id,
+                item = item,
+                startPosition = positionMs?.milliseconds,
+                preserveServer = true,
+            ),
+        )
     }
 
     /** Fork: whether Libraries shows [item]'s own library (not All Libraries), where the play came from. */
@@ -2403,6 +2449,11 @@ class AppSession(
         music.close()
         downloads?.close()
         cast.close()
+        // Fork: stop remote-control server and DNS-SD advertisement on session close.
+        controlAdvertisement?.close()
+        controlAdvertisement = null
+        controlServer?.close()
+        controlServer = null
         mutableDiscover.value.close()
         settings.close()
         servers.close()
@@ -2723,10 +2774,18 @@ class AppSession(
     // ---- Fork: the remote-control API ----
 
     private val remoteControlInfo = MutableStateFlow<com.edde746.plezy.presentation.settings.RemoteControlInfo?>(null)
-    private val discoveredControlPeers = MutableStateFlow<List<com.edde746.plezy.cast.CastService>>(emptyList())
+    // Fork: merged LAN CouchGoblin peers from _couchgoblin._tcp and _plezy-cast._tcp (self excluded).
+    private val discoveredControlServices = MutableStateFlow<List<com.edde746.plezy.cast.CastService>>(emptyList())
+    private val discoveredCastServices = MutableStateFlow<List<com.edde746.plezy.cast.CastService>>(emptyList())
+    private val selfInstallId = MutableStateFlow<String?>(null)
+    private val lanControlPeers = MutableStateFlow<List<com.edde746.plezy.control.ControlPeer>>(emptyList())
+    private var controlAdvertisement: AutoCloseable? = null
     private var controlServer: com.edde746.plezy.control.ControlServer? = null
     private val controlSelector by lazy { io.ktor.network.selector.SelectorManager(kotlinx.coroutines.Dispatchers.IO) }
     private val control by lazy { AppControl(this) }
+    // Fork: peer credential store and HTTP client for "Continue on another device".
+    internal val handoffCredentials by lazy { com.edde746.plezy.control.HandoffCredentialStore(graph.secrets) }
+    private val handoffClient by lazy { com.edde746.plezy.control.HandoffClient(graph.http) }
     private val webUiPassword by lazy { WebUiPassword(graph.secrets) }
     private val webUiSessions by lazy {
         com.edde746.plezy.control.WebUiSessionGate(
@@ -2737,26 +2796,52 @@ class AppSession(
         )
     }
 
+    // Fork: remote-control listener settings observed together so advertisement stays current.
+    private data class RemoteControlConfig(val enabled: Boolean, val port: Int, val webUiEnabled: Boolean, val name: String)
+
     init {
         startThreadSampler()
+        platform.controlDiscovery?.let { discovery ->
+            scope.launch { discovery.browse().collect { discoveredControlServices.value = it } }
+        }
         platform.castDiscovery?.let { discovery ->
-            scope.launch { discovery.browse().collect { discoveredControlPeers.value = it } }
+            scope.launch { discovery.browse().collect { discoveredCastServices.value = it } }
+        }
+        if (platform.controlDiscovery != null || platform.castDiscovery != null) {
+            scope.launch {
+                selfInstallId.value = try {
+                    com.edde746.plezy.cast.CastPeers.installId(graph.secrets)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("RemoteControl", e) { "Couldn't read install id for peer filtering" }
+                    null
+                }
+            }
+            scope.launch {
+                combine(discoveredControlServices, discoveredCastServices, selfInstallId) { controlServices, castServices, selfId ->
+                    val local = (platform.controlDiscovery?.localAddresses().orEmpty() + platform.castDiscovery?.localAddresses().orEmpty())
+                    com.edde746.plezy.control.mergeControlPeers(controlServices, castServices, selfId = selfId, localAddresses = local)
+                }.collect { lanControlPeers.value = it }
+            }
         }
         scope.launch {
             combine(
                 graph.data.deviceSettings.observe(AppSettings.remoteControl),
                 graph.data.deviceSettings.observe(AppSettings.remoteControlPort),
                 graph.data.deviceSettings.observe(AppSettings.webUiEnabled),
-            ) { on, port, webUi -> Triple(on, port, webUi) }.distinctUntilChanged().collect { (on, requestedPort, webUiEnabled) ->
+                graph.data.deviceSettings.observe(AppSettings.remoteControlName),
+            ) { on, port, webUi, name -> RemoteControlConfig(on, port, webUi, name.trim()) }.distinctUntilChanged().collect { (on, requestedPort, webUiEnabled, controlName) ->
                 if (!on) {
+                    controlAdvertisement?.close(); controlAdvertisement = null
                     controlServer?.close(); controlServer = null; remoteControlInfo.value = null
-                    refreshCastAdvertisement(requestedPort, false)
+                    cast.receiver.updateAdvertisementTxt(emptyMap())
                     return@collect
                 }
                 // A rejected edit is written back to the live port below; do not try to bind over that listener.
                 if (controlServer?.boundPort == requestedPort) {
                     remoteControlInfo.value = remoteControlInfo.value?.copy(error = null)
-                    refreshCastAdvertisement(requestedPort, webUiEnabled)
+                    refreshControlAdvertisement(requestedPort, webUiEnabled, controlName)
                     return@collect
                 }
                 // Bind the replacement before retiring a healthy listener. A failed port change therefore leaves the
@@ -2772,7 +2857,7 @@ class AppSession(
                     controlServer?.close()
                     controlServer = server
                     remoteControlInfo.value = com.edde746.plezy.presentation.settings.RemoteControlInfo(port, controlToken(), kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.edde746.plezy.control.controlPairingHost() } ?: "127.0.0.1")
-                    refreshCastAdvertisement(port, webUiEnabled)
+                    refreshControlAdvertisement(port, webUiEnabled, controlName)
                     Log.i("RemoteControl") { "Remote control API listening on port $port" }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -2781,7 +2866,7 @@ class AppSession(
                     val previous = controlServer?.boundPort
                     remoteControlInfo.value = remoteControlInfo.value?.copy(error = "Could not use port $requestedPort: ${e.message ?: "port is in use"}")
                     if (previous != null && previous != requestedPort) graph.data.deviceSettings.update(AppSettings.remoteControlPort) { previous }
-                    refreshCastAdvertisement(previous ?: requestedPort, webUiEnabled)
+                    if (previous != null) refreshControlAdvertisement(previous, webUiEnabled, controlName)
                     Log.w("RemoteControl", e) { "The remote control API couldn't listen on $requestedPort" }
                 }
             }
@@ -2820,8 +2905,45 @@ class AppSession(
         else stored.name.lowercase()
     }
 
-    private fun refreshCastAdvertisement(port: Int, webUiEnabled: Boolean) {
-        cast.receiver.updateAdvertisementTxt(mapOf("controlPort" to port.toString(), "webUi" to if (webUiEnabled) "1" else "0"))
+    // Fork: advertises _couchgoblin._tcp (when supported) and updates cast TXT metadata without leaking any token.
+    private suspend fun refreshControlAdvertisement(port: Int, webUiEnabled: Boolean, controlName: String) {
+        val displayName = controlName.ifBlank { platform.device.deviceName?.takeIf { it.isNotBlank() } ?: T.cast.unknownDevice }
+        val extra = buildMap {
+            put("controlPort", port.toString())
+            put("webUi", if (webUiEnabled) "1" else "0")
+            if (controlName.isNotBlank()) put("controlName", controlName)
+        }
+        cast.receiver.updateAdvertisementTxt(extra)
+        controlAdvertisement?.close()
+        controlAdvertisement = null
+        val discovery = platform.controlDiscovery ?: return
+        val id = selfInstallId.value ?: try {
+            com.edde746.plezy.cast.CastPeers.installId(graph.secrets).also { selfInstallId.value = it }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("RemoteControl", e) { "Couldn't read install id for advertisement" }
+            displayName
+        }
+        val kind = when (platform.formFactor) {
+            FormFactor.TV -> com.edde746.plezy.presentation.cast.CastDeviceKind.TV
+            FormFactor.DESKTOP -> com.edde746.plezy.presentation.cast.CastDeviceKind.DESKTOP
+            FormFactor.HANDHELD -> com.edde746.plezy.presentation.cast.CastDeviceKind.HANDHELD
+        }
+        val txt = mapOf(
+            "id" to id,
+            "name" to displayName,
+            "platform" to platform.device.platform,
+            "kind" to kind.name,
+            "controlPort" to port.toString(),
+            "webUi" to if (webUiEnabled) "1" else "0",
+        )
+        controlAdvertisement = try {
+            discovery.advertise(displayName, port, txt)
+        } catch (e: Exception) {
+            Log.w("RemoteControl", e) { "Couldn't advertise ${com.edde746.plezy.control.ControlServer.SERVICE_TYPE}" }
+            null
+        }
     }
 
     /** Physical-TV changes do not need the old password; remote changes do, whenever a verifier already exists. */
@@ -2834,8 +2956,11 @@ class AppSession(
 
     internal suspend fun revokeWebUiSessions() = webUiSessions.revokeAll()
 
-    /** LAN peers from the same DNS-SD browser used by CouchGoblin casting. The endpoint deliberately exposes no token. */
-    internal fun controlPeers(): List<com.edde746.plezy.cast.CastService> = discoveredControlPeers.value
+    /** Fork: LAN peers from _couchgoblin._tcp and CouchGoblin casting DNS-SD (self excluded, no tokens). */
+    internal val lanPeers: StateFlow<List<com.edde746.plezy.control.ControlPeer>> get() = lanControlPeers
+
+    /** LAN peers from DNS-SD. The endpoint deliberately exposes no token. */
+    internal fun controlPeers(): List<com.edde746.plezy.control.ControlPeer> = lanControlPeers.value
 
     suspend fun refreshPairingHost() {
         val host = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.edde746.plezy.control.controlPairingHost() } ?: return

@@ -988,7 +988,8 @@ private class ControlRegions {
  */
 private val PlayerMenu.docksOnDesktop: Boolean
     get() = this == PlayerMenu.CHAPTERS || this == PlayerMenu.QUEUE || this == PlayerMenu.CONTENT_STRIP ||
-        this == PlayerMenu.SHADERS || this == PlayerMenu.FILE_INFO || this == PlayerMenu.SUBTITLE_SEARCH
+        this == PlayerMenu.SHADERS || this == PlayerMenu.FILE_INFO || this == PlayerMenu.SUBTITLE_SEARCH ||
+        this == PlayerMenu.CONTINUE_ON
 
 /** The menus a phone or tablet held on its side docks along the right edge ([PlayerMenuSheet]): all but the room's. */
 internal val PlayerMenu.docksInLandscape: Boolean

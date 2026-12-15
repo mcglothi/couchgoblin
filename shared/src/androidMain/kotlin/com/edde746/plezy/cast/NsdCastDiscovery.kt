@@ -18,7 +18,8 @@ import kotlinx.coroutines.flow.conflate
  * NsdManager resolves one service at a time before Android 14 (a second resolve fails with FAILURE_ALREADY_ACTIVE), so
  * a browse resolves the services it finds in turn.
  */
-class NsdCastDiscovery(context: Context) : CastDiscovery {
+// Fork: allow reusing NsdCastDiscovery for CouchGoblin's _couchgoblin._tcp control service as well as casting.
+class NsdCastDiscovery(context: Context, private val serviceType: String = CastDiscovery.SERVICE_TYPE) : CastDiscovery {
     // Before Android 13 NsdManager's constructor waits for the system's NSD service to answer (over 200 ms on a Fire TV
     // as the app starts), so it is made on a thread of its own as discovery is built, not on the main thread.
     private val nsd: NsdManager by lazy { context.applicationContext.getSystemService(NsdManager::class.java) }
@@ -30,7 +31,7 @@ class NsdCastDiscovery(context: Context) : CastDiscovery {
     override fun advertise(instance: String, port: Int, txt: Map<String, String>): AutoCloseable {
         val info = NsdServiceInfo().apply {
             serviceName = instance
-            serviceType = CastDiscovery.SERVICE_TYPE
+            serviceType = this@NsdCastDiscovery.serviceType
             this.port = port
             txt.forEach { (key, value) -> setAttribute(key, value) }
         }
@@ -137,7 +138,7 @@ class NsdCastDiscovery(context: Context) : CastDiscovery {
             }
         }
         publish()
-        nsd.discoverServices(CastDiscovery.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+        nsd.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
         awaitClose {
             synchronized(lock) { stopped = true }
             try {
