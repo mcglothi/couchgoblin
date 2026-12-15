@@ -7,6 +7,7 @@ import com.edde746.plezy.model.MediaKind
 import com.edde746.plezy.model.MediaLibrary
 import com.edde746.plezy.model.MediaPlaylist
 import com.edde746.plezy.model.drainPages
+import com.edde746.plezy.playback.queue.smartShuffle
 import com.edde746.plezy.strings.T
 import kotlin.random.Random
 import kotlinx.coroutines.currentCoroutineContext
@@ -47,11 +48,34 @@ class JellyfinSequentialLauncher(
         return build(playlist.id, shuffle, items, startIndex)
     }
 
+    // Fork: smart-shuffled playlist queue weighted toward unwatched and least recently watched items.
+    suspend fun buildSmartShuffledPlaylistQueue(playlist: MediaPlaylist, seed: Long, nowSeconds: Long): LocalQueueLaunch {
+        val serverId = requireServerId(playlist.serverId)
+        val items = drainPages(PLAYLIST_PAGE_SIZE) { start, size -> fetchPlaylistPage(playlist.id, start, size) }.map {
+            it.copy(serverId = it.serverId ?: serverId, serverName = it.serverName ?: playlist.serverName)
+        }
+        return buildSmart(playlist.id, items, seed, nowSeconds)
+    }
+
     /** A collection's playable descendants (movies and episodes, never series containers). */
     suspend fun buildCollectionQueue(collection: MediaItem, shuffle: Boolean, startItem: MediaItem? = null): LocalQueueLaunch {
         requireServerId(collection.serverId)
         val items = fetchPlayableDescendants(collection.id)
         return build(collection.id, shuffle, items, startItem?.let { start -> items.indexOfFirst { it.id == start.id } })
+    }
+
+    // Fork: smart-shuffled collection queue over playable descendants.
+    suspend fun buildSmartShuffledCollectionQueue(collection: MediaItem, seed: Long, nowSeconds: Long): LocalQueueLaunch {
+        val serverId = requireServerId(collection.serverId)
+        val items = fetchPlayableDescendants(collection.id).map {
+            it.copy(
+                serverId = it.serverId ?: serverId,
+                serverName = it.serverName ?: collection.serverName,
+                libraryId = it.libraryId ?: collection.libraryId,
+                libraryTitle = it.libraryTitle ?: collection.libraryTitle,
+            )
+        }
+        return buildSmart(collection.id, items, seed, nowSeconds)
     }
 
     /** A folder's video descendants, stamped with the folder's server and library; music-only folders are empty. */
@@ -79,6 +103,22 @@ class JellyfinSequentialLauncher(
         return build(seriesId, shuffle = true, items)
     }
 
+    // Fork: smart-shuffled show queue across all seasons (SmartShuffle excludes season 0 and extras).
+    suspend fun buildSmartShuffledShowQueue(metadata: MediaItem, seed: Long, nowSeconds: Long): LocalQueueLaunch {
+        require(metadata.kind == MediaKind.SHOW || metadata.kind == MediaKind.SEASON) { "Shuffle play only works for shows and seasons" }
+        val serverId = requireServerId(metadata.serverId)
+        val seriesId = if (metadata.kind == MediaKind.SHOW) metadata.id else requireNotNull(metadata.parentId ?: metadata.grandparentId) { "Season is missing parentId" }
+        val items = fetchClientSideEpisodeQueue(seriesId).orEmpty().map {
+            it.copy(
+                serverId = serverId,
+                serverName = metadata.serverName ?: it.serverName,
+                libraryId = it.libraryId ?: metadata.libraryId,
+                libraryTitle = it.libraryTitle ?: metadata.libraryTitle,
+            )
+        }
+        return buildSmart(seriesId, items, seed, nowSeconds)
+    }
+
     /** [LIBRARY_SHUFFLE_QUEUE_SIZE] random videos from the library, stamped with it. */
     suspend fun buildShuffledLibraryQueue(library: MediaLibrary): LocalQueueLaunch {
         val serverId = requireNotNull(library.serverId) { "Library is missing serverId" }
@@ -99,6 +139,14 @@ class JellyfinSequentialLauncher(
         val items = if (shuffle) fetched.shuffled(random) else fetched
         val start = if (shuffle) 0 else startIndex?.takeIf { it in items.indices } ?: 0
         return LocalQueueLaunch("$QUEUE_ID_PREFIX$contextKey", LocalPlayQueue(items, start, shuffle))
+    }
+
+    // Fork: apply smartShuffle and publish as a shuffled local queue starting at index 0.
+    private suspend fun buildSmart(contextKey: String, fetched: List<MediaItem>, seed: Long, nowSeconds: Long): LocalQueueLaunch {
+        currentCoroutineContext().ensureActive()
+        val items = smartShuffle(fetched, seed, nowSeconds)
+        if (items.isEmpty()) throw EmptyPlayQueueException()
+        return LocalQueueLaunch("$QUEUE_ID_PREFIX$contextKey", LocalPlayQueue(items, 0, shuffled = true))
     }
 
     private fun requireServerId(serverId: String?): String = requireNotNull(serverId) { "Item is missing serverId" }

@@ -199,6 +199,8 @@ class PlayerStore(
     private val scope = parentScope.childScope()
     private val keymap = Keymap.forProfile(config.profile)
 
+    // Fork: null means picture playback; otherwise this is the track to restore.
+    private var audioOnlyTrack: Long? = null
     private var engineState: EngineState = session.engineState.value
     private var info: SessionInfo = session.info.value
 
@@ -1346,6 +1348,19 @@ class PlayerStore(
             }
         }
         when (command) {
+            // Fork: leave transport and position untouched while changing mpv's video selection.
+            PlayerCommand.StartAudioOnly -> update {
+                val selected = engineState.tracks.firstOrNull { it.kind == TrackKind.VIDEO && it.selected }?.id
+                if (selected != null && audioOnlyTrack == null) {
+                    audioOnlyTrack = selected
+                    menu = null
+                    engine.selectTrack(TrackKind.VIDEO, null)
+                }
+            }
+            PlayerCommand.EndAudioOnly -> update {
+                audioOnlyTrack?.let { engine.selectTrack(TrackKind.VIDEO, it) }
+                audioOnlyTrack = null
+            }
             PlayerCommand.TogglePause -> if (engineState.eof || paused.resolve(engineState.paused)) playOrStartOver() else setPaused(true)
             PlayerCommand.Play -> playOrStartOver()
             PlayerCommand.Pause -> setPaused(true)
@@ -2975,6 +2990,9 @@ class PlayerStore(
         // A new file: nothing about the old one carries over, not even a track choice still on its way (the new file's
         // ids are other tracks). A live rewind's reopen is the same file, its window kept.
         if (old.loaded && !new.loaded && rewindWindow() == null) {
+            // Fork: never carry picture-off into the next file.
+            audioOnlyTrack?.let { engine.selectTrack(TrackKind.VIDEO, it) }
+            audioOnlyTrack = null
             scrubber.end()
             scan.stop()
             hoverPreview = null
@@ -3008,6 +3026,11 @@ class PlayerStore(
         // Previous, autoplay, a queue's entry): the controls name it for their usual time from its first frame.
         val previous = info.item
         val another = previous != null && new.item != null && new.item.id != previous.id
+        // Fork: an item change must never inherit the previous item's picture-off mode.
+        if (another && audioOnlyTrack != null) {
+            engine.selectTrack(TrackKind.VIDEO, audioOnlyTrack)
+            audioOnlyTrack = null
+        }
         if (failed || another) chrome.show()
         info = new
         if (nextFailed) offerNextAgain()
@@ -3225,6 +3248,7 @@ class PlayerStore(
                         config.development && engine.features.dolbyVisionConversion && dvConversionOutput != null
                     },
                     httpStatus = config.development,
+                    audioOnlyAvailable = !info.live && engineState.loaded && engineState.tracks.any { it.kind == TrackKind.VIDEO && it.selected },
                 ),
             ),
             audioOptions = audioOptions(
@@ -3263,6 +3287,7 @@ class PlayerStore(
             fullscreen = fullscreen,
             watch = watchUi,
             keepAwake = keepAwake(status, isPaused),
+            audioOnly = audioOnlyTrack != null,
             hdrPicture = engineState.video?.dynamicRange.isHdr() && engineState.outputDynamicRange.isHdr(),
             chapters = chapterItems,
             previousChapterTitle = previousChapterIndex(chapterList, at).takeIf { it >= 0 }?.let { chapterItems.getOrNull(it)?.title },

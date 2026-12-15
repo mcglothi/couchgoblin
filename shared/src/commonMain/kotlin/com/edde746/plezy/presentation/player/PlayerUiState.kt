@@ -142,6 +142,8 @@ data class PlayerUiState(
     val fullscreen: Boolean,
     val watch: PlayerWatchUi? = null,
     val keepAwake: Boolean,
+    // Fork: hides video and controls while the selected video track is disabled.
+    val audioOnly: Boolean = false,
     val hdrPicture: Boolean = false,
     val sourceAudioTracks: List<TrackItem> = emptyList(),
     val sourceSubtitleTracks: List<TrackItem> = emptyList(),
@@ -689,6 +691,8 @@ object InfoColumns {
 
 /** Which of the player's options a [PlayerOption] is: the views' icons and identifiers (`player.option.<id>`) go by it. */
 enum class PlayerOptionId {
+    // Fork: the picture-off action in playback options.
+    AUDIO_ONLY,
     WATCH_TOGETHER,
     VIDEO_FIT,
     ZOOM,

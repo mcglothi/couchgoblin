@@ -1518,6 +1518,8 @@ class AppSession(
             val serverId = checkNotNull(item.serverId) { "${item.id} has no server" }
             play(PlayRequest.Item(ServerId(serverId), item.id, item = item))
         },
+        // Fork: use session clock for Smart shuffle recency weighting.
+        nowSeconds = { graph.clock.now().epochSeconds },
     )
 
     init {
@@ -1670,9 +1672,9 @@ class AppSession(
             play = ::play,
             launchQueue = { launch ->
                 when (launch) {
-                    is QueueLaunch.Playlist -> playQueues.launchPlaylist(launch.playlist, launch.shuffle, launch.startIndex)
-                    is QueueLaunch.Collection -> playQueues.launchCollection(launch.collection, launch.shuffle)
-                    is QueueLaunch.ShuffledShow -> playQueues.launchShuffledShow(launch.item)
+                    is QueueLaunch.Playlist -> if (launch.smart) playQueues.launchSmartShuffledPlaylist(launch.playlist) else playQueues.launchPlaylist(launch.playlist, launch.shuffle, launch.startIndex)
+                    is QueueLaunch.Collection -> if (launch.smart) playQueues.launchSmartShuffledCollection(launch.collection) else playQueues.launchCollection(launch.collection, launch.shuffle)
+                    is QueueLaunch.ShuffledShow -> if (launch.smart) playQueues.launchSmartShuffledShow(launch.item) else playQueues.launchShuffledShow(launch.item)
                 }
             },
             scope = scope,
@@ -1812,6 +1814,8 @@ class AppSession(
                 back = navigator::back,
                 message = menu::show,
                 parentScope = scope,
+                // Fork: wire Smart shuffle action on video playlist detail screens.
+                smartShuffle = menu::smartShuffle,
             )
         }, PlaylistDetailStore::close)
     }
@@ -2544,6 +2548,8 @@ class AppSession(
         scoringTrackers = { scoringTrackerConnected.value },
         downloads = downloads?.let { ControllerDetailDownloads(it.controller, it.detail) },
         shuffle = playQueues::launchShuffledShow,
+        // Fork: wire Smart shuffle action on show detail screens.
+        smartShuffle = playQueues::launchSmartShuffledShow,
         previewTracks = { item, client, fetched -> previewDetailTracks(item, client, versionPreferences, fetched) },
         savedVersion = { item -> versionPreferences.saved(item)?.resolveIndex(item.mediaVersions.orEmpty()) },
         currentQuality = { playbacks.defaultQuality() },
@@ -2590,6 +2596,8 @@ class AppSession(
                 scope,
                 offline = downloads?.let { DownloadsOfflineCollection(it.controller, servers.watchActions, { servers.offlineMode.isOffline.value }) { servers.libraryLocks.authorize(com.edde746.plezy.servers.LockGate.DELETE_MEDIA) } },
                 removals = servers.removals.events,
+                // Fork: wire Smart shuffle action on collection detail screens.
+                launchSmartShuffle = playQueues::launchSmartShuffledCollection,
             )
         },
         CollectionStore::close,

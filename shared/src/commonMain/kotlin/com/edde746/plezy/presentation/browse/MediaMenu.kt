@@ -250,6 +250,14 @@ class MediaMenu(
         }
     }
 
+    // Fork: launches a video playlist with Smart shuffle behind the same loading prompt as Play/Shuffle.
+    fun smartShuffle(playlist: MediaPlaylist) {
+        runAction("smart_shuffle") {
+            claimPrompts()
+            playPlaylist(playlist, shuffle = true, startIndex = null, smart = true)
+        }
+    }
+
     /**
      * Asks "Delete playlist?", then deletes [playlist]; [leave] as the delete goes out (its screen leaves, the playlist
      * gone from its list until the server refuses).
@@ -435,9 +443,9 @@ class MediaMenu(
             entries.forEach { owners[it.id] = provider }
         }
         val entries = when (target) {
-            is MenuTarget.Playlist -> listMenuEntries(provided)
+            is MenuTarget.Playlist -> listMenuEntries(provided, smartShuffle = target.playlist.playlistType != AUDIO)
             is MenuTarget.Item -> if (target.item.kind == MediaKind.COLLECTION) {
-                listMenuEntries(provided)
+                listMenuEntries(provided, smartShuffle = true)
             } else {
                 itemMenuEntries(target.item, place, gates(target.item, serverId, deletePermission, version), provided, trailer = playTrailer != null, onRow)
             }
@@ -510,11 +518,12 @@ class MediaMenu(
 
     private suspend fun runList(target: MenuTarget, id: String) {
         when (id) {
-            PLAY, SHUFFLE -> {
-                val shuffle = id == SHUFFLE
+            PLAY, SHUFFLE, SMART_SHUFFLE -> {
+                val smart = id == SMART_SHUFFLE
+                val shuffle = id == SHUFFLE || smart
                 when (target) {
-                    is MenuTarget.Playlist -> playPlaylist(target.playlist, shuffle, null)
-                    is MenuTarget.Item -> awaitLaunch(launchQueue(QueueLaunch.Collection(target.item, shuffle)))
+                    is MenuTarget.Playlist -> playPlaylist(target.playlist, shuffle, null, smart)
+                    is MenuTarget.Item -> awaitLaunch(launchQueue(QueueLaunch.Collection(target.item, shuffle, smart)))
                 }
             }
             DELETE -> when (target) {
@@ -528,13 +537,13 @@ class MediaMenu(
      * Plays [playlist] from the entry at [startIndex] (the first when null): an audio playlist in the music player,
      * saying so when it has no tracks.
      */
-    private suspend fun playPlaylist(playlist: MediaPlaylist, shuffle: Boolean, startIndex: Int?) {
+    private suspend fun playPlaylist(playlist: MediaPlaylist, shuffle: Boolean, startIndex: Int?, smart: Boolean = false) {
         if (playlist.playlistType == AUDIO) {
             val music = playAudioPlaylist ?: return show(T.messages.musicNotSupported, isError = true)
             if (!music(playlist, shuffle, startIndex)) show(T.messages.failedToCreatePlayQueueNoItems, isError = true)
             return
         }
-        awaitLaunch(launchQueue(QueueLaunch.Playlist(playlist, shuffle, startIndex)))
+        awaitLaunch(launchQueue(QueueLaunch.Playlist(playlist, shuffle, startIndex, smart)))
     }
 
     /** Asks, then deletes [playlist] ([leaving] as the delete goes out); true when it is gone. */
@@ -587,6 +596,8 @@ class MediaMenu(
             DETAILS, SERIES -> detailRouteOf(item)?.let(navigator::navigate)
             REMOVE_FROM_COLLECTION -> place.collectionId?.let { removeFromCollection(item, it) }
             SHUFFLE_PLAY -> awaitLaunch(launchQueue(QueueLaunch.ShuffledShow(item)))
+            // Fork: start Smart shuffle for a show or season from its media menu.
+            SMART_SHUFFLE -> awaitLaunch(launchQueue(QueueLaunch.ShuffledShow(item, smart = true)))
             SHOW_LINK -> showLink(item)
             PLAY_VERSION -> playVersion(item)
             PLAY_EXTERNAL -> playExternal?.invoke(item)?.let { show(it, isError = true) }
@@ -1084,12 +1095,13 @@ class MediaMenu(
 }
 
 /** A list play queue a menu starts ([MediaMenu]'s `launchQueue`). */
+// Fork: smart selects weighted Smart shuffle over ordinary shuffle.
 sealed interface QueueLaunch {
-    data class Playlist(val playlist: MediaPlaylist, val shuffle: Boolean, val startIndex: Int? = null) : QueueLaunch
+    data class Playlist(val playlist: MediaPlaylist, val shuffle: Boolean, val startIndex: Int? = null, val smart: Boolean = false) : QueueLaunch
 
-    data class Collection(val collection: MediaItem, val shuffle: Boolean) : QueueLaunch
+    data class Collection(val collection: MediaItem, val shuffle: Boolean, val smart: Boolean = false) : QueueLaunch
 
-    data class ShuffledShow(val item: MediaItem) : QueueLaunch
+    data class ShuffledShow(val item: MediaItem, val smart: Boolean = false) : QueueLaunch
 }
 
 /** A [MenuPrompt.Confirm]'s danger block for deleting [item], or null when the delete is verified to take only it. */

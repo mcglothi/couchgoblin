@@ -176,6 +176,7 @@
     "edit": "Edit",
     "doneEditing": "Done",
     "shuffle": "Shuffle",
+    "smartShuffle": "Smart shuffle",
     "addTo": "Add to…",
     "createNew": "Create new",
     "disconnect": "Disconnect",
@@ -948,6 +949,7 @@
     "showMenu": "Show menu",
     "goToSeries": "Go to Series",
     "shufflePlay": "Shuffle Play",
+    "smartShuffle": "Smart Shuffle",
     "shuffleNotAvailableOffline": "Shuffle not available offline",
     "fileInfo": "File Info",
     "deleteEpisodeFromServer": "Delete Episode from Server",
@@ -1015,6 +1017,7 @@
   },
   "tooltips": {
     "shufflePlay": "Shuffle play",
+    "smartShuffle": "Smart shuffle",
     "playTrailer": "Play Trailer",
     "markAsWatched": "Mark as watched",
     "markAsUnwatched": "Mark as unwatched"
@@ -1408,6 +1411,7 @@
     "helpVersions": "Versions: choose a server, copy or quality",
     "helpTrailer": "Trailer: watch the trailer",
     "helpShuffle": "Shuffle: play episodes in random order",
+    "helpSmartShuffle": "Smart shuffle: favor unwatched and least recently watched",
     "helpDownload": "Download: save for offline viewing",
     "helpWatched": "Watched: mark as watched",
     "helpUnwatched": "Watched: mark as unwatched",
@@ -3077,6 +3081,7 @@
     "options": {
       "title": "Options",
       "videoFit": "Aspect ratio",
+      "audioOnly": "Audio only (picture off)",
       "fit": {
         "contain": "Letterbox",
         "cover": "Fill screen",

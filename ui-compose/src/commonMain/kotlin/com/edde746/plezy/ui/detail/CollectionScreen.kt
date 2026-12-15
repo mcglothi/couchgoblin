@@ -147,7 +147,7 @@ internal fun CollectionPage(store: CollectionStore, onBack: () -> Unit, onOpen: 
         ) {
             item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
                 CollectionHeader(state, shape, memory, Modifier.onFocusChanged { headerFocus = it.hasFocus }) {
-                    CollectionActions(state, store::play, store::shuffle, store::toggleWatched, store::deleteDownloads, memory)
+                    CollectionActions(state, store::play, store::shuffle, store::smartShuffle, store::toggleWatched, store::deleteDownloads, memory)
                 }
             }
         }
@@ -263,6 +263,7 @@ private fun CollectionActions(
     state: CollectionUiState,
     play: () -> Unit,
     shuffle: () -> Unit,
+    smartShuffle: () -> Unit,
     toggleWatched: () -> Unit,
     deleteDownloads: () -> Unit,
     memory: FocusMemory,
@@ -271,7 +272,11 @@ private fun CollectionActions(
     val fold = if (offline != null) {
         listOf(RowAction(PlezyIcons.Delete, T.downloads.deleteCollectionDownloads, "collection.deleteDownloads", Modifier.rememberFocus(memory, DELETE_KEY), onClick = deleteDownloads))
     } else {
-        listOf(RowAction(PlezyIcons.Shuffle, T.common.shuffle, "collection.shuffle", Modifier.rememberFocus(memory, "shuffle"), onClick = shuffle))
+        listOf(
+            RowAction(PlezyIcons.Shuffle, T.common.shuffle, "collection.shuffle", Modifier.rememberFocus(memory, "shuffle"), onClick = shuffle),
+            // Fork: Smart shuffle action next to Shuffle on online collections.
+            RowAction(PlezyIcons.AutoAwesome, T.common.smartShuffle, "collection.smartShuffle", Modifier.rememberFocus(memory, "smartShuffle"), onClick = smartShuffle),
+        )
     }
     FoldingActionRow("collection.actions", fold, "collection.more", Modifier.tvRow { memory.focus(PLAY_KEY) || memory.focus(DELETE_KEY) }) {
         if (offline == null) {

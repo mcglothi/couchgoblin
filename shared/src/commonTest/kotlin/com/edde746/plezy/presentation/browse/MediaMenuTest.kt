@@ -499,7 +499,7 @@ class MediaMenuTest {
         val menu = menu()
         menu.open(MediaPlaylist("pl-1", BackendKind.PLEX, "Mix", "video", serverId = "plex"))
         runCurrent()
-        assertEquals(listOf(PLAY, SHUFFLE, DELETE), ids(menu.menu.value!!.entries))
+        assertEquals(listOf(PLAY, SHUFFLE, SMART_SHUFFLE, DELETE), ids(menu.menu.value!!.entries))
         assertEquals("Mix", menu.menu.value!!.title)
     }
 
@@ -1450,9 +1450,9 @@ class MediaMenuTest {
             listOf(WATCH, "rate", "watchlist", SERIES, "download", ADD_TO, PLAY_VERSION, PLAY_EXTERNAL, FILE_INFO, SHOW_LINK, "edit", DELETE_MEDIA),
             order(episode),
         )
-        assertEquals(listOf(WATCH, "rate", "watchlist", SHUFFLE_PLAY, "download", ADD_TO, SHOW_LINK, "edit", DELETE_MEDIA), order(show))
+        assertEquals(listOf(WATCH, "rate", "watchlist", SHUFFLE_PLAY, SMART_SHUFFLE, "download", ADD_TO, SHOW_LINK, "edit", DELETE_MEDIA), order(show))
         assertEquals(
-            listOf(WATCH, "rate", "watchlist", SERIES, SHUFFLE_PLAY, "download", ADD_TO, "edit", DELETE_MEDIA),
+            listOf(WATCH, "rate", "watchlist", SERIES, SHUFFLE_PLAY, SMART_SHUFFLE, "download", ADD_TO, "edit", DELETE_MEDIA),
             order(season),
         )
         assertEquals(
@@ -1523,8 +1523,8 @@ class MediaMenuTest {
         fun groups(provided: Map<MenuSlot, List<MenuEntry>>) = ItemMenu("title", listMenuEntries(provided)).groups.map(::ids)
         val downloads = listOf(MenuEntry("download", "Download", MenuIcon.DOWNLOAD), MenuEntry("sync", "Keep synced", MenuIcon.SYNC))
 
-        assertEquals(listOf(listOf(PLAY, SHUFFLE), listOf("download", "sync"), listOf(DELETE)), groups(mapOf(MenuSlot.LIST_DOWNLOADS to downloads)))
-        assertEquals(listOf(listOf(PLAY, SHUFFLE), listOf(DELETE)), groups(emptyMap()))
+        assertEquals(listOf(listOf(PLAY, SHUFFLE, SMART_SHUFFLE), listOf("download", "sync"), listOf(DELETE)), groups(mapOf(MenuSlot.LIST_DOWNLOADS to downloads)))
+        assertEquals(listOf(listOf(PLAY, SHUFFLE, SMART_SHUFFLE), listOf(DELETE)), groups(emptyMap()))
     }
 
     @Test
@@ -1641,6 +1641,38 @@ class MediaMenuTest {
         gate.complete(Unit)
         advanceUntilIdle()
         assertNull(menu.prompt.value)
+    }
+
+    // Fork: Smart shuffle menu routing across season, collection, and video/audio playlists.
+    @Test
+    fun smartShuffleDispatchesForSeasonCollectionAndVideoPlaylistButNotAudioPlaylist() = runTest {
+        plex()
+        val launches = mutableListOf<QueueLaunch>()
+        val menu = menu(launchQueue = { launches += it; PlayQueueLaunch(T.common.smartShuffle, foreground()) { PlayQueueResult.Success } })
+
+        val season = MediaItem("s-2", BackendKind.PLEX, MediaKind.SEASON, title = "Season 2", parentId = "show-1", serverId = "plex")
+        assertTrue(SMART_SHUFFLE in menu.opened(season).map { it.id })
+        menu.select(SMART_SHUFFLE)
+        advanceUntilIdle()
+        assertEquals(QueueLaunch.ShuffledShow(season, smart = true), launches.removeFirst())
+
+        val collection = MediaItem("c-1", BackendKind.PLEX, MediaKind.COLLECTION, title = "Favorites", serverId = "plex")
+        assertTrue(SMART_SHUFFLE in menu.opened(collection).map { it.id })
+        menu.select(SMART_SHUFFLE)
+        advanceUntilIdle()
+        assertEquals(QueueLaunch.Collection(collection, shuffle = true, smart = true), launches.removeFirst())
+
+        val videoPlaylist = MediaPlaylist("p-1", BackendKind.PLEX, "Movies", "video", serverId = "plex")
+        menu.open(videoPlaylist)
+        assertTrue(SMART_SHUFFLE in assertNotNull(menu.menu.value).entries.map { it.id })
+        menu.select(SMART_SHUFFLE)
+        advanceUntilIdle()
+        assertEquals(QueueLaunch.Playlist(videoPlaylist, shuffle = true, startIndex = null, smart = true), launches.removeFirst())
+
+        val audioPlaylist = MediaPlaylist("p-2", BackendKind.PLEX, "Songs", "audio", serverId = "plex")
+        menu.open(audioPlaylist)
+        assertFalse(SMART_SHUFFLE in assertNotNull(menu.menu.value).entries.map { it.id })
+        menu.dismiss()
     }
 
     @Test
@@ -1837,7 +1869,7 @@ class MediaMenuTest {
         val changes = collect(refresh)
         val menu = menu()
         val collection = MediaItem("col-1", BackendKind.PLEX, MediaKind.COLLECTION, title = "Bond", serverId = "plex")
-        assertEquals(listOf(PLAY, SHUFFLE, DELETE), ids(menu.opened(collection)))
+        assertEquals(listOf(PLAY, SHUFFLE, SMART_SHUFFLE, DELETE), ids(menu.opened(collection)))
 
         menu.select(DELETE)
         runCurrent()

@@ -559,6 +559,7 @@ private fun OptionEntry(option: PlayerOption, onCommand: (PlayerCommand) -> Unit
     val toggle = option.toggle
     when {
         page != null -> OptionRow(option, onClick = { onCommand(PlayerCommand.OpenMenu(page)) }, rowModifier)
+        option.id == PlayerOptionId.AUDIO_ONLY && toggle != null -> OptionAction(option.id.icon, option.label, onClick = { onCommand(toggle) }, rowModifier)
         toggle != null -> OptionSwitch(
             option.id.icon,
             option.label,
@@ -576,6 +577,7 @@ private fun OptionEntry(option: PlayerOption, onCommand: (PlayerCommand) -> Unit
 
 private val PlayerOptionId.icon
     get() = when (this) {
+        PlayerOptionId.AUDIO_ONLY -> PlezyIcons.Audiotrack
         PlayerOptionId.WATCH_TOGETHER -> PlezyIcons.Groups
         PlayerOptionId.VIDEO_FIT -> PlezyIcons.AspectRatio
         PlayerOptionId.ZOOM -> PlezyIcons.ZoomIn

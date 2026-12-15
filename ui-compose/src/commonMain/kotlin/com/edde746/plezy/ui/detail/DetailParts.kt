@@ -325,6 +325,8 @@ internal val DetailActionsUi.hasVersionMenu: Boolean
 internal enum class DetailAction(val row: RowAction) {
     TRAILER(RowAction.TRAILER),
     SHUFFLE(RowAction.SHUFFLE),
+    // Fork: Smart shuffle button next to Shuffle on show detail screens.
+    SMART_SHUFFLE(RowAction.SMART_SHUFFLE),
     DOWNLOAD(RowAction.DOWNLOAD),
     WATCHED(RowAction.WATCHED),
     WATCHLIST(RowAction.WATCHLIST),
@@ -346,6 +348,8 @@ internal fun offeredActions(state: MediaDetailUiState, intents: DetailIntents): 
     return buildList {
         if (actions.trailer) add(DetailAction.TRAILER)
         if (actions.shuffle) add(DetailAction.SHUFFLE)
+        // Fork: offer Smart shuffle right next to Shuffle when available.
+        if (actions.smartShuffle) add(DetailAction.SMART_SHUFFLE)
         if (state.download != null) add(DetailAction.DOWNLOAD)
         if (actions.canMarkWatched) add(DetailAction.WATCHED)
         if (watchlist) add(DetailAction.WATCHLIST)
@@ -364,7 +368,7 @@ internal fun fitActions(offered: List<DetailAction>, slots: Int, more: Boolean):
 }
 
 /** Which buttons stay longest as the row runs out of room. */
-private val KeepOrder = listOf(DetailAction.WATCHED, DetailAction.SHUFFLE, DetailAction.DOWNLOAD, DetailAction.TRAILER, DetailAction.WATCHLIST)
+private val KeepOrder = listOf(DetailAction.WATCHED, DetailAction.SHUFFLE, DetailAction.SMART_SHUFFLE, DetailAction.DOWNLOAD, DetailAction.TRAILER, DetailAction.WATCHLIST)
 
 /** One of the action row's round buttons over the picture. Harness names `detail.<trailer|shuffle|download|watched|watchlist>`. */
 @Composable
@@ -373,6 +377,7 @@ internal fun ActionButton(action: DetailAction, state: MediaDetailUiState, inten
     val modifier = modifier.actionHelp(when (action) {
         DetailAction.TRAILER -> T.discover.helpTrailer
         DetailAction.SHUFFLE -> T.discover.helpShuffle
+        DetailAction.SMART_SHUFFLE -> T.discover.helpSmartShuffle
         DetailAction.DOWNLOAD -> T.discover.helpDownload
         DetailAction.WATCHED -> if (state.actions.watched) T.discover.helpUnwatched else T.discover.helpWatched
         DetailAction.WATCHLIST -> T.discover.helpWatchlist
@@ -382,6 +387,9 @@ internal fun ActionButton(action: DetailAction, state: MediaDetailUiState, inten
             PlezyIconButton(PlezyIcons.Trailer, T.tooltips.playTrailer, store::playTrailer, modifier.layoutProbe("detail.trailer"), style = IconButtonStyle.TONAL)
         DetailAction.SHUFFLE ->
             PlezyIconButton(PlezyIcons.Shuffle, T.tooltips.shufflePlay, store::shuffle, modifier.layoutProbe("detail.shuffle"), style = IconButtonStyle.TONAL)
+        // Fork: Smart shuffle action button next to Shuffle.
+        DetailAction.SMART_SHUFFLE ->
+            PlezyIconButton(PlezyIcons.AutoAwesome, T.tooltips.smartShuffle, store::smartShuffle, modifier.layoutProbe("detail.smartShuffle"), style = IconButtonStyle.TONAL)
         DetailAction.DOWNLOAD -> state.download?.let { DetailDownloadButton(it, store::pressDownload, modifier.anchorsMenus().layoutProbe("detail.download"), overPicture = true) }
         DetailAction.WATCHED -> PlezyIconButton(
             if (state.actions.watched) PlezyIcons.CheckCircle else watchedIcon(watched = false),

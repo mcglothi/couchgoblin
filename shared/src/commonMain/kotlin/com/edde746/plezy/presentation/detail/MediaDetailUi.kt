@@ -171,6 +171,8 @@ data class DetailActionsUi(
     val trailer: Boolean = false,
     /** Shows and seasons play shuffled. */
     val shuffle: Boolean = false,
+    // Fork: shows play smart-shuffled.
+    val smartShuffle: Boolean = false,
     val watched: Boolean = false,
     /** The mark-watched toggle shows (not for an item without a server). */
     val canMarkWatched: Boolean = false,
