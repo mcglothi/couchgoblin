@@ -11,6 +11,7 @@ import android.content.ClipboardManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -116,21 +117,90 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
     private var pendingVoiceResult: ((String) -> Unit)? = null
     private val voiceRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
+    /** Fork: the activity's microphone permission request; [onMicrophonePermission] answers it. */
+    var microphonePermissionLauncher: (() -> Unit)? = null
+    private var afterMicrophonePermission: (() -> Unit)? = null
+    private var recognizer: android.speech.SpeechRecognizer? = null
+    private val listening = kotlinx.coroutines.flow.MutableStateFlow(false)
+    override val voiceListening: kotlinx.coroutines.flow.StateFlow<Boolean> = listening
+
+    /** Fork: the device's speech service (on Google TV, the one its own voice search uses), with no pop-up of its own. */
+    private fun speechService(activity: Activity): Boolean = android.speech.SpeechRecognizer.isRecognitionAvailable(activity)
+
     override val voiceInputAvailable: Boolean
         get() {
             val activity = activity ?: return false
-            return recognizerIntent().resolveActivity(activity.packageManager) != null && voiceInputLauncher != null
+            return speechService(activity) || (recognizerIntent().resolveActivity(activity.packageManager) != null && voiceInputLauncher != null)
         }
 
     override val voiceInputRequests: Flow<Unit> = voiceRequests
 
-    override fun startVoiceInput(onResult: (String) -> Unit) {
+    /**
+     * Fork: listens through the speech service, typing the words as they're heard ([onPartial]) and handing over the
+     * final ones; asks for the microphone first, once. Google TV's voice pop-up (RECOGNIZE_SPEECH) is the fallback where
+     * there is no service: on the Shield it heard speech but often never sent the words back.
+     */
+    override fun startVoiceInput(onPartial: (String) -> Unit, onResult: (String) -> Unit) {
         val activity = activity ?: return
-        val intent = recognizerIntent()
-        if (intent.resolveActivity(activity.packageManager) != null && voiceInputLauncher != null) {
-            pendingVoiceResult = onResult
-            voiceInputLauncher?.invoke(intent)
+        if (!speechService(activity)) {
+            val intent = recognizerIntent()
+            if (intent.resolveActivity(activity.packageManager) != null && voiceInputLauncher != null) {
+                pendingVoiceResult = onResult
+                voiceInputLauncher?.invoke(intent)
+            }
+            return
         }
+        if (listening.value) {
+            recognizer?.stopListening()
+            return
+        }
+        if (activity.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            val ask = microphonePermissionLauncher ?: return
+            afterMicrophonePermission = { startVoiceInput(onPartial, onResult) }
+            ask()
+            return
+        }
+        val speech = recognizer ?: android.speech.SpeechRecognizer.createSpeechRecognizer(activity).also { recognizer = it }
+        speech.setRecognitionListener(object : android.speech.RecognitionListener {
+            private fun words(bundle: Bundle?): String? =
+                bundle?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+            override fun onPartialResults(partialResults: Bundle?) { words(partialResults)?.let(onPartial) }
+            override fun onResults(results: Bundle?) {
+                listening.value = false
+                val heard = words(results)
+                android.util.Log.i("CouchGoblinVoice", "speech service result words=${heard != null}")
+                heard?.let(onResult)
+            }
+            override fun onError(error: Int) {
+                listening.value = false
+                android.util.Log.i("CouchGoblinVoice", "speech service error $error")
+            }
+            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+        listening.value = true
+        speech.startListening(recognizerIntent().putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, activity.packageName))
+    }
+
+    /** Fork: the answer to [microphonePermissionLauncher]: listening starts where it was asked for. */
+    fun onMicrophonePermission(granted: Boolean) {
+        val then = afterMicrophonePermission
+        afterMicrophonePermission = null
+        android.util.Log.i("CouchGoblinVoice", "microphone permission granted=$granted")
+        if (granted) then?.invoke()
+    }
+
+    /** Fork: the speech service belongs to the activity it was made with; it goes with it. */
+    fun releaseVoiceInput() {
+        recognizer?.destroy()
+        recognizer = null
+        listening.value = false
+        afterMicrophonePermission = null
     }
 
     /** Delivers a successful recognition result from whichever activity instance owns the launcher. */

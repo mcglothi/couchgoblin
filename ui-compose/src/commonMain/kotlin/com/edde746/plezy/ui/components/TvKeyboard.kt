@@ -162,6 +162,8 @@ fun TvKeyboard(
     onBack: (() -> Boolean)? = null,
     initialFocus: FocusRequester? = null,
     focus: TvKeyboardFocus? = null,
+    /** Fork: the platform is listening for speech: the mic key fills with the accent. */
+    micListening: Boolean = false,
 ) {
     var page by remember { mutableStateOf(state.page) }
     var shift by remember { mutableStateOf(state.shift) }
@@ -231,7 +233,7 @@ fun TvKeyboard(
                                 onBack = onBack,
                                 backPress = backPress,
                             ).weight(keyboardWeight(label)),
-                            primary = label == "Done",
+                            primary = label == "Done" || label == "Mic" && micListening,
                             dimmed = rowIndex == 0,
                             onLongClick = if (label == "Delete") ({ dispatch(TvKeyboardAction.Clear) }) else null,
                         )

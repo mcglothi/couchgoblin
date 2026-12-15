@@ -77,6 +77,10 @@ class PlezyActivity : ComponentActivity() {
     private var product: ProductApp? = null
     private var pictureInPicture: PictureInPicture? = null
     private var playerOrientation: PlayerOrientation? = null
+    // Fork: the speech service needs the microphone (asked once, when the mic key is first pressed).
+    private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        plezy.platform.onMicrophonePermission(granted)
+    }
     private val voiceInput = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
         // Fork: Google TV's recognizer (katniss) may answer with the words as a search query rather than
@@ -120,6 +124,7 @@ class PlezyActivity : ComponentActivity() {
         }
         val plezy = plezy
         plezy.platform.activity = this
+        plezy.platform.microphonePermissionLauncher = { microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO) }
         plezy.platform.voiceInputLauncher = { intent ->
             try {
                 voiceInput.launch(intent)
@@ -367,7 +372,11 @@ class PlezyActivity : ComponentActivity() {
         plezy.platform.notificationPermission.detach(this)
         if (plezy.platform.activityPictureInPicture === pictureInPicture) plezy.platform.activityPictureInPicture = null
         if (plezy.platform.playerOrientation === playerOrientation) plezy.platform.playerOrientation = null
-        if (plezy.platform.activity === this) plezy.platform.voiceInputLauncher = null
+        if (plezy.platform.activity === this) {
+            plezy.platform.voiceInputLauncher = null
+            plezy.platform.microphonePermissionLauncher = null
+            plezy.platform.releaseVoiceInput()
+        }
         if (plezy.platform.activity === this) plezy.platform.activity = null
         if (isFinishing) {
             launch?.close()

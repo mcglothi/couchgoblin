@@ -236,7 +236,7 @@ private fun TvSearchScreen(
     val platform = LocalPlezyPlatform.current
     LaunchedEffect(platform, store) {
         platform.voiceInputRequests.collect {
-            platform.startVoiceInput { words ->
+            platform.startVoiceInput(onPartial = store::setQuery) { words ->
                 store.setQuery(words)
                 store.submit()
             }
@@ -273,7 +273,8 @@ private fun TvSearchScreen(
             TvKeyboardState(state.query),
             { next -> store.setQuery(next.text) },
             onDone = { dismissKeyboard(); store.submit() },
-            onMic = if (platform.voiceInputAvailable) ({ platform.startVoiceInput { words -> store.setQuery(words); store.submit() } }) else null,
+            onMic = if (platform.voiceInputAvailable) ({ platform.startVoiceInput(onPartial = store::setQuery) { words -> store.setQuery(words); store.submit() } }) else null,
+            micListening = platform.voiceListening.collectAsState().value,
             onUseSystemKeyboard = { keyboardOpen = false; systemKeyboardRequest++ },
             onMoveUpFromTopRow = { tvSearchUpTarget(state)?.let(memory::focus) ?: false },
             onBack = { dismissKeyboard(); true },

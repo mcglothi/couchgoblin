@@ -14,6 +14,9 @@
     <uses-sdk tools:overrideLibrary="party.openwatch" />
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Fork: voice search listens through the device's speech service. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- The process follows the default network (ProcessNetwork): offline states, Wi-Fi only downloads. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- The media session's service runs in the foreground while a playback plays (PlaybackService). -->

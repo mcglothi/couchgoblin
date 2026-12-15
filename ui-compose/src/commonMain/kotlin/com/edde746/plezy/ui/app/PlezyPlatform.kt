@@ -135,8 +135,14 @@ interface PlezyPlatform : AppPlatform {
     /** Whether this platform can show a speech recognizer without asking for microphone permission. */
     val voiceInputAvailable: Boolean get() = false
 
-    /** Opens the platform's speech UI and returns its recognised words, if the user completes it. */
-    fun startVoiceInput(onResult: (String) -> Unit) {}
+    /**
+     * Listens for speech and returns the recognised words, if any. Fork: [onPartial] gets the words as they're heard,
+     * where the platform's recognizer reports them; calling it again while listening stops early.
+     */
+    fun startVoiceInput(onPartial: (String) -> Unit = {}, onResult: (String) -> Unit) {}
+
+    /** Fork: whether the platform is listening for speech now (the keyboard's mic key shows it). */
+    val voiceListening: kotlinx.coroutines.flow.StateFlow<Boolean> get() = NOT_LISTENING
 
     /** A remote Search or voice-assist key which the platform delivered to the active Search screen. */
     val voiceInputRequests: Flow<Unit> get() = emptyFlow()
@@ -157,3 +163,6 @@ enum class SaveResult {
 
 /** The platform of the app on screen, provided by the app's frame. */
 val LocalPlezyPlatform = staticCompositionLocalOf<PlezyPlatform> { error("no PlezyPlatform provided") }
+
+/** Fork: [PlezyPlatform.voiceListening] for platforms without speech input. */
+private val NOT_LISTENING: kotlinx.coroutines.flow.StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false)
