@@ -7,7 +7,7 @@
 name: Plezy
 
 options:
-  bundleIdPrefix: com.edde746
+  bundleIdPrefix: net.timmcg
   createIntermediateGroups: true
   deploymentTarget:
     iOS: "17.0"
@@ -42,6 +42,9 @@ settings:
     CODE_SIGN_IDENTITY: "-"
     DEVELOPMENT_TEAM: ""
     GENERATE_INFOPLIST_FILE: YES
+    # Fork: CouchGoblin's own Apple version, independent of upstream's version.xcconfig (shared with Gradle).
+    MARKETING_VERSION: 0.1.8
+    CURRENT_PROJECT_VERSION: 1
     DEAD_CODE_STRIPPING: YES
   configs:
     # Release builds keep their symbols in dSYMs, which the release workflow uploads to the crash-report server so
@@ -80,7 +83,7 @@ targetTemplates:
         PRODUCT_NAME: CouchGoblin
         PRODUCT_MODULE_NAME: Plezy
         # One bundle ID for all three apps' releases; the Mac's Debug build has its own (Plezy-macOS below).
-        PRODUCT_BUNDLE_IDENTIFIER: com.edde746.plezy
+        PRODUCT_BUNDLE_IDENTIFIER: net.timmcg.couchgoblin
         INFOPLIST_FILE: Plezy/Shared/Info.plist
         # The one Info.plist goes through the C preprocessor, in traditional mode, where two slashes start no comment
         # (Sparkle's feed URL), and without the warning for each apostrophe in its comment, which C would read as an
@@ -173,7 +176,7 @@ targetTemplates:
     type: bundle.ui-testing
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.edde746.plezy.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: net.timmcg.couchgoblin.uitests
 
 targets:
   Plezy-iOS:
@@ -216,7 +219,7 @@ targets:
         # Background audio for picture in picture, Files app access (Plezy/Shared/Info.plist's `#if PLEZY_IOS`).
         INFOPLIST_PREPROCESSOR_DEFINITIONS: PLEZY_IOS
         # Team signing for real devices: Xcode makes the development profile; simulators still sign to run locally.
-        DEVELOPMENT_TEAM: G88U5B5783
+        DEVELOPMENT_TEAM: 75QD9837N8
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: Apple Development
     scheme:
@@ -256,7 +259,7 @@ targets:
         INFOPLIST_PREPROCESSOR_DEFINITIONS: PLEZY_TVOS
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         # As the iOS app: team signing for a real Apple TV.
-        DEVELOPMENT_TEAM: G88U5B5783
+        DEVELOPMENT_TEAM: 75QD9837N8
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: Apple Development
         CODE_SIGN_ENTITLEMENTS: Plezy/Shared/Plezy-tvOS.entitlements
@@ -275,7 +278,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: PlezyTopShelf
-        PRODUCT_BUNDLE_IDENTIFIER: com.edde746.plezy.TopShelfExtension
+        PRODUCT_BUNDLE_IDENTIFIER: net.timmcg.couchgoblin.TopShelfExtension
         INFOPLIST_FILE: TopShelf/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: CouchGoblin Top Shelf
         TARGETED_DEVICE_FAMILY: "3"
@@ -283,7 +286,7 @@ targets:
         # writes the key for the app, not for an extension.
         INFOPLIST_KEY_UIRequiredDeviceCapabilities: arm64
         # As the app's: team signing for a real Apple TV.
-        DEVELOPMENT_TEAM: G88U5B5783
+        DEVELOPMENT_TEAM: 75QD9837N8
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: Apple Development
         CODE_SIGN_ENTITLEMENTS: TopShelf/TopShelf.entitlements
@@ -325,7 +328,7 @@ targets:
         # data on the same Mac. Debug builds (the UI tests') get their own ID and data; iPhone, iPad and Apple TV apps
         # keep theirs in their own containers on each device.
         Debug:
-          PRODUCT_BUNDLE_IDENTIFIER: com.edde746.plezy.dev
+          PRODUCT_BUNDLE_IDENTIFIER: net.timmcg.couchgoblin.dev
     scheme:
       testTargets: [Plezy-macOS-UITests]
 
