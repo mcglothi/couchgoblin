@@ -297,8 +297,8 @@ class AppSession(
     supporterPlatform: SupporterPlatform = platform.supporter,
     supporterCached: Boolean = false,
     serverTaskServers: ServerTaskServers? = null,
-    /** Fork: production stays unavailable until a reliable Plex friends feed is established. */
-    private val friendsFeed: com.edde746.plezy.plex.tv.PlexFriendsActivityFeed = com.edde746.plezy.plex.tv.UnavailablePlexFriendsActivityFeed,
+    /** Fork: Plex community friends-activity feed; defaults to the community.plex.tv GraphQL endpoint. */
+    private val friendsFeed: com.edde746.plezy.plex.tv.PlexFriendsActivityFeed? = null,
     private val liveTvServerStandIns: (LiveTvServers) -> LiveTvServers = { it },
     private val detailClientStandIn: (MediaBackend) -> MediaBackend = { it },
     /** The server Libraries' tabs browse, as given (development builds stand in a failing one). */
@@ -591,6 +591,8 @@ class AppSession(
             hasLiveTv = liveTv.hasLiveTv,
             // Fork: Explore follows its setting alone, sources or not (4d1818cb0).
             hasExplore = stored.showExploreTab,
+            // Fork: free content uses this profile’s authenticated Plex catalog.
+            hasFreePlex = sources.connected.any { it is PlexCatalogSource },
             // Offline, neither shows whatever the servers answer.
             decided = offline || liveTv.decided && sourcesBound,
         )
@@ -705,6 +707,8 @@ class AppSession(
         Route.Libraries -> LIBRARIES
         Route.LiveTv -> LIVE_TV
         Route.Explore -> EXPLORE
+        // Fork: provider rows take part in the normal refresh lifecycle.
+        Route.FreePlex -> "freePlex"
         Route.Search -> SEARCH
         else -> null
     }
@@ -812,12 +816,36 @@ class AppSession(
         return navigator.retain(route, EXPLORE, { ExploreStore(catalog.state, catalog::setActiveSource, scope) }, ExploreStore::release)
     }
 
+    // Fork: free provider state follows active profile/account replacement; retained stores drop old source data.
+    private val freeCatalog: StateFlow<com.edde746.plezy.presentation.explore.CatalogSourcesState> by lazy {
+        catalog.state.map { state ->
+            val source = (state.connected.firstOrNull { it is PlexCatalogSource } as? PlexCatalogSource)?.vodSource()
+            com.edde746.plezy.presentation.explore.CatalogSourcesState(connected = listOfNotNull(source))
+        }.stateIn(scope, SharingStarted.Eagerly, com.edde746.plezy.presentation.explore.CatalogSourcesState())
+    }
+
+    fun freePlex(): ExploreStore = navigator.retain(Route.FreePlex, "freePlex", {
+        ExploreStore(freeCatalog, {}, scope)
+    }, ExploreStore::release)!!
+
+    private val freeHomeItems: StateFlow<List<MediaItem>> by lazy {
+        combine(freeCatalog, setting(AppSettings.homeFreePlex)) { state, enabled -> state.active.takeIf { enabled } }
+            .flatMapLatest { source -> flow {
+                emit(emptyList<MediaItem>())
+                if (source is PlexCatalogSource) {
+                    try { emit(source.fetchVodHome().map { it.toMediaItem() }) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { /* Provider failure leaves server Home intact. */ }
+                }
+            } }.stateIn(scope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
+
     /**
      * The catalog search screen's store, kept while its route is on a stack; null while the route's source is not
      * connected, or for a route on no stack.
      */
     fun catalogSearch(route: Route.CatalogSearch): CatalogSearchStore? {
-        val source = catalog.state.value.connected.firstOrNull { it.id == route.source } ?: return null
+        val source = (if (route.freePlex) freeCatalog.value.active else catalog.state.value.connected.firstOrNull { it.id == route.source }) ?: return null
         return navigator.retain(route, CATALOG_SEARCH, { CatalogSearchStore(source, scope) }, CatalogSearchStore::release)
     }
 
@@ -826,7 +854,7 @@ class AppSession(
      * stack or no longer shows the shelf (its source was switched), or for a route on no stack.
      */
     fun exploreRow(route: Route.ExploreRow): ExploreRowStore? {
-        val explore = explore(Route.Explore) ?: return null
+        val explore = (if (route.freePlex) freePlex() else explore(Route.Explore)) ?: return null
         val row = (explore.state.value.body as? ExploreBody.Rows)?.rows?.firstOrNull { it.hub.id == route.hubId } ?: return null
         return navigator.retain(route, EXPLORE_ROW, { ExploreRowStore(row, explore::loadAll, scope) }, ExploreRowStore::release)
     }
@@ -981,6 +1009,7 @@ class AppSession(
         SidebarLayout.LIBRARIES -> TopLevelDestination.LIBRARIES
         SidebarLayout.LIVE_TV -> TopLevelDestination.LIVE_TV
         SidebarLayout.DOWNLOADS -> TopLevelDestination.DOWNLOADS
+        SidebarLayout.FREE_PLEX -> TopLevelDestination.FREE_PLEX
         SidebarLayout.EXPLORE -> TopLevelDestination.EXPLORE
         SidebarLayout.SEARCH -> TopLevelDestination.SEARCH
         SidebarLayout.SETTINGS -> TopLevelDestination.SETTINGS
@@ -1042,6 +1071,11 @@ class AppSession(
             val matcher = checkNotNull(matcher) { "No profile is bound yet" }
             CatalogDetailStore(
                 opening = route.item,
+                playFreePlex = { item ->
+                    val source = catalog.state.value.connected.filterIsInstance<PlexCatalogSource>().firstOrNull()
+                    val stream = source?.resolveVodStream(item)
+                    if (stream == null) false else { play(PlayRequest.Url(stream.url, headers = stream.headers, title = item.title)); true }
+                },
                 sources = catalog.state,
                 seerrPermissions = seerr.permissions,
                 seerrRequestBlock = { kind, tmdbId -> seerr.client.value?.let { seerrRequestBlock(it, kind, tmdbId) } },
@@ -1862,13 +1896,24 @@ class AppSession(
         }
     }
 
+    private val activeFriendsFeed: com.edde746.plezy.plex.tv.PlexFriendsActivityFeed by lazy {
+        // Fork: use Plex's community GraphQL feed unless a test supplies a fake feed.
+        friendsFeed ?: com.edde746.plezy.plex.tv.CommunityPlexFriendsActivityFeed(graph.http, ::serviceLanguage)
+    }
+
     private val friendsRefresh = MutableStateFlow(0)
-    private val friendsActivity = combine(profiles.active.map { it?.id }.distinctUntilChanged(), setting(AppSettings.friendsActivity), friendsRefresh) { id, enabled, _ -> id to enabled }
+    // Fork: Friends' activity defaults on for TV and off elsewhere, honoring explicit overrides.
+    private val friendsActivityEnabled = combine(
+        setting(AppSettings.friendsActivity),
+        appearance.map { it.tv }.distinctUntilChanged(),
+        AppSettings::friendsActivityOn,
+    ).distinctUntilChanged()
+    private val friendsActivity = combine(profiles.active.map { it?.id }.distinctUntilChanged(), friendsActivityEnabled, friendsRefresh) { id, enabled, _ -> id to enabled }
         .flatMapLatest { (id, enabled) -> kotlinx.coroutines.flow.flow {
             emit(emptyList<com.edde746.plezy.plex.tv.PlexFriendActivity>())
-            if (id != null && enabled && friendsFeed.available) {
+            if (id != null && enabled && activeFriendsFeed.available) {
                 awaitAccounts(id)
-                emit(com.edde746.plezy.plex.tv.loadPlexFriendsActivity(true, friendsFeed, ::plexDiscoverSession))
+                emit(com.edde746.plezy.plex.tv.loadPlexFriendsActivity(true, activeFriendsFeed, ::plexFriendsSession))
             }
         } }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
@@ -1891,6 +1936,11 @@ class AppSession(
                 readyToWatch = readyToWatch,
                 refreshReadyToWatch = { refreshReadyToWatch(); friendsRefresh.value++ },
                 friendsActivity = friendsActivity,
+                freePlex = freeHomeItems,
+                resolveFriendLibraryItem = { item ->
+                    // Fork: open a friend's activity item from the user's library when matched by Plex guid.
+                    matcher?.let { lookup -> kotlinx.coroutines.withTimeoutOrNull(2.seconds) { lookup.match(item).items.firstOrNull() } }
+                },
             )
         }, { })
     }
@@ -2428,6 +2478,16 @@ class AppSession(
         return PlexDiscoverSession(token.token, servers.identity.getOrCreateClientIdentifier()).takeIf { it.isUsable }
     }
 
+    /** Fork: active Plex user's own session for friends' activity; never borrows the owner's token for a restricted Home user. */
+    private suspend fun plexFriendsSession(): PlexDiscoverSession? {
+        val active = profiles.active.value
+        val bindings = active?.let { servers.bindings.listForProfile(it.id) }.orEmpty()
+        val identity = resolveActivePlexIdentity(active, bindings, servers.connections.list()) ?: return null
+        val token = resolveActivePlexToken(identity, active, bindings, allowAccountTokenForHomeUser = false)
+            ?.takeIf { it.token.isNotEmpty() } ?: return null
+        return PlexDiscoverSession(token.token, servers.identity.getOrCreateClientIdentifier()).takeIf { it.isUsable }
+    }
+
     /** The interface language as Plex Discover and Seerr take it: `zh-TW` for Traditional Chinese, else its language code. */
     private fun serviceLanguage(): String {
         val shown = Locales.resolve(T.locale)
@@ -2633,6 +2693,13 @@ class AppSession(
             edited = metadata.edited,
             fetchItem = { serverId, id -> servers.manager.client(serverId)?.fetchItem(id) },
             sessionExpired = servers.store.state.map { state -> state.authErrorServers.map { it.displayName } },
+            // Fork: independently labelled free results use the active provider credentials.
+            freeSearch = { query ->
+                val enabled = graph.data.deviceSettings.observe(AppSettings.homeFreePlex).first()
+                // Fork: read the bound source directly so Search works before the free destination is ever opened.
+                val source = catalog.state.value.connected.filterIsInstance<PlexCatalogSource>().firstOrNull()
+                if (enabled) source?.vodSource()?.search(query, 20).orEmpty() else emptyList()
+            },
             requestSearch = { query ->
                 val seerr = catalog.state.value.seerr as? com.edde746.plezy.catalog.seerr.SeerrCatalogSource
                 // The saved value itself: a fresh StateFlow would still hold the default on its first read.

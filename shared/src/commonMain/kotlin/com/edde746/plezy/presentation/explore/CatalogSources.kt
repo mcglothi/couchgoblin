@@ -53,6 +53,8 @@ data class CatalogSourcesState(
      * item's own source is no longer connected.
      */
     fun watchlistSourceFor(item: CatalogItem): CatalogSource? {
+        // Fork: VOD ids are not Discover watchlist ids.
+        if (item.ids.plex?.startsWith(com.edde746.plezy.plex.tv.VOD_ID_PREFIX) == true) return null
         val own = connected.firstOrNull { it.id == item.source } ?: return watchlistCapableSource
         return own.takeIf { it.supportsWatchlist }
     }

@@ -46,6 +46,7 @@ class SearchStoreTest {
     private var fetched: (String) -> MediaItem? = { null }
     private val expired = MutableStateFlow(emptyList<String>())
     private var requestSearch: (suspend (String) -> List<CatalogItem>)? = null
+    private var freeSearch: (suspend (String) -> List<CatalogItem>)? = null
     private val requested = mutableListOf<CatalogItem>()
     private var history = emptyList<String>()
 
@@ -86,6 +87,7 @@ class SearchStoreTest {
             fetchItem = { _, id -> fetched(id) },
             sessionExpired = expired,
             requestSearch = requestSearch,
+            freeSearch = freeSearch,
             openRequest = { requested += it },
             loadRecent = { history },
             saveRecent = { history = it },
@@ -93,6 +95,27 @@ class SearchStoreTest {
         ),
         backgroundScope,
     )
+
+    // Fork: Free on Plex is independent of server availability and Seerr identities.
+    @Test fun freeProviderHasOwnSectionAndOpensWithoutServers() = runTest {
+        val free = CatalogItem(CatalogSourceId.PLEX, MediaKind.MOVIE, "Free Movie", CatalogItemIds(plex = "vod:movie", tmdb = 42))
+        val seerr = free.copy(source = CatalogSourceId.SEERR, ids = CatalogItemIds(tmdb = 42))
+        freeSearch = { listOf(free) }
+        requestSearch = { listOf(seerr) }
+        answer = { SearchAggregationResult(emptyList(), emptyList(), emptyList(), emptySet(), emptySet(), emptySet()) }
+        val store = store()
+        store.setQuery("Free")
+        store.submit()
+        runCurrent()
+        val group = store.state.value.groups.single { it.title == T.freePlex.title }
+        assertEquals(SearchPhase.RESULTS, store.state.value.phase)
+        assertEquals(2, store.state.value.results.map { it.key }.distinct().size)
+        store.openRequest(group.results.single().key)
+        assertEquals(listOf(free), requested)
+        store.clear()
+        assertTrue(store.state.value.groups.isEmpty())
+        store.close()
+    }
 
     /** Fork: partial failures stay visible through retry until that server answers successfully. */
     @Test

@@ -106,13 +106,15 @@ class ControlSettingsTest {
                 "media_manager_sidebar",
                 "tv_corner_spotlight_backdrop",
                 "background_download_warning_ack",
-                "friends_activity",
                 "scoped_player_pref_values",
             )
             mustHide.forEach { key ->
                 assertFalse(key in settingsKeys, "$key must not be listed in GET /settings")
                 assertFalse(key in schemaKeys, "$key must not be listed in GET /schema")
             }
+            // Fork: Friends' activity is now a visible portable preference.
+            assertTrue("friends_activity" in settingsKeys)
+            assertTrue("friends_activity" in schemaKeys)
         } finally { app.close(); MainSwitch.reset() }
     }
 
@@ -294,7 +296,7 @@ class ControlSettingsTest {
             val result = responseJson(AppControl(app).call("POST", "/settings/import", "{\"document\":$document}").body)
 
             assertEquals(3, result["applied"]!!.jsonPrimitive.int)
-            assertTrue(app.graph.data.deviceSettings.value(AppSettings.friendsActivity))
+            assertEquals(true, app.graph.data.deviceSettings.value(AppSettings.friendsActivity))
             val reasons = result["skippedReasons"]!!.jsonObject
             assertTrue(reasons["tv_corner_spotlight_backdrop"]!!.jsonPrimitive.content.isNotBlank())
             assertTrue(reasons["background_download_warning_ack"]!!.jsonPrimitive.content.isNotBlank())

@@ -105,9 +105,12 @@ class ExploreIntents(
 
 /** Explore over [app]'s store: loads what is missing or stale each time it is shown. */
 @Composable
-fun ExploreScreen(app: AppSession, modifier: Modifier = Modifier) {
-    val store = remember(app) { app.explore(Route.Explore) } ?: return
-    val state by store.state.collectAsState()
+fun ExploreScreen(app: AppSession, modifier: Modifier = Modifier, freePlex: Boolean = false) {
+    // Fork: reuse Explore rendering over an isolated provider store.
+    val store = remember(app, freePlex) { if (freePlex) app.freePlex() else app.explore(Route.Explore) } ?: return
+    val rawState by store.state.collectAsState()
+    // Fork: explain the missing Plex identity instead of showing an endless empty-provider spinner.
+    val state = if (freePlex && store.activeSource == null) rawState.copy(title = T.freePlex.title, body = ExploreBody.Empty(T.freePlex.signIn)) else rawState
     LaunchedEffect(store) { store.ensureFresh() }
     val requestsShown by app.seerrRequestsShown.collectAsState()
     val intents = remember(store, requestsShown) {
@@ -117,10 +120,10 @@ fun ExploreScreen(app: AppSession, modifier: Modifier = Modifier) {
             submitSearch = store::submitSearch,
             refresh = store::refresh,
             retry = store::retry,
-            openSearch = { app.navigator.navigate(Route.CatalogSearch(it)) },
-            openViewAll = { app.navigator.navigate(Route.ExploreRow(it.hub.id, it.hub.title)) },
-            openArr = { app.navigator.navigate(Route.Arr()) },
-            openRequests = if (requestsShown) ({ app.navigator.navigate(Route.SeerrRequests) }) else null,
+            openSearch = { app.navigator.navigate(Route.CatalogSearch(it, freePlex)) },
+            openViewAll = { app.navigator.navigate(Route.ExploreRow(it.hub.id, it.hub.title, freePlex)) },
+            openArr = if (freePlex) null else ({ app.navigator.navigate(Route.Arr()) }),
+            openRequests = if (requestsShown && !freePlex) ({ app.navigator.navigate(Route.SeerrRequests) }) else null,
         )
     }
     ExploreContent(state, intents, rememberCatalogCardActions(app), modifier)

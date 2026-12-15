@@ -75,6 +75,8 @@ data class MediaCardUi(
     val seriesKey: String? = null,
     /** Fork: optional subtitle in the focused-item panel. */
     val originalTitle: String? = null,
+    /** Fork: friend attribution on social cards (avatar, display name, watched/rated action). */
+    val attribution: CardAttribution? = null,
 ) {
     /** [unwatchedCount] as the badge shows it: at most "999+". */
     val unwatchedLabel: String? get() = unwatchedLabel(unwatchedCount)
@@ -87,6 +89,16 @@ data class MediaCardUi(
             else -> count.toString()
         }
     }
+}
+
+/** Fork: friend attribution on a media card (circular avatar, name, and watched/rated action). */
+data class CardAttribution(
+    val name: String,
+    val action: String,
+    val avatar: Artwork? = null,
+) {
+    /** Single-line caption form ("Alice · watched" or "Alice · rated 4★"). */
+    val label: String get() = "$name · $action"
 }
 
 /** A link in a card's text: its first [prefix] characters open [route] on a pointer click. */

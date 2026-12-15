@@ -405,14 +405,12 @@ internal class SettingsControl(private val control: AppControl) {
             AppSettings.mediaManagerSidebar.key,
             AppSettings.tvCornerSpotlightBackdrop.key,
             AppSettings.backgroundDownloadWarningAck.key,
-            AppSettings.friendsActivity.key,
             AppSettings.scopedPlayerPrefValues.key,
         )
 
         /** Hidden from the generic editor, but still real portable preferences accepted from a settings document. */
         internal val IMPORTABLE_HIDDEN_KEYS = setOf(
             AppSettings.base16Installed.key,
-            AppSettings.friendsActivity.key,
             AppSettings.scopedPlayerPrefValues.key,
         )
 

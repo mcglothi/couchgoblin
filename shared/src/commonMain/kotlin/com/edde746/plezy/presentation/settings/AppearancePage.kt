@@ -55,7 +55,7 @@ internal class AppearancePage(
                 AppSettings.homeBackdrop, AppSettings.homeTrailerPreviews, AppSettings.homeTrailerPreviewSound, AppSettings.homePreviewDelay, AppSettings.themeMusic, AppSettings.themeMusicVolume, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries, AppSettings.sidebarLibraryPins, AppSettings.sidebarLayout, AppSettings.downloadsInSidebar, AppSettings.mediaManagerSidebar,
                 AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions, AppSettings.searchSeerr, AppSettings.seerrRequests, AppSettings.streamingServices, AppSettings.homeReadyToWatch,
                 AppSettings.homeFocusInfoTitleSize, AppSettings.homeCardSize,
-                AppSettings.homeBecauseYouWatched, AppSettings.homeTopRated, AppSettings.homeMoreFromPerson, AppSettings.homeFinishCollection, AppSettings.showOriginalTitles, AppSettings.libraryQuickFilters,
+                AppSettings.homeBecauseYouWatched, AppSettings.homeTopRated, AppSettings.homeMoreFromPerson, AppSettings.homeFinishCollection, AppSettings.homeFreePlex, AppSettings.showOriginalTitles, AppSettings.libraryQuickFilters,
                 AppSettings.advancedSettings, AppSettings.voicePlay, AppSettings.sidebarPosition, AppSettings.textScaleSidebar,
                 AppSettings.textScaleDescriptions, AppSettings.textScaleCards, AppSettings.sidebarShortcuts, AppSettings.surfaceCardSizes,
                 AppSettings.textScaleTitles, AppSettings.textScaleHeaders, AppSettings.textScaleMetadata, AppSettings.textScaleSettings,
@@ -176,6 +176,8 @@ internal class AppearancePage(
             rows.toggle("home_because_you_watched", AppSettings.homeBecauseYouWatched, T.smartHome.becauseSetting, T.smartHome.becauseDescription, SettingIcon.HOME),
             rows.toggle("home_top_rated", AppSettings.homeTopRated, T.smartHome.topRated, T.smartHome.topRatedDescription, SettingIcon.HOME),
             rows.toggle("home_more_from_person", AppSettings.homeMoreFromPerson, T.smartHome.personSetting, T.smartHome.personDescription, SettingIcon.HOME),
+            // Fork: the free provider shelf and search opt-in share one setting.
+            rows.toggle("home_free_plex", AppSettings.homeFreePlex, T.freePlex.setting, T.freePlex.description, SettingIcon.HOME),
             rows.toggle("home_finish_collection", AppSettings.homeFinishCollection, T.smartHome.finishCollection, T.smartHome.collectionDescription, SettingIcon.HOME),
             rows.choice(
                 CONTINUE_WATCHING_ACTION, AppSettings.continueWatchingAction, T.settings.continueWatchingAction,
@@ -187,9 +189,14 @@ internal class AppearancePage(
                 choices(EpisodeAction.entries, { if (it == EpisodeAction.PLAY) T.settings.episodePlay else T.settings.episodeDetails }),
                 SettingIcon.PLAY_ARROW,
             ),
-            // Fork: the preference is explicit even while the production feed is unavailable.
-            // Fork: hidden until a documented friends-activity feed exists; the toggle would do nothing.
-            if (hasPlex && FRIENDS_FEED_AVAILABLE) rows.toggle("friends_activity", AppSettings.friendsActivity, T.settings.friendsActivity, T.settings.friendsActivityDescription, SettingIcon.GROUP) else null,
+            // Fork: Plex friends' activity shelf (default on for TV).
+            if (hasPlex) rows.toggle(
+                "friends_activity",
+                AppSettings.friendsActivityOn(value(AppSettings.friendsActivity), facts.tv),
+                T.settings.friendsActivity,
+                T.settings.friendsActivityDescription,
+                SettingIcon.GROUP,
+            ) { write(AppSettings.friendsActivity, it) } else null,
             rows.toggle(USE_GLOBAL_HUBS, AppSettings.useGlobalHubs, T.settings.useGlobalHubs, T.settings.useGlobalHubsDescription, SettingIcon.HOME),
             rows.toggle(SHOW_SERVER_NAME, AppSettings.showServerNameOnHubs, T.settings.showServerNameOnHubs, T.settings.showServerNameOnHubsDescription, SettingIcon.DNS),
             // Fork: Home's backdrop and focused-item panel, drawn on TV (and wide windows) by the Compose UI only.
@@ -428,5 +435,3 @@ internal class AppearancePage(
     }
 }
 
-/** Fork: no verified Plex friends-activity feed yet (see PlexFriendsActivityFeed). */
-private const val FRIENDS_FEED_AVAILABLE = false

@@ -104,6 +104,8 @@ fun catalogBadges(item: CatalogItem, now: Instant): List<String> {
     fun add(label: String?) {
         if (!label.isNullOrEmpty() && labels.size < CATALOG_BADGE_LIMIT) labels += label
     }
+    // Fork: provider provenance is visible wherever catalog cards render.
+    if (item.ids.plex?.startsWith(com.edde746.plezy.plex.tv.VOD_ID_PREFIX) == true) add(T.freePlex.badge)
     val locale = T.locale
     add(availabilityBadge(item.serverState)?.first)
     add(requestBadge(item.serverState)?.first)

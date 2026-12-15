@@ -9,12 +9,14 @@ object NavigationTabs {
      * Downloads only on a device that keeps them ([downloads]; never the Apple TV), and offline only Downloads and
      * Settings; Explore only while a catalog source is connected and the Explore tab is on ([hasExplore]).
      */
-    fun visible(offline: Boolean, hasExplore: Boolean, hasLiveTv: Boolean, downloads: Boolean): List<TopLevelDestination> =
+    fun visible(offline: Boolean, hasExplore: Boolean, hasLiveTv: Boolean, downloads: Boolean, hasFreePlex: Boolean = false): List<TopLevelDestination> =
         TopLevelDestination.entries.filter {
             when {
                 offline && it.onlineOnly -> false
                 it == TopLevelDestination.LIVE_TV -> hasLiveTv
                 it == TopLevelDestination.DOWNLOADS -> downloads
+                // Fork: the free destination belongs to a connected Plex account.
+                it == TopLevelDestination.FREE_PLEX -> hasFreePlex
                 it == TopLevelDestination.EXPLORE -> hasExplore
                 else -> true
             }
@@ -28,7 +30,7 @@ object NavigationTabs {
         var others = visible.count { it != TopLevelDestination.SETTINGS }
         val held = buildSet {
             add(TopLevelDestination.SETTINGS)
-            for (overflow in listOf(TopLevelDestination.DOWNLOADS, TopLevelDestination.EXPLORE)) {
+            for (overflow in listOf(TopLevelDestination.FREE_PLEX, TopLevelDestination.DOWNLOADS, TopLevelDestination.EXPLORE)) {
                 if (others > BAR_PLACES && overflow in visible) {
                     add(overflow)
                     others--

@@ -1003,7 +1003,7 @@ private fun TvSideNavigation(
                     val destinationId = when (destination) {
                         TopLevelDestination.HOME -> "dest:home"; TopLevelDestination.LIBRARIES -> "dest:libraries"
                         TopLevelDestination.LIVE_TV -> "dest:live_tv"; TopLevelDestination.DOWNLOADS -> "dest:downloads"
-                        TopLevelDestination.EXPLORE -> "dest:explore"; TopLevelDestination.SEARCH -> "dest:search"; TopLevelDestination.SETTINGS -> "dest:settings"
+                        TopLevelDestination.FREE_PLEX -> "dest:free_plex"; TopLevelDestination.EXPLORE -> "dest:explore"; TopLevelDestination.SEARCH -> "dest:search"; TopLevelDestination.SETTINGS -> "dest:settings"
                     }
                     for (shortcut in shortcuts.filter { shortcut -> shortcutId(shortcut) !in shownShortcuts && rank(shortcutId(shortcut)) < rank(destinationId) }) {
                         shownShortcuts += shortcutId(shortcut)
@@ -1174,6 +1174,8 @@ internal fun TopLevelDestination.icon(): ImageVector = when (this) {
     TopLevelDestination.LIBRARIES -> PlezyIcons.VideoLibrary
     TopLevelDestination.LIVE_TV -> PlezyIcons.LiveTv
     TopLevelDestination.DOWNLOADS -> PlezyIcons.Download
+    // Fork: free catalog uses the familiar catalog icon.
+    TopLevelDestination.FREE_PLEX -> PlezyIcons.Explore
     TopLevelDestination.EXPLORE -> PlezyIcons.Explore
     TopLevelDestination.SEARCH -> PlezyIcons.Search
     TopLevelDestination.SETTINGS -> PlezyIcons.Settings

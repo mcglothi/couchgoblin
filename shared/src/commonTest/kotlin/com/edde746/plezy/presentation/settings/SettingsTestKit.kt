@@ -63,6 +63,8 @@ internal class SettingsPlatform(
 
 /** The session's side of the settings pages, set by hand. */
 internal class FakeSettingsSession : SettingsSession {
+    // Fork: lets settings tests toggle Plex-only row visibility.
+    override val plexConnected = MutableStateFlow(false)
     override val perks = MutableStateFlow(ThemePerks(available = true, unlocked = true))
     override val hasLibraries = MutableStateFlow(false)
     override val hasCatalog = MutableStateFlow(false)

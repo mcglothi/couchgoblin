@@ -1,5 +1,7 @@
 package com.edde746.plezy.presentation.browse
 
+import com.edde746.plezy.presentation.explore.toCatalogCard
+
 import com.edde746.plezy.backend.MediaBackend
 import com.edde746.plezy.format.formatDurationTextual
 import com.edde746.plezy.image.Artwork
@@ -153,7 +155,8 @@ fun MediaHub.toHubUi(client: MediaBackend?, options: CardOptions = CardOptions()
     clientOf: ((MediaItem) -> MediaBackend?)? = null,
 ): HubUi {
     val cardOptions = options.copy(mixedHub = isMixedHub(items, options.episodePosterMode))
-    val cards = options.mergeCopies(items).map { it.toCardUi(clientOf?.invoke(it) ?: client, cardOptions) }
+    // Fork: Free on Plex shelves carry catalog stand-ins, with fixed provider artwork and badges.
+    val cards = options.mergeCopies(items).map { it.toCatalogCard(320, 1280) ?: it.toCardUi(clientOf?.invoke(it) ?: client, cardOptions) }
     return HubUi(
         id = hubKey(serverId, id),
         title = title,

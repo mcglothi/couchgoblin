@@ -178,6 +178,8 @@ class SearchDeps(
     val loadRecent: suspend () -> List<String> = { emptyList() },
     val saveRecent: suspend (List<String>) -> Unit = {},
     val serverLabel: (ServerId) -> String = { it.toString() },
+    // Fork: free provider search runs independently from server and Seerr results.
+    val freeSearch: (suspend (String) -> List<CatalogItem>)? = null,
 )
 
 /**
@@ -310,6 +312,7 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
         focusQuery = null
         result = null
         requestable = emptyList()
+        freeResults = emptyList()
         failedIds = emptySet()
         failures = emptyList()
         mutableState.value = SearchUiState("", SearchPhase.IDLE, emptyList(), SearchFilter.All, emptyList(), false, recentSearches = recent)
@@ -317,10 +320,11 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
 
     /** Fork: the shown query's [SearchDeps.requestSearch] titles. */
     private var requestable: List<CatalogItem> = emptyList()
+    private var freeResults: List<CatalogItem> = emptyList()
 
     /** Fork: opens the Seerr title of row [key]. */
     fun openRequest(key: String) {
-        requestable.firstOrNull { requestKey(it) == key }?.let(deps.openRequest)
+        (requestable + freeResults).firstOrNull { requestKey(it) == key }?.let(deps.openRequest)
     }
 
     /** Selects the title of row [key] as selecting it does anywhere else. */
@@ -368,7 +372,13 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
         if (lastSearched != query) { failedIds = emptySet(); failures = emptyList() }
         publish(searching = true)
         if (requestable.isNotEmpty() && lastSearched != query) requestable = emptyList()
+        if (lastSearched != query) freeResults = emptyList()
         searchJob = scope.launch {
+            // Fork: provider failure costs only this group; stale queries cannot land.
+            deps.freeSearch?.let { search -> launch {
+                val found = try { search(query) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+                if (runGeneration == generation) { freeResults = found; publish(searching = mutableState.value.searching) }
+            } }
             // Fork: Seerr answers on its own; a failure costs only its group.
             deps.requestSearch?.let { search ->
                 launch {
@@ -511,12 +521,15 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
             else -> listOf(SearchResultGroup(null, hits.map(::row)))
         }
         // Fork: Seerr's titles the servers don't have, last, under All.
-        val groups = if (filter == SearchFilter.All && requestable.isNotEmpty() && (answer != null || !searching)) {
+        val requestGroups = if (filter == SearchFilter.All && requestable.isNotEmpty() && (answer != null || !searching)) {
             serverGroups + SearchResultGroup(T.search.requestGroup, requestable.map(::requestRow))
         } else {
             serverGroups
         }
+        // Fork: free titles keep their own heading, including when no server answers.
+        val groups = requestGroups + if (filter == SearchFilter.All && freeResults.isNotEmpty()) listOf(SearchResultGroup(T.freePlex.title, freeResults.map(::requestRow))) else emptyList()
         val phase = when {
+            groups.isNotEmpty() -> SearchPhase.RESULTS
             searching && groups.isEmpty() -> SearchPhase.SEARCHING
             answer == null && mutableState.value.phase == SearchPhase.FAILED && !searching -> SearchPhase.FAILED
             answer == null -> if (searching) SearchPhase.SEARCHING else SearchPhase.IDLE
@@ -541,12 +554,13 @@ class SearchStore(private val deps: SearchDeps, parentScope: CoroutineScope) {
         return listOf(SearchFilter.All) + present + listOfNotNull(SearchFilter.People.takeIf { people })
     }
 
-    private fun requestKey(item: CatalogItem): String = "seerr/${item.kind.id}/${item.ids.tmdb ?: item.title}"
+    // Fork: provider identities prevent same-title Seerr and free results colliding in lazy lists.
+    private fun requestKey(item: CatalogItem): String = if (item.ids.plex?.startsWith(com.edde746.plezy.plex.tv.VOD_ID_PREFIX) == true) "free/${item.identityKey}" else "seerr/${item.kind.id}/${item.ids.tmdb ?: item.title}"
 
     private fun requestRow(item: CatalogItem): SearchResultUi.Request = SearchResultUi.Request(
         key = requestKey(item),
         title = item.title,
-        caption = listOfNotNull(item.year?.toString(), kindLabel(item.kind)).joinToString(" · ").ifEmpty { null },
+        caption = listOfNotNull(T.freePlex.badge.takeIf { item.ids.plex?.startsWith(com.edde746.plezy.plex.tv.VOD_ID_PREFIX) == true }, item.year?.toString(), kindLabel(item.kind)).joinToString(" · ").ifEmpty { null },
         posterUrl = item.posterUrl,
         item = item,
     )

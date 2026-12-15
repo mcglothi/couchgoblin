@@ -81,6 +81,26 @@ class CatalogDetailStoreTest {
 
     // Enrichment
 
+    // Fork: both unsupported media and request failures explain why Play cannot start.
+    @Test fun freePlayShowsUnsupportedMessageAndCanRetry() = runTest {
+        val item = ITEM.copy(source = CatalogSourceId.PLEX, ids = CatalogItemIds(plex = "vod:fixture"))
+        var playable = false
+        val played = mutableListOf<CatalogItem>()
+        val harness = DetailHarness(this, FakeCatalogSource(id = CatalogSourceId.PLEX), item = item, playFree = { played += it; playable })
+        runCurrent()
+        assertTrue(harness.state.isFreePlex)
+        assertTrue(harness.state.hasActions)
+        harness.store.playFree()
+        runCurrent()
+        assertEquals(T.freePlex.unavailable, harness.state.message)
+        harness.store.messageShown()
+        playable = true
+        harness.store.playFree()
+        runCurrent()
+        assertNull(harness.state.message)
+        assertEquals(2, played.size)
+    }
+
     @Test
     fun fetchDetailReplacesTheOpeningItemWithItsEnrichedItemOnceLoaded() = runTest {
         val detail = CompletableDeferred<CatalogDetail>()
@@ -1135,6 +1155,7 @@ class CatalogDetailStoreTest {
         communityRatings: (CatalogItem) -> Flow<List<MediaRatingSource>> = { flowOf(emptyList()) },
         libraries: Flow<List<MediaLibrary>> = flowOf(emptyList()),
         requestBlock: suspend (MediaKind, Int) -> SeerrBlock? = { _, _ -> null },
+        playFree: (suspend (CatalogItem) -> Boolean)? = null,
     ) {
         val matchCalls = mutableListOf<CatalogItem>()
         val lookups = mutableListOf<Pair<MediaKind, Int>>()
@@ -1143,6 +1164,7 @@ class CatalogDetailStoreTest {
         val sources = MutableStateFlow(CatalogSourcesState(connected = listOfNotNull(source, seerrSource), seerr = seerrSource))
         val store = CatalogDetailStore(
             opening = item,
+            playFreePlex = playFree,
             sources = sources,
             seerrPermissions = permissions,
             matchLibrary = { lookupItem ->

@@ -146,6 +146,8 @@ private fun FocusInfoContent(item: MediaCardUi, onRead: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(4.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
+            // Fork: show the friend's avatar beside their activity caption in the TV focus panel.
+            item.attribution?.let { com.edde746.plezy.ui.components.FriendAvatar(it, size = 24.dp) }
             if (caption != null) Text(
                 caption, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
