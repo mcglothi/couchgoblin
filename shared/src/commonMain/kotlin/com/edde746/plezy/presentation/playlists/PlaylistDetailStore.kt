@@ -91,6 +91,8 @@ class PlaylistDetailStore(
     private val back: () -> Unit,
     private val message: (String, Boolean) -> Unit,
     parentScope: CoroutineScope,
+    // Fork: launches a video playlist with Smart shuffle.
+    private val smartShuffle: ((MediaPlaylist) -> Unit)? = null,
 ) {
     private val scope = parentScope.childScope()
     private val mutableState = MutableStateFlow(PlaylistDetailState())
@@ -156,6 +158,14 @@ class PlaylistDetailStore(
         val metadata = playlist ?: return
         if (items.value.isEmpty()) return message(T.playlists.emptyPlaylist, true)
         play(metadata, shuffle, null)
+    }
+
+    // Fork: launches the video playlist with Smart shuffle.
+    fun smartShuffle() {
+        val metadata = playlist ?: return
+        if (metadata.playlistType == AUDIO) return
+        if (items.value.isEmpty()) return message(T.playlists.emptyPlaylist, true)
+        smartShuffle?.invoke(metadata)
     }
 
     /** Plays the playlist from the row at [index]. */

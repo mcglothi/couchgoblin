@@ -104,6 +104,8 @@ class DetailDeps(
     val downloads: DetailDownloads? = null,
     /** Plays a show or season shuffled through the play-queue launcher. */
     val shuffle: ((MediaItem) -> PlayQueueLaunch)? = null,
+    // Fork: plays a show or season smart-shuffled through the play-queue launcher.
+    val smartShuffle: ((MediaItem) -> PlayQueueLaunch)? = null,
     /**
      * What Play's tracks will be ([TrackStatusUi]); null when it can't be known. Its flag: the item is the detail's own,
      * just fetched (its cache row written), which needn't be asked for again.
@@ -899,6 +901,16 @@ class MediaDetailStore(
         follow(launcher(deps.watchState.apply(owner)))
     }
 
+    // Fork: plays the show smart-shuffled; offline it says shuffle needs the server.
+    fun smartShuffle() {
+        val owner = item ?: return
+        if (owner.kind != MediaKind.SHOW) return
+        if (offline) return emit(T.mediaMenu.shuffleNotAvailableOffline)
+        val launcher = deps.smartShuffle ?: return
+        if (launching != null) return
+        follow(launcher(deps.watchState.apply(owner)))
+    }
+
     /** Shows [launch]'s loading dialog until it ends, then its message. */
     private fun follow(launch: PlayQueueLaunch) {
         launching = launch
@@ -1413,6 +1425,8 @@ class MediaDetailStore(
                 quality = qualities.indexOfFirst { it.selected },
                 trailer = primaryTrailer(shown, extras) != null,
                 shuffle = shown.kind == MediaKind.SHOW && deps.shuffle != null,
+                // Fork: offer Smart shuffle alongside Shuffle when wired.
+                smartShuffle = shown.kind == MediaKind.SHOW && deps.smartShuffle != null,
                 watched = shown.isWatched,
                 canMarkWatched = shown.serverId != null,
                 more = !offline,

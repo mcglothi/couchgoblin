@@ -157,6 +157,8 @@ internal fun PlaylistPage(store: PlaylistDetailStore, onBack: () -> Unit, modifi
         if (state.canPlay || state.canDelete) {
             val fold = listOfNotNull(
                 RowAction(PlezyIcons.Shuffle, T.common.shuffle, "playlist.shuffle") { store.play(shuffle = true) }.takeIf { state.canPlay && !state.editing },
+                // Fork: Smart shuffle action next to Shuffle on video playlists.
+                RowAction(PlezyIcons.AutoAwesome, T.common.smartShuffle, "playlist.smartShuffle") { store.smartShuffle() }.takeIf { state.canPlay && !state.editing && !state.audio },
                 // Kept, dimmed, in Edit mode: whatever slides under a second tap as Play and Shuffle leave is off.
                 RowAction(PlezyIcons.Edit, T.common.edit, "playlist.edit", enabled = state.editable && !state.editing) { store.edit(true) }.takeIf { state.canDelete },
                 RowAction(PlezyIcons.Delete, T.playlists.delete, "playlist.delete", enabled = !state.editing, onClick = store::delete).takeIf { state.canDelete },

@@ -117,7 +117,7 @@ class DetailTvFocusTest {
         press(Key.DirectionUp)
         press(Key.DirectionUp)
         assertEquals("detail.play", probe.focused)
-        assertEquals(listOf("detail.shuffle", "detail.download", "detail.watched", "detail.more"), walk(Key.DirectionRight, 4))
+        assertEquals(listOf("detail.shuffle", "detail.smartShuffle", "detail.download", "detail.watched", "detail.more"), walk(Key.DirectionRight, 5))
     }
 
     @Test
