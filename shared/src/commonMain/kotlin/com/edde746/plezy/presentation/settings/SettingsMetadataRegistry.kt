@@ -112,6 +112,7 @@ object SettingsMetadataRegistry {
         AppSettings.base16Scheme.key,
         AppSettings.globalShaderPreset.key,
         AppSettings.tvKeyboard.key,
+        AppSettings.tvKeyboardSize.key,
     )
 
     private val orderedChecklistKeys: Set<String> = setOf(
@@ -206,6 +207,11 @@ object SettingsMetadataRegistry {
             }
             key == AppSettings.globalShaderPreset.key ->
                 ShaderPreset.builtIn.map { WebSettingOption(JsonPrimitive(it.id), PlayerOptions.shaderLabel(it)) }
+            key == AppSettings.tvKeyboardSize.key -> listOf(
+                WebSettingOption(JsonPrimitive("COMPACT"), T.settings.tvKeyboardCompact),
+                WebSettingOption(JsonPrimitive("STANDARD"), T.settings.tvKeyboardStandard),
+                WebSettingOption(JsonPrimitive("LARGE"), T.settings.tvKeyboardLarge),
+            )
             key == AppSettings.tvKeyboard.key -> listOf(
                 WebSettingOption(JsonPrimitive("IN_APP"), "In-app"),
                 WebSettingOption(JsonPrimitive("SYSTEM"), "System"),
@@ -420,6 +426,7 @@ object SettingsMetadataRegistry {
         AppSettings.startupSection.key to (T.settings.startupSection to null),
         AppSettings.requireProfileSelectionOnOpen.key to (T.settings.requireProfileSelectionOnOpen to T.settings.requireProfileSelectionOnOpenDescription),
         AppSettings.forceTvMode.key to (T.settings.forceTvMode to T.settings.forceTvModeDescription),
+        AppSettings.tvKeyboardSize.key to (T.settings.tvKeyboardSize to T.settings.tvKeyboardSizeDescription),
         AppSettings.tvKeyboard.key to ("TV keyboard" to "Choose the keyboard opened by TV text fields."),
         AppSettings.startInFullscreen.key to (T.settings.startInFullscreen to T.settings.startInFullscreenDescription),
         AppSettings.remoteControl.key to (T.settings.remoteControl to T.settings.remoteControlDescription),
@@ -474,6 +481,7 @@ object SettingsMetadataRegistry {
         AppSettings.showServerNameOnHubs.key to (T.settings.showServerNameOnHubs to T.settings.showServerNameOnHubsDescription),
         AppSettings.homeBackdrop.key to (T.settings.homeBackdrop to T.settings.homeBackdropDescription),
         AppSettings.homeFocusInfo.key to (T.settings.homeFocusInfo to T.settings.homeFocusInfoDescription),
+        AppSettings.homeTrailerPreviewSound.key to (T.settings.homeTrailerPreviewSound to T.settings.homeTrailerPreviewSoundDescription),
         AppSettings.homeTrailerPreviews.key to (T.settings.homeTrailerPreviews to T.settings.homeTrailerPreviewsDescription),
         AppSettings.homePreviewDelay.key to (T.settings.homePreviewDelay to T.settings.homePreviewDelayDescription),
         AppSettings.themeMusic.key to (T.settings.themeMusic to T.settings.themeMusicDescription),

@@ -14,6 +14,7 @@ import com.edde746.plezy.settings.ThemeMode
 import com.edde746.plezy.settings.ViewMode
 import com.edde746.plezy.settings.VisualEffects
 import com.edde746.plezy.settings.TvKeyboardMode
+import com.edde746.plezy.settings.TvKeyboardSize
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -28,6 +29,7 @@ data class AppearanceSettings(
     /** The TV layout on any device. */
     val forceTvMode: Boolean = false,
     val tvKeyboard: TvKeyboardMode? = null,
+    val tvKeyboardSize: TvKeyboardSize = TvKeyboardSize.COMPACT,
     val showNavBarLabels: Boolean = true,
     val alwaysKeepSidebarOpen: Boolean = false,
     val showExploreTab: Boolean = true,
@@ -89,6 +91,7 @@ data class AppearanceSettings(
             AppSettings.textScaleTitles, AppSettings.textScaleHeaders, AppSettings.textScaleMetadata, AppSettings.textScaleSettings,
             AppSettings.showOriginalTitles, AppSettings.libraryQuickFilters,
             AppSettings.homeBecauseYouWatched, AppSettings.homeTopRated, AppSettings.homeMoreFromPerson, AppSettings.homeFinishCollection,
+            AppSettings.tvKeyboardSize,
         )
 
         /** The stored settings now and after every change. */
@@ -103,6 +106,7 @@ data class AppearanceSettings(
             customThemePalette = values[1] as CustomThemePalette?,
             forceTvMode = values[2] as Boolean,
             tvKeyboard = values[3] as TvKeyboardMode?,
+            tvKeyboardSize = values[46] as TvKeyboardSize,
             showNavBarLabels = values[4] as Boolean,
             alwaysKeepSidebarOpen = values[5] as Boolean,
             showExploreTab = values[6] as Boolean,
@@ -202,6 +206,7 @@ data class Appearance(
     val libraryQuickFilters: Boolean = true,
     /** Fork: resolved TV keyboard preference for text fields and Search. */
     val tvKeyboard: TvKeyboardMode = TvKeyboardMode.SYSTEM,
+    val tvKeyboardSize: TvKeyboardSize = TvKeyboardSize.COMPACT,
 ) {
     val tv: Boolean get() = formFactor == FormFactor.TV
 
@@ -250,6 +255,7 @@ data class Appearance(
                 showOriginalTitles = settings.showOriginalTitles,
                 libraryQuickFilters = settings.libraryQuickFilters,
                 tvKeyboard = AppSettings.tvKeyboardMode(settings.tvKeyboard, formFactor),
+                tvKeyboardSize = settings.tvKeyboardSize,
                 textScales = TextScales(
                     titles = settings.textScaleTitles / 100f, headers = settings.textScaleHeaders / 100f,
                     metadata = settings.textScaleMetadata / 100f, settings = settings.textScaleSettings / 100f,

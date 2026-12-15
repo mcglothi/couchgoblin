@@ -9,8 +9,8 @@ import dev.edde746.mpv.engine.android.MpvPlayerEngine
 import kotlinx.coroutines.CompletableDeferred
 
 /**
- * Fork: Home's silent trailer preview on upstream's mpv-engine: the library's engine with the device defaults and
- * [extraOptions] (no audio output), outside the playback diagnostics the real player records ([PlezyMpvEngine]).
+ * Fork: Home's trailer preview on upstream's mpv-engine: the library's engine with the device defaults and
+ * [extraOptions] (including optional audio output), outside the playback diagnostics the real player records ([PlezyMpvEngine]).
  * [awaitReleased] returns once a released engine's mpv is terminating, its host's Surfaces already let go
  * ([MpvEngineEvents.onTerminate]); the library offers no later signal (the fork's own engine waited for mpv's close).
  */

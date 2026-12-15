@@ -26,7 +26,7 @@ interface PlezyPlatform : AppPlatform {
 
     // Fork: previews use an embedded surface without fullscreen, PiP, OS controls or display matching.
     val homePreviewResumed: Boolean get() = true
-    fun createHomePreview(): PlayerEngine? = null
+    fun createHomePreview(sound: Boolean): PlayerEngine? = null
     suspend fun awaitHomePreviewReleased(engine: PlayerEngine) {}
     @Composable
     fun HomePreviewSurface(engine: PlayerEngine, modifier: Modifier) {}

@@ -38,6 +38,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.edde746.plezy.settings.TvKeyboardSize
+import com.edde746.plezy.ui.theme.LocalAppearance
 import com.edde746.plezy.input.KeySource
 import com.edde746.plezy.ui.icons.PlezyIcons
 import com.edde746.plezy.ui.player.inputSource
@@ -165,6 +168,9 @@ fun TvKeyboard(
     /** Fork: the platform is listening for speech: the mic key fills with the accent. */
     micListening: Boolean = false,
 ) {
+    // Fork: preserve the original layout at LARGE while reducing the six-row dock on TV.
+    val size = LocalAppearance.current.tvKeyboardSize
+    val gap = when (size) { TvKeyboardSize.COMPACT -> 5.dp; TvKeyboardSize.STANDARD -> 6.dp; TvKeyboardSize.LARGE -> 8.dp }
     var page by remember { mutableStateOf(state.page) }
     var shift by remember { mutableStateOf(state.shift) }
     val shown = state.copy(page = page, shift = shift)
@@ -208,16 +214,17 @@ fun TvKeyboard(
                 .border(1.dp, PlezyColors.Hairline, RoundedCornerShape(24.dp))
                 .padding(14.dp)
                 .onPreviewKeyEvent { event -> handleHardwareKeyboard(event, ::dispatch, onDone) },
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(gap),
         ) {
             rows.forEachIndexed { rowIndex, row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                     row.forEachIndexed { column, label ->
                         val index = keyboardRequesterSlot(rowIndex, column)
                         val left = requesters[rowIndex][(column + row.lastIndex) % row.size]
                         val right = requesters[rowIndex][(column + 1) % row.size]
                         TvKeyboardKey(
                             label = label,
+                            size = size,
                             shift = shown.shift,
                             onClick = actionFor(label),
                             modifier = keyboardKeyModifier(
@@ -293,6 +300,7 @@ internal fun handleHardwareKeyboard(event: KeyEvent, dispatch: (TvKeyboardAction
 @Composable
 private fun TvKeyboardKey(
     label: String,
+    size: TvKeyboardSize,
     shift: TvKeyboardShift,
     onClick: () -> Unit,
     modifier: Modifier,
@@ -300,9 +308,11 @@ private fun TvKeyboardKey(
     dimmed: Boolean = false,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val height = when (size) { TvKeyboardSize.COMPACT -> 32.dp; TvKeyboardSize.STANDARD -> 38.dp; TvKeyboardSize.LARGE -> 44.dp }
+    val padding = when (size) { TvKeyboardSize.COMPACT -> 4.dp; TvKeyboardSize.STANDARD -> 7.dp; TvKeyboardSize.LARGE -> 9.dp }
     PlezySurface(
         onClick,
-        modifier.heightIn(min = 44.dp),
+        modifier.heightIn(min = height),
         color = when {
             primary -> MaterialTheme.colorScheme.primary
             dimmed -> PlezyColors.Surface
@@ -313,8 +323,8 @@ private fun TvKeyboardKey(
         contentAlignment = Alignment.Center,
     ) {
         when (label) {
-            "Mic" -> Icon(PlezyIcons.Mic, contentDescription = "Voice search", modifier = Modifier.padding(vertical = 9.dp))
-            "Shift" -> Box(Modifier.padding(horizontal = 5.dp, vertical = 9.dp)) {
+            "Mic" -> Icon(PlezyIcons.Mic, contentDescription = "Voice search", modifier = Modifier.padding(vertical = padding))
+            "Shift" -> Box(Modifier.padding(horizontal = 5.dp, vertical = padding)) {
                 Icon(
                     if (shift == TvKeyboardShift.OFF) PlezyIcons.KeyboardArrowUp else PlezyIcons.ArrowUpward,
                     contentDescription = if (shift == TvKeyboardShift.CAPS_LOCK) "Caps lock" else "Shift",
@@ -327,7 +337,7 @@ private fun TvKeyboardKey(
                     )
                 }
             }
-            else -> Text(label, Modifier.padding(horizontal = 5.dp, vertical = 9.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            else -> Text(label, Modifier.padding(horizontal = 5.dp, vertical = padding), fontSize = if (size == TvKeyboardSize.COMPACT) 12.sp else androidx.compose.ui.unit.TextUnit.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

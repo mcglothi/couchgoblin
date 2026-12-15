@@ -20,6 +20,9 @@ class TvKeyboardModeTest {
 
     @Test
     fun `setting is in portable registry`() {
+        assertTrue(AppSettings.tvKeyboardSize in AppSettings.all)
+        assertEquals(TvKeyboardSize.COMPACT, AppSettings.tvKeyboardSize.default)
+        assertEquals(SettingPolicy.RESET_AND_EXPORT, AppSettings.tvKeyboardSize.policy)
         assertTrue(AppSettings.tvKeyboard in AppSettings.all)
         assertEquals(SettingPolicy.RESET_AND_EXPORT, AppSettings.tvKeyboard.policy)
     }

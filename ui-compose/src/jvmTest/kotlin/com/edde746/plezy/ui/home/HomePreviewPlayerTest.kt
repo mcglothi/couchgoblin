@@ -39,6 +39,15 @@ class HomePreviewPlayerTest {
         assertEquals(0L, request.options.demuxerMaxBackBytes)
     }
 
+    @Test fun soundIsEnabledAtModerateVolumeBeforeLoad() {
+        val native = Native()
+        val player = HomePreviewPlayer(native.engine, sound = true)
+        player.start(TrailerPreviewSource("https://media.invalid/trailer", null), 0.0)
+        val beforeLoad = native.calls.takeWhile { it.first != "load" }
+        assertTrue("setMuted" to listOf(false) in beforeLoad)
+        assertTrue("setVolume" to listOf(40.0) in beforeLoad)
+    }
+
     @Test fun firstFrameShowsPreviewAndStoppedOrOldLoadsCannotRevealIt() {
         val native = Native()
         val player = HomePreviewPlayer(native.engine)

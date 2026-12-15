@@ -438,8 +438,8 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
     // Fork: a silent, small-cache Home engine. Disabling audio at the core prevents even an opening-frame sound.
     override var homePreviewResumed by mutableStateOf(false)
 
-    override fun createHomePreview(): PlayerEngine = HomePreviewEngine.create(
-        context, isTelevision, subtitleFonts, mpvOptions + mapOf("ao" to "null", "audio" to "no", "mute" to "yes", "sid" to "no"), engineEvents,
+    override fun createHomePreview(sound: Boolean): PlayerEngine = HomePreviewEngine.create(
+        context, isTelevision, subtitleFonts, mpvOptions + (if (sound) mapOf("sid" to "no") else mapOf("ao" to "null", "audio" to "no", "mute" to "yes", "sid" to "no")), engineEvents,
     )
 
     override suspend fun awaitHomePreviewReleased(engine: PlayerEngine) = (engine as HomePreviewEngine).awaitReleased()

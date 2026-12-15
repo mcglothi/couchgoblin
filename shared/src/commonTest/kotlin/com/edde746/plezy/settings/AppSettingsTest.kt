@@ -27,6 +27,8 @@ class AppSettingsTest {
     @Test
     fun trailerPreviewDefaultsAndDelayValidation(): Unit = runTest {
         assertFalse(settings.value(AppSettings.homeTrailerPreviews))
+        assertFalse(settings.value(AppSettings.homeTrailerPreviewSound))
+        assertTrue(AppSettings.homeTrailerPreviewSound in AppSettings.all)
         assertEquals(3, settings.value(AppSettings.homePreviewDelay))
         assertTrue(AppSettings.homeTrailerPreviews in AppSettings.all)
         assertTrue(AppSettings.homePreviewDelay in AppSettings.all)

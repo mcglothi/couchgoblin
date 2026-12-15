@@ -207,11 +207,11 @@ internal fun settingBlocker(id: String, values: Map<String, Any?>, seerr: Boolea
     fun need(reason: String, target: String, title: String) = Triple(reason, target, title)
     return when {
         // Fork: saved opt-in remains visible but cannot run under the effective reduced artwork tier.
-        id in setOf("home_trailer_previews", "home_preview_delay") &&
+        id in setOf("home_trailer_previews", "home_preview_delay", "home_trailer_preview_sound") &&
             (values[AppSettings.visualEffects.key] == com.edde746.plezy.settings.VisualEffects.REDUCED ||
                 lowEndHardware && values[AppSettings.visualEffects.key] != com.edde746.plezy.settings.VisualEffects.FULL) ->
             need(T.settings.homePreviewReducedBlock, "appearance#visual_effects", T.settings.visualEffects)
-        id in setOf("home_trailer_previews", "home_preview_delay") && values[AppSettings.homeFocusInfo.key] != true ->
+        id in setOf("home_trailer_previews", "home_preview_delay", "home_trailer_preview_sound") && values[AppSettings.homeFocusInfo.key] != true ->
             need(T.settings.homePreviewPanelBlock, "home#home_focus_info", T.settings.homeFocusInfo)
         id == AppSettings.enableTraktWatchedSync.key && "trakt" !in trackers -> need(T.settingsSections.traktBlock, "tracker", "Trakt")
         id.startsWith("enable_") && id.endsWith("_scrobble") && id.removePrefix("enable_").removeSuffix("_scrobble") !in trackers -> need(T.settingsSections.trackerBlock, "tracker", T.settings.services)
@@ -290,6 +290,7 @@ private fun settingDescription(id: String): String? = when (id) {
     "text_scale_sidebar", "text_scale_cards", "text_scale_descriptions" -> T.settingsSections.textDescription
     "home_trailer_previews" -> T.settings.homeTrailerPreviewsDescription
     "home_preview_delay" -> T.settings.homePreviewDelayDescription
+    "home_trailer_preview_sound" -> T.settings.homeTrailerPreviewSoundDescription
     "theme_music" -> T.settings.themeMusicDescription
     "home_focus_info_size" -> T.settingsSections.panelSizeDescription
     "home_focus_info_title_size" -> T.settingsSections.panelTitleDescription

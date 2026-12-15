@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -209,7 +210,7 @@ fun SearchScreen(app: AppSession, modifier: Modifier = Modifier) {
 
 /** TV search keeps its field, chips, and one poster shelf above a full-width bottom dock. */
 @Composable
-private fun TvSearchScreen(
+internal fun TvSearchScreen(
     app: AppSession,
     state: SearchUiState,
     store: SearchStore,
@@ -323,7 +324,7 @@ private fun TvSearchResultsRow(
             SectionTitle("Results")
             LazyRow(state = list, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().layoutProbe("search.results", reportsFocus = false)) {
                 items(state.results, key = ::resultKey) { result ->
-                    val focus = Modifier.rememberFocus(memory, resultKey(result)).then(moveDown).layoutProbe("search.result.${result.key}")
+                    val focus = Modifier.rememberFocus(memory, resultKey(result)).then(moveDown).layoutProbe("search.result.${result.key}").testTag("tv-search-result-${result.key}")
                     when (result) {
                         is SearchResultUi.Media -> PosterCard(result.card, onClick = { store.open(result.key) }, modifier = focus)
                         is SearchResultUi.Person -> TvSearchTextCard(result.name, result.credit, focus) { app.navigator.navigate(result.route) }

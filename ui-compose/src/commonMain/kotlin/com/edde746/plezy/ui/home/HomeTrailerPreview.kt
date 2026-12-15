@@ -24,14 +24,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.async
 
 /** Fork: UI-only native adapter; no playback reports, audio focus, OS controls, display switches or keep-awake. */
-internal class HomePreviewPlayer(val engine: PlayerEngine, private val awaitNativeRelease: suspend () -> Unit = {}) : TrailerPreviewPlayer {
+internal class HomePreviewPlayer(val engine: PlayerEngine, private val sound: Boolean = false, private val awaitNativeRelease: suspend () -> Unit = {}) : TrailerPreviewPlayer {
     val ready = MutableStateFlow(false)
     private val lock = Any()
     private var loadId: Long? = null
     private var running = false
     init {
-        engine.setMuted(true)
-        engine.setVolume(0.0)
+        engine.setMuted(!sound)
+        engine.setVolume(if (sound) 40.0 else 0.0)
         engine.setListener(object : PlayerEngineListener {
             override fun onState(state: EngineState) = synchronized(lock) {
                 if (!running || state.loadId != loadId) return@synchronized
@@ -43,7 +43,7 @@ internal class HomePreviewPlayer(val engine: PlayerEngine, private val awaitNati
     override fun start(source: TrailerPreviewSource, startSeconds: Double) = synchronized(lock) {
         ready.value = false
         running = true
-        engine.setMuted(true)
+        engine.setMuted(!sound)
         loadId = engine.load(LoadRequest(
             source.url,
             // Fork: tiny fixed cache, hardware decode, no user shaders or expensive playback filters.
@@ -93,6 +93,7 @@ internal fun rememberHomeTrailerPreview(app: AppSession): HomeTrailerPreview {
     val scope = rememberCoroutineScope()
     val settings = app.graph.data.deviceSettings
     val enabled by remember(settings) { settings.observe(AppSettings.homeTrailerPreviews) }.collectAsState(false)
+    val sound by remember(settings) { settings.observe(AppSettings.homeTrailerPreviewSound) }.collectAsState(false)
     val delay by remember(settings) { settings.observe(AppSettings.homePreviewDelay) }.collectAsState(3)
     val foreground by app.graph.foreground.collectAsState()
     val playback by app.player.collectAsState()
@@ -105,9 +106,9 @@ internal fun rememberHomeTrailerPreview(app: AppSession): HomeTrailerPreview {
         appearance.tv && foreground && visible && onView &&
         playback == null && music.currentTrack == null
     val canStart by rememberUpdatedState(permitted)
-    val preview = remember(app, platform) {
+    val preview = remember(app, platform, sound) {
         val controller = TrailerPreviewController(scope, app::homePreviewSource,
-            { platform.createHomePreview()?.let { engine -> HomePreviewPlayer(engine) { platform.awaitHomePreviewReleased(engine) } } },
+            { platform.createHomePreview(sound)?.let { engine -> HomePreviewPlayer(engine, sound) { platform.awaitHomePreviewReleased(engine) } } },
             { canStart && app.graph.foreground.value && app.homePreviewIdle })
         val retire = { resetFocus: Boolean ->
             controller.close(resetFocus)?.let { player ->
