@@ -167,15 +167,18 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
             override fun onPartialResults(partialResults: Bundle?) { words(partialResults)?.let(onPartial) }
             override fun onResults(results: Bundle?) {
                 listening.value = false
+                voiceTone(android.media.ToneGenerator.TONE_PROP_ACK)
                 val heard = words(results)
                 android.util.Log.i("CouchGoblinVoice", "speech service result words=${heard != null}")
                 heard?.let(onResult)
             }
             override fun onError(error: Int) {
                 listening.value = false
+                voiceTone(android.media.ToneGenerator.TONE_PROP_NACK)
                 android.util.Log.i("CouchGoblinVoice", "speech service error $error")
             }
-            override fun onReadyForSpeech(params: Bundle?) {}
+            // Fork: an audible cue as the microphone opens, and another as it closes (ACK heard, NACK nothing).
+            override fun onReadyForSpeech(params: Bundle?) = voiceTone(android.media.ToneGenerator.TONE_PROP_BEEP)
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
@@ -185,6 +188,17 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
         listening.value = true
         speech.startListening(recognizerIntent().putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, activity.packageName))
+    }
+
+    /** Fork: a short system tone for the voice cues; a TV without a tone generator stays silent. */
+    private fun voiceTone(tone: Int) {
+        try {
+            val generator = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 70)
+            generator.startTone(tone, 150)
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ generator.release() }, 400)
+        } catch (e: RuntimeException) {
+            android.util.Log.w("CouchGoblinVoice", "voice tone unavailable", e)
+        }
     }
 
     /** Fork: the answer to [microphonePermissionLauncher]: listening starts where it was asked for. */

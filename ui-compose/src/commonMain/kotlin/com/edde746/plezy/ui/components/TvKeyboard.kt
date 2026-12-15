@@ -1,6 +1,9 @@
 package com.edde746.plezy.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -241,6 +244,7 @@ fun TvKeyboard(
                                 backPress = backPress,
                             ).weight(keyboardWeight(label)),
                             primary = label == "Done" || label == "Mic" && micListening,
+                            listening = label == "Mic" && micListening,
                             dimmed = rowIndex == 0,
                             onLongClick = if (label == "Delete") ({ dispatch(TvKeyboardAction.Clear) }) else null,
                         )
@@ -307,6 +311,7 @@ private fun TvKeyboardKey(
     primary: Boolean = false,
     dimmed: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    listening: Boolean = false,
 ) {
     val height = when (size) { TvKeyboardSize.COMPACT -> 32.dp; TvKeyboardSize.STANDARD -> 38.dp; TvKeyboardSize.LARGE -> 44.dp }
     val padding = when (size) { TvKeyboardSize.COMPACT -> 4.dp; TvKeyboardSize.STANDARD -> 7.dp; TvKeyboardSize.LARGE -> 9.dp }
@@ -323,7 +328,7 @@ private fun TvKeyboardKey(
         contentAlignment = Alignment.Center,
     ) {
         when (label) {
-            "Mic" -> Icon(PlezyIcons.Mic, contentDescription = "Voice search", modifier = Modifier.padding(vertical = padding))
+            "Mic" -> MicKeyContent(listening, padding)
             "Shift" -> Box(Modifier.padding(horizontal = 5.dp, vertical = padding)) {
                 Icon(
                     if (shift == TvKeyboardShift.OFF) PlezyIcons.KeyboardArrowUp else PlezyIcons.ArrowUpward,
@@ -337,7 +342,52 @@ private fun TvKeyboardKey(
                     )
                 }
             }
-            else -> Text(label, Modifier.padding(horizontal = 5.dp, vertical = padding), fontSize = if (size == TvKeyboardSize.COMPACT) 12.sp else androidx.compose.ui.unit.TextUnit.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Fork: a single character fills its key; word keys (Space, Done, &123…) stay smaller to fit.
+            else -> {
+                val glyph = keyLabelSize(label, size)
+                Text(
+                    label,
+                    Modifier.padding(horizontal = 4.dp),
+                    style = androidx.compose.ui.text.TextStyle(fontSize = glyph, lineHeight = glyph, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
+    }
+}
+
+/** Fork: a key's text size: one character fills most of the key's height; a word label is smaller so it fits. */
+internal fun keyLabelSize(label: String, size: TvKeyboardSize): androidx.compose.ui.unit.TextUnit = if (label.length == 1) {
+    when (size) { TvKeyboardSize.COMPACT -> 20.sp; TvKeyboardSize.STANDARD -> 23.sp; TvKeyboardSize.LARGE -> 26.sp }
+} else {
+    when (size) { TvKeyboardSize.COMPACT -> 13.sp; TvKeyboardSize.STANDARD -> 15.sp; TvKeyboardSize.LARGE -> 16.sp }
+}
+
+/**
+ * Fork: the mic key. While the platform listens it says so whatever has focus: the icon turns red with a pulsing red
+ * ring and a "Listening" label beside it (focus on the key draws over its fill, so the fill alone didn't show it).
+ */
+@Composable
+private fun MicKeyContent(listening: Boolean, padding: androidx.compose.ui.unit.Dp) {
+    if (!listening) {
+        Icon(PlezyIcons.Mic, contentDescription = "Voice search", modifier = Modifier.padding(vertical = padding))
+        return
+    }
+    val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "mic").animateFloat(
+        initialValue = 0.35f, targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween<Float>(700), androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "micPulse",
+    )
+    val red = androidx.compose.ui.graphics.Color(0xFFFF4D4D)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Box(Modifier.size(26.dp).graphicsLayer { alpha = pulse; scaleX = 0.8f + 0.2f * pulse; scaleY = 0.8f + 0.2f * pulse }
+                .background(red.copy(alpha = 0.45f), androidx.compose.foundation.shape.CircleShape))
+            Icon(PlezyIcons.Mic, contentDescription = "Listening", tint = androidx.compose.ui.graphics.Color.White)
+        }
+        Text("Listening", maxLines = 1, fontSize = 12.sp, lineHeight = 12.sp)
     }
 }
