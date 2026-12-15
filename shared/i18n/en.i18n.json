@@ -1732,6 +1732,7 @@
     "downloadsTab": "Downloads",
     "liveTv": "Live TV",
     "explore": "Explore",
+    "youtube": "YouTube",
     "profileMenu": "${name}, profile menu"
   },
   "explore": {
@@ -3595,5 +3596,24 @@
     "description": "Show Plex’s free movies and shows on Home and as a separate search section.",
     "unavailable": "This Free on Plex stream cannot be played here. It may require DRM or be unavailable for your account or region.",
     "signIn": "Sign in to a Plex account to browse Free on Plex."
+  },
+  "youtube": {
+    "title": "YouTube",
+    "tabSetting": "YouTube tab",
+    "tabDescription": "Show a YouTube destination in the sidebar to browse trending videos and search via a public Piped or Invidious API instance. Playback hands off to SmartTube or YouTube.",
+    "instanceSetting": "YouTube API instance",
+    "instanceDescription": "Public Piped or Invidious API URL used to load trending videos and search results.",
+    "instanceHint": "https://pipedapi.kavin.rocks",
+    "instanceInvalid": "Enter a valid http:// or https:// instance URL.",
+    "trending": "Trending",
+    "searchHint": "Search YouTube",
+    "searchResults": "Results for “${query}”",
+    "refresh": "Refresh",
+    "live": "LIVE",
+    "emptyTrending": "No trending videos returned by this instance.",
+    "noResults": "No videos matched “${query}”.",
+    "instanceError": "Couldn't reach ${instance}.",
+    "instanceErrorHint": "The public instance may be temporarily unavailable. Try again or set another Piped or Invidious instance in Settings → Home & Sidebar.",
+    "noPlayerApp": "Install SmartTube or YouTube to play videos."
   }
 }

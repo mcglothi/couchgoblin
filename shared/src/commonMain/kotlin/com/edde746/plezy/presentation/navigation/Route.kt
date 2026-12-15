@@ -41,6 +41,8 @@ sealed interface Route {
 
     // Fork: dedicated free provider destination.
     data object FreePlex : Route
+    /** Fork: YouTube browse and search destination (playback hands off to SmartTube or YouTube). */
+    data object YouTube : Route
 
     /** Search across the servers. */
     data object Search : Route
@@ -269,6 +271,8 @@ enum class TopLevelDestination(
     EXPLORE(Route.Explore, onlineOnly = true),
     // Fork: uses the standard TV navigation destination and focus behavior.
     FREE_PLEX(Route.FreePlex, onlineOnly = true),
+    /** Fork: YouTube browse and search destination (default off). */
+    YOUTUBE(Route.YouTube, onlineOnly = true),
     SEARCH(Route.Search, onlineOnly = true),
     SETTINGS(Route.Settings, onlineOnly = false),
     ;
@@ -282,6 +286,7 @@ enum class TopLevelDestination(
             DOWNLOADS -> T.navigation.downloadsTab
             EXPLORE -> T.navigation.explore
             FREE_PLEX -> T.freePlex.title
+            YOUTUBE -> T.navigation.youtube
             SEARCH -> T.common.search
             SETTINGS -> T.common.settings
         }
@@ -359,6 +364,7 @@ enum class TopLevelDestination(
             is Route.CatalogSearch -> if (route.freePlex) FREE_PLEX else EXPLORE
             is Route.ExploreRow -> if (route.freePlex) FREE_PLEX else EXPLORE
             Route.Explore, is Route.SeerrPerson, Route.SeerrRequests, is Route.Arr, Route.Calendar -> EXPLORE
+            Route.YouTube -> YOUTUBE
             Route.Search -> SEARCH
             Route.Settings, is Route.SettingsPage, Route.Services, Route.ServerHealth, is Route.TrackerSettings, is Route.TrackerLibraryFilter,
             Route.SeerrConnect, Route.SeerrSettings, Route.AddProfile, is Route.ProfileDetail, is Route.AddConnection,

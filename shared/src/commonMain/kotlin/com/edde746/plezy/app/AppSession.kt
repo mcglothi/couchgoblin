@@ -593,6 +593,8 @@ class AppSession(
             hasExplore = stored.showExploreTab,
             // Fork: free content uses this profile’s authenticated Plex catalog.
             hasFreePlex = sources.connected.any { it is PlexCatalogSource },
+            // Fork: YouTube tab follows its setting (default off).
+            hasYouTube = stored.showYouTubeTab,
             // Offline, neither shows whatever the servers answer.
             decided = offline || liveTv.decided && sourcesBound,
         )
@@ -696,6 +698,7 @@ class AppSession(
             is LibrariesScreenStore -> store.refresh()
             is LiveTvScreen -> store.screen.perform(LiveTvAction.REFRESH)
             is ExploreStore -> store.refresh()
+            is com.edde746.plezy.presentation.youtube.YouTubeStore -> store.refresh()
             is SearchStore -> store.refresh()
             else -> return false
         }
@@ -709,6 +712,7 @@ class AppSession(
         Route.Explore -> EXPLORE
         // Fork: provider rows take part in the normal refresh lifecycle.
         Route.FreePlex -> "freePlex"
+        Route.YouTube -> YOUTUBE
         Route.Search -> SEARCH
         else -> null
     }
@@ -910,15 +914,16 @@ class AppSession(
      */
     private data class LegacySidebar(
         val pins: List<String>, val libraries: Boolean, val explore: Boolean, val downloads: Boolean,
-        val mediaManager: Boolean, val shortcuts: List<String>,
+        val mediaManager: Boolean, val shortcuts: List<String>, val youTube: Boolean = false,
     )
 
     private val legacySidebar: StateFlow<LegacySidebar> by lazy {
         combine(
             combine(setting(AppSettings.sidebarLibraryPins), setting(AppSettings.sidebarLibraries), setting(AppSettings.showExploreTab)) { pins, libraries, explore -> Triple(pins, libraries, explore) },
             combine(setting(AppSettings.downloadsInSidebar), setting(AppSettings.mediaManagerSidebar), setting(AppSettings.sidebarShortcuts)) { downloads, manager, shortcuts -> Triple(downloads, manager, shortcuts) },
-        ) { first, second -> LegacySidebar(first.first, first.second, first.third, second.first != false, second.second, second.third) }
-            .stateIn(scope, SharingStarted.Eagerly, LegacySidebar(emptyList(), true, true, true, true, emptyList()))
+            setting(AppSettings.showYouTubeTab),
+        ) { first, second, youTube -> LegacySidebar(first.first, first.second, first.third, second.first != false, second.second, second.third, youTube) }
+            .stateIn(scope, SharingStarted.Eagerly, LegacySidebar(emptyList(), true, true, true, true, emptyList(), false))
     }
 
     /** Full sidebar layout. An empty stored layout is the one-time legacy shape, resolved without dropping its choices. */
@@ -926,7 +931,7 @@ class AppSession(
         combine(setting(AppSettings.sidebarLayout), sidebarLibraryChoices, legacySidebar) { saved, choices, legacy ->
             val keys = (if (legacy.pins.isEmpty()) choices.map { it.globalKey } else legacy.pins + choices.map { it.globalKey }).distinct()
             val explicitlyPinned = saved.filter { it.kind == SidebarLayoutKind.LIBRARY && it.visible }.mapTo(hashSetOf()) { it.id }
-            val defaults = SidebarLayout.legacy(keys, legacy.shortcuts, legacy.explore, legacy.downloads, legacy.mediaManager)
+            val defaults = SidebarLayout.legacy(keys, legacy.shortcuts, legacy.explore, legacy.downloads, legacy.mediaManager, legacy.youTube)
                 .map { item ->
                     if (item.kind == SidebarLayoutKind.LIBRARY && (!legacy.libraries || (explicitlyPinned.isNotEmpty() && item.id !in explicitlyPinned))) {
                         item.copy(visible = false)
@@ -963,7 +968,8 @@ class AppSession(
                     }
                     SidebarLayoutKind.DESTINATION -> {
                         val destination = destinationForSidebarId(item.id)
-                        val available = destination != null && destination in shellState.destinations
+                        // Fork: YouTube is toggleable in the sidebar editor whenever online, even while currently hidden.
+                        val available = destination != null && (destination in shellState.destinations || (destination == TopLevelDestination.YOUTUBE && !shellState.offline))
                         SidebarLayoutEntry(item, destination?.label ?: "Unavailable destination", null, available,
                             if (!available) "This destination is not currently available" else null,
                             hideable = item.id != SidebarLayout.SETTINGS)
@@ -977,6 +983,12 @@ class AppSession(
         val canonical = items.distinctBy { it.id }.map { if (it.id == SidebarLayout.SETTINGS) it.copy(visible = true) else it }
         SidebarLayout.valid(canonical)?.let { return it }
         graph.data.deviceSettings.set(AppSettings.sidebarLayout, canonical)
+        // Fork: keep showYouTubeTab in sync when toggled from the sidebar editor.
+        canonical.firstOrNull { it.id == SidebarLayout.YOUTUBE }?.let { yt ->
+            if (graph.data.deviceSettings.value(AppSettings.showYouTubeTab) != yt.visible) {
+                graph.data.deviceSettings.set(AppSettings.showYouTubeTab, yt.visible)
+            }
+        }
         return null
     }
 
@@ -990,10 +1002,11 @@ class AppSession(
             graph.data.deviceSettings.value(AppSettings.downloadsInSidebar) != false,
             graph.data.deviceSettings.value(AppSettings.mediaManagerSidebar),
             graph.data.deviceSettings.value(AppSettings.sidebarShortcuts),
+            graph.data.deviceSettings.value(AppSettings.showYouTubeTab),
         )
         val keys = (if (legacy.pins.isEmpty()) sidebarLibraryChoices.value.map { it.globalKey } else legacy.pins + sidebarLibraryChoices.value.map { it.globalKey }).distinct()
         val explicitlyPinned = stored.filter { it.kind == SidebarLayoutKind.LIBRARY && it.visible }.mapTo(hashSetOf()) { it.id }
-        val defaults = SidebarLayout.legacy(keys, legacy.shortcuts, legacy.explore, legacy.downloads, legacy.mediaManager)
+        val defaults = SidebarLayout.legacy(keys, legacy.shortcuts, legacy.explore, legacy.downloads, legacy.mediaManager, legacy.youTube)
             .map { item ->
                 if (item.kind == SidebarLayoutKind.LIBRARY && (!legacy.libraries || (explicitlyPinned.isNotEmpty() && item.id !in explicitlyPinned))) {
                     item.copy(visible = false)
@@ -1011,6 +1024,7 @@ class AppSession(
         SidebarLayout.DOWNLOADS -> TopLevelDestination.DOWNLOADS
         SidebarLayout.FREE_PLEX -> TopLevelDestination.FREE_PLEX
         SidebarLayout.EXPLORE -> TopLevelDestination.EXPLORE
+        SidebarLayout.YOUTUBE -> TopLevelDestination.YOUTUBE
         SidebarLayout.SEARCH -> TopLevelDestination.SEARCH
         SidebarLayout.SETTINGS -> TopLevelDestination.SETTINGS
         else -> null
@@ -1189,6 +1203,21 @@ class AppSession(
         return navigator.retain(route, "calendar.$profileId", {
             com.edde746.plezy.presentation.arr.CalendarStore(com.edde746.plezy.arr.ArrConnections(graph.secrets, profileId), graph.http, scope)
         }, com.edde746.plezy.presentation.arr.CalendarStore::close)
+    }
+
+    /** Fork: YouTube browse and search store, kept while Route.YouTube is mounted; hands playback off via platform intent. */
+    fun youTube(route: Route): com.edde746.plezy.presentation.youtube.YouTubeStore? {
+        if (route != Route.YouTube) return null
+        return navigator.retain(route, YOUTUBE, {
+            val client = com.edde746.plezy.youtube.YouTubeClient(graph.http)
+            com.edde746.plezy.presentation.youtube.YouTubeStore(
+                loadTrending = { url -> client.trending(url) },
+                searchVideos = { url, query -> client.search(url, query) },
+                instanceUrlFlow = graph.data.deviceSettings.observe(AppSettings.youTubeInstanceUrl),
+                openVideo = platform::openYouTubeVideo,
+                parentScope = scope,
+            )
+        }, com.edde746.plezy.presentation.youtube.YouTubeStore::close)
     }
 
     /** Fork: a screen-owned monitor; the composition closes it and backgrounding cancels live reads. */
@@ -2988,6 +3017,7 @@ class AppSession(
         const val SEERR_CONNECT = "seerrConnect"
         const val SEERR_SETTINGS = "seerrSettings"
         const val LIVE_TV = "liveTv"
+        const val YOUTUBE = "youtube"
         const val LIVE_TV_SCHEDULE = "liveTvSchedule"
 
         /** How long a show schedule opened without the Live TV screen's channels waits for its server's Live TV. */

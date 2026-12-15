@@ -117,6 +117,13 @@ interface AppPlatform {
     fun openUrl(url: String): Boolean
 
     /**
+     * Fork: Hands off YouTube video playback to an installed app (SmartTube preferred, then YouTube on Android) or the
+     * browser on desktop. Never embeds or downloads streams. Returns false when no handler is available.
+     */
+    fun openYouTubeVideo(videoId: String): Boolean =
+        com.edde746.plezy.youtube.YouTubeClient.watchUrl(videoId)?.let(::openUrl) ?: false
+
+    /**
      * Opens the `http`/`https` [url] as [mode] asks: [BrowserMode.EXTERNAL] is [openUrl]; an in-app mode shows it over
      * the app, where the platform has such a view (Android's Custom Tabs and web view, Safari's view on iPhone and
      * iPad). False where it has none (the desktop, the Mac, Apple TV) or nothing opened: the caller tries

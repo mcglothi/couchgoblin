@@ -10,6 +10,8 @@ fun routeName(route: Route): String = when (route) {
     Route.Explore -> "explore"
     // Fork: stable free provider route name.
     Route.FreePlex -> "freePlex"
+    // Fork: YouTube tab route name.
+    Route.YouTube -> "youtube"
     Route.Search -> "search"
     Route.SyncRules -> "syncRules"
     Route.Settings -> "settings"
