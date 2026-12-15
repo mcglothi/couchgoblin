@@ -1087,8 +1087,14 @@ class AppSession(
                 opening = route.item,
                 playFreePlex = { item ->
                     val source = catalog.state.value.connected.filterIsInstance<PlexCatalogSource>().firstOrNull()
-                    val stream = source?.resolveVodStream(item)
-                    if (stream == null) false else { play(PlayRequest.Url(stream.url, headers = stream.headers, title = item.title)); true }
+                    // Fork: route Widevine Free on Plex streams to the Android DRM player; clear streams stay on mpv.
+                    val stream = source?.resolveVodStream(item, supportsWidevine = platform.supportsWidevineDrm)
+                    com.edde746.plezy.plex.tv.routeVodStream(
+                        stream = stream,
+                        title = item.title,
+                        playClear = { play(it) },
+                        playDrm = { drmStream, title -> platform.playDrmStream(drmStream, title) },
+                    )
                 },
                 sources = catalog.state,
                 seerrPermissions = seerr.permissions,
@@ -1209,10 +1215,14 @@ class AppSession(
     fun youTube(route: Route): com.edde746.plezy.presentation.youtube.YouTubeStore? {
         if (route != Route.YouTube) return null
         return navigator.retain(route, YOUTUBE, {
-            val client = com.edde746.plezy.youtube.YouTubeClient(graph.http)
+            val client = com.edde746.plezy.youtube.YouTubeClient(
+                graph.http,
+                readLastWorking = { graph.data.deviceSettings.observe(AppSettings.youTubeLastWorkingInstance).first() },
+                saveLastWorking = { graph.data.deviceSettings.set(AppSettings.youTubeLastWorkingInstance, it) },
+            )
             com.edde746.plezy.presentation.youtube.YouTubeStore(
-                loadTrending = { url -> client.trending(url) },
-                searchVideos = { url, query -> client.search(url, query) },
+                loadTrending = { url -> client.trendingWithFailover(url).videos },
+                searchVideos = { url, query -> client.searchWithFailover(query, url).videos },
                 instanceUrlFlow = graph.data.deviceSettings.observe(AppSettings.youTubeInstanceUrl),
                 openVideo = platform::openYouTubeVideo,
                 parentScope = scope,

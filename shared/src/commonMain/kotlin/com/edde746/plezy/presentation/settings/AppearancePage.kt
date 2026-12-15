@@ -364,25 +364,25 @@ internal class AppearancePage(
         }
     }
 
-    /** Fork: editable Piped/Invidious API instance URL for the YouTube tab, with reset to the default public instance. */
+    /** Fork: editable Piped/Invidious API instance URL for the YouTube tab, with reset to automatic failover. */
     private fun youTubeInstanceRow(rows: Rows): SettingTextRow {
         val current = value(AppSettings.youTubeInstanceUrl)
         return rows.text(
             YOUTUBE_INSTANCE_URL,
             T.youtube.instanceSetting,
-            current,
+            current.ifBlank { T.youtube.instanceAutomatic },
             current,
             T.common.url,
             T.youtube.instanceHint,
             T.settings.resetToDefault,
             SettingIcon.DNS,
             reset = {
-                write(AppSettings.youTubeInstanceUrl, com.edde746.plezy.youtube.YouTubeClient.DEFAULT_INSTANCE_URL)
+                write(AppSettings.youTubeInstanceUrl, com.edde746.plezy.youtube.YouTubeClient.AUTOMATIC_INSTANCE)
                 null
             },
         ) { typed ->
             if (typed.isBlank()) {
-                write(AppSettings.youTubeInstanceUrl, com.edde746.plezy.youtube.YouTubeClient.DEFAULT_INSTANCE_URL)
+                write(AppSettings.youTubeInstanceUrl, com.edde746.plezy.youtube.YouTubeClient.AUTOMATIC_INSTANCE)
                 null
             } else {
                 val canonical = com.edde746.plezy.youtube.YouTubeClient.normalizeInstanceUrl(typed)

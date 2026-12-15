@@ -219,6 +219,10 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     // Compiles the Baseline Profile at install or on first launch where no store does it.
     implementation(libs.androidx.profileinstaller)
+    // Fork: Widevine-protected DASH playback for Free on Plex on Android.
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.exoplayer.dash)
+    implementation(libs.androidx.media3.ui)
     // Crash reports (AndroidCrashReports): Sentry's Android SDK and its NDK part, which catches native crashes (libmpv's).
     implementation(libs.sentry.android.core)
     implementation(libs.sentry.android.ndk)

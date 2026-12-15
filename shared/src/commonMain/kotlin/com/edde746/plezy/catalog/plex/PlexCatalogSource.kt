@@ -205,7 +205,8 @@ class PlexCatalogSource(
     }
 
     // Fork: the detail Play action uses the same active account as browsing.
-    suspend fun resolveVodStream(item: CatalogItem) = client.resolveVodStream(item.ids.plex.orEmpty().removePrefix(com.edde746.plezy.plex.tv.VOD_ID_PREFIX))
+    suspend fun resolveVodStream(item: CatalogItem, supportsWidevine: Boolean = false) =
+        client.resolveVodStream(item.ids.plex.orEmpty().removePrefix(com.edde746.plezy.plex.tv.VOD_ID_PREFIX), supportsWidevine = supportsWidevine)
 
     fun vodSource() = PlexCatalogSource(client, includeImageVariants, vod = true)
 

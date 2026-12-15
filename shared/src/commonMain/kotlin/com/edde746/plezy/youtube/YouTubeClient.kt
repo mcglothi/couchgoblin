@@ -14,13 +14,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
@@ -39,8 +40,30 @@ data class YouTubeVideo(
     val formattedDuration: String? get() = YouTubeClient.formatDuration(durationSeconds, isLive)
 }
 
+/** Fork: Protocol kind of a YouTube API instance (`AUTO` probes Piped/Invidious automatically). */
+enum class YouTubeInstanceKind { AUTO, PIPED, INVIDIOUS }
+
+/** Fork: One public or custom Piped/Invidious API instance endpoint. */
+data class YouTubeInstance(
+    val url: String,
+    val kind: YouTubeInstanceKind = YouTubeInstanceKind.AUTO,
+)
+
+/** Fork: Result of a failover fetch, pairing videos with the instance that served them. */
+data class YouTubeFetchResult(
+    val videos: List<YouTubeVideo>,
+    val instanceUrl: String,
+)
+
 /** Fork: Typed failure when a public YouTube API instance is unreachable or returns an unusable payload. */
 open class YouTubeApiException(val instanceUrl: String, message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+
+/** Fork: Typed failure when every attempted YouTube API instance failed or timed out. */
+class YouTubeAllInstancesFailedException(
+    val attemptedUrls: List<String>,
+    message: String,
+    cause: Throwable? = null,
+) : YouTubeApiException(attemptedUrls.lastOrNull().orEmpty(), message, cause)
 
 /**
  * Fork: Key-less YouTube browse and search client speaking the public Piped and Invidious APIs.
@@ -49,11 +72,66 @@ open class YouTubeApiException(val instanceUrl: String, message: String, cause: 
 class YouTubeClient(
     private val http: HttpClient,
     private val parseDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val builtInInstances: List<YouTubeInstance> = PUBLIC_INSTANCES,
+    private val requestTimeoutMs: Long = DEFAULT_REQUEST_TIMEOUT_MS,
+    private val discoveryTimeoutMs: Long = DEFAULT_DISCOVERY_TIMEOUT_MS,
+    private val invidiousDirectoryUrl: String? = INVIDIOUS_INSTANCES_URL,
+    private val readLastWorking: (suspend () -> String?)? = null,
+    private val saveLastWorking: (suspend (String) -> Unit)? = null,
 ) {
-    suspend fun trending(instanceUrl: String, region: String = "US"): List<YouTubeVideo> {
+    // Fork: Bound each candidate and retain the last successful endpoint across requests.
+    suspend fun trendingWithFailover(customInstanceUrl: String? = null, region: String = "US"): YouTubeFetchResult =
+        fetchAcrossInstances(customInstanceUrl) { trending(it.url, region, it.kind) }
+
+    suspend fun searchWithFailover(query: String, customInstanceUrl: String? = null): YouTubeFetchResult =
+        fetchAcrossInstances(customInstanceUrl) { search(it.url, query, it.kind) }
+
+    private suspend fun fetchAcrossInstances(custom: String?, fetch: suspend (YouTubeInstance) -> List<YouTubeVideo>): YouTubeFetchResult {
+        val attempted = mutableListOf<String>()
+        var lastError: Throwable? = null
+        suspend fun tryCandidates(candidates: List<YouTubeInstance>): YouTubeFetchResult? {
+            for (candidate in candidates) {
+                if (candidate.url in attempted) continue
+                attempted += candidate.url
+                try {
+                    val videos = withTimeoutOrNull(requestTimeoutMs) { fetch(candidate) }
+                        ?: throw YouTubeApiException(candidate.url, "Instance request timed out")
+                    try {
+                        saveLastWorking?.invoke(candidate.url)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Fork: A settings write failure must not discard successfully loaded videos.
+                    }
+                    return YouTubeFetchResult(videos, candidate.url)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    lastError = error
+                }
+            }
+            return null
+        }
+        val remembered = readLastWorking?.invoke()
+        tryCandidates(buildCandidateList(custom, remembered, builtInInstances))?.let { return it }
+        val directory = invidiousDirectoryUrl
+        if (directory != null) {
+            val discovered = try {
+                withTimeoutOrNull(discoveryTimeoutMs) { parseInvidiousInstances(getJson(directory, directory)) }.orEmpty()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+            tryCandidates(discovered.filterNot { it.url in attempted }.take(MAX_DISCOVERED_INSTANCES))?.let { return it }
+        }
+        throw YouTubeAllInstancesFailedException(attempted, "All YouTube API instances failed or timed out", lastError)
+    }
+
+    suspend fun trending(instanceUrl: String, region: String = "US", kind: YouTubeInstanceKind = YouTubeInstanceKind.AUTO): List<YouTubeVideo> {
         val base = normalizeInstanceUrl(instanceUrl) ?: throw YouTubeApiException(instanceUrl, "Invalid instance URL")
         val cleanRegion = region.trim().uppercase().takeIf { REGION_PATTERN.matches(it) } ?: "US"
-        val preferPiped = prefersPiped(base)
+        val preferPiped = if (kind == YouTubeInstanceKind.AUTO) prefersPiped(base) else kind == YouTubeInstanceKind.PIPED
         return fetchWithFallback(
             base = base,
             preferPiped = preferPiped,
@@ -68,11 +146,11 @@ class YouTubeClient(
         )
     }
 
-    suspend fun search(instanceUrl: String, query: String): List<YouTubeVideo> {
+    suspend fun search(instanceUrl: String, query: String, kind: YouTubeInstanceKind = YouTubeInstanceKind.AUTO): List<YouTubeVideo> {
         val base = normalizeInstanceUrl(instanceUrl) ?: throw YouTubeApiException(instanceUrl, "Invalid instance URL")
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
-        val preferPiped = prefersPiped(base)
+        val preferPiped = if (kind == YouTubeInstanceKind.AUTO) prefersPiped(base) else kind == YouTubeInstanceKind.PIPED
         return fetchWithFallback(
             base = base,
             preferPiped = preferPiped,
@@ -122,8 +200,8 @@ class YouTubeClient(
         }
     }
 
-    private suspend fun getJson(base: String, url: String): String = withTimeout(REQUEST_TIMEOUT_MS) {
-        http.prepareGet(url) {
+    private suspend fun getJson(base: String, url: String): String {
+        return http.prepareGet(url) {
             expectSuccess = false
             header(HttpHeaders.Accept, "application/json")
         }.execute { response ->
@@ -149,9 +227,79 @@ class YouTubeClient(
     private class EndpointMismatchException(instanceUrl: String, message: String) : YouTubeApiException(instanceUrl, message)
 
     companion object {
-        const val DEFAULT_INSTANCE_URL = "https://pipedapi.kavin.rocks"
-        private const val REQUEST_TIMEOUT_MS = 15_000L
+        const val AUTOMATIC_INSTANCE = ""
+        const val INVIDIOUS_INSTANCES_URL = "https://api.invidious.io/instances.json"
+        const val DEFAULT_REQUEST_TIMEOUT_MS = 5_000L
+        const val DEFAULT_DISCOVERY_TIMEOUT_MS = 4_000L
+        private const val MAX_DISCOVERED_INSTANCES = 6
         private const val MAX_RESPONSE_BYTES = 2L * 1024L * 1024L
+
+        /** Fork: Built-in public Piped and Invidious API instances used for automatic failover. */
+        val PUBLIC_INSTANCES: List<YouTubeInstance> = listOf(
+            YouTubeInstance("https://api.piped.private.coffee", YouTubeInstanceKind.PIPED),
+            YouTubeInstance("https://pipedapi.ducks.party", YouTubeInstanceKind.PIPED),
+            YouTubeInstance("https://yt.chocolatemoo53.com", YouTubeInstanceKind.INVIDIOUS),
+            YouTubeInstance("https://pipedapi.adminforge.de", YouTubeInstanceKind.PIPED),
+            YouTubeInstance("https://inv.nadeko.net", YouTubeInstanceKind.INVIDIOUS),
+            YouTubeInstance("https://pipedapi.leptons.xyz", YouTubeInstanceKind.PIPED),
+            YouTubeInstance("https://invidious.nerdvpn.de", YouTubeInstanceKind.INVIDIOUS),
+            YouTubeInstance("https://api.piped.yt", YouTubeInstanceKind.PIPED),
+            YouTubeInstance("https://invidious.tiekoetter.com", YouTubeInstanceKind.INVIDIOUS),
+            YouTubeInstance("https://piped-api.privacy.com.de", YouTubeInstanceKind.PIPED),
+        )
+
+        /** Fork: Builds the deduplicated failover order: custom instance first, then remembered, built-in, and discovered. */
+        fun buildCandidateList(
+            customInstanceUrl: String?,
+            lastWorkingInstanceUrl: String?,
+            builtIn: List<YouTubeInstance> = PUBLIC_INSTANCES,
+            discovered: List<YouTubeInstance> = emptyList(),
+        ): List<YouTubeInstance> {
+            val knownKinds = (builtIn + discovered).associate { it.url to it.kind }
+            val result = mutableListOf<YouTubeInstance>()
+            val seen = hashSetOf<String>()
+            fun addUrl(raw: String?, explicitKind: YouTubeInstanceKind? = null) {
+                val normalized = raw?.let(::normalizeInstanceUrl) ?: return
+                if (!seen.add(normalized)) return
+                val kind = explicitKind ?: knownKinds[normalized] ?: YouTubeInstanceKind.AUTO
+                result += YouTubeInstance(normalized, kind)
+            }
+            addUrl(customInstanceUrl)
+            addUrl(lastWorkingInstanceUrl)
+            for (instance in builtIn) addUrl(instance.url, instance.kind)
+            for (instance in discovered) addUrl(instance.url, instance.kind)
+            return result
+        }
+
+        /** Fork: Parses the public `api.invidious.io/instances.json` directory into healthy HTTPS API-enabled instances. */
+        fun parseInvidiousInstances(json: String): List<YouTubeInstance> {
+            val array = try {
+                Json.parseToJsonElement(json) as? JsonArray
+            } catch (_: Exception) {
+                null
+            } ?: return emptyList()
+            data class Scored(val instance: YouTubeInstance, val uptime: Double)
+            val parsed = mutableListOf<Scored>()
+            for (entry in array) {
+                val tuple = entry as? JsonArray ?: continue
+                if (tuple.size < 2) continue
+                val domain = (tuple[0] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim().orEmpty()
+                val details = tuple[1] as? JsonObject ?: continue
+                if (!details.string("type").equals("https", ignoreCase = true)) continue
+                if (details.bool("api") != true) continue
+                val monitor = details["monitor"] as? JsonObject
+                if (monitor?.bool("down") == true) continue
+                val rawUri = details.string("uri")?.takeIf { it.isNotBlank() } ?: domain.takeIf { it.isNotBlank() } ?: continue
+                val normalized = normalizeInstanceUrl(rawUri) ?: continue
+                if (!normalized.startsWith("https://", ignoreCase = true)) continue
+                val uptime = monitor?.double("uptime") ?: -1.0
+                parsed += Scored(YouTubeInstance(normalized, YouTubeInstanceKind.INVIDIOUS), uptime)
+            }
+            return parsed
+                .sortedByDescending { it.uptime }
+                .map { it.instance }
+                .distinctBy { it.url }
+        }
         private val VIDEO_ID_PATTERN = Regex("^[A-Za-z0-9_-]{6,64}$")
         private val REGION_PATTERN = Regex("^[A-Z]{2}$")
         private val SCHEME_PREFIX = Regex("^[A-Za-z][A-Za-z0-9+.-]*:.*")
@@ -338,6 +486,7 @@ class YouTubeClient(
         private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
         private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
         private fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.longOrNull
+        private fun JsonObject.double(key: String): Double? = (this[key] as? JsonPrimitive)?.doubleOrNull
         private fun JsonObject.bool(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull
     }
 }

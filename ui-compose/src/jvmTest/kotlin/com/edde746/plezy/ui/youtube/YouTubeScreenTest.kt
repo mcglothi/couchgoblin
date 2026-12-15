@@ -102,7 +102,8 @@ class YouTubeScreenTest {
                 }
             }
             waitUntil(timeoutMillis = 5000) { store.state.value.phase == YouTubePhase.FAILED }
-            onNodeWithText(T.youtube.instanceError("down.example")).assertIsDisplayed()
+            // Fork: show the all-instances error after failover is exhausted.
+            onNodeWithText(T.youtube.allInstancesError).assertIsDisplayed()
             onNodeWithText(T.youtube.instanceErrorHint).assertIsDisplayed()
 
             shouldFail = false

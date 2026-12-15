@@ -34,6 +34,10 @@ class YouTubeStoreTest {
     @Test
     fun settingDefaultsOffAndNavigationRespectsIt() {
         assertFalse(AppSettings.showYouTubeTab.default)
+        // Fork: YouTube API instance defaults to Automatic (blank string) and accepts empty or valid URLs.
+        assertEquals("", AppSettings.youTubeInstanceUrl.default)
+        AppSettings.validate(AppSettings.youTubeInstanceUrl, "")
+        AppSettings.validate(AppSettings.youTubeInstanceUrl, "https://inv.nadeko.net")
         assertTrue(TopLevelDestination.YOUTUBE !in NavigationTabs.visible(offline = false, hasExplore = true, hasLiveTv = false, downloads = true))
         assertTrue(TopLevelDestination.YOUTUBE in NavigationTabs.visible(offline = false, hasExplore = true, hasLiveTv = false, downloads = true, hasYouTube = true))
         assertTrue(TopLevelDestination.YOUTUBE !in NavigationTabs.visible(offline = true, hasExplore = true, hasLiveTv = false, downloads = true, hasYouTube = true))
@@ -93,7 +97,7 @@ class YouTubeStoreTest {
         advanceUntilIdle()
         assertEquals(YouTubePhase.FAILED, store.state.value.phase)
         assertNotNull(store.state.value.error)
-        assertTrue("broken.example" in store.state.value.error!!)
+        assertEquals(T.youtube.allInstancesError, store.state.value.error)
 
         shouldFail = false
         store.refresh()

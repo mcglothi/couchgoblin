@@ -108,6 +108,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Plezy">
         <receiver android:name=".updates.UpdateInstallReceiver" android:exported="false" />
+        <!-- Fork: private Widevine DASH player for Free on Plex; no Plex history reporting. -->
+        <activity
+            android:name=".FreePlexPlayerActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|keyboardHidden|screenSize|uiMode" />
         <uses-library android:name="android.car" android:required="false" />
         <!-- One activity holds the whole app: configuration changes (rotation, folding, resizing, dark mode, entering and
              leaving picture-in-picture) don't recreate it, and a launch while it runs brings it back as it was.
