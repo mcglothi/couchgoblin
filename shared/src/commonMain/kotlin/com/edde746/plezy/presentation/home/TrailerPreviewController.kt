@@ -57,7 +57,6 @@ class TrailerPreviewController(
         cancel()
         target = next
         if (key == null) return
-        trailerLog("focus $key allowed=${allowed()}")
         if (!allowed()) {
             target = null // eligibility may change while this same card retains focus
             return
@@ -66,18 +65,16 @@ class TrailerPreviewController(
         pending = scope.launch {
             try {
                 delay((delaySeconds.takeIf { it in listOf(2, 3, 5) } ?: 3) * 1000L)
-                if (!allowed()) return@launch trailerLog("dwell done, no longer allowed")
-                val source = resolve(key) ?: return@launch trailerLog("no trailer for $key")
+                if (!allowed()) return@launch
+                val source = resolve(key) ?: return@launch
                 coroutineContext.ensureActive()
                 if (ticket != generation || !allowed()) return@launch
-                val engine = player ?: createPlayer()?.also { player = it } ?: return@launch trailerLog("no preview engine")
-                trailerLog("start ${source.url.substringBefore('?').takeLast(60)}")
+                val engine = player ?: createPlayer()?.also { player = it } ?: return@launch
                 mutableActive.value = engine
                 engine.start(source, previewStartSeconds(source.durationMs))
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                trailerLog("failed: $e")
+            } catch (_: Exception) {
                 // Missing/inaccessible extras and failed loads silently retain the backdrop, without retry loops.
                 if (ticket == generation) cancel()
             }
@@ -104,6 +101,3 @@ class TrailerPreviewController(
         return retired
     }
 }
-
-/** Fork: diagnostics for Home trailer previews (stdout reaches logcat as System.out on Android). */
-fun trailerLog(message: String) = println("CGTrailer: $message")

@@ -326,7 +326,7 @@
     "homeBackdrop": "Home Backdrop",
     "homeBackdropDescription": "Home: places the focused title’s artwork behind the rows. Reduced effects limits background artwork.",
     "homeTrailerPreviews": "Trailer previews",
-    "homeTrailerPreviewsDescription": "Play Plex trailer extras behind the focused title on Home. Uses network data. Play and Menu keep their usual actions.",
+    "homeTrailerPreviewsDescription": "Play Plex trailer extras behind the focused title on Home. Uses network data. Play and Menu keep their usual actions. Needs the Details panel on, and Visual effects set to Full on devices where Auto picks Reduced.",
     "homeTrailerPreviewSound": "Trailer preview sound",
     "homeTrailerPreviewSoundDescription": "Play trailer previews with sound at a moderate volume.",
     "tvKeyboardSize": "TV keyboard size",

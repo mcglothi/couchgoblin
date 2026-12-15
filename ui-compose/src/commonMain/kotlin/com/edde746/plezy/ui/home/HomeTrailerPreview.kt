@@ -105,15 +105,6 @@ internal fun rememberHomeTrailerPreview(app: AppSession): HomeTrailerPreview {
     val permitted = enabled && appearance.homeFocusInfo && !LocalArtworkDisplay.current.reduced &&
         appearance.tv && foreground && visible && onView &&
         playback == null && music.currentTrack == null
-    val dbgApp = LocalAppVisible.current
-    val dbgFocused = LocalWindowInfo.current.isWindowFocused
-    val dbgReduced = LocalArtworkDisplay.current.reduced
-    androidx.compose.runtime.LaunchedEffect(permitted) {
-        com.edde746.plezy.presentation.home.trailerLog(
-            "permitted=$permitted enabled=$enabled details=${appearance.homeFocusInfo} tv=${appearance.tv} fg=$foreground " +
-                "visible=$visible(app=$dbgApp win=${platform.windowVisible} resumed=${platform.homePreviewResumed} focused=$dbgFocused) reduced=$dbgReduced onView=$onView playback=${playback != null} music=${music.currentTrack != null}",
-        )
-    }
     val canStart by rememberUpdatedState(permitted)
     // Fork: one controller for Home's lifetime. Keying it on the sound setting rebuilt it when the setting's first value
     // arrived (false → stored true), leaving the posters wired to the old one, so no trailer ever started.
