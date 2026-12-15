@@ -39,6 +39,9 @@ sealed interface Route {
     /** Explore: the catalog sources' rows. */
     data object Explore : Route
 
+    /** Fork: YouTube browse and search destination (playback hands off to SmartTube or YouTube). */
+    data object YouTube : Route
+
     /** Search across the servers. */
     data object Search : Route
 
@@ -264,6 +267,8 @@ enum class TopLevelDestination(
     LIVE_TV(Route.LiveTv, onlineOnly = true),
     DOWNLOADS(Route.Downloads, onlineOnly = false),
     EXPLORE(Route.Explore, onlineOnly = true),
+    /** Fork: YouTube browse and search destination (default off). */
+    YOUTUBE(Route.YouTube, onlineOnly = true),
     SEARCH(Route.Search, onlineOnly = true),
     SETTINGS(Route.Settings, onlineOnly = false),
     ;
@@ -276,6 +281,7 @@ enum class TopLevelDestination(
             LIVE_TV -> T.navigation.liveTv
             DOWNLOADS -> T.navigation.downloadsTab
             EXPLORE -> T.navigation.explore
+            YOUTUBE -> T.navigation.youtube
             SEARCH -> T.common.search
             SETTINGS -> T.common.settings
         }
@@ -348,6 +354,7 @@ enum class TopLevelDestination(
             is Route.MusicPlaylist, is Route.MetadataEdit, is Route.PlexMatch,
             -> LIBRARIES
             Route.Explore, is Route.CatalogDetail, is Route.CatalogSearch, is Route.ExploreRow, is Route.SeerrPerson, Route.SeerrRequests, is Route.Arr, Route.Calendar -> EXPLORE
+            Route.YouTube -> YOUTUBE
             Route.Search -> SEARCH
             Route.Settings, is Route.SettingsPage, Route.Services, Route.ServerHealth, is Route.TrackerSettings, is Route.TrackerLibraryFilter,
             Route.SeerrConnect, Route.SeerrSettings, Route.AddProfile, is Route.ProfileDetail, is Route.AddConnection,

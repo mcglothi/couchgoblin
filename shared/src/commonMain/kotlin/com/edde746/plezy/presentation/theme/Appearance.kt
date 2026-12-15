@@ -33,6 +33,8 @@ data class AppearanceSettings(
     val showNavBarLabels: Boolean = true,
     val alwaysKeepSidebarOpen: Boolean = false,
     val showExploreTab: Boolean = true,
+    /** Fork: optional YouTube sidebar tab (default off). */
+    val showYouTubeTab: Boolean = false,
     val startupSection: StartupSection = StartupSection.DISCOVER,
     /** Null: never chosen, the device's default ([AppSettings.defaultGridSpacing]). */
     val gridSpacing: GridSpacing? = null,
@@ -92,6 +94,7 @@ data class AppearanceSettings(
             AppSettings.showOriginalTitles, AppSettings.libraryQuickFilters,
             AppSettings.homeBecauseYouWatched, AppSettings.homeTopRated, AppSettings.homeMoreFromPerson, AppSettings.homeFinishCollection,
             AppSettings.tvKeyboardSize,
+            AppSettings.showYouTubeTab,
         )
 
         /** The stored settings now and after every change. */
@@ -110,6 +113,7 @@ data class AppearanceSettings(
             showNavBarLabels = values[4] as Boolean,
             alwaysKeepSidebarOpen = values[5] as Boolean,
             showExploreTab = values[6] as Boolean,
+            showYouTubeTab = values[47] as Boolean,
             startupSection = values[7] as StartupSection,
             gridSpacing = values[8] as GridSpacing?,
             libraryDensity = values[9] as Int,

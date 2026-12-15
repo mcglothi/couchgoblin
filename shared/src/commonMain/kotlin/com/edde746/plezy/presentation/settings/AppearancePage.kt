@@ -50,6 +50,7 @@ internal class AppearancePage(
                 AppSettings.showSeasonPostersOnTabs, AppSettings.hideSpoilers, AppSettings.showWatchedIndicators, AppSettings.tvFullCardLayout,
                 AppSettings.focusGlow, AppSettings.friendsActivity, AppSettings.mergeDuplicateCopies, AppSettings.continueWatchingAction,
                 AppSettings.episodeAction, AppSettings.useGlobalHubs, AppSettings.showServerNameOnHubs, AppSettings.showExploreTab,
+                AppSettings.showYouTubeTab, AppSettings.youTubeInstanceUrl,
                 AppSettings.alwaysKeepSidebarOpen, AppSettings.groupLibrariesByServer, AppSettings.showNavBarLabels,
                 AppSettings.showUnwatchedCount, AppSettings.liveTvDefaultFavorites,
                 AppSettings.homeBackdrop, AppSettings.homeTrailerPreviews, AppSettings.homeTrailerPreviewSound, AppSettings.homePreviewDelay, AppSettings.themeMusic, AppSettings.themeMusicVolume, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries, AppSettings.sidebarLibraryPins, AppSettings.sidebarLayout, AppSettings.downloadsInSidebar, AppSettings.mediaManagerSidebar,
@@ -247,6 +248,12 @@ internal class AppearancePage(
         val navigation = listOfNotNull(
             rows.toggle("downloads_in_sidebar", sidebarVisible(SidebarLayout.DOWNLOADS), T.settingsSections.downloadsInSidebar, null, SettingIcon.DOWNLOAD) { setSidebarVisible(SidebarLayout.DOWNLOADS, it) },
             if (compose || hasCatalog) rows.toggle(SHOW_EXPLORE_TAB, sidebarVisible(SidebarLayout.EXPLORE), T.settings.showExploreTab, T.settings.showExploreTabDescription, SettingIcon.EXPLORE) { setSidebarVisible(SidebarLayout.EXPLORE, it) } else null,
+            // Fork: optional YouTube sidebar destination (default off) and its public Piped/Invidious API instance URL.
+            if (compose) rows.toggle(SHOW_YOUTUBE_TAB, sidebarVisible(SidebarLayout.YOUTUBE, default = false), T.youtube.tabSetting, T.youtube.tabDescription, SettingIcon.PLAY_CIRCLE) { visible ->
+                write(AppSettings.showYouTubeTab, visible)
+                setSidebarVisible(SidebarLayout.YOUTUBE, visible)
+            } else null,
+            if (compose) youTubeInstanceRow(rows) else null,
             if (facts.keepSidebarOpenSupported) rows.toggle(ALWAYS_KEEP_SIDEBAR_OPEN, AppSettings.alwaysKeepSidebarOpen, T.settings.alwaysKeepSidebarOpen, T.settings.alwaysKeepSidebarOpenDescription, SettingIcon.NAVIGATION) else null,
             // Existing TV controls now edit the shared layout rather than their retired setting keys.
             if (facts.tv && facts.android) rows.toggle(SIDEBAR_LIBRARIES, sidebarLayout().any { it.kind == SidebarLayoutKind.LIBRARY && it.visible }, T.settings.sidebarLibraries, T.settings.sidebarLibrariesDescription, SettingIcon.VIDEO_LIBRARY) { visible ->
@@ -350,15 +357,53 @@ internal class AppearancePage(
         }
     }
 
-    private fun sidebarLayout(): List<SidebarLayoutItem> {
-        val saved = value(AppSettings.sidebarLayout)
-        if (saved.isNotEmpty()) return saved
-        val keys = (value(AppSettings.sidebarLibraryPins) + libraryChoices.map { it.globalKey }).distinct()
-        return SidebarLayout.legacy(keys, value(AppSettings.sidebarShortcuts), value(AppSettings.showExploreTab), value(AppSettings.downloadsInSidebar) != false, value(AppSettings.mediaManagerSidebar))
-            .map { item -> if (item.kind == SidebarLayoutKind.LIBRARY && !value(AppSettings.sidebarLibraries)) item.copy(visible = false) else item }
+    /** Fork: editable Piped/Invidious API instance URL for the YouTube tab, with reset to the default public instance. */
+    private fun youTubeInstanceRow(rows: Rows): SettingTextRow {
+        val current = value(AppSettings.youTubeInstanceUrl)
+        return rows.text(
+            YOUTUBE_INSTANCE_URL,
+            T.youtube.instanceSetting,
+            current,
+            current,
+            T.common.url,
+            T.youtube.instanceHint,
+            T.settings.resetToDefault,
+            SettingIcon.DNS,
+            reset = {
+                write(AppSettings.youTubeInstanceUrl, com.edde746.plezy.youtube.YouTubeClient.DEFAULT_INSTANCE_URL)
+                null
+            },
+        ) { typed ->
+            if (typed.isBlank()) {
+                write(AppSettings.youTubeInstanceUrl, com.edde746.plezy.youtube.YouTubeClient.DEFAULT_INSTANCE_URL)
+                null
+            } else {
+                val canonical = com.edde746.plezy.youtube.YouTubeClient.normalizeInstanceUrl(typed)
+                if (canonical == null) {
+                    T.youtube.instanceInvalid
+                } else {
+                    write(AppSettings.youTubeInstanceUrl, canonical)
+                    null
+                }
+            }
+        }
     }
 
-    private fun sidebarVisible(id: String): Boolean = sidebarLayout().firstOrNull { it.id == id }?.visible ?: true
+    private fun sidebarLayout(): List<SidebarLayoutItem> {
+        val saved = value(AppSettings.sidebarLayout)
+        val keys = (value(AppSettings.sidebarLibraryPins) + libraryChoices.map { it.globalKey }).distinct()
+        val defaults = SidebarLayout.legacy(
+            keys,
+            value(AppSettings.sidebarShortcuts),
+            value(AppSettings.showExploreTab),
+            value(AppSettings.downloadsInSidebar) != false,
+            value(AppSettings.mediaManagerSidebar),
+            value(AppSettings.showYouTubeTab),
+        ).map { item -> if (item.kind == SidebarLayoutKind.LIBRARY && !value(AppSettings.sidebarLibraries)) item.copy(visible = false) else item }
+        return if (saved.isNotEmpty()) SidebarLayout.merge(saved, defaults) else defaults
+    }
+
+    private fun sidebarVisible(id: String, default: Boolean = true): Boolean = sidebarLayout().firstOrNull { it.id == id }?.visible ?: default
 
     private fun setSidebarVisible(id: String, visible: Boolean) = write(AppSettings.sidebarLayout, sidebarLayout().map { if (it.id == id) it.copy(visible = visible) else it })
 
@@ -387,6 +432,8 @@ internal class AppearancePage(
         const val SIDEBAR_SHORTCUTS = "sidebar_shortcuts"
         const val STREAMING_SERVICES = "streaming_services"
         const val SHOW_EXPLORE_TAB = "show_explore_tab"
+        const val SHOW_YOUTUBE_TAB = "show_youtube_tab"
+        const val YOUTUBE_INSTANCE_URL = "youtube_instance_url"
         const val ALWAYS_KEEP_SIDEBAR_OPEN = "always_keep_sidebar_open"
         const val GROUP_LIBRARIES_BY_SERVER = "group_libraries_by_server"
         const val ADVANCED_SETTINGS = "advanced_settings"

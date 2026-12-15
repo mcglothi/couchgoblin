@@ -292,7 +292,8 @@ class PlezyActivity : ComponentActivity() {
         val voiceKey = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
             (event.keyCode == KeyEvent.KEYCODE_SEARCH || event.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST)
         val app = product?.root?.app ?: launch?.devApp
-        if (voiceKey && app?.navigator?.current == Route.Search && plezy.platform.requestVoiceInput()) return true
+        // Fork: hardware voice/search key triggers voice input on Search and YouTube tabs.
+        if (voiceKey && (app?.navigator?.current == Route.Search || app?.navigator?.current == Route.YouTube) && plezy.platform.requestVoiceInput()) return true
         return plezy.platform.musicSystem.dispatch(event) || super.dispatchKeyEvent(event)
     }
 

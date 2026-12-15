@@ -77,6 +77,8 @@ internal class NavigationControl(private val control: AppControl) {
             "live_tv" -> pickRoot(TopLevelDestination.LIVE_TV)
             "downloads" -> pickRoot(TopLevelDestination.DOWNLOADS)
             "explore" -> pickRoot(TopLevelDestination.EXPLORE)
+            // Fork: YouTube sidebar destination.
+            "youtube" -> pickRoot(TopLevelDestination.YOUTUBE)
             "search" -> pickRoot(TopLevelDestination.SEARCH)
             else -> navigator.navigate(requireNotNull(route))
         }

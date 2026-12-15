@@ -493,6 +493,9 @@ object SettingsMetadataRegistry {
         AppSettings.homeCardSize.key to (T.settings.homeCardSize to T.settingsSections.homeCardDescription),
         AppSettings.downloadsInSidebar.key to (T.settingsSections.downloadsInSidebar to null),
         AppSettings.showExploreTab.key to (T.settings.showExploreTab to T.settings.showExploreTabDescription),
+        // Fork: YouTube sidebar tab and public API instance URL.
+        AppSettings.showYouTubeTab.key to (T.youtube.tabSetting to T.youtube.tabDescription),
+        AppSettings.youTubeInstanceUrl.key to (T.youtube.instanceSetting to T.youtube.instanceDescription),
         AppSettings.alwaysKeepSidebarOpen.key to (T.settings.alwaysKeepSidebarOpen to T.settings.alwaysKeepSidebarOpenDescription),
         AppSettings.sidebarLibraries.key to (T.settings.sidebarLibraries to T.settings.sidebarLibrariesDescription),
         AppSettings.sidebarLibraryPins.key to (T.settings.sidebarLibraryPins to T.settings.sidebarLibraryPinsDescription),

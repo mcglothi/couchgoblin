@@ -1726,6 +1726,7 @@
     "downloadsTab": "Downloads",
     "liveTv": "Live TV",
     "explore": "Explore",
+    "youtube": "YouTube",
     "profileMenu": "${name}, profile menu"
   },
   "explore": {
@@ -3580,5 +3581,24 @@
     "quickDescription": "Show Unwatched, 4K, HDR where supported, and popular genres above TV library grids. Uses the same saved filters as the filter sheet.",
     "fourK": "4K",
     "hdr": "HDR"
+  },
+  "youtube": {
+    "title": "YouTube",
+    "tabSetting": "YouTube tab",
+    "tabDescription": "Show a YouTube destination in the sidebar to browse trending videos and search via a public Piped or Invidious API instance. Playback hands off to SmartTube or YouTube.",
+    "instanceSetting": "YouTube API instance",
+    "instanceDescription": "Public Piped or Invidious API URL used to load trending videos and search results.",
+    "instanceHint": "https://pipedapi.kavin.rocks",
+    "instanceInvalid": "Enter a valid http:// or https:// instance URL.",
+    "trending": "Trending",
+    "searchHint": "Search YouTube",
+    "searchResults": "Results for “${query}”",
+    "refresh": "Refresh",
+    "live": "LIVE",
+    "emptyTrending": "No trending videos returned by this instance.",
+    "noResults": "No videos matched “${query}”.",
+    "instanceError": "Couldn't reach ${instance}.",
+    "instanceErrorHint": "The public instance may be temporarily unavailable. Try again or set another Piped or Invidious instance in Settings → Home & Sidebar.",
+    "noPlayerApp": "Install SmartTube or YouTube to play videos."
   }
 }

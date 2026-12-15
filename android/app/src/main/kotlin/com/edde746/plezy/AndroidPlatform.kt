@@ -555,6 +555,12 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
         return false
     }
 
+    /** Fork: Hands off YouTube video playback to SmartTube if installed, otherwise YouTube TV / mobile. */
+    override fun openYouTubeVideo(videoId: String): Boolean {
+        val activity = activity ?: return false
+        return YouTubeLauncher.launch(videoId, isTelevision) { intent -> start(activity, intent) }
+    }
+
     /** The web view an in-app [openUrl] shows over the activity on TV, until [closeInAppBrowser] or Back. */
     private var webView: Dialog? = null
 

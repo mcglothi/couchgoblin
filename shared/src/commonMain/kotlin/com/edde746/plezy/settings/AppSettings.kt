@@ -331,6 +331,10 @@ object AppSettings {
     val showServerNameOnHubs = bool("show_server_name_on_hubs", false, E)
     val groupLibrariesByServer = bool("group_libraries_by_server", true, E)
     val showExploreTab = bool("show_explore_tab", true, R_E)
+    /** Fork: optional YouTube sidebar destination (default off) backed by a public Piped/Invidious API instance. */
+    val showYouTubeTab = bool("show_youtube_tab", false, R_E)
+    /** Fork: base URL of the public Piped or Invidious API instance used by the YouTube tab. */
+    val youTubeInstanceUrl = string("youtube_instance_url", com.edde746.plezy.youtube.YouTubeClient.DEFAULT_INSTANCE_URL, R_E)
     val alwaysKeepSidebarOpen = bool("always_keep_sidebar_open", false, R_E)
     val showUnwatchedCount = bool("show_unwatched_count", true, R_E)
 
@@ -727,7 +731,7 @@ object AppSettings {
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
             gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homeTrailerPreviewSound, homePreviewDelay, themeMusic, themeMusicVolume, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, homeBecauseYouWatched, homeTopRated, homeMoreFromPerson, homeFinishCollection, showOriginalTitles, libraryQuickFilters, sidebarLibraries, sidebarLibraryPins, sidebarLayout, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, webUiEnabled, webUiLock, remoteControlPort, remoteControlName, sidebarPosition, textScaleSidebar,
             surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, downloadClientsEnabled, tautulliActivityEnabled, mediaManagerSidebar, sidebarShortcuts, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
-            showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
+            showServerNameOnHubs, groupLibrariesByServer, showExploreTab, showYouTubeTab, youTubeInstanceUrl, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,
             showSeasonPostersOnTabs, hideSpoilers, showNavBarLabels, tvCornerSpotlightBackdrop, liveTvDefaultFavorites,
             episodePosterMode, continueWatchingAction, episodeAction, videoPlayerNavigationEnabled, keyboardHotkeys,
@@ -857,6 +861,12 @@ object AppSettings {
         }
         // Fork: reject unsupported idle durations in imports as well as in the settings row.
         if (setting === ambientScreensaverMinutes) require(value in listOf(0, 5, 10, 15, 30))
+        // Fork: reject malformed YouTube API instance URLs in imports and automation.
+        if (setting === youTubeInstanceUrl) {
+            require(value is String && com.edde746.plezy.youtube.YouTubeClient.normalizeInstanceUrl(value) != null) {
+                "${setting.key}: expected a valid http:// or https:// URL"
+            }
+        }
         if (setting === keyboardHotkeys) Hotkeys.validate(value as JsonObject)
     }
 
