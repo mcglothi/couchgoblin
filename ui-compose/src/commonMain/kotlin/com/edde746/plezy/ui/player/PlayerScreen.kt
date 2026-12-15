@@ -638,7 +638,8 @@ private fun BoxScope.PlayerOverlays(
             modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = metrics.edge, vertical = metrics.vertical),
         )
     }
-    SeekMessage(state.skipBadge, state.hdrPicture, metrics.edge)
+    // Fork: the timeline bubble owns the seek readout whenever the timeline is visible.
+    if (!state.seekOverlayVisible && !state.controlsVisible) SeekMessage(state.skipBadge, state.hdrPicture, metrics.edge)
     PlayPauseMessage(state.transportFlash, state.hdrPicture, Modifier.align(Alignment.Center))
 
     // A swipe's level on the side it is swiped on, vertically centred, 20 dp in from the player's edge (the player

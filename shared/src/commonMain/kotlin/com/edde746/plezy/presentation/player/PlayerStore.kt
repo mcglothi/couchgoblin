@@ -290,6 +290,8 @@ class PlayerStore(
     }
     // Fork: keep the timeline up for the normal controls delay after the burst settles.
     private var seekOverlayVisible = false
+    // Fork: keep a remote seek readout until the visible controls actually disappear.
+    private var seekReadoutOnControls = false
     private var seekOverlayJob: Job? = null
 
     private fun restartSeekOverlayTimer() {
@@ -1154,7 +1156,10 @@ class PlayerStore(
     private fun timelineSeek(forward: Boolean, repeat: Boolean) {
         if (!canControl()) return refuse()
         if (!keySeekable()) return
-        update { burst.step(forward, repeat, seekSeconds, displayPosition(), seekDuration(), live = rewindWindow() != null, accelerating = acceleratingSeek) }
+        update {
+            burst.step(forward, repeat, seekSeconds, displayPosition(), seekDuration(), live = rewindWindow() != null, accelerating = acceleratingSeek)
+            if (burst.target != null) seekReadoutOnControls = true
+        }
     }
 
     /** A seek shortcut: [seconds] onto the burst, the badge showing what it moved. */
@@ -3053,6 +3058,15 @@ class PlayerStore(
     private inline fun update(block: () -> Unit) {
         block()
         syncChrome()
+        // Fork: follow the controls if they replace the temporary seek overlay; drop it if seeking is revoked.
+        if (!canControl()) {
+            seekOverlayJob?.cancel()
+            seekOverlayVisible = false
+            seekReadoutOnControls = false
+        } else {
+            if (controlsVisible() && seekOverlayVisible) seekReadoutOnControls = true
+            if (!controlsVisible() && !seekOverlayVisible) seekReadoutOnControls = false
+        }
         evaluateSkip()
         evaluateUpNext()
         liftSubtitles()
@@ -3271,7 +3285,8 @@ class PlayerStore(
         // Fork: the label remains at the playing position while the bubble marks the pending target.
         val position = if (seekOverlayVisible && burst.target != null) playedPosition() else displayPosition()
         motion = playheadMotion(position)
-        val preview = scrubber.preview ?: burst.target?.takeIf { seekOverlayVisible }
+        // Fork: retain the readout at the settled playhead while the seek timeline remains visible.
+        val preview = scrubber.preview ?: burst.target ?: displayPosition().takeIf { seekOverlayVisible || seekReadoutOnControls }
         val previewOrigin = if (scrubber.preview != null) scrubber.origin else playedPosition()
         val window = rewindWindow()
         if (window != null) {

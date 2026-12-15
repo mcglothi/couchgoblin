@@ -1472,11 +1472,13 @@ private fun ScrubBubble(scrub: ScrubState, anchorX: Dp, maxWidth: Dp) {
                 ScrubFrameImage(frame)
                 Spacer(Modifier.height(4.dp))
             }
+            val offsetSize = MaterialTheme.typography.labelMedium.fontSize
             val time = buildAnnotatedString {
                 append(scrub.position)
                 if (scrub.offset.isNotEmpty()) {
                     append("  ")
-                    if (scrub.offsetShown) append(scrub.offset) else withStyle(SpanStyle(color = Color.Transparent)) { append(scrub.offset) }
+                    // Fork: keep the seek offset subordinate to the target time in the same bubble.
+                    withStyle(SpanStyle(fontSize = offsetSize, color = if (scrub.offsetShown) Color.Unspecified else Color.Transparent)) { append(scrub.offset) }
                 }
             }
             Text(time, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), maxLines = 1)

@@ -54,7 +54,11 @@ class KeySeekTest {
         assertFalse(state.controlsVisible)
         assertEquals(listOf(610.0), engine.seeks.map { it.first })
         assertTrue(state.seekOverlayVisible)
-        advance(5.seconds + 1.milliseconds)
+        // Fork: the settled playhead keeps its bubble until the timeline times out.
+        assertEquals(610.0, timeline.scrub?.seconds)
+        advance(1.seconds)
+        assertEquals(610.0, timeline.scrub?.seconds)
+        advance(4.seconds + 1.milliseconds)
         assertFalse(state.seekOverlayVisible)
     }
 
