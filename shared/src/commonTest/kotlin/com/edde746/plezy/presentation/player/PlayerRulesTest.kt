@@ -55,6 +55,7 @@ class PlayerRulesTest {
                 PlayerMenu.SUBTITLE_SEARCH to PlayerMenu.SUBTITLES,
                 PlayerMenu.VERSIONS to PlayerMenu.OPTIONS,
                 PlayerMenu.FILE_INFO to PlayerMenu.OPTIONS,
+                PlayerMenu.CONTINUE_ON to PlayerMenu.OPTIONS,
                 PlayerMenu.CHAPTERS to PlayerMenu.CHAPTERS,
                 PlayerMenu.QUEUE to PlayerMenu.QUEUE,
                 PlayerMenu.CONTENT_STRIP to PlayerMenu.CONTENT_STRIP,

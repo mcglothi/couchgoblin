@@ -3121,8 +3121,37 @@
       "systemOutput": "System default",
       "audioNormalization": "Normalize loudness",
       "audioChannels": "Audio channels",
+      "continueOn": "Continue on…",
       "on": "On",
       "off": "Off"
+    },
+    "continueOn": {
+      "title": "Continue on…",
+      "deviceCount": {
+        "one": "${n} device",
+        "other": "${n} devices"
+      },
+      "empty": "No other CouchGoblin devices found on this network. Turn on Remote Control API in Settings on another device.",
+      "sending": "Starting on ${device}…",
+      "sent": "Continuing on ${device}",
+      "paired": "Paired",
+      "connectTitle": "Connect to ${device}",
+      "tokenHint": "Enter the Connection token shown in Settings → Remote Control on ${device}.",
+      "tokenLabel": "Connection token",
+      "tokenRequired": "Enter the connection token.",
+      "tokenRejected": "${device} rejected the token. Check Settings → Remote Control and try again.",
+      "unlockTitle": "Unlock ${device}",
+      "unlockHint": "Enter the PIN or password required by ${device}.",
+      "unlockLabel": "PIN or password",
+      "unlockRequired": "Enter the PIN or password.",
+      "unlockInvalid": "Incorrect PIN or password.",
+      "unlockLocked": "Too many attempts. Try again in ${seconds} s.",
+      "connect": "Continue",
+      "deviceUnavailable": "That device is no longer available on this network.",
+      "noServerAccess": "${device} does not have access to this media server.",
+      "itemNotFound": "${device} could not find this item on its server.",
+      "refused": "${device} refused playback.",
+      "unreachable": "Could not reach ${device}."
     },
     "stillWatching": {
       "title": "Still watching?",

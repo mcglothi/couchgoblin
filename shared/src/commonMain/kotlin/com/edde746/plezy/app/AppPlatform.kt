@@ -214,6 +214,12 @@ interface AppPlatform {
      */
     val castDiscovery: CastDiscovery? get() = null
 
+    /**
+     * Fork: DNS-SD on the local network for CouchGoblin's remote-control API (`_couchgoblin._tcp`); null where the
+     * platform builds none (tests, tools).
+     */
+    val controlDiscovery: CastDiscovery? get() = null
+
     /** Android 13+'s notification permission, asked by downloads; nothing to ask elsewhere. */
     val notificationPermission: NotificationPermission get() = NoNotificationPermission
 

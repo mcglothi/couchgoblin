@@ -23,7 +23,9 @@ import kotlinx.coroutines.flow.conflate
  * queries the network. Every JmDNS call runs on one background thread: creating, closing a responder and registering
  * a service block.
  */
-class JmdnsCastDiscovery : CastDiscovery {
+// Fork: allow reusing JmdnsCastDiscovery for CouchGoblin's _couchgoblin._tcp control service as well as casting.
+class JmdnsCastDiscovery(serviceType: String = CastDiscovery.SERVICE_TYPE) : CastDiscovery {
+    private val type: String = "$serviceType.local."
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "cast-discovery").apply { isDaemon = true } }
 
     /** Read on [worker] only. */
@@ -33,7 +35,7 @@ class JmdnsCastDiscovery : CastDiscovery {
         val registered = ArrayList<Pair<JmDNS, ServiceInfo>>()
         worker.execute {
             for (responder in responders) {
-                val info = ServiceInfo.create(TYPE, instance, port, 0, 0, txt)
+                val info = ServiceInfo.create(type, instance, port, 0, 0, txt)
                 try {
                     responder.registerService(info)
                     registered += responder to info
@@ -98,12 +100,12 @@ class JmdnsCastDiscovery : CastDiscovery {
             browsers = createResponders()
             if (browsers.isEmpty()) Log.w(TAG) { "No mDNS responder: no IPv4 interface that is up and multicasts" }
             Log.i(TAG) { "Browsing on ${browsers.size} responder(s)" }
-            browsers.forEach { it.addServiceListener(TYPE, listener) }
+            browsers.forEach { it.addServiceListener(type, listener) }
         }
         awaitClose {
             worker.execute {
                 browsers.forEach { browser ->
-                    browser.removeServiceListener(TYPE, listener)
+                    browser.removeServiceListener(type, listener)
                     try {
                         browser.close()
                     } catch (e: IOException) {

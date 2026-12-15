@@ -48,6 +48,8 @@ internal object PlayerOptions {
         val versions: VersionsMenu? = null,
         /** The file's info can be opened (the server has it, not live). */
         val fileInfo: Boolean = false,
+        /** Fork: "Continue on…" option page state; null when unavailable (live or URL playback). */
+        val continueOn: ContinueOnUiState? = null,
         /** The playback info shows ([PlaybackInfo]). */
         val playbackInfo: Boolean = false,
         /** Ambient lighting is on; null where the player doesn't run it. */
@@ -107,6 +109,8 @@ internal object PlayerOptions {
         switch(PlayerOptionId.PLAYBACK_INFO, T.player.info.show, values.playbackInfo, adjusted = values.playbackInfo, PlayerCommand.ToggleInfo),
         if (values.fileInfo) page(PlayerOptionId.FILE_INFO, T.fileInfo.title, "", adjusted = false, PlayerMenu.FILE_INFO, emptyList()) else null,
         values.watch?.let(::watchTogether),
+        // Fork: Continue on another device option in the player menu.
+        values.continueOn?.let(::continueOn),
         values.dolbyVisionConversion?.let(::dolbyVisionConversion),
         if (values.httpStatus) httpStatus() else null,
     )
@@ -185,6 +189,20 @@ internal object PlayerOptions {
         watch.room.participantCount,
         adjusted = true,
         PlayerMenu.WATCH_TOGETHER,
+        emptyList(),
+    )
+
+    /** Fork: "Continue on…" row in the player menu, showing the peer name or peer count when LAN devices are present. */
+    private fun continueOn(state: ContinueOnUiState) = page(
+        PlayerOptionId.CONTINUE_ON,
+        T.player.options.continueOn,
+        when (state.devices.size) {
+            0 -> ""
+            1 -> state.devices.single().name
+            else -> T.player.continueOn.deviceCount(state.devices.size)
+        },
+        adjusted = false,
+        PlayerMenu.CONTINUE_ON,
         emptyList(),
     )
 

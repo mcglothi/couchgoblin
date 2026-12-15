@@ -49,11 +49,14 @@ import platform.posix.sockaddr_in6
  * [CastDiscovery] over Bonjour (NSNetService, NSNetServiceBrowser). Both schedule on the run loop of the thread that
  * creates them, so every one is created, and called, on the main thread, where their delegates' callbacks then arrive.
  */
-class BonjourCastDiscovery : CastDiscovery {
+// Fork: allow reusing BonjourCastDiscovery for CouchGoblin's _couchgoblin._tcp control service as well as casting.
+class BonjourCastDiscovery(serviceType: String = CastDiscovery.SERVICE_TYPE) : CastDiscovery {
+    private val type: String = "$serviceType."
+
     override fun advertise(instance: String, port: Int, txt: Map<String, String>): AutoCloseable {
         val advertisement = Advertisement(instance)
         onMain {
-            val service = NSNetService(domain = DOMAIN, type = TYPE, name = instance, port = port)
+            val service = NSNetService(domain = DOMAIN, type = type, name = instance, port = port)
             service.delegate = advertisement
             if (!service.setTXTRecordData(NSNetService.dataFromTXTRecordDictionary(txtRecord(txt)))) {
                 Log.w(TAG) { "Advertising $instance without its TXT record" }
@@ -83,7 +86,7 @@ class BonjourCastDiscovery : CastDiscovery {
     }
 
     override fun browse(): Flow<List<CastService>> = callbackFlow {
-        val browsing = Browsing { trySend(it) }
+        val browsing = Browsing(type) { trySend(it) }
         send(emptyList())
         onMain { browsing.start() }
         awaitClose { onMain { browsing.stop() } }
@@ -106,7 +109,7 @@ class BonjourCastDiscovery : CastDiscovery {
      * One browse: the browser's delegate and that of every service it finds, which it holds (the delegate references
      * are weak) until the service goes away, and resolves. Main thread.
      */
-    private class Browsing(private val publish: (List<CastService>) -> Unit) :
+    private class Browsing(private val serviceType: String, private val publish: (List<CastService>) -> Unit) :
         NSObject(),
         NSNetServiceBrowserDelegateProtocol,
         NSNetServiceDelegateProtocol {
@@ -118,9 +121,9 @@ class BonjourCastDiscovery : CastDiscovery {
         fun start() {
             val browser = NSNetServiceBrowser()
             browser.delegate = this
-            browser.searchForServicesOfType(TYPE, inDomain = DOMAIN)
+            browser.searchForServicesOfType(serviceType, inDomain = DOMAIN)
             this.browser = browser
-            Log.i(TAG) { "Browsing for $TYPE" }
+            Log.i(TAG) { "Browsing for $serviceType" }
         }
 
         fun stop() {

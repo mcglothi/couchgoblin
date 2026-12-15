@@ -173,6 +173,8 @@ class ControlServer(
 
     companion object {
         const val PORT: Int = 48650
+        // Fork: DNS-SD service type advertised by the CouchGoblin remote-control API.
+        const val SERVICE_TYPE: String = "_couchgoblin._tcp"
         private const val TAG = "ControlServer"
         private const val MAX_CONNECTIONS = 16
         private const val MAX_BODY = 64 * 1024
@@ -198,6 +200,8 @@ class ControlServer(
             409 -> "Conflict"
             413 -> "Payload Too Large"
             429 -> "Too Many Requests"
+            // Fork: upstream media server failures during handoff or sync.
+            502 -> "Bad Gateway"
             else -> "Error"
         }
 

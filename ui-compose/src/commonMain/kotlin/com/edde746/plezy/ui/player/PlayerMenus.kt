@@ -456,6 +456,8 @@ private fun PlayerMenuContent(
         PlayerMenu.SUBTITLE_SEARCH -> SubtitleSearchSheet(state.subtitleSearch, initial, onCommand, modifier)
         PlayerMenu.VERSIONS -> VersionsPage(state.versions, initial, onCommand, modifier)
         PlayerMenu.FILE_INFO -> FileInfoSheet(state.fileInfo, initial, modifier)
+        // Fork: "Continue on…" LAN device picker and inline auth prompt.
+        PlayerMenu.CONTINUE_ON -> ContinueOnSheet(state.continueOn, initial, onCommand, modifier)
         PlayerMenu.CHAPTERS -> ChapterList(state.chapters, playing = !state.paused, initial, onCommand, modifier)
         PlayerMenu.QUEUE -> QueueList(state.queue, playing = !state.paused, initial, onCommand, modifier)
         PlayerMenu.CONTENT_STRIP -> {
@@ -594,6 +596,8 @@ private val PlayerOptionId.icon
         PlayerOptionId.AMBIENT_LIGHTING -> PlezyIcons.BlurOn
         PlayerOptionId.PLAYBACK_INFO -> PlezyIcons.ShowChart
         PlayerOptionId.FILE_INFO -> PlezyIcons.Info
+        // Fork: Continue on another device icon.
+        PlayerOptionId.CONTINUE_ON -> PlezyIcons.Devices
         PlayerOptionId.DOLBY_VISION_CONVERSION -> PlezyIcons.LightMode
         PlayerOptionId.HTTP_STATUS -> PlezyIcons.Info
     }
