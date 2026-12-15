@@ -297,8 +297,8 @@ class AppSession(
     supporterPlatform: SupporterPlatform = platform.supporter,
     supporterCached: Boolean = false,
     serverTaskServers: ServerTaskServers? = null,
-    /** Fork: production stays unavailable until a reliable Plex friends feed is established. */
-    private val friendsFeed: com.edde746.plezy.plex.tv.PlexFriendsActivityFeed = com.edde746.plezy.plex.tv.UnavailablePlexFriendsActivityFeed,
+    /** Fork: Plex community friends-activity feed; defaults to the community.plex.tv GraphQL endpoint. */
+    private val friendsFeed: com.edde746.plezy.plex.tv.PlexFriendsActivityFeed? = null,
     private val liveTvServerStandIns: (LiveTvServers) -> LiveTvServers = { it },
     private val detailClientStandIn: (MediaBackend) -> MediaBackend = { it },
     /** The server Libraries' tabs browse, as given (development builds stand in a failing one). */
@@ -1896,13 +1896,24 @@ class AppSession(
         }
     }
 
+    private val activeFriendsFeed: com.edde746.plezy.plex.tv.PlexFriendsActivityFeed by lazy {
+        // Fork: use Plex's community GraphQL feed unless a test supplies a fake feed.
+        friendsFeed ?: com.edde746.plezy.plex.tv.CommunityPlexFriendsActivityFeed(graph.http, ::serviceLanguage)
+    }
+
     private val friendsRefresh = MutableStateFlow(0)
-    private val friendsActivity = combine(profiles.active.map { it?.id }.distinctUntilChanged(), setting(AppSettings.friendsActivity), friendsRefresh) { id, enabled, _ -> id to enabled }
+    // Fork: Friends' activity defaults on for TV and off elsewhere, honoring explicit overrides.
+    private val friendsActivityEnabled = combine(
+        setting(AppSettings.friendsActivity),
+        appearance.map { it.tv }.distinctUntilChanged(),
+        AppSettings::friendsActivityOn,
+    ).distinctUntilChanged()
+    private val friendsActivity = combine(profiles.active.map { it?.id }.distinctUntilChanged(), friendsActivityEnabled, friendsRefresh) { id, enabled, _ -> id to enabled }
         .flatMapLatest { (id, enabled) -> kotlinx.coroutines.flow.flow {
             emit(emptyList<com.edde746.plezy.plex.tv.PlexFriendActivity>())
-            if (id != null && enabled && friendsFeed.available) {
+            if (id != null && enabled && activeFriendsFeed.available) {
                 awaitAccounts(id)
-                emit(com.edde746.plezy.plex.tv.loadPlexFriendsActivity(true, friendsFeed, ::plexDiscoverSession))
+                emit(com.edde746.plezy.plex.tv.loadPlexFriendsActivity(true, activeFriendsFeed, ::plexFriendsSession))
             }
         } }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
@@ -1926,6 +1937,10 @@ class AppSession(
                 refreshReadyToWatch = { refreshReadyToWatch(); friendsRefresh.value++ },
                 friendsActivity = friendsActivity,
                 freePlex = freeHomeItems,
+                resolveFriendLibraryItem = { item ->
+                    // Fork: open a friend's activity item from the user's library when matched by Plex guid.
+                    matcher?.let { lookup -> kotlinx.coroutines.withTimeoutOrNull(2.seconds) { lookup.match(item).items.firstOrNull() } }
+                },
             )
         }, { })
     }
@@ -2460,6 +2475,16 @@ class AppSession(
 
     private suspend fun plexDiscoverSession(): PlexDiscoverSession? {
         val token = activePlexToken() ?: return null
+        return PlexDiscoverSession(token.token, servers.identity.getOrCreateClientIdentifier()).takeIf { it.isUsable }
+    }
+
+    /** Fork: active Plex user's own session for friends' activity; never borrows the owner's token for a restricted Home user. */
+    private suspend fun plexFriendsSession(): PlexDiscoverSession? {
+        val active = profiles.active.value
+        val bindings = active?.let { servers.bindings.listForProfile(it.id) }.orEmpty()
+        val identity = resolveActivePlexIdentity(active, bindings, servers.connections.list()) ?: return null
+        val token = resolveActivePlexToken(identity, active, bindings, allowAccountTokenForHomeUser = false)
+            ?.takeIf { it.token.isNotEmpty() } ?: return null
         return PlexDiscoverSession(token.token, servers.identity.getOrCreateClientIdentifier()).takeIf { it.isUsable }
     }
 

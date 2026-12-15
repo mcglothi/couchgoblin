@@ -262,7 +262,7 @@ private fun settingArea(id: String, section: String): String = when {
     "sidebar" in id -> T.settings.navigation
     id == "search_seerr" -> T.settingsSections.searchResults
     id == "seerr_requests" -> T.settingsSections.exploreRequests
-    id.startsWith("home_") || id in setOf("continue_watching_action", "use_global_hubs", "show_server_name_on_hubs") -> T.settings.homeScreen
+    id.startsWith("home_") || id in setOf("continue_watching_action", "use_global_hubs", "show_server_name_on_hubs", "friends_activity") -> T.settings.homeScreen
     id in setOf("library_density", "grid_spacing", "view_mode", "text_scale_cards") -> T.settings.libraryAndCards
     "audio" in id || "downmix" in id || id == "max_volume" -> T.settings.audio
     "live_tv" in id -> T.settings.liveTv
@@ -314,6 +314,8 @@ internal fun settingModified(id: String, stored: Any?, default: Any?, facts: Set
         "auto_pip" -> AppSettings.autoPipOn(stored as Boolean?, facts.supportsPip, facts.macos) != AppSettings.autoPipOn(null, facts.supportsPip, facts.macos)
         "text_scale_descriptions" -> AppSettings.descriptionScale(stored as Int?, facts.tv) != AppSettings.descriptionScale(null, facts.tv)
         "downloads_in_sidebar" -> (stored as Boolean? ?: facts.tv) != facts.tv
+        // Fork: Friends' activity defaults on for TV and off elsewhere.
+        "friends_activity" -> AppSettings.friendsActivityOn(stored as Boolean?, facts.tv) != AppSettings.friendsActivityOn(null, facts.tv)
         "grid_spacing" -> (stored ?: AppSettings.defaultGridSpacing(facts.tv)) != AppSettings.defaultGridSpacing(facts.tv)
         else -> stored != default
     }

@@ -136,8 +136,8 @@ object AppSettings {
 
     /** Fork: one catalog card with a choice of playable copies. */
     val mergeDuplicateCopies = bool("merge_duplicate_copies", true, R_E)
-    /** Fork: Plex social Home shelf, opt-in and hidden without a verified feed implementation. */
-    val friendsActivity = bool("friends_activity", false, R_E)
+    /** Fork: Plex social Home shelf; null for the device's default ([friendsActivityOn]). */
+    val friendsActivity = AppSetting<Boolean?>("friends_activity", null, Boolean.serializer().nullable, policy = R_E)
 
     /** Opening in fullscreen (desktop). */
     val startInFullscreen = bool("start_in_fullscreen", false, E)
@@ -707,6 +707,9 @@ object AppSettings {
 
     /** The stored choice, else on for a TV. */
     fun videoPlayerNavigationOn(stored: Boolean?, isTv: Boolean): Boolean = stored ?: isTv
+
+    /** Fork: the stored choice, else on for a TV and off elsewhere. */
+    fun friendsActivityOn(stored: Boolean?, isTv: Boolean): Boolean = stored ?: isTv
 
     /** The stored choice, else on for a TV or a desktop and off for a phone or tablet. */
     fun castingAllowed(stored: Boolean?, formFactor: FormFactor): Boolean = stored ?: (formFactor != FormFactor.HANDHELD)

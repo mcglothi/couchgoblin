@@ -1,16 +1,21 @@
 package com.edde746.plezy.presentation.home
 
 import com.edde746.plezy.backend.MediaBackend
+import com.edde746.plezy.catalog.CatalogItem
+import com.edde746.plezy.catalog.catalogItem
+import com.edde746.plezy.image.Artwork
 import com.edde746.plezy.log.Log
 import com.edde746.plezy.model.MediaHub
 import com.edde746.plezy.model.MediaKind
 import com.edde746.plezy.model.MediaItem
 import com.edde746.plezy.model.ServerId
+import com.edde746.plezy.presentation.browse.CardAttribution
 import com.edde746.plezy.presentation.browse.CardOptions
 import com.edde746.plezy.presentation.browse.HubUi
 import com.edde746.plezy.presentation.browse.MenuPlace
 import com.edde746.plezy.presentation.browse.LoadState
 import com.edde746.plezy.presentation.browse.MediaActions
+import com.edde746.plezy.presentation.explore.toCatalogCard
 import com.edde746.plezy.presentation.layout.CardShape
 import com.edde746.plezy.presentation.browse.mergeCopies
 import com.edde746.plezy.presentation.browse.toCardUi
@@ -23,8 +28,10 @@ import com.edde746.plezy.servers.DEFAULT_HUB_LIBRARY_KINDS
 import com.edde746.plezy.servers.WatchStateStore
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.model.EpisodePosterMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -131,6 +138,8 @@ class HomeStore(
     private val friendsActivity: StateFlow<List<com.edde746.plezy.plex.tv.PlexFriendActivity>> = MutableStateFlow(emptyList()),
     // Fork: independently loaded provider cards never block local Home.
     private val freePlex: StateFlow<List<MediaItem>> = MutableStateFlow(emptyList()),
+    /** Fork: resolves a friend's Discover title to a copy on the user's own library by guid, else null for Discover detail. */
+    private val resolveFriendLibraryItem: suspend (CatalogItem) -> MediaItem? = { null },
 ) {
     private val data: Flow<DiscoverState> = discover.flatMapLatest { store ->
         // Fork: append lazy smart shelves after built-in hubs, using exactly the same cards and watch overlay.
@@ -150,6 +159,9 @@ class HomeStore(
 
     /** The chip row has been whole ([HomeUiState.shortcutsShown]). */
     private var shortcutsShown = false
+
+    /** Fork: latest in-flight guid lookup for a selected Friends' activity card. */
+    private var friendOpenJob: Job? = null
 
     // Fork: Ready to watch and friends' activity rows join upstream's sources.
     val state: StateFlow<HomeUiState> = combine(
@@ -186,7 +198,32 @@ class HomeStore(
     /** Opens the card [cardId] of the row [hubId]; Continue Watching's play directly. */
     fun open(hubId: String, cardId: String) {
         val item = item(cardId) ?: return
+        // Fork: friend activity items open the user's own library copy when matched by guid, else Discover detail.
+        if (hubId == FRIENDS_ACTIVITY_ID) {
+            openFriendActivity(item)
+            return
+        }
         actions.open(item, playDirectly = hubId == CONTINUE_WATCHING_ID)
+    }
+
+    /** Fork: matches [item] against the user's libraries by Plex guid before falling back to Discover detail. */
+    private fun openFriendActivity(item: MediaItem) {
+        val catalog = item.catalogItem
+        if (item.serverId != null || catalog == null) {
+            actions.open(item, playDirectly = false)
+            return
+        }
+        friendOpenJob?.cancel()
+        friendOpenJob = scope.launch {
+            val libraryItem = try {
+                resolveFriendLibraryItem(catalog)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            actions.open(libraryItem ?: item, playDirectly = false)
+        }
     }
 
     /** Opens the row [hubId]'s View all. */
@@ -200,8 +237,9 @@ class HomeStore(
     /** Opens the menu of the card [cardId] of the row [hubId] ([MediaActions.menu]). */
     fun menu(hubId: String, cardId: String) {
         val item = item(cardId) ?: return
-        // Fork: provider cards offer their detail actions rather than server mutations.
+        // Fork: provider and friend-activity catalog stand-ins offer detail actions rather than server mutations.
         if (hubId == "freePlex") { actions.open(item, playDirectly = false); return }
+        if (hubId == FRIENDS_ACTIVITY_ID && item.serverId == null) { openFriendActivity(item); return }
         actions.menu.open(item, MenuPlace(continueWatching = hubId == CONTINUE_WATCHING_ID))
     }
 
@@ -310,11 +348,23 @@ class HomeStore(
         return HubUi(id = READY_TO_WATCH_ID, title = T.seerr.readyToWatch, items = cards, shape = hubShape(cards.map { it.shape }, false), more = false)
     }
 
-    /** Fork: the feed adapter supplies accessible Plex media, friend names caption the normal D-pad cards. */
+    /** Fork: Friends' activity shelf with title art, friend avatar/name, and watched or rated attribution. */
     private fun friendsActivityRow(activity: List<com.edde746.plezy.plex.tv.PlexFriendActivity>, options: CardOptions): HubUi? {
         if (activity.isEmpty()) return null
-        val names = activity.groupBy { it.item.globalKey }.mapValues { (_, entries) -> entries.map { it.friendName }.distinct().joinToString(", ") }
-        val cards = options.mergeCopies(activity.map { it.item }).map { it.toCardUi(client(it), options).copy(caption = names[it.globalKey]) }
+        val unique = activity.distinctBy { it.item.globalKey }
+        val cards = unique.map { entry ->
+            val base = entry.item.toCatalogCard(320, 1280) ?: entry.item.toCardUi(client(entry.item), options)
+            val attribution = CardAttribution(
+                name = entry.friendName,
+                action = entry.actionLabel(),
+                avatar = Artwork.fixed(entry.friendAvatarUrl),
+            )
+            base.copy(
+                id = entry.item.globalKey,
+                caption = attribution.label,
+                attribution = attribution,
+            )
+        }
         return HubUi(id = FRIENDS_ACTIVITY_ID, title = T.settings.friendsActivity, items = cards, shape = hubShape(cards.map { it.shape }, false), more = false)
     }
 

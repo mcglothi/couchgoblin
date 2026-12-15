@@ -54,6 +54,34 @@ class AppearancePageTest {
         assertFalse(desktop.has("home_trailer_previews"))
     }
 
+    /** Fork: Friends' activity toggle is visible for Plex sessions, default on for TV and off elsewhere. */
+    @Test
+    fun friendsActivitySettingIsShownForPlexAndDefaultsOnForTv() = runTest {
+        val tvFixture = settingsFixture(SettingsPlatform(os = "Android", isTv = true, formFactor = FormFactor.TV))
+        tvFixture.session.plexConnected.value = true
+        val tvHome = tvFixture.page(SettingsPageId.GENERAL, "section/home")
+        runCurrent()
+        assertTrue(tvHome.has("friends_activity"))
+        assertTrue(tvHome.rowOf<SettingToggleRow>("friends_activity").checked)
+        tvHome.store.toggle("friends_activity", false)
+        runCurrent()
+        assertFalse(tvHome.rowOf<SettingToggleRow>("friends_activity").checked)
+        assertEquals(false, tvFixture.data.deviceSettings.value(AppSettings.friendsActivity))
+        tvFixture.checkFailures()
+
+        val desktopFixture = settingsFixture()
+        desktopFixture.session.plexConnected.value = true
+        val desktopPage = desktopFixture.page(SettingsPageId.APPEARANCE)
+        runCurrent()
+        assertTrue(desktopPage.has("friends_activity"))
+        assertFalse(desktopPage.rowOf<SettingToggleRow>("friends_activity").checked)
+
+        val nonPlexFixture = settingsFixture(SettingsPlatform(os = "Android", isTv = true, formFactor = FormFactor.TV))
+        val nonPlexHome = nonPlexFixture.page(SettingsPageId.GENERAL, "section/home")
+        runCurrent()
+        assertFalse(nonPlexHome.has("friends_activity"))
+    }
+
     @Test
     fun rendersEveryGroupAndNothingThatMovedAway() = runTest {
         val page = settingsFixture().page(SettingsPageId.APPEARANCE)

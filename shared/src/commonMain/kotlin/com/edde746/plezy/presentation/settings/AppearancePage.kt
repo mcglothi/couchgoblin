@@ -189,9 +189,14 @@ internal class AppearancePage(
                 choices(EpisodeAction.entries, { if (it == EpisodeAction.PLAY) T.settings.episodePlay else T.settings.episodeDetails }),
                 SettingIcon.PLAY_ARROW,
             ),
-            // Fork: the preference is explicit even while the production feed is unavailable.
-            // Fork: hidden until a documented friends-activity feed exists; the toggle would do nothing.
-            if (hasPlex && FRIENDS_FEED_AVAILABLE) rows.toggle("friends_activity", AppSettings.friendsActivity, T.settings.friendsActivity, T.settings.friendsActivityDescription, SettingIcon.GROUP) else null,
+            // Fork: Plex friends' activity shelf (default on for TV).
+            if (hasPlex) rows.toggle(
+                "friends_activity",
+                AppSettings.friendsActivityOn(value(AppSettings.friendsActivity), facts.tv),
+                T.settings.friendsActivity,
+                T.settings.friendsActivityDescription,
+                SettingIcon.GROUP,
+            ) { write(AppSettings.friendsActivity, it) } else null,
             rows.toggle(USE_GLOBAL_HUBS, AppSettings.useGlobalHubs, T.settings.useGlobalHubs, T.settings.useGlobalHubsDescription, SettingIcon.HOME),
             rows.toggle(SHOW_SERVER_NAME, AppSettings.showServerNameOnHubs, T.settings.showServerNameOnHubs, T.settings.showServerNameOnHubsDescription, SettingIcon.DNS),
             // Fork: Home's backdrop and focused-item panel, drawn on TV (and wide windows) by the Compose UI only.
@@ -430,5 +435,3 @@ internal class AppearancePage(
     }
 }
 
-/** Fork: no verified Plex friends-activity feed yet (see PlexFriendsActivityFeed). */
-private const val FRIENDS_FEED_AVAILABLE = false

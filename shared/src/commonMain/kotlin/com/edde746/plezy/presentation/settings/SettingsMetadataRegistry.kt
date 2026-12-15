@@ -479,6 +479,8 @@ object SettingsMetadataRegistry {
         AppSettings.homeFinishCollection.key to (T.smartHome.finishCollection to T.smartHome.collectionDescription),
         AppSettings.continueWatchingAction.key to (T.settings.continueWatchingAction to null),
         AppSettings.episodeAction.key to (T.settings.episodeAction to null),
+        // Fork: expose Friends' activity in settings search and metadata.
+        AppSettings.friendsActivity.key to (T.settings.friendsActivity to T.settings.friendsActivityDescription),
         AppSettings.useGlobalHubs.key to (T.settings.useGlobalHubs to T.settings.useGlobalHubsDescription),
         AppSettings.showServerNameOnHubs.key to (T.settings.showServerNameOnHubs to T.settings.showServerNameOnHubsDescription),
         AppSettings.homeBackdrop.key to (T.settings.homeBackdrop to T.settings.homeBackdropDescription),

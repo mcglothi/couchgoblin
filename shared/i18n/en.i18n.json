@@ -273,8 +273,10 @@
     }
   },
   "settings": {
-    "friendsActivity": "Friends are watching",
-    "friendsActivityDescription": "Plex only. Show friends’ shared activity on Home when a supported feed is available. Currently unavailable; the row stays hidden.",
+    "friendsActivity": "Friends' activity",
+    "friendsActivityDescription": "Plex only. Show what your Plex friends recently watched and rated on Home.",
+    "friendsActivityWatched": "watched",
+    "friendsActivityRated": "rated ${rating}★",
     "mergeDuplicateCopies": "Merge duplicate copies",
     "mergeDuplicateCopiesDescription": "Show one card per movie or episode, matched by catalog ID. Choose a version and server when playing.",
     "title": "Settings",
@@ -2539,8 +2541,8 @@
       "ended": "Playback on ${name} ended."
     },
     "settings": {
-      "friendsActivity": "Friends are watching",
-      "friendsActivityDescription": "Plex only. Show friends’ shared activity on Home when a supported feed is available. Currently unavailable; the row stays hidden.",
+      "friendsActivity": "Friends' activity",
+      "friendsActivityDescription": "Plex only. Show what your Plex friends recently watched and rated on Home.",
       "mergeDuplicateCopies": "Merge duplicate copies",
       "mergeDuplicateCopiesDescription": "Show one card per movie or episode, matched by catalog ID. Choose a version and server when playing.",
       "group": "Casting",
