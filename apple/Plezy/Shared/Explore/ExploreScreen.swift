@@ -74,7 +74,8 @@ struct ExploreScreen: View {
             } trailing: {
                 if let active = state.sources.first(where: \.selected) {
                     IconButton(systemImage: "magnifyingglass", label: T.shared.common.search, id: "explore.searchScreen") {
-                        app.navigator.navigate(route: RouteCatalogSearch(source: active.id))
+                        // Fork: RouteCatalogSearch gained freePlex (false keeps regular Discover search).
+                        app.navigator.navigate(route: RouteCatalogSearch(source: active.id, freePlex: false))
                     }
                 }
                 IconButton(systemImage: "arrow.clockwise", label: T.shared.common.refresh, id: "explore.refresh", action: store.refresh)
@@ -118,7 +119,8 @@ struct ExploreScreen: View {
                     ForEach(content.hubs, id: \.id) { hub in
                         HubShelf(
                             hub: hub, focus: $focus, onOpen: actions.open(card:), menu: actions.menu(card:),
-                            onViewAll: { app.navigator.navigate(route: RouteExploreRow(hubId: hub.id, title: hub.title)) }
+                            // Fork: RouteExploreRow gained freePlex (false keeps regular Discover rows).
+                            onViewAll: { app.navigator.navigate(route: RouteExploreRow(hubId: hub.id, title: hub.title, freePlex: false)) }
                         )
                         #if !os(tvOS)
                         .onKeyPress(.upArrow) {

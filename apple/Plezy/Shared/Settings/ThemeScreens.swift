@@ -127,6 +127,8 @@ extension ThemeMode {
         case .plum: "plum"
         case .paper: "paper"
         case .custom: "custom"
+        // Fork: CouchGoblin theme modes fall back to their lowercase enum name.
+        default: name.lowercased()
         }
     }
 }

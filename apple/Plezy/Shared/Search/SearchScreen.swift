@@ -254,6 +254,9 @@ struct SearchScreen: View {
             )
         case .person(let person):
             SearchPersonRow(result: person, density: density, action: { app.navigator.navigate(route: person.route) })
+        // Fork: CouchGoblin cases the Apple app doesn't draw yet.
+        default:
+            EmptyView()
         }
     }
 

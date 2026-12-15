@@ -306,7 +306,8 @@ struct LibrariesScreen: View {
             options: options,
             named: true,
             id: "libraries.library"
-        ) { model.store.selectLibrary(globalKey: rows[$0].library.globalKey) }
+        // Fork: selectLibrary gained restoreTab (true mirrors Kotlin default).
+        ) { model.store.selectLibrary(globalKey: rows[$0].library.globalKey, restoreTab: true) }
         #if os(tvOS)
         return menu
         #else

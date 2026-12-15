@@ -262,7 +262,9 @@ final class AppLaunch {
                     development: development,
                     earlierRelease: EarlierReleaseLocations.companion.apple(),
                     downloadTempDirectory: downloadTempDirectory,
-                    buildLabel: buildLabel
+                    buildLabel: buildLabel,
+                    // Fork: AppBootstrap.product now requires BuildInfo; mirror Kotlin's unknown() default.
+                    buildInfo: BuildInfo.companion.unknown(version: version, flavor: ApplePlatform.flavor)
                 ))
             } catch {
                 // The only exception the core declares: anything else ends the process as a crash.

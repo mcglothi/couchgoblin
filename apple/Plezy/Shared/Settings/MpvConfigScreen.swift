@@ -125,7 +125,8 @@ private struct MpvConfigContent: View {
             SettingTextSheet(
                 row: SettingTextRow(
                     id: "presetName", title: mpv.presetName, caption: nil, value: "", fieldLabel: mpv.presetName,
-                    hint: mpv.presetNameHint, resetLabel: nil, monospace: false, icon: nil
+                    // Fork: SettingTextRow gained secret (false mirrors Kotlin default).
+                    hint: mpv.presetNameHint, resetLabel: nil, monospace: false, secret: false, icon: nil
                 ),
                 onSave: { name in
                     if !name.trimmingCharacters(in: .whitespaces).isEmpty { savePreset(name) }

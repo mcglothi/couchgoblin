@@ -25,9 +25,11 @@ final class ThemeState {
 
     private init() {
         #if os(tvOS)
-        let initial = AppTheme(mode: .oled, palette: PlezyKit.Palette.companion.OLED, lockedStored: nil)
+        // Fork: AppTheme gained optional Base16 tokens; nil keeps the built-in palette.
+        let initial = AppTheme(mode: .oled, palette: PlezyKit.Palette.companion.OLED, lockedStored: nil, tokens: nil)
         #else
-        let initial = AppTheme(mode: .system, palette: nil, lockedStored: nil)
+        // Fork: AppTheme gained optional Base16 tokens; nil keeps the built-in palette.
+        let initial = AppTheme(mode: .system, palette: nil, lockedStored: nil, tokens: nil)
         #endif
         theme = initial
         colors = ThemeColors(initial)

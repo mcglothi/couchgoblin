@@ -355,7 +355,17 @@ final class AppleAppPlatform: @preconcurrency AppPlatform {
     let notificationPermission: any NotificationPermission = NoNotificationPermission()
 
     /// DNS-SD for casting (`AppPlatform.castDiscovery`): Bonjour, for the type Info.plist's NSBonjourServices lists.
-    let castDiscovery: (any CastDiscovery)? = BonjourCastDiscovery()
+    // Fork: BonjourCastDiscovery now takes an explicit serviceType (no default arg in ObjC/Swift).
+    let castDiscovery: (any CastDiscovery)? = BonjourCastDiscovery(serviceType: CastDiscoveryCompanion.shared.SERVICE_TYPE)
+
+    // Fork: CouchGoblin AppPlatform defaults for capabilities not implemented on Apple yet.
+    var controlDiscovery: (any CastDiscovery)? { nil }
+    var supportsWidevineDrm: Bool { false }
+    var updateInstaller: (any UpdateInstallerControl)? { nil }
+    func openYouTubeVideo(videoId: String) -> Bool { false }
+    func playDrmStream(stream: PlexVodStream, title: String?) -> Bool { false }
+    nonisolated func recentExits() -> [ExitInfoRecord] { [] }
+    func subtitleFontPreviewFile(family: String) -> String? { nil }
 
     /// Downloads on this device (`AppPlatform.downloads`): iPhone, iPad and the Mac (`AppleDownloads`); Apple TV has
     /// none, its storage being a cache the system purges.

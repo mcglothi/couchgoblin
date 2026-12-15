@@ -1036,6 +1036,8 @@ extension TopLevelDestination {
         case .explore: "safari"
         case .search: "magnifyingglass"
         case .settings: "gearshape"
+        // Fork: CouchGoblin destinations the Apple app doesn't draw yet.
+        default: "ellipsis.circle"
         }
     }
 
