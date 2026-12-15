@@ -13,7 +13,6 @@ import com.edde746.plezy.crash.StartupMarks
 import com.edde746.plezy.log.ExitInfoRecord
 import com.edde746.plezy.log.Log
 import com.edde746.plezy.log.Redactor
-import com.edde746.plezy.mpv.PlaybackDiagnostics
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 import kotlin.time.Duration.Companion.seconds

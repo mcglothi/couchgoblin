@@ -21,6 +21,7 @@ import com.edde746.plezy.input.PlayerCommand
 import com.edde746.plezy.model.FormFactor
 import com.edde746.plezy.presentation.player.PlaybackStatus
 import com.edde746.plezy.presentation.player.ScrubState
+import com.edde746.plezy.presentation.player.SkipBadge
 import com.edde746.plezy.strings.T
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.math.abs
@@ -36,6 +37,35 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalTestApi::class)
 class PlayerChromeTest {
+    // Fork: a pending remote seek exposes the same timeline even with the controls hidden.
+    @Test
+    fun hiddenControlsShowTimelineDuringSeekBurst() = runComposeUiTest {
+        val probe = PlayerProbe()
+        player(FormFactor.TV, probe = probe) {
+            testPlayerState().copy(controlsVisible = false, seekOverlayVisible = true)
+        }
+        waitForIdle()
+        assertTrue("player.scrub" in probe.bounds)
+        assertTrue("player.duration" in probe.bounds)
+    }
+
+    // Fork: remote seek shows one combined bubble, with no separate side badge.
+    @Test
+    fun seekTimelineCombinesTimeAndOffsetWithoutSideBadge() = runComposeUiTest {
+        val probe = PlayerProbe()
+        val timeline = MutableStateFlow(testTimeline.copy(scrub = ScrubState(
+            seconds = 100.0, progress = 0.5f, position = "1:40", offset = "+1:30", chapter = null,
+        )))
+        player(FormFactor.TV, probe = probe, timeline = timeline) {
+            testPlayerState().copy(controlsVisible = false, seekOverlayVisible = true, skipBadge = SkipBadge(true, "90s", 1))
+        }
+        waitForIdle()
+        onNodeWithText("1:40  +1:30").assertExists()
+        assertTrue("player.scrubTooltip" in probe.bounds)
+        assertTrue("player.skipBadge" !in probe.bounds)
+        onNodeWithText("90s").assertDoesNotExist()
+    }
+
     /** An episode's header: the series as the title, the episode line under it. */
     @Test
     fun theHeaderShowsTheTitleAndTheEpisodeLine() = runComposeUiTest {

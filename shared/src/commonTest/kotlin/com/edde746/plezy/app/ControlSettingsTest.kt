@@ -1,5 +1,6 @@
 package com.edde746.plezy.app
 
+import com.edde746.plezy.testmain.MainSwitch
 import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.settings.SettingsSections
 import com.edde746.plezy.presentation.navigation.SidebarLayout
@@ -7,8 +8,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.test.resetMain
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
@@ -47,19 +46,19 @@ class ControlSettingsTest {
 
     @Test
     fun `settings response includes labels for web clients`(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val app = AppSession(testGraph(), FakeAppPlatform())
         try {
             runCurrent()
             val setting = responseJson(AppControl(app).call("GET", "/settings").body)["settings"]!!.jsonArray.first().jsonObject
             assertTrue(setting["title"]!!.jsonPrimitive.content.isNotBlank())
             assertTrue(setting["section"]!!.jsonPrimitive.content.isNotBlank())
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test
     fun `resolved theme endpoint exposes only web colour tokens`(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val app = AppSession(testGraph(), FakeAppPlatform())
         try {
             runCurrent()
@@ -69,12 +68,12 @@ class ControlSettingsTest {
             }
             assertTrue("dark" in body)
             assertFalse(body.keys.any { it.contains("secret", ignoreCase = true) || it.contains("token", ignoreCase = true) })
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test
     fun `every remotely controllable portable setting appears in settings response`(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val app = AppSession(testGraph(), FakeAppPlatform())
         try {
             runCurrent()
@@ -87,12 +86,12 @@ class ControlSettingsTest {
             SettingsControl.HIDDEN_KEYS.forEach { hidden ->
                 assertFalse(hidden in keys, "$hidden must be hidden from GET /settings")
             }
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test
     fun `hidden internal and dedicated editor keys are excluded from settings and schema`(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val app = AppSession(testGraph(), FakeAppPlatform())
         try {
             runCurrent()
@@ -114,12 +113,12 @@ class ControlSettingsTest {
                 assertFalse(key in settingsKeys, "$key must not be listed in GET /settings")
                 assertFalse(key in schemaKeys, "$key must not be listed in GET /schema")
             }
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test
     fun `port metadata is number and streaming options are labelled and validated`(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val app = AppSession(testGraph(), FakeAppPlatform())
         try {
             runCurrent()
@@ -150,12 +149,12 @@ class ControlSettingsTest {
             // Unknown tracker filter library IDs are rejected; clearing to [] succeeds.
             assertEquals(400, control.call("POST", "/settings", """{"key":"tracker_library_filter_ids_trakt","value":["unknown:99"]}""").status)
             assertEquals(200, control.call("POST", "/settings", """{"key":"tracker_library_filter_ids_trakt","value":[]}""").status)
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test
     fun `fixed controls emit allowed values and support nullable auto reset`(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val app = AppSession(testGraph(), FakeAppPlatform())
         try {
             runCurrent()
@@ -179,7 +178,7 @@ class ControlSettingsTest {
             assertEquals("int", boxFit["type"]!!.jsonPrimitive.content)
             assertEquals(listOf(0, 1, 2), boxFit["allowed"]!!.jsonArray.map { it.jsonPrimitive.int })
             assertEquals(200, control.call("POST", "/settings", """{"key":"default_box_fit_mode","value":1}""").status)
-            assertEquals(com.edde746.plezy.playback.VideoFit.COVER, app.graph.data.deviceSettings.value(AppSettings.defaultBoxFitMode))
+            assertEquals(dev.edde746.mpv.engine.VideoFit.COVER, app.graph.data.deviceSettings.value(AppSettings.defaultBoxFitMode))
 
             // Nullable boolean and nullable enum can be set and reset back to null (Auto).
             assertEquals(200, control.call("POST", "/settings", """{"key":"allow_casting","value":false}""").status)
@@ -198,12 +197,12 @@ class ControlSettingsTest {
             // Colour setting metadata is color.
             assertEquals("color", byKey.getValue("subtitle_text_color")["control"]!!.jsonPrimitive.content)
             assertEquals(JsonNull, byKey.getValue("allow_casting")["value"])
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test
     fun bulkSettingsAreAtomicAndUnknownKeysAreReported(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val app = AppSession(testGraph(), FakeAppPlatform())
         try {
             runCurrent(); val control = AppControl(app)
@@ -217,12 +216,12 @@ class ControlSettingsTest {
             assertEquals(404, control.call("POST", "/settings", """{"key":"library_lock_gates","value":[]}""").status)
             val get = responseJson(control.call("POST", "/settings/get", """{"keys":["enable_hdr","missing"]}""").body)
             assertEquals(listOf("missing"), get["unknown"]!!.jsonArray.map { it.jsonPrimitive.content })
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test
     fun settingsWriteRejectsValuesThatDoNotMatchTheirDeclaredTypes(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val app = AppSession(testGraph(), FakeAppPlatform())
         try {
             runCurrent(); val control = AppControl(app)
@@ -230,12 +229,12 @@ class ControlSettingsTest {
             assertEquals(400, control.call("POST", "/settings", """{"key":"enable_hdr","value":"not a boolean"}""").status)
             assertEquals(original, app.graph.data.deviceSettings.value(AppSettings.enableHdr))
             assertEquals(400, control.call("POST", "/settings", """{"key":"library_quick_filters","value":"not a list"}""").status)
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test
     fun sectionGatesAndImportExportRespectTheLock(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val (app, control) = lockedControl(gates = listOf("SETTINGS=off", "SETTINGS_APPEARANCE=on"))
         try {
             runCurrent()
@@ -263,12 +262,12 @@ class ControlSettingsTest {
             val rows = app.graph.data.deviceSettings.value(AppSettings.libraryLockGates)
             assertEquals(200, control.call("POST", "/settings/import", "{\"document\":$document}").status)
             assertEquals(rows, app.graph.data.deviceSettings.value(AppSettings.libraryLockGates))
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test
     fun `settings import reports legacy sidebar choices as migrated`(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val app = AppSession(testGraph(), FakeAppPlatform())
         try {
             runCurrent()
@@ -281,12 +280,12 @@ class ControlSettingsTest {
             assertEquals(listOf("library:server:shows", "library:server:movies"), app.graph.data.deviceSettings.value(AppSettings.sidebarLayout)
                 .filter { it.id.startsWith("library:") && it.visible }.map { it.id })
             assertFalse(app.graph.data.deviceSettings.value(AppSettings.sidebarLayout).single { it.id == SidebarLayout.EXPLORE }.visible)
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test
     fun `settings import restores hidden portable preferences and explains exclusions`(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val app = AppSession(testGraph(), FakeAppPlatform())
         try {
             runCurrent()
@@ -299,6 +298,6 @@ class ControlSettingsTest {
             val reasons = result["skippedReasons"]!!.jsonObject
             assertTrue(reasons["tv_corner_spotlight_backdrop"]!!.jsonPrimitive.content.isNotBlank())
             assertTrue(reasons["background_download_warning_ack"]!!.jsonPrimitive.content.isNotBlank())
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 }

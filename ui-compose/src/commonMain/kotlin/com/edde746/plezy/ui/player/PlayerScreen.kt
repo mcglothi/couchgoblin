@@ -113,8 +113,8 @@ import com.edde746.plezy.ui.components.LocalBackPress
 import com.edde746.plezy.ui.components.SystemBackHandler
 import com.edde746.plezy.ui.components.appArea
 import com.edde746.plezy.ui.components.beyond
-import com.edde746.plezy.ui.focus.focusHome
-import com.edde746.plezy.ui.focus.ownsArrows
+import dev.edde746.focus.focusHome
+import dev.edde746.focus.ownsArrows
 import com.edde746.plezy.ui.probe.layoutProbe
 import com.edde746.plezy.ui.probe.perfMark
 import com.edde746.plezy.ui.theme.PlezyColors
@@ -258,8 +258,8 @@ fun PlayerScreen(
             }
             // Hover, observed before any control handles it: over the controls they stay up. A mouse resting on the
             // player gets a move of Compose's own when what lies under it changes (a control appearing there): only a
-            // move to somewhere else than where the mouse was is the viewer's (any input stops an automatic skip's
-            // countdown). A hover's previousPosition is no help: Compose keeps none for a pointer that isn't down.
+            // move to somewhere else than where the mouse was is the viewer's (any input stops a prompt's countdown). A
+            // hover's previousPosition is no help: Compose keeps none for a pointer that isn't down.
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     var at = Offset.Unspecified
@@ -496,6 +496,8 @@ private fun BoxScope.PlayerOverlays(
     // open, the top bar's Back and title staying, and come back as it closes.
     val docked = panelMenu != null &&
         (desktop && panelMenu.docksOnDesktop || handheld && window.width > window.height && panelMenu.docksInLandscape)
+    // A phone's or tablet's play/pause and seeks in the middle, with the controls (but before the first frame nothing).
+    val centreTransport = handheld && state.showsPlaybackControls && state.hasFirstFrame && !docked
     // With the bottom bar stepped aside the subtitles drop to the video's bottom, rising again by its last height as it
     // comes back. Again for a new callback (another store) with the same height.
     val liftHeight = if (docked) 0f else controlsHeight
@@ -519,15 +521,16 @@ private fun BoxScope.PlayerOverlays(
     val desktopMenuOpen = desktop && panelMenu != null
     val underMenu = if (desktopMenuOpen) Modifier.clearAndSetSemantics { } else Modifier
     // The video itself: touches, clicks and the wheel. Controls above it take their own pointer input. A screen reader
-    // reaches it as the button that shows or hides the controls.
+    // reaches it as the button that shows or hides the controls; while an assistive technology keeps the controls up
+    // that button would do nothing, so it is the video, by its title, with no action.
     Box(
         Modifier
             .fillMaxSize()
             .then(
-                if (desktopMenuOpen) {
-                    Modifier
-                } else {
-                    Modifier.semantics {
+                when {
+                    desktopMenuOpen -> Modifier
+                    state.assistiveTechnology -> Modifier.semantics { contentDescription = state.title }
+                    else -> Modifier.semantics {
                         role = Role.Button
                         contentDescription = if (state.controlsVisible) T.videoControls.hidePlaybackControls else T.videoControls.showPlaybackControls
                         onClick {
@@ -573,13 +576,14 @@ private fun BoxScope.PlayerOverlays(
             )
             // Over the error, the top bar's title and Back alone: nothing behind its black to reach. Nothing else before
             // the first frame. A scrub's preview rises over it, so it fades out while the viewer scrubs and back after.
-            if (handheld && state.showsPlaybackControls && state.hasFirstFrame && !docked) {
+            if (centreTransport) {
                 AnimatedVisibility(!state.scrubbing, Modifier.align(Alignment.Center), enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
                     CentreTransport(
                         state,
                         focus,
                         onCommand,
-                        Modifier.controlRegion(regions, "centre").onGloballyPositioned {
+                        loading = state.centre is PlayerCentre.Loading,
+                        modifier = Modifier.controlRegion(regions, "centre").onGloballyPositioned {
                             transport = it.boundsInRoot().translate(-bounds.topLeft)
                         },
                     )
@@ -605,8 +609,15 @@ private fun BoxScope.PlayerOverlays(
         }
     }
 
+    // With the centre transport up its play/pause shows the spinner in place of its glyph, so the overlay's spinner
+    // keeps its room but isn't drawn over it; its text stays where it was.
     when (val centre = state.centre) {
-        is PlayerCentre.Loading -> LoadingOverlay(centre.text, state.hdrPicture, Modifier.align(Alignment.Center))
+        is PlayerCentre.Loading -> LoadingOverlay(
+            centre.text,
+            state.hdrPicture,
+            spinner = !(centreTransport && state.controlsVisible && !state.scrubbing),
+            modifier = Modifier.align(Alignment.Center),
+        )
         // The error goes last, over the menus too.
         is PlayerCentre.Error, null -> Unit
     }
@@ -617,7 +628,18 @@ private fun BoxScope.PlayerOverlays(
             state.osd?.let { OsdMessage(it, state.osdIcon?.vector, state.hdrPicture) }
         }
     }
-    SeekMessage(state.skipBadge, state.hdrPicture, metrics.edge)
+    // Fork: reuse the controls timeline while remote seeks are pending, without taking remote focus.
+    if (state.seekOverlayVisible && !state.controlsVisible && state.hasFirstFrame) {
+        TimelineRow(
+            timeline = timeline, liveWindow = state.mode == PlaybackMode.LIVE_WINDOW,
+            seekable = false, endsAt = false, stacked = false,
+            onCommand = onCommand, onTimelineFocusChanged = {}, onVertical = { false },
+            showDuration = true,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = metrics.edge, vertical = metrics.vertical),
+        )
+    }
+    // Fork: the timeline bubble owns the seek readout whenever the timeline is visible.
+    if (!state.seekOverlayVisible && !state.controlsVisible) SeekMessage(state.skipBadge, state.hdrPicture, metrics.edge)
     PlayPauseMessage(state.transportFlash, state.hdrPicture, Modifier.align(Alignment.Center))
 
     // A swipe's level on the side it is swiped on, vertically centred, 20 dp in from the player's edge (the player

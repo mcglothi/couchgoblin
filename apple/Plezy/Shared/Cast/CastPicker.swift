@@ -254,6 +254,10 @@ struct CastPicker: View {
                             #endif
                         Text(T.shared.cast.picker.searching)
                     }
+                    #if os(tvOS)
+                    // The focused row below grows into the header: keep the line clear of it.
+                    .padding(.bottom, 16)
+                    #endif
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("cast.picker.searching")
                 }
@@ -317,7 +321,7 @@ private struct CastPickerRow: View {
     }
 }
 
-/// The picker while the chosen receiver asks its user (`CastPairingCode`): "Confirm on <device>", the 4-digit code
+/// The picker while the chosen receiver asks its user (`CastPairingCode`): "Confirm on <device>", the 6-digit code
 /// both show, what to check, and Cancel, which closes the picker and cancels the pairing (as the remote's Menu,
 /// Escape and a swipe down do).
 ///

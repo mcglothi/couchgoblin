@@ -2,6 +2,7 @@ package com.edde746.plezy.ui.components
 
 import com.edde746.plezy.ui.theme.scaledBy
 import com.edde746.plezy.ui.theme.LocalAppearance
+import dev.edde746.focus.overlayOpener
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,7 +16,8 @@ import com.edde746.plezy.presentation.layout.CardShape
 import com.edde746.plezy.presentation.browse.FocusFollow
 import com.edde746.plezy.presentation.browse.followFocus
 import com.edde746.plezy.strings.T
-import com.edde746.plezy.ui.focus.focusRing
+import dev.edde746.focus.focusRing
+import dev.edde746.focus.LocalFocusHost
 import com.edde746.plezy.ui.icons.PlezyIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,7 +74,6 @@ import com.edde746.plezy.ui.navigation.clipToNavigation
 import com.edde746.plezy.ui.navigation.rememberNavigationClearance
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.ui.platform.LocalLayoutDirection
 import com.edde746.plezy.ui.theme.LocalPlezyDimens
 import com.edde746.plezy.ui.theme.PlezyColors
 import com.edde746.plezy.ui.theme.PlezyDimens
@@ -91,12 +92,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * under the focus, which the cards' widths, their count and the row's scroll would decide (the first Down from Search's
  * field). Elsewhere it lands on the card under the focus: the heading's See all sits at the row's right end, and Down
  * from it to the first card would leave Up no way back to it. Compose's memory of a group's focused element
- * ([focusEntry][com.edde746.plezy.ui.focus.focusEntry]) gave the first card in a lazy row, so the row keeps the card
+ * ([focusEntry][dev.edde746.focus.focusEntry]) gave the first card in a lazy row, so the row keeps the card
  * itself ([ShelfFocus.enter]). The row spans the shelf's width whatever its cards: Compose's Up and Down pick between
  * rows by their middles, so a row of one card, as wide as the card, would win over a full-width row nearer the focus
  * (Home's shortcuts under a Continue Watching of one card). A focused card that leaves the row (Continue Watching's,
  * watched to its end) hands focus to the card that takes its place, or at the row's end to the card before it, the
- * screen around it waiting meanwhile ([com.edde746.plezy.ui.focus.focusHome]): focus is never left on nothing, where
+ * screen around it waiting meanwhile ([dev.edde746.focus.focusHome]): focus is never left on nothing, where
  * the remote does nothing. With [follow] focus follows the card instead where [follow] finds it ([followFocus]: the
  * played card Continue Watching moved to the front, the next episode that replaced a finished one, even a change
  * later), brought into view; the card the row remembers for focus coming back follows it too.
@@ -134,8 +135,8 @@ fun <T> ShelfRow(
     val dimens = LocalPlezyDimens.current
     val forward = if (LocalLayoutDirection.current == LayoutDirection.Ltr) FocusDirection.Right else FocusDirection.Left
     val focus = remember { ShelfFocus<T>() }
-    // The surfaces around the row wait while it hands focus on (FocusHome), rather than take the drop meanwhile.
-    val appFocus = LocalOverlayHost.current?.appFocus
+    // The surfaces around the row wait while it hands focus on (focusHome), rather than take the drop meanwhile.
+    val focusHost = LocalFocusHost.current
     val entry = if (LocalWindowLayout.current.formFactor == FormFactor.TV) items.firstOrNull()?.let(key) else null
     // Before the change is applied, while the row still holds focus: the card focus follows, else the card taking the
     // place of the focused card the items left. Kept once the change is applied, so a composition Compose drops leaves
@@ -163,7 +164,7 @@ fun <T> ShelfRow(
         if (focus.inRow) {
             focus.followed = target
             focus.handOff = HandOff(target)
-            appFocus?.handOffs?.add(focus)
+            focusHost?.startHandOff(focus)
         } else if (followed != null && followed.index >= 0) {
             focus.key = target
         }
@@ -241,10 +242,10 @@ fun <T> ShelfRow(
                 if (focus.requester(pending.target).requestFocus()) break
             }
             focus.handOff = null
-            appFocus?.handOffs?.remove(focus)
+            focusHost?.endHandOff(focus)
         }
     }
-    DisposableEffect(appFocus) { onDispose { appFocus?.handOffs?.remove(focus) } }
+    DisposableEffect(focusHost) { onDispose { focusHost?.endHandOff(focus) } }
     if (onNearEnd != null) {
         val nearEnd by rememberUpdatedState(onNearEnd)
         LaunchedEffect(state, items.size) {

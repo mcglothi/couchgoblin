@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,7 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.edde746.plezy.settings.TvKeyboardMode
 import com.edde746.plezy.ui.app.LocalPlezyPlatform
-import com.edde746.plezy.ui.focus.KeyboardOnSelect
+import dev.edde746.focus.KeyboardOnSelect
 import com.edde746.plezy.ui.theme.LocalAppearance
 
 /** Whether a TV text field should use the built-in keyboard rather than the platform IME. */
@@ -82,7 +83,8 @@ fun TvTextEntryDialog(
             onDone = onDismiss,
             onBack = { onDismiss(); true },
             secret = secret,
-            onMic = if (canUseVoiceInput(secret, platform.voiceInputAvailable)) ({ platform.startVoiceInput(onText) }) else null,
+            onMic = if (canUseVoiceInput(secret, platform.voiceInputAvailable)) ({ platform.startVoiceInput(onPartial = onText, onResult = onText) }) else null,
+            micListening = platform.voiceListening.collectAsState().value,
             onUseSystemKeyboard = onUseSystemKeyboard?.let {
                 {
                     openSystemKeyboardAfterDismiss = true

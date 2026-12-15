@@ -21,7 +21,7 @@ import com.edde746.plezy.model.FormFactor
 import com.edde746.plezy.ui.app.LocalPlezyPlatform
 import com.edde746.plezy.ui.app.LaunchFocusTest.TestPlatform
 import com.edde746.plezy.ui.TvFrame
-import com.edde746.plezy.ui.focus.FocusInto
+import dev.edde746.focus.FocusInto
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)

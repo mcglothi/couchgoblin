@@ -2,8 +2,9 @@ package com.edde746.plezy.music
 
 import com.edde746.plezy.data.settings.DeviceSettingsRepository
 import com.edde746.plezy.log.Log
-import com.edde746.plezy.music.engine.AudioMedia
-import com.edde746.plezy.music.engine.AudioPlayer
+import dev.edde746.mpv.engine.AudioEvent
+import dev.edde746.mpv.engine.AudioMedia
+import dev.edde746.mpv.engine.AudioPlayer
 import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.settings.ThemeMusicVolume
 import kotlinx.coroutines.CancellationException
@@ -61,6 +62,8 @@ class ThemeMusicPlayer(
     private var player: AudioPlayer? = null
     private var source: ThemeMusicSource? = null
     private var fade: Job? = null
+    /** Fork: reopens the theme at its end (upstream's mpv-engine AudioPlayer has no loop of its own). */
+    private var loop: Job? = null
     private var generation = 0L
     private var volume = ThemeMusicVolume.LOW.percent
     private var currentVolume = 0.0
@@ -135,7 +138,14 @@ class ThemeMusicPlayer(
                     return@launch
                 }
                 player = fresh
-                fresh.setLooping(true)
+                loop?.cancel()
+                loop = scope.launch {
+                    fresh.events.collect { event ->
+                        if (event is AudioEvent.Completed && event.completed && player === fresh && !fresh.disposed) {
+                            fresh.open(AudioMedia(next.url, next.headers))
+                        }
+                    }
+                }
                 fresh.setVolume(0.0)
                 currentVolume = 0.0
                 fresh.open(AudioMedia(next.url, next.headers))
@@ -185,6 +195,8 @@ class ThemeMusicPlayer(
 
     private suspend fun disposeNow() {
         val old = player
+        loop?.cancel()
+        loop = null
         player = null
         source = null
         currentVolume = 0.0

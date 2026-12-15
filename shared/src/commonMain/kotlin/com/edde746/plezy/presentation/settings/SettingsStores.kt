@@ -156,6 +156,9 @@ internal interface SettingsSession {
     /** Forgets the sender [id]: it asks again before it casts here. */
     suspend fun forgetCastSender(id: String) = Unit
 
+    /** Shows [text] over the app as an error ([com.edde746.plezy.app.AppSession.notify]): a page's write that failed. */
+    fun notifyError(text: String)
+
     /** Stores a replacement web-manager password and invalidates every browser session. */
     suspend fun setWebUiPassword(password: String) = Unit
 
@@ -201,7 +204,8 @@ class SettingsStores internal constructor(
     private val session: SettingsSession,
     parentScope: CoroutineScope,
     private val updates: AppUpdates? = platform.installation?.let { AppUpdates(graph, it) },
-    private val externalPlayers: ExternalPlayerService? = platform.externalPlayers?.let { ExternalPlayerService(it, graph.data.deviceSettings, graph.clock) },
+    private val externalPlayers: ExternalPlayerService? =
+        platform.externalPlayers?.let { ExternalPlayerService(it, graph.data.deviceSettings, parentScope, { null }, { _, _ -> null }, {}, graph.clock) },
 ) {
     private val scope = parentScope.childScope()
     private val features by lazy { platform.deviceFeatures() }
@@ -224,36 +228,36 @@ class SettingsStores internal constructor(
 
     /** The store of the row page [id] ([SettingsPageId.rows]); [arg] its subject (an account's key). */
     fun page(id: SettingsPageId, arg: String? = null): SettingsPageStore = when (id) {
-        SettingsPageId.HUB -> if (facts.ios || facts.macos) HubPage(graph, platform, session, factsFlow, updates, scope, session.servicesSummary) else taskPage(null)
+        SettingsPageId.HUB -> if (facts.ios || facts.macos) HubPage(graph, session, factsFlow, updates, scope, session.servicesSummary) else taskPage(null)
         SettingsPageId.GENERAL -> if (arg?.startsWith("section/") == true) taskPage(arg.removePrefix("section/").substringBefore("#"), arg.substringAfter("#", "").ifEmpty { null }) else GeneralPage(graph.data.deviceSettings, session, factsFlow, scope)
         SettingsPageId.APPEARANCE -> AppearancePage(graph.data.deviceSettings, session, factsFlow, scope)
         SettingsPageId.VIDEO_PLAYBACK -> VideoPlaybackPage(graph.data.deviceSettings, factsFlow, scope)
         SettingsPageId.SUBTITLE_STYLING -> SubtitleStylingPage(graph.data.deviceSettings, factsFlow, platform.subtitleFonts != null, scope)
-        SettingsPageId.SUBTITLE_FONT -> SubtitleFontPage(graph.data.deviceSettings, checkNotNull(platform.subtitleFonts) { "No subtitle fonts here" }, scope)
-        SettingsPageId.ABOUT -> AboutPage(graph.data.deviceSettings, graph.buildInfo, scope)
+        SettingsPageId.SUBTITLE_FONT -> SubtitleFontPage(graph.data.deviceSettings, checkNotNull(platform.subtitleFonts) { "No subtitle fonts here" }, scope, platform::subtitleFontPreviewFile)
+        SettingsPageId.ABOUT -> AboutPage(graph.data.deviceSettings, graph.buildInfo, graph.secrets.unprotectedFile, scope)
         SettingsPageId.ACCOUNT_PREFERENCES -> AccountPreferencesPage(graph.data.deviceSettings, session, arg, scope)
         else -> throw IllegalArgumentException("$id isn't a row page")
     }
 
     /** Fork: Build the task view from the same device-aware sources used by legacy deep links. */
     private fun taskPage(section: String?, target: String? = null) = TaskSettingsPage(listOf(
-        HubPage(graph, platform, session, factsFlow, updates, scope, session.servicesSummary),
+        HubPage(graph, session, factsFlow, updates, scope, session.servicesSummary),
         GeneralPage(graph.data.deviceSettings, session, factsFlow, scope),
         AppearancePage(graph.data.deviceSettings, session, factsFlow, scope),
         VideoPlaybackPage(graph.data.deviceSettings, factsFlow, scope),
     ), graph.data.deviceSettings, section, scope, session.seerrConnected, session.liveTvConnected, session.connectedTrackers, target, factsFlow)
 
-    fun themePicker(): ThemePickerPage = ThemePickerPage(graph.data.deviceSettings, session.perks, factsFlow, scope)
+    fun themePicker(): ThemePickerPage = ThemePickerPage(graph.data.deviceSettings, session.perks, factsFlow, session::notifyError, scope)
 
     /** The editor of the Custom theme; [systemDark] picks System's palette when it is what the editor starts from. */
     fun customThemeEditor(systemDark: Boolean = true): CustomThemeEditorPage =
         CustomThemeEditorPage(graph.data.deviceSettings, session.perks, factsFlow, systemDark, scope)
 
-    fun mpvConfig(): MpvConfigStore = MpvConfigPage(graph.data.deviceSettings, factsFlow.value, graph.clock, scope)
+    fun mpvConfig(): MpvConfigStore = MpvConfigPage(graph.data.deviceSettings, factsFlow.value, graph.clock, session::notifyError, scope)
 
     fun externalPlayer(): ExternalPlayerPage {
         val players = checkNotNull(externalPlayers) { "External players aren't supported here" }
-        return ExternalPlayerPage(graph.data.deviceSettings, players.platform, players::players, factsFlow.value, graph.clock, scope)
+        return ExternalPlayerPage(graph.data.deviceSettings, players.platform, players::players, factsFlow.value, graph.clock, session::notifyError, scope)
     }
 
     fun keyboardShortcuts(): KeyboardShortcutsPage = KeyboardShortcutsPage(graph.data.deviceSettings, factsFlow.value.macos, scope)

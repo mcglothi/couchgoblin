@@ -16,6 +16,7 @@ import com.edde746.plezy.settings.SidebarPosition
 import com.edde746.plezy.settings.ViewMode
 import com.edde746.plezy.settings.VisualEffects
 import com.edde746.plezy.settings.TvKeyboardMode
+import com.edde746.plezy.settings.TvKeyboardSize
 import com.edde746.plezy.settings.ThemeMusicVolume
 import com.edde746.plezy.strings.T
 import kotlinx.coroutines.CoroutineScope
@@ -44,14 +45,14 @@ internal class AppearancePage(
         follow(session.sidebarLibraryChoices) { libraryChoices = it }
         start(
             listOf(
-                AppSettings.ambientScreensaverMinutes, AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Installed, AppSettings.base16Accent, AppSettings.backgroundTexture, AppSettings.cornerGlow, AppSettings.customThemePalette, AppSettings.visualEffects, AppSettings.tvKeyboard, AppSettings.viewMode,
+                AppSettings.ambientScreensaverMinutes, AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Installed, AppSettings.base16Accent, AppSettings.backgroundTexture, AppSettings.cornerGlow, AppSettings.customThemePalette, AppSettings.visualEffects, AppSettings.tvKeyboard, AppSettings.tvKeyboardSize, AppSettings.viewMode,
                 AppSettings.libraryDensity, AppSettings.gridSpacing, AppSettings.episodePosterMode, AppSettings.showEpisodeNumberOnCards,
                 AppSettings.showSeasonPostersOnTabs, AppSettings.hideSpoilers, AppSettings.showWatchedIndicators, AppSettings.tvFullCardLayout,
                 AppSettings.focusGlow, AppSettings.friendsActivity, AppSettings.mergeDuplicateCopies, AppSettings.continueWatchingAction,
                 AppSettings.episodeAction, AppSettings.useGlobalHubs, AppSettings.showServerNameOnHubs, AppSettings.showExploreTab,
                 AppSettings.alwaysKeepSidebarOpen, AppSettings.groupLibrariesByServer, AppSettings.showNavBarLabels,
                 AppSettings.showUnwatchedCount, AppSettings.liveTvDefaultFavorites,
-                AppSettings.homeBackdrop, AppSettings.homeTrailerPreviews, AppSettings.homePreviewDelay, AppSettings.themeMusic, AppSettings.themeMusicVolume, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries, AppSettings.sidebarLibraryPins, AppSettings.sidebarLayout, AppSettings.downloadsInSidebar, AppSettings.mediaManagerSidebar,
+                AppSettings.homeBackdrop, AppSettings.homeTrailerPreviews, AppSettings.homeTrailerPreviewSound, AppSettings.homePreviewDelay, AppSettings.themeMusic, AppSettings.themeMusicVolume, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries, AppSettings.sidebarLibraryPins, AppSettings.sidebarLayout, AppSettings.downloadsInSidebar, AppSettings.mediaManagerSidebar,
                 AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions, AppSettings.searchSeerr, AppSettings.seerrRequests, AppSettings.streamingServices, AppSettings.homeReadyToWatch,
                 AppSettings.homeFocusInfoTitleSize, AppSettings.homeCardSize,
                 AppSettings.homeBecauseYouWatched, AppSettings.homeTopRated, AppSettings.homeMoreFromPerson, AppSettings.homeFinishCollection, AppSettings.showOriginalTitles, AppSettings.libraryQuickFilters,
@@ -131,6 +132,15 @@ internal class AppearancePage(
                 caption = "Choose the keyboard opened by TV text fields.",
                 shown = AppSettings.tvKeyboardMode(value(AppSettings.tvKeyboard), com.edde746.plezy.model.FormFactor.TV),
             ) else null,
+            // Fork: only the in-app TV keyboard uses this size.
+            if (facts.tv && compose && AppSettings.tvKeyboardMode(value(AppSettings.tvKeyboard), com.edde746.plezy.model.FormFactor.TV) == TvKeyboardMode.IN_APP) rows.choice(
+                "tv_keyboard_size", AppSettings.tvKeyboardSize, T.settings.tvKeyboardSize,
+                choices(TvKeyboardSize.entries, { when (it) {
+                    TvKeyboardSize.COMPACT -> T.settings.tvKeyboardCompact
+                    TvKeyboardSize.STANDARD -> T.settings.tvKeyboardStandard
+                    TvKeyboardSize.LARGE -> T.settings.tvKeyboardLarge
+                } }), SettingIcon.KEYBOARD, caption = T.settings.tvKeyboardSizeDescription,
+            ) else null,
         )
         val density = value(AppSettings.libraryDensity)
         val library = listOfNotNull(
@@ -187,9 +197,10 @@ internal class AppearancePage(
             if (!facts.handheld && compose) rows.toggle(HOME_FOCUS_INFO, AppSettings.homeFocusInfo, T.settings.homeFocusInfo, T.settings.homeFocusInfoDescription, SettingIcon.INFO) else null,
             // Fork: native previews are Android TV first; the delay exists only while opted in.
             if (facts.android && facts.tv) rows.toggle("home_trailer_previews", AppSettings.homeTrailerPreviews, T.settings.homeTrailerPreviews, T.settings.homeTrailerPreviewsDescription, SettingIcon.VIDEO_LIBRARY) else null,
+            if (facts.android && facts.tv && value(AppSettings.homeTrailerPreviews)) rows.toggle("home_trailer_preview_sound", AppSettings.homeTrailerPreviewSound, T.settings.homeTrailerPreviewSound, T.settings.homeTrailerPreviewSoundDescription, SettingIcon.VOLUME) else null,
             if (facts.android && facts.tv && value(AppSettings.homeTrailerPreviews)) rows.choice(
                 "home_preview_delay", AppSettings.homePreviewDelay, T.settings.homePreviewDelay,
-                listOf(2, 3, 5).map { Choice(it, it.toString(), T.settings.secondsUnit(it.toString())) }, SettingIcon.INFO,
+                listOf(2, 3, 5).map { Choice(it, it.toString(), T.settings.secondsUnit(it)) }, SettingIcon.INFO,
                 caption = T.settings.homePreviewDelayDescription,
             ) else null,
             if (facts.tv) rows.toggle("theme_music", AppSettings.themeMusic, T.settings.themeMusic, T.settings.themeMusicDescription, SettingIcon.MUSIC) else null,

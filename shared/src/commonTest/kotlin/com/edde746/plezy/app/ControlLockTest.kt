@@ -1,13 +1,12 @@
 package com.edde746.plezy.app
 
+import com.edde746.plezy.testmain.MainSwitch
 import com.edde746.plezy.profiles.computePinHash
 import com.edde746.plezy.servers.LibraryLockConfig
 import com.edde746.plezy.servers.LibraryLockStore
 import com.edde746.plezy.servers.LockHarness
 import com.edde746.plezy.servers.RemoteUnlockResult
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -35,7 +34,7 @@ class ControlLockTest {
 
     @Test
     fun lockEndpointsHidePinMaterialGateChangesAndExposeLockout(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val (app, control) = lockedControl()
         try {
             runCurrent()
@@ -47,12 +46,12 @@ class ControlLockTest {
             repeat(4) { assertEquals(403, control.call("POST", "/lock/unlock", """{"pin":"bad"}""").status) }
             val lockedOut = control.call("POST", "/lock/unlock", """{"pin":"bad"}""")
             assertEquals(429, lockedOut.status); assertTrue(lockedOut.body.contains("retryAfterSeconds"))
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 
     @Test
     fun correctPinUnlocksThenAllowsNonPermanentGateChangesAndRelocks(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val (app, control) = lockedControl()
         try {
             runCurrent()
@@ -71,6 +70,6 @@ class ControlLockTest {
             assertFalse("s1:x" in app.servers.hiddenLibraries.chosenKeys)
             val relocked = control.call("POST", "/lock/lock")
             assertEquals(200, relocked.status); assertTrue(relocked.body.contains("\"locked\":true"))
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 }

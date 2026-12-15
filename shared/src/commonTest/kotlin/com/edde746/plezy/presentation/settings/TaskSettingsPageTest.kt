@@ -1,7 +1,7 @@
 package com.edde746.plezy.presentation.settings
 
 import com.edde746.plezy.model.FormFactor
-import com.edde746.plezy.playback.AudioChannels
+import dev.edde746.mpv.engine.AudioChannels
 import com.edde746.plezy.settings.AppSettings
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -36,12 +36,14 @@ class TaskSettingsPageTest {
         assertNull(audio.state.inspector.getValue("night_mode").reason)
         assertNull(audio.state.inspector.getValue("downmix_style").reason)
         assertTrue(settings.value(AppSettings.nightMode))
-        assertTrue(choices.last().downmix.nightMode)
-        assertEquals(com.edde746.plezy.playback.DownmixStyle.DIALOGUE_BOOST, choices.last().downmix.effectiveStyle)
-        audio.store.choose("downmix_style", "SURROUND_ENCODED")
+        // Night mode rides the engine's loudness normalization; dialogue boost is the downmix's centre gain.
+        assertTrue(choices.last().nightMode)
+        assertEquals(4, choices.last().downmix.centerBoostDb)
+        // Surround-encoded is hidden since the mpv-engine library has no matrix hook; Standard folds at 0 dB.
+        audio.store.choose("downmix_style", "STANDARD")
         home.store.choose("ambient_screensaver_minutes", "5")
         runCurrent()
-        assertEquals(com.edde746.plezy.playback.DownmixStyle.SURROUND_ENCODED, choices.last().downmix.effectiveStyle)
+        assertEquals(0, choices.last().downmix.centerBoostDb)
         assertEquals(5, settings.value(AppSettings.ambientScreensaverMinutes))
         assertEquals(4, settings.value(AppSettings.downmixCenterBoost))
         fixture.checkFailures()

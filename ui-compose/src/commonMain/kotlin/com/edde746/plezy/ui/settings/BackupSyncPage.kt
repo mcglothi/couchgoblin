@@ -38,7 +38,7 @@ import com.edde746.plezy.ui.components.ButtonStyle
 import com.edde746.plezy.ui.components.PasswordField
 import com.edde746.plezy.ui.components.PlezyButton
 import com.edde746.plezy.ui.components.SystemBackHandler
-import com.edde746.plezy.ui.focus.remoteLeavesField
+import dev.edde746.focus.remoteLeavesField
 import com.edde746.plezy.ui.focus.rememberKeyboardOnSelect
 import com.edde746.plezy.ui.probe.layoutProbe
 import com.edde746.plezy.ui.theme.LocalPlezyDimens
@@ -238,17 +238,17 @@ private fun DoneView(store: BackupStore, message: String) = Column(Modifier.fill
 }
 
 @Composable
-private fun FormField(label: String, help: String, state: TextFieldState, keyboard: com.edde746.plezy.ui.focus.KeyboardOnSelect, probe: String) {
-    OutlinedTextField(state, readOnly = keyboard.readOnly, label = { Text(label) }, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth().then(keyboard.modifier).remoteLeavesField(state).layoutProbe(probe))
+private fun FormField(label: String, help: String, state: TextFieldState, keyboard: dev.edde746.focus.KeyboardOnSelect, probe: String) {
+    OutlinedTextField(state, readOnly = keyboard.readOnly, label = { Text(label) }, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth().then(keyboard.modifier).remoteLeavesField(state, keyboard).layoutProbe(probe))
     Text(help, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
-private fun SecretField(label: String, state: TextFieldState, keyboard: com.edde746.plezy.ui.focus.KeyboardOnSelect, probe: String) = SecretField(label, null, state, keyboard, probe)
+private fun SecretField(label: String, state: TextFieldState, keyboard: dev.edde746.focus.KeyboardOnSelect, probe: String) = SecretField(label, null, state, keyboard, probe)
 
 @Composable
-private fun SecretField(label: String, help: String?, state: TextFieldState, keyboard: com.edde746.plezy.ui.focus.KeyboardOnSelect, probe: String) {
-    PasswordField(state, label, readOnly = keyboard.readOnly, modifier = Modifier.fillMaxWidth().then(keyboard.modifier).remoteLeavesField(state).layoutProbe(probe))
+private fun SecretField(label: String, help: String?, state: TextFieldState, keyboard: dev.edde746.focus.KeyboardOnSelect, probe: String) {
+    PasswordField(state, label, readOnly = keyboard.readOnly, modifier = Modifier.fillMaxWidth().then(keyboard.modifier).remoteLeavesField(state, keyboard).layoutProbe(probe))
     help?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }
 

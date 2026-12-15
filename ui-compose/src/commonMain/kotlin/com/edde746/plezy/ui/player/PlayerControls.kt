@@ -64,6 +64,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
@@ -106,9 +107,12 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -120,7 +124,6 @@ import com.edde746.plezy.backend.ScrubFrame
 import com.edde746.plezy.input.PlayerCommand
 import com.edde746.plezy.input.PlayerMenu
 import com.edde746.plezy.model.FormFactor
-import com.edde746.plezy.playback.VideoFit
 import com.edde746.plezy.presentation.player.ControlsScrim
 import com.edde746.plezy.presentation.player.MovableBarButton
 import com.edde746.plezy.presentation.player.PictureInPictureHost
@@ -142,7 +145,7 @@ import com.edde746.plezy.ui.adaptive.LocalWindowLayout
 import com.edde746.plezy.ui.adaptive.LocalWindowSize
 import com.edde746.plezy.ui.components.PlezySurface
 import com.edde746.plezy.ui.components.beyond
-import com.edde746.plezy.ui.focus.isFocusVisible
+import dev.edde746.focus.isFocusVisible
 import com.edde746.plezy.ui.icons.PlezyIcons
 import com.edde746.plezy.ui.probe.layoutProbe
 import com.edde746.plezy.ui.theme.LocalPlezyDimens
@@ -152,6 +155,7 @@ import com.edde746.plezy.ui.cast.CastingFromLine
 import com.edde746.plezy.ui.cast.LocalCastSender
 import com.edde746.plezy.ui.cast.castIcon
 import com.edde746.plezy.ui.watch.RoomPill
+import dev.edde746.mpv.engine.VideoFit
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -721,6 +725,7 @@ internal fun CentreTransport(
     state: PlayerUiState,
     focus: PlayerFocus,
     onCommand: (PlayerCommand) -> Unit,
+    loading: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val video = state.mode == PlaybackMode.VIDEO
@@ -766,6 +771,7 @@ internal fun CentreTransport(
                 size = CentrePlayButton,
                 iconSize = CentrePlayIcon,
                 background = CentreCircle,
+                busy = loading,
             )
             if (video && state.showsSeekButtons) {
                 PlayerButton(
@@ -960,7 +966,7 @@ private fun presentMovableButtons(state: PlayerUiState): Set<MovableBarButton> {
  * focused bar go where [onVertical] takes them, unless the remote is scrubbing it.
  */
 @Composable
-private fun TimelineRow(
+internal fun TimelineRow(
     timeline: StateFlow<TimelineState>,
     liveWindow: Boolean,
     seekable: Boolean,
@@ -970,6 +976,8 @@ private fun TimelineRow(
     onTimelineFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onVertical: (up: Boolean) -> Boolean,
+    // Fork: the hidden-controls seek overlay shows total duration.
+    showDuration: Boolean = false,
 ) {
     val metrics = rememberPlayerMetrics()
     val style = timeStyle()
@@ -993,6 +1001,10 @@ private fun TimelineRow(
 
     @Composable
     fun Remaining() {
+        if (showDuration) {
+            TimeLabel(now.duration, style, PlezyColors.OnVideo, "player.duration")
+            return
+        }
         if (now.remaining.isEmpty()) return
         val clock = endsAt && now.finishClock.isNotEmpty()
         Text(
@@ -1431,7 +1443,8 @@ private val ScrubThumbFocused = 20.dp
 
 /**
  * The scrub's bubble, centred over the preview and kept inside the bar, above it: the preview's frame where there is one
- * ([ScrubState.frame], [ScrubFrameWidth] wide, as tall as its shape makes it), then its time and offset, and the
+ * ([ScrubState.frame], [ScrubFrameWidth] wide, as tall as its shape makes it), then its time and offset (within a second
+ * of the scrub's start, [ScrubState.offsetShown], the offset keeps its place unseen, so the bubble keeps its width), and the
  * chapter's name where it has one. It takes its own height, not the bar's, so the frame keeps its shape. Harness names
  * `player.scrubTooltip`, its frame `player.scrubFrame`.
  */
@@ -1459,7 +1472,16 @@ private fun ScrubBubble(scrub: ScrubState, anchorX: Dp, maxWidth: Dp) {
                 ScrubFrameImage(frame)
                 Spacer(Modifier.height(4.dp))
             }
-            Text(if (scrub.offset.isEmpty()) scrub.position else "${scrub.position}  ${scrub.offset}", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+            val offsetSize = MaterialTheme.typography.labelMedium.fontSize
+            val time = buildAnnotatedString {
+                append(scrub.position)
+                if (scrub.offset.isNotEmpty()) {
+                    append("  ")
+                    // Fork: keep the seek offset subordinate to the target time in the same bubble.
+                    withStyle(SpanStyle(fontSize = offsetSize, color = if (scrub.offsetShown) Color.Unspecified else Color.Transparent)) { append(scrub.offset) }
+                }
+            }
+            Text(time, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), maxLines = 1)
             scrub.chapter?.let { Text(it, style = MaterialTheme.typography.labelMedium.contentDirection(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
@@ -1520,6 +1542,7 @@ internal fun PlayerButton(
     size: Dp = Dp.Unspecified,
     iconSize: Dp = Dp.Unspecified,
     background: Color = Color.Transparent,
+    busy: Boolean = false,
 ) {
     if (tooltip != null && LocalWindowLayout.current.formFactor != FormFactor.TV) {
         TooltipBox(
@@ -1529,7 +1552,7 @@ internal fun PlayerButton(
             focusable = false,
             enableUserInput = tooltip.isNotEmpty(),
         ) {
-            PlayerButton(icon, label, onClick, modifier, probe, large, selected, filled, enabled, available, adjusted, checked, value, focusRequester, size = size, iconSize = iconSize, background = background)
+            PlayerButton(icon, label, onClick, modifier, probe, large, selected, filled, enabled, available, adjusted, checked, value, focusRequester, size = size, iconSize = iconSize, background = background, busy = busy)
         }
         return
     }
@@ -1558,12 +1581,14 @@ internal fun PlayerButton(
         hitTarget = true,
     ) {
         val content = LocalContentColor.current
+        val glyph = if (iconSize.isSpecified) iconSize else if (large) metrics.playIcon else metrics.icon
         Icon(
             icon,
             contentDescription = label,
-            Modifier.size(if (iconSize.isSpecified) iconSize else if (large) metrics.playIcon else metrics.icon),
+            Modifier.size(glyph).alpha(if (busy) 0f else 1f),
             tint = if (available) content else content.copy(alpha = UnavailableAlpha),
         )
+        if (busy) PlayerLoadingIndicator(glyph, Modifier.then(if (probe != null) Modifier.layoutProbe("$probe.busy", reportsFocus = false) else Modifier))
         if (adjusted) {
             Box(
                 Modifier
@@ -1582,12 +1607,12 @@ private const val UnavailableAlpha = 0.38f
 
 /**
  * The loading spinner with the store's text ("Preparing stream…", "Buffering…") on black, darker over an HDR picture
- * ([hdr], [ControlsScrim]).
+ * ([hdr], [ControlsScrim]). Without [spinner] (play/pause shows it) its room stays empty, so the text keeps its place.
  */
 @Composable
-internal fun LoadingOverlay(text: String?, hdr: Boolean, modifier: Modifier = Modifier) {
+internal fun LoadingOverlay(text: String?, hdr: Boolean, spinner: Boolean, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PlayerLoadingIndicator()
+        if (spinner) PlayerLoadingIndicator(modifier = Modifier.layoutProbe("player.loading", reportsFocus = false)) else Spacer(Modifier.size(PlayerLoadingSize))
         if (text != null) {
             Surface(shape = CircleShape, color = Color.Black.copy(alpha = ControlsScrim.alpha(0.6f, hdr)), contentColor = PlezyColors.OnVideo) {
                 Text(text, Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)

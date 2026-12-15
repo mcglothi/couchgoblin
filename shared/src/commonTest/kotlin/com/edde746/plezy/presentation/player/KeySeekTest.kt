@@ -6,9 +6,9 @@ import com.edde746.plezy.input.InputProfile
 import com.edde746.plezy.input.KeyModifiers
 import com.edde746.plezy.input.KeySource
 import com.edde746.plezy.input.PlayerCommand
-import com.edde746.plezy.playback.Chapter
 import com.edde746.plezy.playback.session.LiveWindow
 import com.edde746.plezy.playback.session.NextEpisode
+import dev.edde746.mpv.engine.Chapter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -46,11 +46,23 @@ class KeySeekTest {
     fun aRightArrowTapSeeksWithoutRaisingTheChrome() = remoteTest {
         input(InputEvent.KeyDown(InputKey.RIGHT, source = KeySource.REMOTE))
         assertFalse(state.controlsVisible, "seeking must not cover the picture")
+        assertTrue(state.seekOverlayVisible)
+        assertEquals(610.0, timeline.scrub?.seconds)
         assertEquals("10s", state.skipBadge?.label)
         assertTrue(state.skipBadge!!.forward)
         input(InputEvent.KeyUp(InputKey.RIGHT))
         assertFalse(state.controlsVisible)
         assertEquals(listOf(610.0), engine.seeks.map { it.first })
+        assertTrue(state.seekOverlayVisible)
+        // Fork: the settled playhead keeps its bubble until the timeline times out.
+        assertEquals(610.0, timeline.scrub?.seconds)
+        advance(1.seconds)
+        assertEquals(610.0, timeline.scrub?.seconds)
+        // Fork: the settled bubble keeps how far the seek moved, measured from where it started.
+        assertTrue(timeline.scrub!!.offsetShown)
+        assertTrue(timeline.scrub!!.offset.contains("0:10"), timeline.scrub!!.offset)
+        advance(4.seconds + 1.milliseconds)
+        assertFalse(state.seekOverlayVisible)
     }
 
     @Test

@@ -13,24 +13,25 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.MaterialTheme
 import com.edde746.plezy.app.AppSession
 import com.edde746.plezy.playback.*
+import dev.edde746.mpv.engine.*
 import com.edde746.plezy.presentation.home.*
 import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.ui.app.LocalPlezyPlatform
 import com.edde746.plezy.ui.components.LocalAppVisible
-import com.edde746.plezy.ui.focus.LocalScreenFocus
+import dev.edde746.focus.LocalScreenFocus
 import com.edde746.plezy.ui.image.LocalArtworkDisplay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.async
 
 /** Fork: UI-only native adapter; no playback reports, audio focus, OS controls, display switches or keep-awake. */
-internal class HomePreviewPlayer(val engine: PlayerEngine, private val awaitNativeRelease: suspend () -> Unit = {}) : TrailerPreviewPlayer {
+internal class HomePreviewPlayer(val engine: PlayerEngine, private val sound: Boolean = false, private val awaitNativeRelease: suspend () -> Unit = {}) : TrailerPreviewPlayer {
     val ready = MutableStateFlow(false)
     private val lock = Any()
     private var loadId: Long? = null
     private var running = false
     init {
-        engine.setMuted(true)
-        engine.setVolume(0.0)
+        engine.setMuted(!sound)
+        engine.setVolume(if (sound) 40.0 else 0.0)
         engine.setListener(object : PlayerEngineListener {
             override fun onState(state: EngineState) = synchronized(lock) {
                 if (!running || state.loadId != loadId) return@synchronized
@@ -42,11 +43,11 @@ internal class HomePreviewPlayer(val engine: PlayerEngine, private val awaitNati
     override fun start(source: TrailerPreviewSource, startSeconds: Double) = synchronized(lock) {
         ready.value = false
         running = true
-        engine.setMuted(true)
+        engine.setMuted(!sound)
         loadId = engine.load(LoadRequest(
             source.url,
             // Fork: tiny fixed cache, hardware decode, no user shaders or expensive playback filters.
-            PlaybackOptions(HardwareDecoder.ANDROID.hwdec, 8L shl 20, 0),
+            PlaybackOptions(HardwareDecoder.ANDROID.hwdec, 8L shl 20, 0, cacheAutomatic = false),
             startSeconds = startSeconds,
         ))
         engine.setPaused(false)
@@ -92,6 +93,7 @@ internal fun rememberHomeTrailerPreview(app: AppSession): HomeTrailerPreview {
     val scope = rememberCoroutineScope()
     val settings = app.graph.data.deviceSettings
     val enabled by remember(settings) { settings.observe(AppSettings.homeTrailerPreviews) }.collectAsState(false)
+    val sound by remember(settings) { settings.observe(AppSettings.homeTrailerPreviewSound) }.collectAsState(false)
     val delay by remember(settings) { settings.observe(AppSettings.homePreviewDelay) }.collectAsState(3)
     val foreground by app.graph.foreground.collectAsState()
     val playback by app.player.collectAsState()
@@ -104,9 +106,12 @@ internal fun rememberHomeTrailerPreview(app: AppSession): HomeTrailerPreview {
         appearance.tv && foreground && visible && onView &&
         playback == null && music.currentTrack == null
     val canStart by rememberUpdatedState(permitted)
+    // Fork: one controller for Home's lifetime. Keying it on the sound setting rebuilt it when the setting's first value
+    // arrived (false → stored true), leaving the posters wired to the old one, so no trailer ever started.
+    val soundNow by rememberUpdatedState(sound)
     val preview = remember(app, platform) {
         val controller = TrailerPreviewController(scope, app::homePreviewSource,
-            { platform.createHomePreview()?.let { engine -> HomePreviewPlayer(engine) { platform.awaitHomePreviewReleased(engine) } } },
+            { platform.createHomePreview(soundNow)?.let { engine -> HomePreviewPlayer(engine, soundNow) { platform.awaitHomePreviewReleased(engine) } } },
             { canStart && app.graph.foreground.value && app.homePreviewIdle })
         val retire = { resetFocus: Boolean ->
             controller.close(resetFocus)?.let { player ->

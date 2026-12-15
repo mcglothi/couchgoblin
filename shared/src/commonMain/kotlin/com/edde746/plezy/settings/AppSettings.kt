@@ -12,11 +12,11 @@ import com.edde746.plezy.model.EpisodePosterMode
 import com.edde746.plezy.model.FormFactor
 import com.edde746.plezy.model.PlaybackExtras
 import com.edde746.plezy.model.SpecialsOrdering
-import com.edde746.plezy.playback.AudioChannels
-import com.edde746.plezy.playback.CustomShader
-import com.edde746.plezy.playback.ShaderPreset
-import com.edde746.plezy.playback.VideoFit
-import com.edde746.plezy.trackers.TrackerService
+import dev.edde746.mpv.engine.AudioChannels
+import dev.edde746.mpv.engine.CustomShader
+import dev.edde746.mpv.engine.ShaderPreset
+import dev.edde746.mpv.engine.VideoFit
+import dev.edde746.trackers.TrackerService
 import com.edde746.plezy.watch.WatchPartyRelays
 import com.edde746.plezy.presentation.theme.base16.Base16Scheme
 import com.edde746.plezy.presentation.navigation.SidebarLayoutItem
@@ -33,6 +33,10 @@ import kotlinx.serialization.Serializable
 /** Which keyboard an Android TV remote opens for text entry. */
 @Serializable
 enum class TvKeyboardMode { IN_APP, SYSTEM }
+
+// Fork: TV keyboard density is independent of the keyboard provider.
+@Serializable
+enum class TvKeyboardSize { COMPACT, STANDARD, LARGE }
 
 /**
  * Plezy's settings of this device, one value for every profile, each under the key Plezy's earlier releases stored
@@ -122,6 +126,7 @@ object AppSettings {
 
     /** Null keeps the form-factor default: in-app on TV, the system keyboard elsewhere. */
     val tvKeyboard = AppSetting<TvKeyboardMode?>("tv_keyboard", null, TvKeyboardMode.serializer().nullable, policy = R_E)
+    val tvKeyboardSize = AppSetting("tv_keyboard_size", TvKeyboardSize.COMPACT, TvKeyboardSize.serializer(), policy = R_E)
 
     /** Android's visual effects budget. */
     val visualEffects = setting("visual_effects", VisualEffects.AUTO, VisualEffects.serializer(), R_E)
@@ -199,6 +204,7 @@ object AppSettings {
 
     // Fork: opt-in native trailers on Home; a discrete delay avoids accidental starts while browsing.
     val homeTrailerPreviews = bool("home_trailer_previews", false, R_E)
+    val homeTrailerPreviewSound = bool("home_trailer_preview_sound", false, R_E)
     val homePreviewDelay = AppSetting("home_preview_delay", 3, Int.serializer(), { it.takeIf { seconds -> seconds in listOf(2, 3, 5) } ?: 3 }, R_E)
     val themeMusic = bool("theme_music", true, R_E)
     val themeMusicVolume = setting("theme_music_volume", ThemeMusicVolume.LOW, ThemeMusicVolume.serializer(), R_E)
@@ -716,10 +722,10 @@ object AppSettings {
      */
     val all: List<AppSetting<*>> by lazy {
         listOf(
-            enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode, tvKeyboard,
+            enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode, tvKeyboard, tvKeyboardSize,
             visualEffects, autoCheckUpdatesOnStartup, mergeDuplicateCopies, friendsActivity, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homePreviewDelay, themeMusic, themeMusicVolume, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, homeBecauseYouWatched, homeTopRated, homeMoreFromPerson, homeFinishCollection, showOriginalTitles, libraryQuickFilters, sidebarLibraries, sidebarLibraryPins, sidebarLayout, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, webUiEnabled, webUiLock, remoteControlPort, remoteControlName, sidebarPosition, textScaleSidebar,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homeTrailerPreviewSound, homePreviewDelay, themeMusic, themeMusicVolume, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, homeBecauseYouWatched, homeTopRated, homeMoreFromPerson, homeFinishCollection, showOriginalTitles, libraryQuickFilters, sidebarLibraries, sidebarLibraryPins, sidebarLayout, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, webUiEnabled, webUiLock, remoteControlPort, remoteControlName, sidebarPosition, textScaleSidebar,
             surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, downloadClientsEnabled, tautulliActivityEnabled, mediaManagerSidebar, sidebarShortcuts, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,

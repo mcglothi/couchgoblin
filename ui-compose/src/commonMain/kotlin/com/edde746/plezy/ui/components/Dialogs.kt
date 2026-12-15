@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -39,9 +40,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.ui.unit.dp
 import com.edde746.plezy.strings.T
-import com.edde746.plezy.ui.focus.inViewAboveKeyboard
+import dev.edde746.focus.inViewAboveKeyboard
 import com.edde746.plezy.ui.focus.rememberKeyboardOnSelect
-import com.edde746.plezy.ui.focus.remoteLeavesField
+import dev.edde746.focus.remoteLeavesField
 import com.edde746.plezy.ui.probe.layoutProbe
 import com.edde746.plezy.ui.theme.PlezyColors
 
@@ -49,8 +50,11 @@ import com.edde746.plezy.ui.theme.PlezyColors
  * A yes-or-no question ([ModalOverlay]): [title], [message], [content] under it where the question holds more (a
  * warning, a switch), then [cancelLabel] and [confirmLabel], in the error colour when [destructive]. Cancel has focus as
  * it opens, so Enter never confirms. Back, Escape, a click outside and Cancel run [onCancel]; [onConfirm] runs alone
- * (whoever shows the question stops showing it). Harness names: `<probe>.cancel`, [confirmProbe].
+ * (whoever shows the question stops showing it). While [loading] (what it asks is still being checked) a loading
+ * indicator leads the buttons and confirm waits, disabled; the buttons keep their places. Harness names:
+ * `<probe>.cancel`, `<probe>.loading`, [confirmProbe].
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ConfirmDialog(
     title: String,
@@ -63,6 +67,7 @@ fun ConfirmDialog(
     destructive: Boolean = true,
     cancelLabel: String = T.common.cancel,
     confirmProbe: String = "$probe.confirm",
+    loading: Boolean = false,
     content: (@Composable () -> Unit)? = null,
 ) {
     val cancel = remember { FocusRequester() }
@@ -74,8 +79,15 @@ fun ConfirmDialog(
             }
         }
         OverlayActions(primary = cancel) {
+            if (loading) LoadingIndicator(Modifier.size(24.dp).layoutProbe("$probe.loading", reportsFocus = false))
             PlezyButton(cancelLabel, onCancel, Modifier.focusRequester(cancel).layoutProbe("$probe.cancel"), style = ButtonStyle.TEXT)
-            PlezyButton(confirmLabel, onConfirm, Modifier.layoutProbe(confirmProbe), style = if (destructive) ButtonStyle.DESTRUCTIVE else ButtonStyle.PRIMARY)
+            PlezyButton(
+                confirmLabel,
+                onConfirm,
+                Modifier.layoutProbe(confirmProbe),
+                style = if (destructive) ButtonStyle.DESTRUCTIVE else ButtonStyle.PRIMARY,
+                enabled = !loading,
+            )
         }
     }
 }
@@ -152,7 +164,7 @@ fun TextFieldDialog(
                         else -> false
                     }
                 }
-                .remoteLeavesField(state)
+                .remoteLeavesField(state, keyboard)
                 .inViewAboveKeyboard()
                 .layoutProbe(fieldProbe),
         )

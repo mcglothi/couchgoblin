@@ -5,13 +5,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import com.edde746.plezy.app.AppPlatform
 import com.edde746.plezy.image.ArtworkDevice
-import com.edde746.plezy.playback.PlayerEngine
 import com.edde746.plezy.presentation.player.PictureInPictureHost
 import com.edde746.plezy.ui.updates.PlatformUpdates
+import dev.edde746.mpv.engine.PlayerEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import com.edde746.plezy.updates.Installation
 import java.io.File
+import kotlin.time.Duration
 
 /**
  * What the Compose app needs from the platform it runs on (Android, desktop), beyond what the shared app sessions need
@@ -25,7 +26,7 @@ interface PlezyPlatform : AppPlatform {
 
     // Fork: previews use an embedded surface without fullscreen, PiP, OS controls or display matching.
     val homePreviewResumed: Boolean get() = true
-    fun createHomePreview(): PlayerEngine? = null
+    fun createHomePreview(sound: Boolean): PlayerEngine? = null
     suspend fun awaitHomePreviewReleased(engine: PlayerEngine) {}
     @Composable
     fun HomePreviewSurface(engine: PlayerEngine, modifier: Modifier) {}
@@ -50,11 +51,17 @@ interface PlezyPlatform : AppPlatform {
     val windowVisible: Boolean get() = true
 
     /**
-     * An assistive technology that moves through the controls one at a time runs (Android: TalkBack's touch
-     * exploration): the player keeps its controls up meanwhile (`PlayerStore.onAssistiveTechnologyChanged`). Compose
-     * state.
+     * An assistive technology that moves through the controls one at a time runs (Android: TalkBack, Switch Access, Voice
+     * Access): the player keeps its controls up meanwhile (`PlayerStore.onAssistiveTechnologyChanged`). Compose state.
      */
     val assistiveTechnology: Boolean get() = false
+
+    /**
+     * The time the user asked to have for acting on controls that go away by themselves (Android: Time to take
+     * action), zero when none: the player's controls stay at least that long (`PlayerStore.onControlsTimeoutChanged`).
+     * Compose state.
+     */
+    val controlsTimeout: Duration get() = Duration.ZERO
 
     /**
      * The user asked for less motion (Android: Remove animations, transition scale 0): backdrops hold still and the
@@ -73,12 +80,6 @@ interface PlezyPlatform : AppPlatform {
      * ([ProvideImageLoader][com.edde746.plezy.ui.image.ProvideImageLoader]).
      */
     val artworkCacheDirectory: File
-
-    /** The platform has a share sheet ([share]): Android phones and tablets; not TV or desktop. */
-    val canShare: Boolean get() = false
-
-    /** Opens the platform's share sheet with [text] (a watch-together invite); nothing where [canShare] is false. */
-    fun share(text: String) {}
 
     /**
      * Shows the system's save dialog for a JSON file, [fileName] proposed, writes [text] into the chosen file as UTF-8
@@ -134,8 +135,14 @@ interface PlezyPlatform : AppPlatform {
     /** Whether this platform can show a speech recognizer without asking for microphone permission. */
     val voiceInputAvailable: Boolean get() = false
 
-    /** Opens the platform's speech UI and returns its recognised words, if the user completes it. */
-    fun startVoiceInput(onResult: (String) -> Unit) {}
+    /**
+     * Listens for speech and returns the recognised words, if any. Fork: [onPartial] gets the words as they're heard,
+     * where the platform's recognizer reports them; calling it again while listening stops early.
+     */
+    fun startVoiceInput(onPartial: (String) -> Unit = {}, onResult: (String) -> Unit) {}
+
+    /** Fork: whether the platform is listening for speech now (the keyboard's mic key shows it). */
+    val voiceListening: kotlinx.coroutines.flow.StateFlow<Boolean> get() = NOT_LISTENING
 
     /** A remote Search or voice-assist key which the platform delivered to the active Search screen. */
     val voiceInputRequests: Flow<Unit> get() = emptyFlow()
@@ -156,3 +163,6 @@ enum class SaveResult {
 
 /** The platform of the app on screen, provided by the app's frame. */
 val LocalPlezyPlatform = staticCompositionLocalOf<PlezyPlatform> { error("no PlezyPlatform provided") }
+
+/** Fork: [PlezyPlatform.voiceListening] for platforms without speech input. */
+private val NOT_LISTENING: kotlinx.coroutines.flow.StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false)

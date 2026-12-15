@@ -1,5 +1,6 @@
 package com.edde746.plezy
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
@@ -10,6 +11,7 @@ import android.content.ClipboardManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -22,6 +24,7 @@ import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -54,20 +57,10 @@ import com.edde746.plezy.log.Log
 import com.edde746.plezy.media.AndroidMediaControls
 import com.edde746.plezy.media.AndroidMusicSystem
 import com.edde746.plezy.model.FormFactor
-import com.edde746.plezy.mpv.AndroidSubtitleFonts
-import com.edde746.plezy.mpv.MpvPlayerEngine
-import com.edde746.plezy.mpv.MpvVideoView
-import com.edde746.plezy.mpv.androidAudioPlayer
-import com.edde746.plezy.music.engine.AudioPlayer
 import com.edde746.plezy.net.WebUrl
 import com.edde746.plezy.output.AndroidPlaybackOutput
 import com.edde746.plezy.output.DeviceOutput
-import com.edde746.plezy.playback.BundledShaders
-import com.edde746.plezy.playback.HardwareDecoder
-import com.edde746.plezy.playback.PlayerEngine
-import com.edde746.plezy.playback.ShaderDirectories
-import com.edde746.plezy.playback.ShaderFiles
-import com.edde746.plezy.playback.ShaderRenderer
+import com.edde746.plezy.playback.mpv.MpvLog
 import com.edde746.plezy.playback.output.PlaybackOutputHost
 import com.edde746.plezy.playback.output.VideoCapabilities
 import com.edde746.plezy.players.AndroidPlayerApps
@@ -84,10 +77,24 @@ import com.edde746.plezy.ui.updates.PlatformUpdates
 import com.edde746.plezy.updates.Installation
 import com.edde746.plezy.updates.AndroidApkUpdater
 import com.edde746.plezy.watchnext.WatchNext
+import dev.edde746.mpv.engine.AudioPlayer
+import dev.edde746.mpv.engine.BundledShaders
+import dev.edde746.mpv.engine.HardwareDecoder
+import dev.edde746.mpv.engine.PlayerEngine
+import dev.edde746.mpv.engine.ShaderDirectories
+import dev.edde746.mpv.engine.ShaderFiles
+import dev.edde746.mpv.engine.ShaderRenderer
+import dev.edde746.mpv.engine.android.AndroidEngineOptions
+import dev.edde746.mpv.engine.android.AndroidSubtitleFonts
+import dev.edde746.mpv.engine.android.MpvEngineEvents
+import dev.edde746.mpv.engine.android.MpvVideoView
+import dev.edde746.mpv.engine.android.androidAudioPlayer
 import java.io.File
 import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The Compose app's platform on Android phones, tablets, Android TV and Fire TV, one per process
@@ -110,21 +117,104 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
     private var pendingVoiceResult: ((String) -> Unit)? = null
     private val voiceRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
+    /** Fork: the activity's microphone permission request; [onMicrophonePermission] answers it. */
+    var microphonePermissionLauncher: (() -> Unit)? = null
+    private var afterMicrophonePermission: (() -> Unit)? = null
+    private var recognizer: android.speech.SpeechRecognizer? = null
+    private val listening = kotlinx.coroutines.flow.MutableStateFlow(false)
+    override val voiceListening: kotlinx.coroutines.flow.StateFlow<Boolean> = listening
+
+    /** Fork: the device's speech service (on Google TV, the one its own voice search uses), with no pop-up of its own. */
+    private fun speechService(activity: Activity): Boolean = android.speech.SpeechRecognizer.isRecognitionAvailable(activity)
+
     override val voiceInputAvailable: Boolean
         get() {
             val activity = activity ?: return false
-            return recognizerIntent().resolveActivity(activity.packageManager) != null && voiceInputLauncher != null
+            return speechService(activity) || (recognizerIntent().resolveActivity(activity.packageManager) != null && voiceInputLauncher != null)
         }
 
     override val voiceInputRequests: Flow<Unit> = voiceRequests
 
-    override fun startVoiceInput(onResult: (String) -> Unit) {
+    /**
+     * Fork: listens through the speech service, typing the words as they're heard ([onPartial]) and handing over the
+     * final ones; asks for the microphone first, once. Google TV's voice pop-up (RECOGNIZE_SPEECH) is the fallback where
+     * there is no service: on the Shield it heard speech but often never sent the words back.
+     */
+    override fun startVoiceInput(onPartial: (String) -> Unit, onResult: (String) -> Unit) {
         val activity = activity ?: return
-        val intent = recognizerIntent()
-        if (intent.resolveActivity(activity.packageManager) != null && voiceInputLauncher != null) {
-            pendingVoiceResult = onResult
-            voiceInputLauncher?.invoke(intent)
+        if (!speechService(activity)) {
+            val intent = recognizerIntent()
+            if (intent.resolveActivity(activity.packageManager) != null && voiceInputLauncher != null) {
+                pendingVoiceResult = onResult
+                voiceInputLauncher?.invoke(intent)
+            }
+            return
         }
+        if (listening.value) {
+            recognizer?.stopListening()
+            return
+        }
+        if (activity.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            val ask = microphonePermissionLauncher ?: return
+            afterMicrophonePermission = { startVoiceInput(onPartial, onResult) }
+            ask()
+            return
+        }
+        val speech = recognizer ?: android.speech.SpeechRecognizer.createSpeechRecognizer(activity).also { recognizer = it }
+        speech.setRecognitionListener(object : android.speech.RecognitionListener {
+            private fun words(bundle: Bundle?): String? =
+                bundle?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+            override fun onPartialResults(partialResults: Bundle?) { words(partialResults)?.let(onPartial) }
+            override fun onResults(results: Bundle?) {
+                listening.value = false
+                voiceTone(android.media.ToneGenerator.TONE_PROP_ACK)
+                val heard = words(results)
+                android.util.Log.i("CouchGoblinVoice", "speech service result words=${heard != null}")
+                heard?.let(onResult)
+            }
+            override fun onError(error: Int) {
+                listening.value = false
+                voiceTone(android.media.ToneGenerator.TONE_PROP_NACK)
+                android.util.Log.i("CouchGoblinVoice", "speech service error $error")
+            }
+            // Fork: an audible cue as the microphone opens, and another as it closes (ACK heard, NACK nothing).
+            override fun onReadyForSpeech(params: Bundle?) = voiceTone(android.media.ToneGenerator.TONE_PROP_BEEP)
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+        listening.value = true
+        speech.startListening(recognizerIntent().putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, activity.packageName))
+    }
+
+    /** Fork: a short system tone for the voice cues; a TV without a tone generator stays silent. */
+    private fun voiceTone(tone: Int) {
+        try {
+            val generator = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 70)
+            generator.startTone(tone, 150)
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ generator.release() }, 400)
+        } catch (e: RuntimeException) {
+            android.util.Log.w("CouchGoblinVoice", "voice tone unavailable", e)
+        }
+    }
+
+    /** Fork: the answer to [microphonePermissionLauncher]: listening starts where it was asked for. */
+    fun onMicrophonePermission(granted: Boolean) {
+        val then = afterMicrophonePermission
+        afterMicrophonePermission = null
+        android.util.Log.i("CouchGoblinVoice", "microphone permission granted=$granted")
+        if (granted) then?.invoke()
+    }
+
+    /** Fork: the speech service belongs to the activity it was made with; it goes with it. */
+    fun releaseVoiceInput() {
+        recognizer?.destroy()
+        recognizer = null
+        listening.value = false
+        afterMicrophonePermission = null
     }
 
     /** Delivers a successful recognition result from whichever activity instance owns the launcher. */
@@ -158,8 +248,20 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
     /** More mpv options for every engine, applied last. Only debug launches set them (test runs pass `ao=null`). */
     var mpvOptions: Map<String, String> = emptyMap()
 
-    /** Every new engine's events (`MpvPlayerEngine`'s `events`). Only a debug launch's perf marks set them. */
+    /** Every new engine's events by name (`load`, `loadfile`, `playing`, `terminate`). Only a debug launch's perf marks set them. */
     var mpvEvents: ((String) -> Unit)? = null
+
+    /**
+     * The events of every engine and of the music player (which tells only [MpvEngineEvents.onStarted]): libmpv loaded
+     * ([NativeModuleCache]) and the debug launch's [mpvEvents].
+     */
+    private val engineEvents = object : MpvEngineEvents {
+        override fun onStarted() = NativeModuleCache.invalidate()
+        override fun onLoad() { mpvEvents?.invoke("load") }
+        override fun onLoadfile() { mpvEvents?.invoke("loadfile") }
+        override fun onPlaying() { mpvEvents?.invoke("playing") }
+        override fun onTerminate() { mpvEvents?.invoke("terminate") }
+    }
 
     override val formFactor: FormFactor = if (isTelevision(this.context)) FormFactor.TV else FormFactor.HANDHELD
 
@@ -239,10 +341,18 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
     private var keepScreenOn by mutableStateOf(false)
 
     /**
-     * Touch exploration is on (TalkBack turns it on): the player keeps its controls up meanwhile. Compose state,
-     * following the system's switch.
+     * An assistive technology that moves through the controls one at a time runs ([assistsThroughControls]): TalkBack's
+     * touch exploration, or an accessibility tool such as Switch Access or Voice Access. The player keeps its controls up
+     * meanwhile. Compose state, following the system's services.
      */
     override var assistiveTechnology: Boolean by mutableStateOf(false)
+        private set
+
+    /**
+     * The user's Time to take action for controls, or what an enabled service asks for, zero when neither does: the
+     * player's controls stay at least that long. Compose state, following the system's services.
+     */
+    override var controlsTimeout: Duration by mutableStateOf(Duration.ZERO)
         private set
 
     /**
@@ -254,8 +364,29 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
 
     init {
         val accessibility = this.context.getSystemService(AccessibilityManager::class.java)
-        assistiveTechnology = accessibility.isTouchExplorationEnabled
-        accessibility.addTouchExplorationStateChangeListener { assistiveTechnology = it }
+        fun readAccessibility() {
+            assistiveTechnology = assistsThroughControls(
+                accessibility.isTouchExplorationEnabled,
+                accessibility.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).map {
+                    AssistiveService(
+                        tool = if (Build.VERSION.SDK_INT >= 31) it.isAccessibilityTool else null,
+                        speaks = it.feedbackType and SPOKEN_FEEDBACK != 0,
+                        followsContent = it.eventTypes and CONTENT_EVENTS != 0,
+                    )
+                },
+            )
+            controlsTimeout = if (Build.VERSION.SDK_INT >= 29) {
+                accessibility.getRecommendedTimeoutMillis(0, AccessibilityManager.FLAG_CONTENT_CONTROLS).milliseconds
+            } else {
+                Duration.ZERO
+            }
+        }
+        readAccessibility()
+        accessibility.addAccessibilityStateChangeListener { readAccessibility() }
+        accessibility.addTouchExplorationStateChangeListener { readAccessibility() }
+        // The enabled services and the time to take action change together here; before Android 13 only the switches
+        // above tell.
+        if (Build.VERSION.SDK_INT >= 33) accessibility.addAccessibilityServicesStateChangeListener { readAccessibility() }
         val resolver = this.context.contentResolver
         val scale = android.provider.Settings.Global.TRANSITION_ANIMATION_SCALE
         fun readScale() {
@@ -293,12 +424,16 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
     override val castDiscovery = NsdCastDiscovery(this.context)
 
     /** The subtitles' fonts: the system's, and the imported ones on phones and tablets (a TV has no file picker). */
-    override val subtitleFonts = AndroidSubtitleFonts(this.context, importing = !isTelevision)
+    override val subtitleFonts = AndroidSubtitleFonts(this.context, if (isTelevision) null else File(this.context.filesDir, IMPORTED_FONTS))
+
+    // Fork: the font page's samples draw each family in its own file.
+    override fun subtitleFontPreviewFile(family: String): String? = SubtitleFontPreviews.previewFile(family)
 
     override fun createPlayback(settings: DeviceSettings): PlatformPlayback {
-        val mpv = MpvPlayerEngine(context, mpvOptions, mpvEvents, settings, isTelevision, subtitleFonts)
+        val plezy = PlezyMpvEngine(context, settings, isTelevision, subtitleFonts, mpvOptions, engineEvents)
+        val mpv = plezy.mpv
         return object : PlatformPlayback {
-            override val engine: PlayerEngine = mpv
+            override val engine: PlayerEngine = plezy
             override val hardwareDecoder = HardwareDecoder.ANDROID
             override val runsAmbientLighting = true
             override val mediaControls: MediaControlsHost = this@AndroidPlatform.mediaControls
@@ -317,26 +452,29 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
     // Fork: a silent, small-cache Home engine. Disabling audio at the core prevents even an opening-frame sound.
     override var homePreviewResumed by mutableStateOf(false)
 
-    override fun createHomePreview(): PlayerEngine = MpvPlayerEngine(
-        context, mpvOptions + mapOf("ao" to "null", "audio" to "no", "mute" to "yes", "sid" to "no"),
-        mpvEvents, DeviceSettings.DEFAULT, isTelevision, subtitleFonts,
+    override fun createHomePreview(sound: Boolean): PlayerEngine = HomePreviewEngine.create(
+        context, isTelevision, subtitleFonts, mpvOptions + (if (sound) mapOf("sid" to "no") else mapOf("ao" to "null", "audio" to "no", "mute" to "yes", "sid" to "no")), engineEvents,
     )
 
-    override suspend fun awaitHomePreviewReleased(engine: PlayerEngine) = (engine as MpvPlayerEngine).awaitReleased()
+    override suspend fun awaitHomePreviewReleased(engine: PlayerEngine) = (engine as HomePreviewEngine).awaitReleased()
 
     @Composable
     override fun HomePreviewSurface(engine: PlayerEngine, modifier: Modifier) {
         key(engine) {
             AndroidView(
-                factory = { MpvVideoView(it).apply { setEngine(engine as MpvPlayerEngine) } },
+                factory = { MpvVideoView(it).apply { setEngine((engine as HomePreviewEngine).mpv) } },
                 modifier = modifier,
                 update = { it.keepScreenOn = false },
             )
         }
     }
 
-    /** The music player; a debug launch's mpv options ([mpvOptions], a test run's `ao=null`) apply to it too. */
-    override fun createMusicAudioPlayer(): AudioPlayer = androidAudioPlayer(context, mpvOptions)
+    /**
+     * The music player; a debug launch's mpv options ([mpvOptions], a test run's `ao=null`) apply to it too. It may be
+     * the process's first mpv, so it tells [engineEvents] that libmpv loaded as the engines do.
+     */
+    override fun createMusicAudioPlayer(): AudioPlayer =
+        androidAudioPlayer(context, AndroidEngineOptions { extraOptions = mpvOptions; log = MpvLog.engine; events = engineEvents })
 
 
     override fun deviceFeatures(): DeviceFeatures = DeviceOutput.features(context, isTelevision)
@@ -345,8 +483,8 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
 
     init {
         // Android reads the codec list once per process (MediaCodecList's own cache), in tens of milliseconds of calls to
-        // the media server: read here on a thread of its own, so the first server's client, made on the main thread as
-        // the app starts ([videoCapabilities]), finds it read.
+        // the media server: read here on a thread of its own, so the session's servers, made on the main thread as the
+        // app starts, find it read when they read [videoCapabilities].
         thread(name = "codec list") { MediaCodecList(MediaCodecList.REGULAR_CODECS) }
     }
 
@@ -384,7 +522,7 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
             AndroidView(
                 factory = {
                     MpvVideoView(it).apply {
-                        setEngine(engine as MpvPlayerEngine)
+                        setEngine((engine as PlezyMpvEngine).mpv)
                         onPictureChanged = { width, height -> activityPictureInPicture?.onPicture(width, height) { pictureBoundsInWindow() } }
                     }
                 },
@@ -487,15 +625,6 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
             clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
         }
         clipboard.setPrimaryClip(clip)
-    }
-
-    /** Phones and tablets have the system's share sheet; TVs have none to speak of (the room's QR code serves there). */
-    override val canShare: Boolean get() = !isTelevision
-
-    override fun share(text: String) {
-        val activity = activity ?: return
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-        start(activity, Intent.createChooser(send, null))
     }
 
     /** The document picker ([saveFile], [openFile]); its answers come back to [PlezyActivity]. */
@@ -601,6 +730,9 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
     private companion object {
         const val TAG = "AndroidPlatform"
 
+        /** Where the viewer's imported subtitle fonts are kept, in the app's files. */
+        const val IMPORTED_FONTS = "subtitle_fonts"
+
         /** Total memory at or under which the device counts as low-end: below 3 GB Shield-class devices. */
         const val LOW_END_MEMORY_BYTES = 2252L * 1024 * 1024
 
@@ -652,3 +784,29 @@ private val BROWSER_PROBE: Intent by lazy { Intent(Intent.ACTION_VIEW, Uri.parse
  * `com.android.tv.frameworkpackagestubs`, or the `com.google.android.tv.` one some Google builds of Android TV ship.
  */
 internal fun isTvStub(packageName: String): Boolean = packageName.endsWith(".frameworkpackagestubs")
+
+/**
+ * An enabled accessibility service as [assistsThroughControls] weighs it: whether it is marked an accessibility tool
+ * ([tool]; null before Android 12, which has no such mark), whether it speaks or gives braille ([speaks]), whether it
+ * follows the screen's content as it scrolls or changes ([followsContent]).
+ */
+internal class AssistiveService(val tool: Boolean?, val speaks: Boolean, val followsContent: Boolean)
+
+/**
+ * Whether someone moves through the controls one at a time, at their own pace: touch exploration is on (TalkBack), or
+ * an accessibility tool speaks the screen or follows its content (Switch Access, Voice Access scan or label what is on
+ * screen). A password manager, launcher or button remapper that watches the screen is no accessibility tool. Before
+ * Android 12 nothing tells such an app from a tool, so only a service that speaks counts there.
+ */
+internal fun assistsThroughControls(touchExploration: Boolean, services: List<AssistiveService>): Boolean =
+    touchExploration || services.any {
+        when (it.tool) {
+            null -> it.speaks
+            true -> it.speaks || it.followsContent
+            false -> false
+        }
+    }
+
+private const val SPOKEN_FEEDBACK = AccessibilityServiceInfo.FEEDBACK_SPOKEN or AccessibilityServiceInfo.FEEDBACK_BRAILLE
+
+private const val CONTENT_EVENTS = AccessibilityEvent.TYPE_VIEW_SCROLLED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED

@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -48,9 +49,11 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +67,7 @@ import com.edde746.plezy.presentation.search.SearchPhase
 import com.edde746.plezy.presentation.search.SearchResultUi
 import com.edde746.plezy.presentation.search.SearchStore
 import com.edde746.plezy.presentation.search.SearchUiState
+import com.edde746.plezy.format.formatCount
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.ui.adaptive.LocalWindowLayout
 import com.edde746.plezy.ui.adaptive.largeFontScale
@@ -93,10 +97,10 @@ import com.edde746.plezy.ui.components.SystemBackHandler
 import com.edde746.plezy.ui.components.usesInAppTvKeyboard
 import com.edde746.plezy.ui.components.rowArtworkWidth
 import com.edde746.plezy.ui.detail.PersonPhoto
-import com.edde746.plezy.ui.focus.FocusMemory
-import com.edde746.plezy.ui.focus.RestoreFocus
-import com.edde746.plezy.ui.focus.rememberFocus
-import com.edde746.plezy.ui.focus.rememberFocusMemory
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.RestoreFocus
+import dev.edde746.focus.rememberFocus
+import dev.edde746.focus.rememberFocusMemory
 import com.edde746.plezy.ui.icons.PlezyIcons
 import com.edde746.plezy.ui.probe.layoutProbe
 import com.edde746.plezy.ui.theme.LocalAppearance
@@ -206,7 +210,7 @@ fun SearchScreen(app: AppSession, modifier: Modifier = Modifier) {
 
 /** TV search keeps its field, chips, and one poster shelf above a full-width bottom dock. */
 @Composable
-private fun TvSearchScreen(
+internal fun TvSearchScreen(
     app: AppSession,
     state: SearchUiState,
     store: SearchStore,
@@ -233,7 +237,7 @@ private fun TvSearchScreen(
     val platform = LocalPlezyPlatform.current
     LaunchedEffect(platform, store) {
         platform.voiceInputRequests.collect {
-            platform.startVoiceInput { words ->
+            platform.startVoiceInput(onPartial = store::setQuery) { words ->
                 store.setQuery(words)
                 store.submit()
             }
@@ -270,7 +274,8 @@ private fun TvSearchScreen(
             TvKeyboardState(state.query),
             { next -> store.setQuery(next.text) },
             onDone = { dismissKeyboard(); store.submit() },
-            onMic = if (platform.voiceInputAvailable) ({ platform.startVoiceInput { words -> store.setQuery(words); store.submit() } }) else null,
+            onMic = if (platform.voiceInputAvailable) ({ platform.startVoiceInput(onPartial = store::setQuery) { words -> store.setQuery(words); store.submit() } }) else null,
+            micListening = platform.voiceListening.collectAsState().value,
             onUseSystemKeyboard = { keyboardOpen = false; systemKeyboardRequest++ },
             onMoveUpFromTopRow = { tvSearchUpTarget(state)?.let(memory::focus) ?: false },
             onBack = { dismissKeyboard(); true },
@@ -319,7 +324,7 @@ private fun TvSearchResultsRow(
             SectionTitle("Results")
             LazyRow(state = list, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().layoutProbe("search.results", reportsFocus = false)) {
                 items(state.results, key = ::resultKey) { result ->
-                    val focus = Modifier.rememberFocus(memory, resultKey(result)).then(moveDown).layoutProbe("search.result.${result.key}")
+                    val focus = Modifier.rememberFocus(memory, resultKey(result)).then(moveDown).layoutProbe("search.result.${result.key}").testTag("tv-search-result-${result.key}")
                     when (result) {
                         is SearchResultUi.Media -> PosterCard(result.card, onClick = { store.open(result.key) }, modifier = focus)
                         is SearchResultUi.Person -> TvSearchTextCard(result.name, result.credit, focus) { app.navigator.navigate(result.route) }
@@ -418,6 +423,7 @@ internal fun tvSearchDownReturnsToKeyboard(state: SearchUiState): Boolean = tvSe
 /**
  * What the screen shows under the field and chips for [state]'s phase (a search running over results shows in the
  * field). A failure while a server's session has expired says so and offers [signInAgain]; any other offers Retry.
+ * A screen reader hears what each search found as it lands, while its focus stays in the field ([landedStatus]).
  */
 @Composable
 internal fun SearchBody(state: SearchUiState, store: SearchStore, memory: FocusMemory, list: LazyListState, signInAgain: () -> Unit, open: (Route) -> Unit, onReturnToKeyboard: (() -> Unit)? = null) {
@@ -494,6 +500,27 @@ internal fun SearchBody(state: SearchUiState, store: SearchStore, memory: FocusM
             }
         }
     }
+    // One node through every phase, its text what the last search found: TalkBack speaks a live region as its text
+    // changes, not as it first shows. 1 dp, never drawn: a node with no area isn't given to accessibility.
+    val landed = landedStatus(state)
+    Box(
+        Modifier.size(1.dp).semantics {
+            liveRegion = LiveRegionMode.Polite
+            if (landed != null) contentDescription = landed
+        },
+    )
+}
+
+/**
+ * What a landed search found: how many results, none, the expired sign-in or the failure; null while a search runs
+ * (so the next query's answer is said again, even the same one) and before any.
+ */
+private fun landedStatus(state: SearchUiState): String? = when {
+    state.searching -> null
+    state.phase == SearchPhase.RESULTS -> T.explore.totalResults(state.results.size, formatCount(state.results.size, T.locale))
+    state.phase == SearchPhase.EMPTY -> T.messages.noResultsFound
+    state.phase == SearchPhase.FAILED -> state.sessionExpired ?: T.explore.searchFailed
+    else -> null
 }
 
 /**

@@ -65,7 +65,8 @@ import kotlinx.coroutines.launch
  *
  * A playing video goes to picture-in-picture on Home ([PictureInPicture]); the activity stays started there, so the
  * surfaces and the playback carry on. The player's window follows its rotation lock and hides the system bars ([PlayerOrientation]). A
- * `goblin://` link opens the app (or comes to the running one) and goes to the product's root ([openLink]). An external
+ * `goblin://` (or `plezy://`) link opens the app (or comes to the running one) and goes to the product's root ([openLink]),
+ * once one starts: a link that comes while the startup failure screen shows goes to the product its Retry builds. An external
  * player a play hands off to reports back as an activity result ([com.edde746.plezy.players.AndroidPlayerApps]). The
  * network and the system's settings reach the shared cores from
  * the process ([ProcessNetwork], [PlezyApplication]), not from here.
@@ -76,6 +77,10 @@ class PlezyActivity : ComponentActivity() {
     private var product: ProductApp? = null
     private var pictureInPicture: PictureInPicture? = null
     private var playerOrientation: PlayerOrientation? = null
+    // Fork: the speech service needs the microphone (asked once, when the mic key is first pressed).
+    private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        plezy.platform.onMicrophonePermission(granted)
+    }
     private val voiceInput = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
         // Fork: Google TV's recognizer (katniss) may answer with the words as a search query rather than
@@ -93,6 +98,9 @@ class PlezyActivity : ComponentActivity() {
 
     /** The user left since the last start (Home, Recents, Back at the root): a picked launcher icon applies as it stops. */
     private var userLeaving = false
+
+    /** A link that came while the product couldn't start, kept across the recreation the failure screen's Retry makes. */
+    private var pendingLink: String? = null
 
     /** The shared core on screen: the product's, or a debug launch's dev session once it is built. */
     private val boot: AppBootstrap? get() = product?.boot ?: launch?.boot
@@ -116,6 +124,7 @@ class PlezyActivity : ComponentActivity() {
         }
         val plezy = plezy
         plezy.platform.activity = this
+        plezy.platform.microphonePermissionLauncher = { microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO) }
         plezy.platform.voiceInputLauncher = { intent ->
             try {
                 voiceInput.launch(intent)
@@ -184,8 +193,13 @@ class PlezyActivity : ComponentActivity() {
                 }
             }
         }
-        // A link that launched the app; not again when the activity is recreated or relaunched from Recents.
-        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openLink(intent)
+        // A link that launched the app; not again when the activity is recreated or relaunched from Recents, except one
+        // the product couldn't take yet.
+        if (savedInstanceState == null) {
+            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openLink(intent)
+        } else {
+            savedInstanceState.getString(PENDING_LINK)?.let(::openUrl)
+        }
 
         setContent {
             InterceptPlatformTextInput(UnaskedFocusActions) {
@@ -234,24 +248,37 @@ class PlezyActivity : ComponentActivity() {
         openLink(intent)
     }
 
-    /**
-     * A `goblin://` link [intent] views (the manifest's intent filter), handed over unchanged to the product's root
-     * ([com.edde746.plezy.app.RootSession.openUrl]), or to a dev session's app ([com.edde746.plezy.app.AppSession.links]).
-     */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        pendingLink?.let { outState.putString(PENDING_LINK, it) }
+    }
+
+    /** The `goblin://` (or `plezy://`) link [intent] views (the manifest's intent filter), if any, to [openUrl]. */
     private fun openLink(intent: Intent?) {
         // Fork: a voice request ("play <title> on Plezy") plays its words' best match.
         if (intent?.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
             val words = intent.getStringExtra(SearchManager.QUERY)?.trim()?.takeIf { it.isNotEmpty() } ?: return
-            val url = DeepLink.Play(PlayTarget.Query(words)).toUrl()
-            val product = product
-            if (product != null) product.root.openUrl(url) else launch?.devApp?.links?.open(url)
+            openUrl(DeepLink.Play(PlayTarget.Query(words)).toUrl())
             return
         }
         if (intent?.action != Intent.ACTION_VIEW) return
         val url = intent.dataString ?: return
-        if (!url.startsWith("goblin:", ignoreCase = true) && !url.startsWith("plezy:", ignoreCase = true)) return
+        if (url.startsWith("goblin:", ignoreCase = true) || url.startsWith("plezy:", ignoreCase = true)) openUrl(url)
+    }
+
+    /**
+     * Hands [url] over unchanged to the product's root ([com.edde746.plezy.app.RootSession.openUrl]), or to a dev
+     * session's app ([com.edde746.plezy.app.AppSession.links]); with neither (the product failed to start), it waits
+     * for the product the failure screen's Retry builds ([pendingLink]).
+     */
+    private fun openUrl(url: String) {
         val product = product
-        if (product != null) product.root.openUrl(url) else launch?.devApp?.links?.open(url)
+        val launch = launch
+        when {
+            product != null -> product.root.openUrl(url)
+            launch?.dev == true -> launch.devApp?.links?.open(url)
+            else -> pendingLink = url
+        }
     }
 
     /**
@@ -345,12 +372,20 @@ class PlezyActivity : ComponentActivity() {
         plezy.platform.notificationPermission.detach(this)
         if (plezy.platform.activityPictureInPicture === pictureInPicture) plezy.platform.activityPictureInPicture = null
         if (plezy.platform.playerOrientation === playerOrientation) plezy.platform.playerOrientation = null
-        if (plezy.platform.activity === this) plezy.platform.voiceInputLauncher = null
+        if (plezy.platform.activity === this) {
+            plezy.platform.voiceInputLauncher = null
+            plezy.platform.microphonePermissionLauncher = null
+            plezy.platform.releaseVoiceInput()
+        }
         if (plezy.platform.activity === this) plezy.platform.activity = null
         if (isFinishing) {
             launch?.close()
             if (plezy.testLaunch === launch) plezy.testLaunch = null
         }
         super.onDestroy()
+    }
+
+    private companion object {
+        const val PENDING_LINK = "plezy.pendingLink"
     }
 }

@@ -31,6 +31,7 @@ import com.edde746.plezy.ui.components.*
 import com.edde746.plezy.ui.theme.PlezyColors
 import com.edde746.plezy.ui.theme.LocalPlezyDimens
 import com.edde746.plezy.ui.focus.*
+import dev.edde746.focus.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlin.time.Instant
@@ -80,7 +81,7 @@ internal fun Base16GalleryScreen(app: AppSession, onBuiltIn: () -> Unit) {
     val grid = rememberLazyGridState(initialFirstVisibleItemIndex = shown.indexOfFirst { it.id == selected }.coerceAtLeast(0))
     SettingsPageFrame(T.themeGallery.title, app, hub = false, toasts = remember { SettingsToasts() }, onBack = leave) {
         Column(Modifier.fillMaxWidth().padding(horizontal = dimens.screenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(state = queryField, readOnly = keyboard.readOnly, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(T.themeGallery.search) }, modifier = Modifier.fillMaxWidth().then(keyboard.modifier).remoteLeavesField(queryField))
+            OutlinedTextField(state = queryField, readOnly = keyboard.readOnly, lineLimits = TextFieldLineLimits.SingleLine, label = { Text(T.themeGallery.search) }, modifier = Modifier.fillMaxWidth().then(keyboard.modifier).remoteLeavesField(queryField, keyboard))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("all" to T.themeGallery.all, "dark" to T.themeGallery.dark, "light" to T.themeGallery.light).forEach { (id, label) ->
                     PlezyChip(label, selected = variant == id, onClick = { variant = id })

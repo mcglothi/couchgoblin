@@ -3,7 +3,7 @@ package com.edde746.plezy.presentation.settings
 import com.edde746.plezy.data.settings.DeviceSettingsRepository
 import com.edde746.plezy.servers.childScope
 import com.edde746.plezy.settings.AppSettings
-import com.edde746.plezy.trackers.TrackerService
+import dev.edde746.trackers.TrackerService
 import com.edde746.plezy.strings.T
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -207,11 +207,11 @@ internal fun settingBlocker(id: String, values: Map<String, Any?>, seerr: Boolea
     fun need(reason: String, target: String, title: String) = Triple(reason, target, title)
     return when {
         // Fork: saved opt-in remains visible but cannot run under the effective reduced artwork tier.
-        id in setOf("home_trailer_previews", "home_preview_delay") &&
+        id in setOf("home_trailer_previews", "home_preview_delay", "home_trailer_preview_sound") &&
             (values[AppSettings.visualEffects.key] == com.edde746.plezy.settings.VisualEffects.REDUCED ||
                 lowEndHardware && values[AppSettings.visualEffects.key] != com.edde746.plezy.settings.VisualEffects.FULL) ->
             need(T.settings.homePreviewReducedBlock, "appearance#visual_effects", T.settings.visualEffects)
-        id in setOf("home_trailer_previews", "home_preview_delay") && values[AppSettings.homeFocusInfo.key] != true ->
+        id in setOf("home_trailer_previews", "home_preview_delay", "home_trailer_preview_sound") && values[AppSettings.homeFocusInfo.key] != true ->
             need(T.settings.homePreviewPanelBlock, "home#home_focus_info", T.settings.homeFocusInfo)
         id == AppSettings.enableTraktWatchedSync.key && "trakt" !in trackers -> need(T.settingsSections.traktBlock, "tracker", "Trakt")
         id.startsWith("enable_") && id.endsWith("_scrobble") && id.removePrefix("enable_").removeSuffix("_scrobble") !in trackers -> need(T.settingsSections.trackerBlock, "tracker", T.settings.services)
@@ -219,12 +219,12 @@ internal fun settingBlocker(id: String, values: Map<String, Any?>, seerr: Boolea
         id == "seerr_requests" && values[AppSettings.showExploreTab.key] != true -> need(T.settingsSections.exploreBlock, "requests#show_explore_tab", T.settings.showExploreTab)
         // Fork: nullable passthrough defaults on for TV; resolve it using the task page's device facts.
         id == "night_mode" && AppSettings.audioPassthroughOn(values[AppSettings.audioPassthrough.key] as Boolean?, tv) -> need(T.ambient.passthroughBlock, "audio#audio_passthrough", T.settings.audioPassthrough)
-        id == "downmix_style" && values[AppSettings.audioChannelLimit.key] != com.edde746.plezy.playback.AudioChannels.STEREO -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
+        id == "downmix_style" && values[AppSettings.audioChannelLimit.key] != dev.edde746.mpv.engine.AudioChannels.STEREO -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
         id == "downmix_center_boost" && values[AppSettings.downmixStyle.key] in setOf(com.edde746.plezy.playback.DownmixStyle.STANDARD, com.edde746.plezy.playback.DownmixStyle.SURROUND_ENCODED) -> need(T.ambient.styleBlock, "audio#downmix_style", T.ambient.downmixStyle)
         id == "audio_passthrough" && values[AppSettings.audioNormalization.key] == true -> need(T.settingsSections.normalizationBlock, "audio#audio_normalization", T.videoSettings.audioNormalization)
-        id == "audio_passthrough" && values[AppSettings.audioChannelLimit.key] != com.edde746.plezy.playback.AudioChannels.ORIGINAL -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
-        id == "downmix_center_boost" && values[AppSettings.audioChannelLimit.key] != com.edde746.plezy.playback.AudioChannels.STEREO -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
-        id == "audio_downmix_normalize" && values[AppSettings.audioChannelLimit.key] == com.edde746.plezy.playback.AudioChannels.ORIGINAL -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
+        id == "audio_passthrough" && values[AppSettings.audioChannelLimit.key] != dev.edde746.mpv.engine.AudioChannels.ORIGINAL -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
+        id == "downmix_center_boost" && values[AppSettings.audioChannelLimit.key] != dev.edde746.mpv.engine.AudioChannels.STEREO -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
+        id == "audio_downmix_normalize" && values[AppSettings.audioChannelLimit.key] == dev.edde746.mpv.engine.AudioChannels.ORIGINAL -> need(T.settingsSections.channelsBlock, "audio#audio_channel_limit", T.settings.audioChannelLimit)
         id == "display_switch_delay" && listOf(AppSettings.matchContentFrameRate, AppSettings.matchContentResolution, AppSettings.matchRefreshRate, AppSettings.matchDynamicRange).none { values[it.key] == true } -> need(T.settingsSections.matchingBlock, "video#match_content_frame_rate", T.settings.videoAndDisplay)
         id == "dv_conversion_mode" && values[AppSettings.disableDolbyVision.key] == true -> need(T.settingsSections.dvBlock, "video#disable_dolby_vision", T.settings.disableDolbyVision)
         id.startsWith("home_focus_info_") && values[AppSettings.homeFocusInfo.key] != true -> need(T.settingsSections.panelBlock, "home#home_focus_info", T.settings.homeFocusInfo)
@@ -290,6 +290,7 @@ private fun settingDescription(id: String): String? = when (id) {
     "text_scale_sidebar", "text_scale_cards", "text_scale_descriptions" -> T.settingsSections.textDescription
     "home_trailer_previews" -> T.settings.homeTrailerPreviewsDescription
     "home_preview_delay" -> T.settings.homePreviewDelayDescription
+    "home_trailer_preview_sound" -> T.settings.homeTrailerPreviewSoundDescription
     "theme_music" -> T.settings.themeMusicDescription
     "home_focus_info_size" -> T.settingsSections.panelSizeDescription
     "home_focus_info_title_size" -> T.settingsSections.panelTitleDescription

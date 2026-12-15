@@ -1,6 +1,7 @@
 package com.edde746.plezy.ui.home
 
 import com.edde746.plezy.playback.*
+import dev.edde746.mpv.engine.*
 import com.edde746.plezy.presentation.home.TrailerPreviewSource
 import java.lang.reflect.Proxy
 import kotlin.test.*
@@ -36,6 +37,15 @@ class HomePreviewPlayerTest {
         assertEquals(5.0, request.startSeconds)
         assertEquals(8L shl 20, request.options.demuxerMaxBytes)
         assertEquals(0L, request.options.demuxerMaxBackBytes)
+    }
+
+    @Test fun soundIsEnabledAtModerateVolumeBeforeLoad() {
+        val native = Native()
+        val player = HomePreviewPlayer(native.engine, sound = true)
+        player.start(TrailerPreviewSource("https://media.invalid/trailer", null), 0.0)
+        val beforeLoad = native.calls.takeWhile { it.first != "load" }
+        assertTrue("setMuted" to listOf(false) in beforeLoad)
+        assertTrue("setVolume" to listOf(40.0) in beforeLoad)
     }
 
     @Test fun firstFrameShowsPreviewAndStoppedOrOldLoadsCannotRevealIt() {

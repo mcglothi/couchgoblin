@@ -1,11 +1,10 @@
 package com.edde746.plezy.app
 
+import com.edde746.plezy.testmain.MainSwitch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,7 +14,7 @@ import kotlin.test.assertTrue
 class ControlBackupTest {
     @Test
     fun backupIsLockedWithSyncAndCarriesSettingsButNoSignIns(): Unit = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        MainSwitch.use(StandardTestDispatcher(testScheduler))
         val (app, control) = lockedControl()
         val apiKey = "synthetic-sonarr-api-key"
         try {
@@ -36,6 +35,6 @@ class ControlBackupTest {
             assertFalse("secrets" in snapshot, "the LAN endpoint is settings-only")
             assertFalse(backup.body.contains(apiKey), "no API key in a LAN backup")
             assertFalse(backup.body.contains("2468"), "never the PIN")
-        } finally { app.close(); Dispatchers.resetMain() }
+        } finally { app.close(); MainSwitch.reset() }
     }
 }

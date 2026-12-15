@@ -11,7 +11,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import com.edde746.plezy.ui.focus.rememberKeyboardOnSelect
-import com.edde746.plezy.ui.focus.remoteLeavesField
+import dev.edde746.focus.remoteLeavesField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.focus.FocusRequester
@@ -123,11 +123,11 @@ import com.edde746.plezy.ui.components.PlezyIconButton
 import com.edde746.plezy.ui.components.ScreenHeader
 import com.edde746.plezy.ui.components.TimedToast
 import com.edde746.plezy.ui.navigation.statusBarOverlap
-import com.edde746.plezy.ui.focus.FocusMemory
-import com.edde746.plezy.ui.focus.RestoreFocus
-import com.edde746.plezy.ui.focus.rememberFocus
+import dev.edde746.focus.FocusMemory
+import dev.edde746.focus.RestoreFocus
+import dev.edde746.focus.rememberFocus
 import com.edde746.plezy.ui.focus.enterSelected
-import com.edde746.plezy.ui.focus.rememberFocusMemory
+import dev.edde746.focus.rememberFocusMemory
 import com.edde746.plezy.ui.icons.PlezyIcons
 import com.edde746.plezy.ui.probe.layoutProbe
 import com.edde746.plezy.ui.theme.LocalPlezyDimens
@@ -548,7 +548,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
         }
         if (searchPage) {
             OutlinedTextField(state = query, readOnly = keyboard.readOnly, lineLimits = TextFieldLineLimits.SingleLine,
-                label = { Text(T.settingsSections.search) }, modifier = Modifier.fillMaxWidth().padding(start = LocalPlezyDimens.current.screenPadding, end = 16.dp).then(keyboard.modifier).remoteLeavesField(query))
+                label = { Text(T.settingsSections.search) }, modifier = Modifier.fillMaxWidth().padding(start = LocalPlezyDimens.current.screenPadding, end = 16.dp).then(keyboard.modifier).remoteLeavesField(query, keyboard))
         }
         // Fork: Left from the section beside the hub lands on the hub row that opened it, not the row level with focus.
         val selectedKey = selection?.let { if (stack.size > 1) selectedSection ?: it.id else HubGeneral }
