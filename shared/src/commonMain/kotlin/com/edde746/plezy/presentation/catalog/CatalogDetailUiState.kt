@@ -79,7 +79,9 @@ data class CatalogDetailUiState(
      * The action bar shows when any action does, once the detail has [settled]: the lines the detail adds above it would
      * move it under a press that aimed at it.
      */
-    val hasActions: Boolean get() = settled && (watchlist != null || request != null || hasTrailer)
+    // Fork: free titles always offer Play, including the explicit unsupported-stream message.
+    val isFreePlex: Boolean get() = item.ids.plex?.startsWith(com.edde746.plezy.plex.tv.VOD_ID_PREFIX) == true
+    val hasActions: Boolean get() = settled && (isFreePlex || watchlist != null || request != null || hasTrailer)
 
     /**
      * The person page the cast member at [index] opens: on a Seerr title, a member Seerr gave a person id opens their

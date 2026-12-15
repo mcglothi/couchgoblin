@@ -128,6 +128,8 @@ class CatalogDetailStore internal constructor(
     private val host: CatalogDetailHost,
     parentScope: CoroutineScope,
     private val clock: Clock = Clock.System,
+    // Fork: nullable callback keeps provider playback out of generic detail logic.
+    private val playFreePlex: (suspend (CatalogItem) -> Boolean)? = null,
 ) {
     private val scope = parentScope.childScope()
 
@@ -291,6 +293,21 @@ class CatalogDetailStore internal constructor(
     }
 
     /** The [CatalogDetailUiState.message] has shown. */
+    // Fork: unsupported DRM, region and request failures are explained on the detail screen.
+    private var startingFree = false
+
+    fun playFree() {
+        if (startingFree || item.ids.plex?.startsWith(com.edde746.plezy.plex.tv.VOD_ID_PREFIX) != true) return
+        startingFree = true
+        scope.launch {
+            val played = try { playFreePlex?.invoke(item) == true }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { false }
+            startingFree = false
+            if (!played) { message = T.freePlex.unavailable; publish() }
+        }
+    }
+
     fun messageShown() {
         message = null
         publish()
@@ -426,6 +443,8 @@ class CatalogDetailStore internal constructor(
 
     /** The Request action applies: Seerr is connected, its user may request the kind, and the title's TMDB id is known. */
     private fun requestApplies(): Boolean {
+        // Fork: free provider season/episode ids must never become Seerr movie/show requests.
+        if (item.ids.plex?.startsWith(com.edde746.plezy.plex.tv.VOD_ID_PREFIX) == true) return false
         val mask = seerrMask
         return sources.value.seerr != null && mask != null && item.ids.tmdb != null && SeerrPermission.canRequest(mask, movie = opening.kind == MediaKind.MOVIE)
     }

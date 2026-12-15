@@ -1,5 +1,6 @@
 package com.edde746.plezy.presentation.browse
 
+import com.edde746.plezy.catalog.catalogItem
 import com.edde746.plezy.model.BackendKind
 import com.edde746.plezy.model.MediaItem
 import com.edde746.plezy.model.MediaKind
@@ -48,6 +49,8 @@ fun activationOf(
     continueWatchingAction: ContinueWatchingAction,
     episodeAction: EpisodeAction,
 ): ItemActivation? {
+    // Fork: provider cards on Home have no media server; open the shared Discover detail screen.
+    item.catalogItem?.let { return ItemActivation.Open(Route.CatalogDetail(it)) }
     val serverId = ServerId.tryParse(item.serverId) ?: return null
     val rawKey = (item.raw?.get("key") as? JsonPrimitive)?.contentOrNull
     if (rawKey != null && rawKey.startsWith("/library/sections/")) {

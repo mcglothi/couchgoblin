@@ -244,6 +244,8 @@ object AppSettings {
     val homeTopRated = bool("home_top_rated", false, R_E)
     val homeMoreFromPerson = bool("home_more_from_person", false, R_E)
     val homeFinishCollection = bool("home_finish_collection", false, R_E)
+    // Fork: free provider discovery is enabled by default, including TV.
+    val homeFreePlex = bool("home_free_plex", true, R_E)
     /** Fork: original-language subtitle in focus and detail panels. */
     val showOriginalTitles = bool("show_original_titles", true, R_E)
     /** Fork: quick server-side library filters, drawn only in the TV grid. */
@@ -725,7 +727,7 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode, tvKeyboard, tvKeyboardSize,
             visualEffects, autoCheckUpdatesOnStartup, mergeDuplicateCopies, friendsActivity, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homeTrailerPreviewSound, homePreviewDelay, themeMusic, themeMusicVolume, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, homeBecauseYouWatched, homeTopRated, homeMoreFromPerson, homeFinishCollection, showOriginalTitles, libraryQuickFilters, sidebarLibraries, sidebarLibraryPins, sidebarLayout, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, webUiEnabled, webUiLock, remoteControlPort, remoteControlName, sidebarPosition, textScaleSidebar,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homeTrailerPreviewSound, homePreviewDelay, themeMusic, themeMusicVolume, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, homeBecauseYouWatched, homeTopRated, homeMoreFromPerson, homeFinishCollection, homeFreePlex, showOriginalTitles, libraryQuickFilters, sidebarLibraries, sidebarLibraryPins, sidebarLayout, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, webUiEnabled, webUiLock, remoteControlPort, remoteControlName, sidebarPosition, textScaleSidebar,
             surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, downloadClientsEnabled, tautulliActivityEnabled, mediaManagerSidebar, sidebarShortcuts, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,

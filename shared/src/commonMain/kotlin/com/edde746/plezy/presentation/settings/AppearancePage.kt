@@ -55,7 +55,7 @@ internal class AppearancePage(
                 AppSettings.homeBackdrop, AppSettings.homeTrailerPreviews, AppSettings.homeTrailerPreviewSound, AppSettings.homePreviewDelay, AppSettings.themeMusic, AppSettings.themeMusicVolume, AppSettings.homeFocusInfo, AppSettings.sidebarLibraries, AppSettings.sidebarLibraryPins, AppSettings.sidebarLayout, AppSettings.downloadsInSidebar, AppSettings.mediaManagerSidebar,
                 AppSettings.homeFocusInfoSize, AppSettings.homeFocusInfoArtwork, AppSettings.homeShortcuts, AppSettings.fullScreenDescriptions, AppSettings.searchSeerr, AppSettings.seerrRequests, AppSettings.streamingServices, AppSettings.homeReadyToWatch,
                 AppSettings.homeFocusInfoTitleSize, AppSettings.homeCardSize,
-                AppSettings.homeBecauseYouWatched, AppSettings.homeTopRated, AppSettings.homeMoreFromPerson, AppSettings.homeFinishCollection, AppSettings.showOriginalTitles, AppSettings.libraryQuickFilters,
+                AppSettings.homeBecauseYouWatched, AppSettings.homeTopRated, AppSettings.homeMoreFromPerson, AppSettings.homeFinishCollection, AppSettings.homeFreePlex, AppSettings.showOriginalTitles, AppSettings.libraryQuickFilters,
                 AppSettings.advancedSettings, AppSettings.voicePlay, AppSettings.sidebarPosition, AppSettings.textScaleSidebar,
                 AppSettings.textScaleDescriptions, AppSettings.textScaleCards, AppSettings.sidebarShortcuts, AppSettings.surfaceCardSizes,
                 AppSettings.textScaleTitles, AppSettings.textScaleHeaders, AppSettings.textScaleMetadata, AppSettings.textScaleSettings,
@@ -176,6 +176,8 @@ internal class AppearancePage(
             rows.toggle("home_because_you_watched", AppSettings.homeBecauseYouWatched, T.smartHome.becauseSetting, T.smartHome.becauseDescription, SettingIcon.HOME),
             rows.toggle("home_top_rated", AppSettings.homeTopRated, T.smartHome.topRated, T.smartHome.topRatedDescription, SettingIcon.HOME),
             rows.toggle("home_more_from_person", AppSettings.homeMoreFromPerson, T.smartHome.personSetting, T.smartHome.personDescription, SettingIcon.HOME),
+            // Fork: the free provider shelf and search opt-in share one setting.
+            rows.toggle("home_free_plex", AppSettings.homeFreePlex, T.freePlex.setting, T.freePlex.description, SettingIcon.HOME),
             rows.toggle("home_finish_collection", AppSettings.homeFinishCollection, T.smartHome.finishCollection, T.smartHome.collectionDescription, SettingIcon.HOME),
             rows.choice(
                 CONTINUE_WATCHING_ACTION, AppSettings.continueWatchingAction, T.settings.continueWatchingAction,

@@ -129,10 +129,12 @@ class HomeStore(
     private val refreshReadyToWatch: () -> Unit = {},
     /** Fork: unsupported, disabled and non-Plex sessions supply an empty list. */
     private val friendsActivity: StateFlow<List<com.edde746.plezy.plex.tv.PlexFriendActivity>> = MutableStateFlow(emptyList()),
+    // Fork: independently loaded provider cards never block local Home.
+    private val freePlex: StateFlow<List<MediaItem>> = MutableStateFlow(emptyList()),
 ) {
     private val data: Flow<DiscoverState> = discover.flatMapLatest { store ->
         // Fork: append lazy smart shelves after built-in hubs, using exactly the same cards and watch overlay.
-        combine(store.state, store.smartHubs) { state, smart -> state.copy(hubs = state.hubs + smart) }.flatMapLatest { state ->
+        combine(store.state, store.smartHubs, freePlex) { state, smart, free -> state.copy(hubs = state.hubs + smart + if (free.isEmpty()) emptyList() else listOf(MediaHub(id = "freePlex", title = T.freePlex.title, type = "mixed", items = free, more = true))) }.flatMapLatest { state ->
             // Continue Watching's and the hubs' progress and watched marks follow the watch-state overlay between fetches.
             watchState?.freshWatchState(state.onDeck + state.hubs.flatMap { it.items })?.map(state::withItems) ?: flowOf(state)
         }
@@ -178,6 +180,7 @@ class HomeStore(
             ?: friendsActivity.value.firstOrNull { it.item.globalKey == cardId }?.item
             ?: discover.value.smartHubs.value.firstNotNullOfOrNull { hub -> hub.items.firstOrNull { it.globalKey == cardId } }
             ?: readyToWatch.value.firstOrNull { it.globalKey == cardId }
+            ?: freePlex.value.firstOrNull { it.globalKey == cardId }
     }
 
     /** Opens the card [cardId] of the row [hubId]; Continue Watching's play directly. */
@@ -188,6 +191,7 @@ class HomeStore(
 
     /** Opens the row [hubId]'s View all. */
     fun openHub(hubId: String) {
+        if (hubId == "freePlex") { navigator.navigate(Route.FreePlex); return }
         if (hubId == READY_TO_WATCH_ID || hubId == FRIENDS_ACTIVITY_ID) return
         val hub = state.value.rows.firstOrNull { it.id == hubId } ?: return
         navigator.navigate(Route.HubDetail(hubId, hub.title))
@@ -196,6 +200,8 @@ class HomeStore(
     /** Opens the menu of the card [cardId] of the row [hubId] ([MediaActions.menu]). */
     fun menu(hubId: String, cardId: String) {
         val item = item(cardId) ?: return
+        // Fork: provider cards offer their detail actions rather than server mutations.
+        if (hubId == "freePlex") { actions.open(item, playDirectly = false); return }
         actions.menu.open(item, MenuPlace(continueWatching = hubId == CONTINUE_WATCHING_ID))
     }
 

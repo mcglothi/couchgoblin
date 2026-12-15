@@ -433,6 +433,7 @@ private fun ChromeContent(app: AppSession) {
         val byId = mapOf(
             SidebarLayout.HOME to TopLevelDestination.HOME, SidebarLayout.LIBRARIES to TopLevelDestination.LIBRARIES,
             SidebarLayout.LIVE_TV to TopLevelDestination.LIVE_TV, SidebarLayout.DOWNLOADS to TopLevelDestination.DOWNLOADS,
+            SidebarLayout.FREE_PLEX to TopLevelDestination.FREE_PLEX,
             SidebarLayout.EXPLORE to TopLevelDestination.EXPLORE, SidebarLayout.SEARCH to TopLevelDestination.SEARCH,
             SidebarLayout.SETTINGS to TopLevelDestination.SETTINGS,
         )
@@ -661,6 +662,7 @@ private fun screenKey(route: Route): String = route.toString()
 private fun RouteContent(app: AppSession, route: Route) {
     val surface = when (route) {
         Route.Home -> "home"
+        Route.FreePlex -> "freePlex"
         Route.Explore, is Route.ExploreRow, is Route.CatalogSearch -> "explore"
         Route.SeerrRequests, is Route.Arr, Route.Calendar, is Route.SeerrPerson -> "seerr"
         Route.Search -> "search"
@@ -680,6 +682,8 @@ private fun RouteContent(app: AppSession, route: Route) {
         Route.Services -> ServicesScreen(app)
         is Route.TrackerSettings -> TrackerSettingsScreen(app, route)
         is Route.TrackerLibraryFilter -> LibraryFilterScreen(app, route)
+        // Fork: same D-pad rows, retry and view-all UI as Discover.
+        Route.FreePlex -> ExploreScreen(app, freePlex = true)
         Route.Explore -> ExploreScreen(app)
         is Route.CatalogDetail -> CatalogDetailScreen(app, route)
         is Route.CatalogSearch -> CatalogSearchScreen(app, route)

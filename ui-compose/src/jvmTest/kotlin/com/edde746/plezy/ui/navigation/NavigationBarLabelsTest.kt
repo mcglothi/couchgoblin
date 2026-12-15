@@ -48,7 +48,8 @@ class NavigationBarLabelsTest {
      * A phone's bar with Live TV: Explore shows only while a catalog source is connected, and Downloads goes to the
      * profile's menu beside Live TV ([com.edde746.plezy.presentation.navigation.NavigationTabs.profileMenuHeld]).
      */
-    private val phone = TopLevelDestination.entries - TopLevelDestination.EXPLORE - TopLevelDestination.DOWNLOADS
+    // Fork: optional free content lives in the profile menu, outside this five-label phone fixture.
+    private val phone = TopLevelDestination.entries - TopLevelDestination.EXPLORE - TopLevelDestination.DOWNLOADS - TopLevelDestination.FREE_PLEX
 
     /**
      * Show Navigation Bar Labels off: the phone's bar shows its icons alone (each named for accessibility) in a 56 dp

@@ -3580,5 +3580,13 @@
     "quickDescription": "Show Unwatched, 4K, HDR where supported, and popular genres above TV library grids. Uses the same saved filters as the filter sheet.",
     "fourK": "4K",
     "hdr": "HDR"
+  },
+  "freePlex": {
+    "title": "Free on Plex",
+    "badge": "Free",
+    "setting": "Free on Plex on Home and in Search",
+    "description": "Show Plex’s free movies and shows on Home and as a separate search section.",
+    "unavailable": "This Free on Plex stream cannot be played here. It may require DRM or be unavailable for your account or region.",
+    "signIn": "Sign in to a Plex account to browse Free on Plex."
   }
 }

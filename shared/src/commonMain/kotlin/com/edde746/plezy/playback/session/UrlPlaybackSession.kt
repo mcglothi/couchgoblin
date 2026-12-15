@@ -37,11 +37,14 @@ class UrlPlaybackSession(
     subtitleStyle: Flow<SubtitleStyle>,
     parentScope: CoroutineScope,
     private val playbackAllowed: () -> Boolean = { true },
+    // Fork: provider client headers follow the existing redirect-safe header filter.
+    private val headers: Map<String, String> = emptyMap(),
+    title: String? = null,
 ) : PlayerSession {
     private val scope = parentScope.childScope()
     private val mutableEngineState = MutableStateFlow(EngineState())
     override val engineState: StateFlow<EngineState> = mutableEngineState.asStateFlow()
-    private val mutableInfo = MutableStateFlow(SessionInfo(title = fileName(url)))
+    private val mutableInfo = MutableStateFlow(SessionInfo(title = title ?: fileName(url)))
     override val info: StateFlow<SessionInfo> = mutableInfo.asStateFlow()
     private val states = Channel<EngineState>(Channel.UNLIMITED)
 
@@ -71,7 +74,7 @@ class UrlPlaybackSession(
             val options = playbackOptions()
             if (closed) return@launch
             mutableInfo.value = mutableInfo.value.copy(failure = null)
-            loadId = engine.load(LoadRequest(url = url, options = options, title = mutableInfo.value.title, startSeconds = startAt))
+            loadId = engine.load(LoadRequest(url = url, options = options, title = mutableInfo.value.title, headers = com.edde746.plezy.playback.mpv.mpvHeaders(headers), startSeconds = startAt))
             engine.setPaused(!playbackAllowed())
         }
     }

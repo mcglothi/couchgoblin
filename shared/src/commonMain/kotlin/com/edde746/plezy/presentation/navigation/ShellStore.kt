@@ -23,6 +23,8 @@ data class ShellAvailability(
      * answers or the last ones kept ([KnownLiveTv]): until then the chrome keeps what it shows, and doesn't show yet.
      */
     val decided: Boolean = true,
+    // Fork: free VOD browsing is offered for profiles with a Plex identity.
+    val hasFreePlex: Boolean = false,
 )
 
 /** The app's navigation chrome: the destinations it shows and the one selected ([ShellStore]). */
@@ -264,7 +266,7 @@ class ShellStore(
     }
 
     private fun visibleFor(availability: ShellAvailability) =
-        NavigationTabs.visible(availability.offline, availability.hasExplore, availability.hasLiveTv, downloads)
+        NavigationTabs.visible(availability.offline, availability.hasExplore, availability.hasLiveTv, downloads, availability.hasFreePlex)
 
     private fun build() = ShellUiState(
         destinations = visible,

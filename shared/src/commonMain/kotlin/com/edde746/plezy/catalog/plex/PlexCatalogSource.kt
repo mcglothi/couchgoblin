@@ -50,6 +50,8 @@ import kotlinx.serialization.json.JsonObject
 class PlexCatalogSource(
     private val client: PlexDiscoverClient,
     private val includeImageVariants: Boolean = false,
+    // Fork: the dedicated Free on Plex destination shares catalog rendering and detail mapping.
+    private val vod: Boolean = false,
 ) : CatalogWatchlistMachinery(), CatalogHubSource {
     /** Hub id → Discover key, from the last [fetchHubs]. */
     @Volatile
@@ -57,7 +59,11 @@ class PlexCatalogSource(
 
     override val id: CatalogSourceId get() = CatalogSourceId.PLEX
 
-    override val supportedRows: List<CatalogRowId> = listOf(CatalogRowId.WATCHLIST)
+    override val supportsWatchlist: Boolean get() = !vod
+
+    override val displayName: String get() = if (vod) com.edde746.plezy.strings.T.freePlex.title else id.displayName
+
+    override val supportedRows: List<CatalogRowId> = if (vod) emptyList() else listOf(CatalogRowId.WATCHLIST)
 
     override val watchlistLogLabel: String get() = "Plex: watchlist"
 
@@ -75,7 +81,7 @@ class PlexCatalogSource(
     }
 
     override suspend fun fetchHubs(limit: Int): List<CatalogHub> {
-        val fetched = client.getHomeHubs(limit = limit, includeImageVariants = includeImageVariants)
+        val fetched = if (vod) client.getVodHubs(limit) else client.getHomeHubs(limit = limit, includeImageVariants = includeImageVariants)
         val keys = HashMap<String, String>()
         val result = ArrayList<CatalogHub>()
         for (hub in fetched) {
@@ -97,14 +103,14 @@ class PlexCatalogSource(
     override suspend fun fetchHub(id: String, page: Int, limit: Int): CatalogPage {
         val key = hubKeys[id]
         if (key == null || page > 1) return CatalogPage(emptyList())
-        val response = client.getHub(key, limit = limit, includeImageVariants = includeImageVariants)
+        val response = if (vod) client.getVodPage(key, limit) else client.getHub(key, limit = limit, includeImageVariants = includeImageVariants)
         return CatalogPage(fromMetadata(response.items), hasMore = false, totalResults = response.totalResults)
     }
 
     override suspend fun search(query: String, limit: Int): List<CatalogItem> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
-        return fromMetadata(client.search(trimmed, limit).map { it.metadata })
+        return fromMetadata(if (vod) client.searchVod(trimmed, limit) else client.search(trimmed, limit).map { it.metadata })
     }
 
     override suspend fun resolveItemIds(kind: MediaKind, external: ExternalIds): CatalogItemIds? {
@@ -131,6 +137,15 @@ class PlexCatalogSource(
 
     override suspend fun fetchDetail(item: CatalogItem, castLimit: Int, relatedLimit: Int): CatalogDetail {
         val ratingKey = item.ids.plex
+        // Fork: VOD detail and episode navigation must stay on the VOD provider.
+        if (ratingKey?.startsWith(com.edde746.plezy.plex.tv.VOD_ID_PREFIX) == true) {
+            val key = ratingKey.removePrefix(com.edde746.plezy.plex.tv.VOD_ID_PREFIX)
+            val source = if (vod) this else PlexCatalogSource(client, includeImageVariants, vod = true)
+            val metadata = client.getVodMetadata(key) ?: return CatalogDetail(item)
+            val children = if (metadata["type"].stringOrNull() in listOf("show", "season"))
+                source.fromMetadata(client.getVodPage("/library/metadata/$key/children").items) else emptyList()
+            return CatalogDetail(source.toCatalogItem(metadata) ?: item, relations = if (children.isEmpty()) emptyList() else listOf(com.edde746.plezy.catalog.CatalogRelation(com.edde746.plezy.catalog.CatalogRelationType.OTHER, children)))
+        }
         if (ratingKey.isNullOrEmpty()) return CatalogDetail(item)
 
         val (metadata, relatedMetadata) = coroutineScope {
@@ -189,6 +204,14 @@ class PlexCatalogSource(
         client.setWatchlisted(ratingKey, add)
     }
 
+    // Fork: the detail Play action uses the same active account as browsing.
+    suspend fun resolveVodStream(item: CatalogItem) = client.resolveVodStream(item.ids.plex.orEmpty().removePrefix(com.edde746.plezy.plex.tv.VOD_ID_PREFIX))
+
+    fun vodSource() = PlexCatalogSource(client, includeImageVariants, vod = true)
+
+    // Fork: Home fetches featured titles only; full category hydration belongs to the destination.
+    suspend fun fetchVodHome(): List<CatalogItem> = fromMetadata(client.getVodHubs(20, includeDirectories = false).flatMap { it.page.items }).take(20)
+
     override fun dispose() {
         disposeWatchlistMachinery()
     }
@@ -200,9 +223,14 @@ class PlexCatalogSource(
     }
 
     private fun toCatalogItem(metadata: JsonObject): CatalogItem? {
-        val kind = kindFor(metadata) ?: return null
+        val kind = kindFor(metadata) ?: if (vod) when (metadata["type"].stringOrNull()) {
+            "season" -> MediaKind.SEASON
+            "episode" -> MediaKind.EPISODE
+            else -> return null
+        } else return null
         val title = metadata["title"].trimmedText() ?: return null
-        val ids = idsFor(metadata)
+        val rawIds = idsFor(metadata)
+        val ids = if (vod) rawIds.copy(plex = rawIds.plex?.let { com.edde746.plezy.plex.tv.VOD_ID_PREFIX + it }) else rawIds
         if (ids.plex == null) return null
 
         val isShow = kind == MediaKind.SHOW

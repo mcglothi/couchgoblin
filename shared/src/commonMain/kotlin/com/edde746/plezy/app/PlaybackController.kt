@@ -504,6 +504,8 @@ internal class PlaybackController(
                 SubtitleStyle.follow(graph.data.deviceSettings.observe()),
                 scope,
                 playbackAllowed = ::playbackAllowed,
+                headers = request.headers,
+                title = request.title,
             )
             is PlayRequest.Item -> PlaybackSession(playback.engine, playback.hardwareDecoder, environment, scope)
             is PlayRequest.Live -> LivePlayerSession(

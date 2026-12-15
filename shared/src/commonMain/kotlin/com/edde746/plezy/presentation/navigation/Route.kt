@@ -39,6 +39,9 @@ sealed interface Route {
     /** Explore: the catalog sources' rows. */
     data object Explore : Route
 
+    // Fork: dedicated free provider destination.
+    data object FreePlex : Route
+
     /** Search across the servers. */
     data object Search : Route
 
@@ -153,10 +156,10 @@ sealed interface Route {
     }
 
     /** The full-screen search of the catalog source [source]. */
-    data class CatalogSearch(val source: CatalogSourceId) : Route
+    data class CatalogSearch(val source: CatalogSourceId, val freePlex: Boolean = false) : Route
 
     /** The View All grid of the Explore shelf [hubId] ([com.edde746.plezy.model.MediaHub.id]), titled [title]. */
-    data class ExploreRow(val hubId: String, val title: String) : Route
+    data class ExploreRow(val hubId: String, val title: String, val freePlex: Boolean = false) : Route
 
     /** Connecting the profile's Seerr account. */
     data object SeerrConnect : Route
@@ -264,6 +267,8 @@ enum class TopLevelDestination(
     LIVE_TV(Route.LiveTv, onlineOnly = true),
     DOWNLOADS(Route.Downloads, onlineOnly = false),
     EXPLORE(Route.Explore, onlineOnly = true),
+    // Fork: uses the standard TV navigation destination and focus behavior.
+    FREE_PLEX(Route.FreePlex, onlineOnly = true),
     SEARCH(Route.Search, onlineOnly = true),
     SETTINGS(Route.Settings, onlineOnly = false),
     ;
@@ -276,6 +281,7 @@ enum class TopLevelDestination(
             LIVE_TV -> T.navigation.liveTv
             DOWNLOADS -> T.navigation.downloadsTab
             EXPLORE -> T.navigation.explore
+            FREE_PLEX -> T.freePlex.title
             SEARCH -> T.common.search
             SETTINGS -> T.common.settings
         }
@@ -339,6 +345,7 @@ enum class TopLevelDestination(
          * which leaves the highlight to the screen under it.
          */
         fun owner(route: Route): TopLevelDestination? = when (route) {
+            Route.FreePlex -> FREE_PLEX
             Route.Home, is Route.HubDetail -> HOME
             Route.LiveTv, is Route.LiveTvShowSchedule -> LIVE_TV
             Route.Downloads, Route.SyncRules -> DOWNLOADS
@@ -347,7 +354,11 @@ enum class TopLevelDestination(
             Route.Libraries, is Route.Person, is Route.PlaylistDetail, is Route.MusicArtist, is Route.MusicAlbum,
             is Route.MusicPlaylist, is Route.MetadataEdit, is Route.PlexMatch,
             -> LIBRARIES
-            Route.Explore, is Route.CatalogDetail, is Route.CatalogSearch, is Route.ExploreRow, is Route.SeerrPerson, Route.SeerrRequests, is Route.Arr, Route.Calendar -> EXPLORE
+            // Fork: keep the free destination selected through its rows, search and detail screens.
+            is Route.CatalogDetail -> if (route.item.ids.plex?.startsWith(com.edde746.plezy.plex.tv.VOD_ID_PREFIX) == true) FREE_PLEX else EXPLORE
+            is Route.CatalogSearch -> if (route.freePlex) FREE_PLEX else EXPLORE
+            is Route.ExploreRow -> if (route.freePlex) FREE_PLEX else EXPLORE
+            Route.Explore, is Route.SeerrPerson, Route.SeerrRequests, is Route.Arr, Route.Calendar -> EXPLORE
             Route.Search -> SEARCH
             Route.Settings, is Route.SettingsPage, Route.Services, Route.ServerHealth, is Route.TrackerSettings, is Route.TrackerLibraryFilter,
             Route.SeerrConnect, Route.SeerrSettings, Route.AddProfile, is Route.ProfileDetail, is Route.AddConnection,
