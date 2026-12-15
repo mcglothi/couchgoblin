@@ -1209,10 +1209,14 @@ class AppSession(
     fun youTube(route: Route): com.edde746.plezy.presentation.youtube.YouTubeStore? {
         if (route != Route.YouTube) return null
         return navigator.retain(route, YOUTUBE, {
-            val client = com.edde746.plezy.youtube.YouTubeClient(graph.http)
+            val client = com.edde746.plezy.youtube.YouTubeClient(
+                graph.http,
+                readLastWorking = { graph.data.deviceSettings.observe(AppSettings.youTubeLastWorkingInstance).first() },
+                saveLastWorking = { graph.data.deviceSettings.set(AppSettings.youTubeLastWorkingInstance, it) },
+            )
             com.edde746.plezy.presentation.youtube.YouTubeStore(
-                loadTrending = { url -> client.trending(url) },
-                searchVideos = { url, query -> client.search(url, query) },
+                loadTrending = { url -> client.trendingWithFailover(url).videos },
+                searchVideos = { url, query -> client.searchWithFailover(query, url).videos },
                 instanceUrlFlow = graph.data.deviceSettings.observe(AppSettings.youTubeInstanceUrl),
                 openVideo = platform::openYouTubeVideo,
                 parentScope = scope,

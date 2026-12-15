@@ -3629,10 +3629,11 @@
   "youtube": {
     "title": "YouTube",
     "tabSetting": "YouTube tab",
-    "tabDescription": "Show a YouTube destination in the sidebar to browse trending videos and search via a public Piped or Invidious API instance. Playback hands off to SmartTube or YouTube.",
+    "tabDescription": "Show a YouTube destination in the sidebar to browse trending videos and search via public Piped or Invidious API instances. Playback hands off to SmartTube or YouTube.",
     "instanceSetting": "YouTube API instance",
-    "instanceDescription": "Public Piped or Invidious API URL used to load trending videos and search results.",
-    "instanceHint": "https://pipedapi.kavin.rocks",
+    "instanceDescription": "Leave blank for Automatic failover across public Piped and Invidious instances, or enter a custom instance URL to try first.",
+    "instanceAutomatic": "Automatic",
+    "instanceHint": "https://api.piped.private.coffee",
     "instanceInvalid": "Enter a valid http:// or https:// instance URL.",
     "trending": "Trending",
     "searchHint": "Search YouTube",
@@ -3642,7 +3643,8 @@
     "emptyTrending": "No trending videos returned by this instance.",
     "noResults": "No videos matched “${query}”.",
     "instanceError": "Couldn't reach ${instance}.",
-    "instanceErrorHint": "The public instance may be temporarily unavailable. Try again or set another Piped or Invidious instance in Settings → Home & Sidebar.",
+    "allInstancesError": "Couldn't reach any YouTube API instance.",
+    "instanceErrorHint": "All tried public Piped and Invidious instances failed or timed out. Try again or set a custom instance in Settings → Home & Sidebar.",
     "noPlayerApp": "Install SmartTube or YouTube to play videos."
   }
 }

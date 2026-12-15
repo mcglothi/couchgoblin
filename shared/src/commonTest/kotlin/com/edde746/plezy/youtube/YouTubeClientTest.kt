@@ -8,6 +8,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -202,5 +203,274 @@ class YouTubeClientTest {
         assertFailsWith<YouTubeApiException> {
             client.trending("https://down.example")
         }
+    }
+
+    // Fork: built-in public instance pool spans both Piped and Invidious with valid HTTPS URLs.
+    @Test
+    fun builtInPublicInstancesCoverBothPipedAndInvidious() {
+        val instances = YouTubeClient.PUBLIC_INSTANCES
+        assertTrue(instances.size in 6..12, "Expected 6-12 built-in public instances, got ${instances.size}")
+        assertTrue(instances.any { it.kind == YouTubeInstanceKind.PIPED }, "Expected Piped instances in built-in pool")
+        assertTrue(instances.any { it.kind == YouTubeInstanceKind.INVIDIOUS }, "Expected Invidious instances in built-in pool")
+        assertEquals(instances.size, instances.map { it.url }.distinct().size, "Duplicate built-in instances")
+        instances.forEach { instance ->
+            assertEquals(instance.url, YouTubeClient.normalizeInstanceUrl(instance.url))
+            assertTrue(instance.url.startsWith("https://"), "Expected HTTPS for ${instance.url}")
+        }
+    }
+
+    // Fork: automatic failover tries instances in order across HTTP errors and short timeouts.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun failoverOrderSkipsErrorsAndTimeoutsUntilWorkingInstance() = runTest {
+        val triedHosts = mutableListOf<String>()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val jsonHeaders = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+        val pool = listOf(
+            YouTubeInstance("https://down1.example", YouTubeInstanceKind.PIPED),
+            YouTubeInstance("https://slow2.example", YouTubeInstanceKind.INVIDIOUS),
+            YouTubeInstance("https://ok3.example", YouTubeInstanceKind.INVIDIOUS),
+        )
+        val engine = MockEngine.create {
+            this.dispatcher = dispatcher
+            addHandler { request ->
+                triedHosts += request.url.host
+                when (request.url.host) {
+                    "down1.example" -> respond("Bad Gateway", HttpStatusCode.BadGateway)
+                    "slow2.example" -> {
+                        delay(500L)
+                        respond("""[]""", HttpStatusCode.OK, jsonHeaders)
+                    }
+                    "ok3.example" -> respond(
+                        content = """[{"type":"video","videoId":"okVideo0001","title":"Recovered Video","author":"Ch3","lengthSeconds":90}]""",
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders,
+                    )
+                    else -> respond("Not Found", HttpStatusCode.NotFound)
+                }
+            }
+        }
+        val client = YouTubeClient(
+            http = HttpClient(engine),
+            parseDispatcher = dispatcher,
+            builtInInstances = pool,
+            requestTimeoutMs = 100L,
+            invidiousDirectoryUrl = null,
+        )
+
+        val result = client.trendingWithFailover()
+        assertEquals(listOf("down1.example", "slow2.example", "ok3.example"), triedHosts)
+        assertEquals("https://ok3.example", result.instanceUrl)
+        assertEquals(listOf("okVideo0001"), result.videos.map { it.videoId })
+    }
+
+    // Fork: working instance is persisted and tried first on subsequent requests and fresh client instances.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun remembersLastWorkingInstanceAndTriesItFirstNextTime() = runTest {
+        var persisted: String? = null
+        val triedHosts = mutableListOf<String>()
+        var secondIsDown = false
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val jsonHeaders = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+        val pool = listOf(
+            YouTubeInstance("https://first.example", YouTubeInstanceKind.PIPED),
+            YouTubeInstance("https://second.example", YouTubeInstanceKind.INVIDIOUS),
+            YouTubeInstance("https://third.example", YouTubeInstanceKind.PIPED),
+        )
+        val engine = MockEngine.create {
+            this.dispatcher = dispatcher
+            addHandler { request ->
+                triedHosts += request.url.host
+                when (request.url.host) {
+                    "first.example" -> respond("Down", HttpStatusCode.ServiceUnavailable)
+                    "second.example" -> if (secondIsDown) {
+                        respond("Now down", HttpStatusCode.BadGateway)
+                    } else {
+                        respond(
+                            content = """[{"type":"video","videoId":"secondVid01","title":"Second","author":"Ch2","lengthSeconds":60}]""",
+                            status = HttpStatusCode.OK,
+                            headers = jsonHeaders,
+                        )
+                    }
+                    "third.example" -> respond(
+                        content = """{"items":[{"type":"stream","url":"/watch?v=thirdVid001","title":"Third","uploaderName":"Ch3","duration":75}]}""",
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders,
+                    )
+                    else -> respond("Not Found", HttpStatusCode.NotFound)
+                }
+            }
+        }
+        fun makeClient() = YouTubeClient(
+            http = HttpClient(engine),
+            parseDispatcher = dispatcher,
+            builtInInstances = pool,
+            requestTimeoutMs = 200L,
+            invidiousDirectoryUrl = null,
+            readLastWorking = { persisted },
+            saveLastWorking = { persisted = it },
+        )
+
+        val firstClient = makeClient()
+        val res1 = firstClient.trendingWithFailover()
+        assertEquals("https://second.example", res1.instanceUrl)
+        assertEquals("https://second.example", persisted)
+        assertEquals(listOf("first.example", "second.example"), triedHosts)
+
+        // Fresh client simulates app restart: persisted working instance is tried first with no failed probe.
+        triedHosts.clear()
+        val restartedClient = makeClient()
+        val res2 = restartedClient.searchWithFailover("shield")
+        assertEquals("https://second.example", res2.instanceUrl)
+        assertEquals(listOf("second.example"), triedHosts)
+
+        // When the remembered instance later goes down, failover moves to remaining instances and updates persistence.
+        triedHosts.clear()
+        secondIsDown = true
+        val res3 = restartedClient.searchWithFailover("shield")
+        assertEquals("https://third.example", res3.instanceUrl)
+        assertEquals("https://third.example", persisted)
+        assertEquals(listOf("second.example", "first.example", "third.example"), triedHosts)
+    }
+
+    // Fork: user-configured custom instance is always tried first, falling back to remembered and built-in on failure.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun customInstanceIsTriedFirstAndFallsBackToRememberedThenBuiltIn() = runTest {
+        var persisted: String? = "https://remembered.example"
+        val triedHosts = mutableListOf<String>()
+        var customFails = false
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val jsonHeaders = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+        val pool = listOf(
+            YouTubeInstance("https://builtin.example", YouTubeInstanceKind.PIPED),
+            YouTubeInstance("https://remembered.example", YouTubeInstanceKind.INVIDIOUS),
+        )
+        val engine = MockEngine.create {
+            this.dispatcher = dispatcher
+            addHandler { request ->
+                triedHosts += request.url.host
+                when (request.url.host) {
+                    "custom.example" -> if (customFails) {
+                        respond("Down", HttpStatusCode.ServiceUnavailable)
+                    } else {
+                        respond(
+                            content = """[{"type":"video","videoId":"customVid01","title":"Custom","author":"Me","lengthSeconds":120}]""",
+                            status = HttpStatusCode.OK,
+                            headers = jsonHeaders,
+                        )
+                    }
+                    "remembered.example" -> respond(
+                        content = """[{"type":"video","videoId":"rememVid001","title":"Remembered","author":"Rem","lengthSeconds":130}]""",
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders,
+                    )
+                    else -> respond("Not Found", HttpStatusCode.NotFound)
+                }
+            }
+        }
+        val client = YouTubeClient(
+            http = HttpClient(engine),
+            parseDispatcher = dispatcher,
+            builtInInstances = pool,
+            requestTimeoutMs = 200L,
+            invidiousDirectoryUrl = null,
+            readLastWorking = { persisted },
+            saveLastWorking = { persisted = it },
+        )
+
+        val customOk = client.trendingWithFailover(customInstanceUrl = "https://custom.example")
+        assertEquals("https://custom.example", customOk.instanceUrl)
+        assertEquals(listOf("custom.example"), triedHosts)
+
+        // Reset persisted to remembered.example and make custom fail: order must be custom -> remembered.
+        persisted = "https://remembered.example"
+        triedHosts.clear()
+        customFails = true
+        val fallback = client.trendingWithFailover(customInstanceUrl = "https://custom.example")
+        assertEquals("https://remembered.example", fallback.instanceUrl)
+        assertEquals(listOf("custom.example", "remembered.example"), triedHosts)
+    }
+
+    // Fork: runtime Invidious directory extends the list when built-in instances fail.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun runtimeInvidiousDiscoveryExtendsListWhenBuiltInInstancesFail() = runTest {
+        val triedHosts = mutableListOf<String>()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val jsonHeaders = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+        val directoryJson = """
+            [
+              ["noapi.example", {"type": "https", "uri": "https://noapi.example", "api": false, "monitor": {"down": false, "uptime": 100.0}}],
+              ["onion.onion", {"type": "onion", "uri": "http://onion.onion", "api": true}],
+              ["down-dir.example", {"type": "https", "uri": "https://down-dir.example", "api": true, "monitor": {"down": true, "uptime": 99.0}}],
+              ["live-dir.example", {"type": "https", "uri": "https://live-dir.example", "api": true, "monitor": {"down": false, "uptime": 99.5}}]
+            ]
+        """.trimIndent()
+        val pool = listOf(YouTubeInstance("https://dead-builtin.example", YouTubeInstanceKind.PIPED))
+        val engine = MockEngine.create {
+            this.dispatcher = dispatcher
+            addHandler { request ->
+                triedHosts += request.url.host
+                when (request.url.host) {
+                    "dead-builtin.example" -> respond("Down", HttpStatusCode.BadGateway)
+                    "api.invidious.io" -> respond(directoryJson, HttpStatusCode.OK, jsonHeaders)
+                    "live-dir.example" -> respond(
+                        content = """[{"type":"video","videoId":"dirVideo001","title":"From Directory","author":"Dir","lengthSeconds":80}]""",
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders,
+                    )
+                    else -> respond("Not Found", HttpStatusCode.NotFound)
+                }
+            }
+        }
+        val client = YouTubeClient(
+            http = HttpClient(engine),
+            parseDispatcher = dispatcher,
+            builtInInstances = pool,
+            requestTimeoutMs = 200L,
+            discoveryTimeoutMs = 200L,
+        )
+
+        val result = client.trendingWithFailover()
+        assertEquals("https://live-dir.example", result.instanceUrl)
+        assertEquals(listOf("dead-builtin.example", "api.invidious.io", "live-dir.example"), triedHosts)
+        assertEquals(listOf("dirVideo001"), result.videos.map { it.videoId })
+    }
+
+    // Fork: all-fail exception is thrown only after every candidate instance has been tried.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun throwsAllInstancesFailedExceptionOnlyWhenEveryInstanceFails() = runTest {
+        val triedHosts = mutableListOf<String>()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val pool = listOf(
+            YouTubeInstance("https://fail1.example", YouTubeInstanceKind.PIPED),
+            YouTubeInstance("https://fail2.example", YouTubeInstanceKind.INVIDIOUS),
+        )
+        val engine = MockEngine.create {
+            this.dispatcher = dispatcher
+            addHandler { request ->
+                triedHosts += request.url.host
+                respond("Unavailable", HttpStatusCode.ServiceUnavailable)
+            }
+        }
+        val client = YouTubeClient(
+            http = HttpClient(engine),
+            parseDispatcher = dispatcher,
+            builtInInstances = pool,
+            requestTimeoutMs = 200L,
+            invidiousDirectoryUrl = null,
+        )
+
+        val ex = assertFailsWith<YouTubeAllInstancesFailedException> {
+            client.trendingWithFailover(customInstanceUrl = "https://custom-fail.example")
+        }
+        assertEquals(listOf("custom-fail.example", "fail1.example", "fail2.example"), triedHosts)
+        assertEquals(
+            listOf("https://custom-fail.example", "https://fail1.example", "https://fail2.example"),
+            ex.attemptedUrls,
+        )
     }
 }

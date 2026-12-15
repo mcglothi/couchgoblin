@@ -4,7 +4,6 @@ import com.edde746.plezy.servers.childScope
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.youtube.YouTubeClient
 import com.edde746.plezy.youtube.YouTubeVideo
-import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -30,7 +29,7 @@ enum class YouTubePhase { LOADING, LOADED, EMPTY, FAILED }
 data class YouTubeUiState(
     val mode: YouTubeMode = YouTubeMode.TRENDING,
     val query: String = "",
-    val instanceUrl: String = YouTubeClient.DEFAULT_INSTANCE_URL,
+    val instanceUrl: String = YouTubeClient.AUTOMATIC_INSTANCE,
     val phase: YouTubePhase = YouTubePhase.LOADING,
     val videos: List<YouTubeVideo> = emptyList(),
     val error: String? = null,
@@ -68,7 +67,7 @@ class YouTubeStore(
     init {
         scope.launch {
             instanceUrlFlow
-                .map { YouTubeClient.normalizeInstanceUrl(it) ?: YouTubeClient.DEFAULT_INSTANCE_URL }
+                .map { YouTubeClient.normalizeInstanceUrl(it) ?: YouTubeClient.AUTOMATIC_INSTANCE }
                 .distinctUntilChanged()
                 .collect { url ->
                     cachedTrending = null
@@ -192,7 +191,7 @@ class YouTubeStore(
                     mode = YouTubeMode.TRENDING,
                     phase = YouTubePhase.FAILED,
                     videos = emptyList(),
-                    error = T.youtube.instanceError(displayHost(instance)),
+                    error = T.youtube.allInstancesError,
                     searching = false,
                 )
             }
@@ -232,16 +231,11 @@ class YouTubeStore(
                     mode = YouTubeMode.SEARCH,
                     phase = YouTubePhase.FAILED,
                     videos = emptyList(),
-                    error = T.youtube.instanceError(displayHost(instance)),
+                    error = T.youtube.allInstancesError,
                     searching = false,
                 )
             }
         }
     }
 
-    private fun displayHost(url: String): String = try {
-        Url(url).host.ifBlank { url }
-    } catch (_: Exception) {
-        url
-    }
 }
