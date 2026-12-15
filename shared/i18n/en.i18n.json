@@ -3075,6 +3075,7 @@
     "options": {
       "title": "Options",
       "videoFit": "Aspect ratio",
+      "audioOnly": "Audio only (picture off)",
       "fit": {
         "contain": "Letterbox",
         "cover": "Fill screen",

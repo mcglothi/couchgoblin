@@ -95,6 +95,9 @@ enum class PlayerMenu {
  * [SystemPause] and [SystemResume].
  */
 sealed interface PlayerCommand {
+    // Fork: picture-off playback is scoped to the current item.
+    data object StartAudioOnly : PlayerCommand
+    data object EndAudioOnly : PlayerCommand
     data object TogglePause : PlayerCommand
     data object Play : PlayerCommand
     data object Pause : PlayerCommand
@@ -483,6 +486,8 @@ private val PlayerCommand.kind: CommandKind
         PlayerCommand.ResetSpeed,
         PlayerCommand.HoldSpeed,
         -> CommandKind.SPEED
+        PlayerCommand.StartAudioOnly,
+        PlayerCommand.EndAudioOnly,
         PlayerCommand.SystemPause,
         PlayerCommand.SystemResume,
         PlayerCommand.CancelScrub,

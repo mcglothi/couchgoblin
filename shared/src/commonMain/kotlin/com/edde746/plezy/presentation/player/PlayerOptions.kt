@@ -60,6 +60,8 @@ internal object PlayerOptions {
         val dolbyVisionConversion: DolbyVisionConversion? = null,
         /** A development build's simulated HTTP statuses are offered. */
         val httpStatus: Boolean = false,
+        // Fork: only offer picture-off when a video track is selected.
+        val audioOnlyAvailable: Boolean = false,
     )
 
     /** The audio settings ([audio]), as the store holds them. */
@@ -89,6 +91,8 @@ internal object PlayerOptions {
     fun build(values: Values): List<PlayerOption> = listOfNotNull(
         values.speed?.let { speed(it, values.speeds) },
         zoom(values.zoom),
+        // Fork: use the normal focusable options row for the TV remote.
+        if (values.audioOnlyAvailable) PlayerOption(PlayerOptionId.AUDIO_ONLY, T.player.options.audioOnly, "", false, null, emptyList(), null, PlayerCommand.StartAudioOnly) else null,
         values.versions?.let(::versions),
         sleepTimer(values),
         values.hdr?.let { hdr ->

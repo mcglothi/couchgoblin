@@ -287,8 +287,21 @@ class PlezyActivity : ComponentActivity() {
      * goes nowhere else (not the focused item, not the system's media-button fallback). This overrides Activity's
      * public method; lint resolves it to androidx.core's ComponentActivity override, which is restricted to AndroidX.
      */
+    // Fork: intercept before music/media routing and Android Back; swallow the whole waking press.
+    private val audioOnlyWakeKeys = mutableSetOf<Int>()
+
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val playback = (product?.root?.app ?: launch?.devApp)?.player?.value
+        if (playback?.store?.state?.value?.audioOnly == true || event.keyCode in audioOnlyWakeKeys) {
+            if (event.action == KeyEvent.ACTION_DOWN && playback?.store?.state?.value?.audioOnly == true) {
+                audioOnlyWakeKeys.add(event.keyCode)
+                playback.store.dispatch(com.edde746.plezy.input.PlayerCommand.EndAudioOnly)
+            } else if (event.action == KeyEvent.ACTION_UP) {
+                audioOnlyWakeKeys.remove(event.keyCode)
+            }
+            return true
+        }
         val voiceKey = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
             (event.keyCode == KeyEvent.KEYCODE_SEARCH || event.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST)
         val app = product?.root?.app ?: launch?.devApp
