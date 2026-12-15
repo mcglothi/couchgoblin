@@ -47,6 +47,9 @@ struct SettingsScreen: View {
             LogsScreen(app: app, route: route)
         case .licenses:
             LicensesScreen(app: app, route: route, name: arg)
+        // Fork: CouchGoblin cases the Apple app doesn't draw yet.
+        default:
+                SettingsRowsPage(app: app, route: route, page: page, arg: arg)
         }
     }
 }
@@ -71,6 +74,8 @@ extension SettingsPageId {
         case .manageLibraries: "settings.page.manage_libraries"
         case .licenses: "settings.page.licenses"
         case .accountPreferences: "settings.page.account_preferences"
+        // Fork: CouchGoblin cases the Apple app doesn't draw yet.
+        default: "settings.page.\(name.lowercased())"
         }
     }
 }
@@ -565,6 +570,8 @@ struct SettingsEvents: ViewModifier {
             #endif
         case .logsUploaded(let uploaded):
             dialog = .uploaded(uploaded.id)
+        // Fork: CouchGoblin cases the Apple app doesn't draw yet.
+        default: break
         }
     }
 

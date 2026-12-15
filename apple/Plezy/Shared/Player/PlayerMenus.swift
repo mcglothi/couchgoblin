@@ -190,6 +190,9 @@ struct PlayerMenuContent {
              .audioDelay, .watchTogether, .tracks, .subtitleSearch, .versions, .fileInfo, .chapters, .queue, .contentStrip,
              .dolbyVisionConversion, .httpStatus:
             entries = state.openOption.map { Self.choices($0.choices, store: store) } ?? []
+        // Fork: CouchGoblin cases the Apple app doesn't draw yet.
+        default:
+                entries = state.openOption.map { Self.choices($0.choices, store: store) } ?? []
         }
     }
 
@@ -256,6 +259,8 @@ extension PlayerMenu {
              .shaders, .sleepTimer, .audioChannels, .audioOutput, .watchTogether, .tracks, .subtitleSearch, .versions,
              .fileInfo, .chapters, .queue, .contentStrip, .dolbyVisionConversion, .httpStatus:
             nil
+        // Fork: CouchGoblin cases the Apple app doesn't draw yet.
+        default: nil
         }
     }
 
@@ -269,6 +274,8 @@ extension PlayerMenu {
         case .audio, .subtitles, .speed, .moreSubtitles, .subtitleLanguage, .options, .videoFit, .zoom, .shaders,
              .sleepTimer, .audioChannels, .audioOutput, .versions, .dolbyVisionConversion, .httpStatus:
             true
+        // Fork: CouchGoblin cases the Apple app doesn't draw yet.
+        default: false
         }
     }
 }
@@ -295,6 +302,8 @@ extension PlayerOptionId {
         case .fileInfo: "info.circle"
         case .dolbyVisionConversion: "circle.lefthalf.filled"
         case .httpStatus: "ladybug"
+        // Fork: CouchGoblin cases the Apple app doesn't draw yet.
+        default: "ellipsis.circle"
         }
     }
 

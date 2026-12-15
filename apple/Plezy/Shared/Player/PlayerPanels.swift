@@ -24,6 +24,9 @@ enum PlayerPanelTab: Hashable {
         case .options, .speed, .customSpeed, .subtitleDelay, .audioDelay, .moreSubtitles, .subtitleLanguage, .videoFit, .zoom,
              .shaders, .sleepTimer, .watchTogether, .versions, .fileInfo, .dolbyVisionConversion, .httpStatus:
             self = .options
+        // Fork: CouchGoblin menus the Apple app doesn't draw yet open on the Options tab.
+        default:
+            self = .options
         }
     }
 

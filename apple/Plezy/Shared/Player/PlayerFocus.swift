@@ -143,6 +143,8 @@ enum PlayerFocus: Hashable {
              .audioChannels, .audioOutput, .watchTogether, .tracks, .subtitleSearch, .versions, .fileInfo,
              .dolbyVisionConversion, .httpStatus:
             .menuItem(Int(state.selectedEntry))
+        // Fork: CouchGoblin cases the Apple app doesn't draw yet.
+        default: .menuItem(0)
         }
     }
 

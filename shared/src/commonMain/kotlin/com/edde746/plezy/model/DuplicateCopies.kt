@@ -31,7 +31,7 @@ fun duplicateCopyGroups(items: List<MediaItem>): List<List<MediaItem>> {
     val owners = HashMap<String, Int>()
     items.forEachIndexed { index, item ->
         for (key in item.copyIdentityKeys()) {
-            val previous = owners.putIfAbsent(key, index) ?: continue
+            val previous = owners.getOrPut(key) { index }.takeIf { it != index } ?: continue
             val a = root(previous); val b = root(index)
             parents[maxOf(a, b)] = minOf(a, b)
         }

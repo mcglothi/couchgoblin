@@ -64,6 +64,8 @@ enum SettingsSlots {
         case .donate: if let url = app.session.donationUrl { app.session.openUrl(url: url) }
         case .supporter: break
         case .logout: app.session.userMenu.act(action: .logout)
+        // Fork: CouchGoblin cases the Apple app doesn't draw yet.
+        default: break
         }
     }
 }

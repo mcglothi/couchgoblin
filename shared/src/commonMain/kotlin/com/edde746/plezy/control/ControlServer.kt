@@ -1,5 +1,6 @@
 package com.edde746.plezy.control
 
+import kotlinx.coroutines.IO
 import com.edde746.plezy.cast.WebSocketWire
 import com.edde746.plezy.log.Log
 import io.ktor.network.selector.SelectorManager

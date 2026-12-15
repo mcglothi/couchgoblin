@@ -18,7 +18,7 @@ internal class DuplicateGridSlots {
         val owners = HashMap<String, Int>()
         for ((slot, keys) in identities.entries.sortedBy { it.key }) {
             for (key in keys) {
-                val prior = owners.putIfAbsent(key, slot) ?: continue
+                val prior = owners.getOrPut(key) { slot }.takeIf { it != slot } ?: continue
                 val a = root(prior); val b = root(slot)
                 parents[maxOf(a, b)] = minOf(a, b)
             }

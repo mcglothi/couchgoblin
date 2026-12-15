@@ -110,6 +110,9 @@ struct RouteView: View {
             PlaylistDetailView(app: app, route: playlist)
         case .watchTogether:
             WatchTogetherRoute(app: app, route: route)
+        // Fork: CouchGoblin cases the Apple app doesn't draw yet.
+        default:
+                UnavailableOnTVView()
         }
     }
 }
