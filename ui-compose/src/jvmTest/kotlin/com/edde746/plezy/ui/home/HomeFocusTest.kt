@@ -1,10 +1,14 @@
 package com.edde746.plezy.ui.home
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -14,6 +18,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -26,13 +31,19 @@ import com.edde746.plezy.image.Artwork
 import com.edde746.plezy.model.BackendKind
 import com.edde746.plezy.model.MediaKind
 import com.edde746.plezy.model.FormFactor
+import com.edde746.plezy.presentation.browse.CardAttribution
 import com.edde746.plezy.presentation.browse.HubUi
 import com.edde746.plezy.presentation.browse.BackdropRotation
 import com.edde746.plezy.presentation.browse.MediaCardUi
 import com.edde746.plezy.presentation.browse.LoadState
+import com.edde746.plezy.presentation.home.HomeStore
 import com.edde746.plezy.presentation.home.HomeUiState
 import com.edde746.plezy.presentation.home.LibraryShortcutUi
 import com.edde746.plezy.presentation.layout.CardShape
+import com.edde746.plezy.ui.probe.LayoutProbe
+import com.edde746.plezy.ui.probe.LocalLayoutProbe
+import com.edde746.plezy.ui.probe.LocalPerfProbe
+import com.edde746.plezy.ui.probe.PerfProbe
 import com.edde746.plezy.ui.BLUE_ART
 import com.edde746.plezy.ui.RED_ART
 import com.edde746.plezy.ui.NAVIGATION
@@ -65,11 +76,14 @@ import kotlin.test.assertEquals
  * focus rests on, in its latest copy, turning through its backgrounds, giving way to the first shelf's first card once
  * that item is gone.
  */
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalFoundationApi::class)
 class HomeFocusTest {
     private var focusInfo = false
     private var panelSize = 100
     private var shieldSize = false
+    private var bringIntoViewSpec: BringIntoViewSpec? = null
+    private var layoutProbe: LayoutProbe? = null
+    private var perfProbe: PerfProbe? = null
     private var extraHubs = emptyList<HubUi>()
     private var load by mutableStateOf(LoadState.CONTENT)
     private var continueWatching by mutableStateOf<HubUi?>(null)
@@ -198,6 +212,178 @@ class HomeFocusTest {
         key(Key.DirectionUp)
         onNode(card("Resume")).assertIsFocused()
         assertHeadingInFull("Continue Watching", "up four times")
+    }
+
+    /**
+     * Fork: moving down into a taller Friends' activity shelf below the fold leaves the whole shelf — its heading and
+     * the full card height including title and friend attribution — on screen in a single smooth scroll, under Android
+     * TV's pivot spec as well as default scrolling.
+     */
+    @Test
+    fun movingDownIntoFriendsActivityShelfShowsFullHeadingAndLabels() = runComposeUiTest {
+        focusInfo = true
+        panelSize = 100
+        shieldSize = true
+        bringIntoViewSpec = TvPivot
+        val bounds = mutableMapOf<String, Rect>()
+        layoutProbe = LayoutProbe { name, rect -> if (rect == null) bounds.remove(name) else bounds[name] = rect }
+        val settles = mutableListOf<String>()
+        perfProbe = PerfProbe { name, detail -> if (name == "shelves.settled") settles += detail }
+        continueWatching = HubUi(
+            id = CONTINUE_WATCHING,
+            title = "Continue Watching",
+            items = listOf(movieCard("cw1", "Resume").copy(shape = CardShape.WIDE), movieCard("cw2", "Again").copy(shape = CardShape.WIDE)),
+            shape = CardShape.WIDE,
+        )
+        recent = hub("recent", "Recently Added", "Alpha", "Bravo")
+        val friends = HubUi(
+            id = HomeStore.FRIENDS_ACTIVITY_ID,
+            title = "Friends' activity",
+            items = listOf(
+                friendCard("f1", "Dune: Part Two", "Alice", "watched"),
+                friendCard("f2", "Severance", "Bob", "rated 4.5★"),
+            ),
+            shape = CardShape.POSTER,
+        )
+        extraHubs = listOf(friends, hub("more", "More", "Hotel", "India"))
+        home()
+        onNode(card("Resume")).assertIsFocused()
+
+        fun assertShelfWhole(hubId: String, title: String, step: String) {
+            waitForIdle()
+            val listRect = bounds["home.list"] ?: error("$step: missing home.list bounds")
+            val heading = onNodeWithText(title).fetchSemanticsNode()
+            assertTrue(
+                heading.boundsInRoot.height >= heading.size.height - 1f,
+                "$step: $title heading clipped: ${heading.boundsInRoot} of ${heading.size}",
+            )
+            assertTrue(
+                heading.boundsInRoot.top >= listRect.top - 1f,
+                "$step: $title heading above list: heading=${heading.boundsInRoot} list=$listRect",
+            )
+            val shelfRect = bounds["hub.$hubId"] ?: error("$step: missing hub.$hubId bounds")
+            assertTrue(
+                shelfRect.top >= listRect.top - 1f && shelfRect.bottom <= listRect.bottom + 1f,
+                "$step: $title shelf clipped: shelf=$shelfRect list=$listRect",
+            )
+        }
+
+        // Move down through Recently Added into the taller Friends' activity shelf below the fold.
+        settles.clear()
+        key(Key.DirectionDown)
+        onNode(card("Alpha")).assertIsFocused()
+        assertShelfWhole("recent", "Recently Added", "down to Recently Added")
+        assertTrue(settles.size <= 1, "down to Recently Added should not double-scroll: $settles")
+
+        settles.clear()
+        key(Key.DirectionDown)
+        onNode(card("Dune: Part Two")).assertIsFocused()
+        assertShelfWhole(HomeStore.FRIENDS_ACTIVITY_ID, "Friends' activity", "down to Friends' activity")
+        val attribution = onAllNodesWithTag("card.attribution").fetchSemanticsNodes().first()
+        assertTrue(
+            attribution.boundsInRoot.height >= attribution.size.height - 1f,
+            "down to Friends' activity: bottom attribution clipped: ${attribution.boundsInRoot} of ${attribution.size}",
+        )
+        assertTrue(settles.size <= 1, "down to Friends' activity should not double-scroll: $settles")
+
+        // Moving down past Friends' activity and back up keeps the whole shelf in view with no double scroll.
+        settles.clear()
+        key(Key.DirectionDown)
+        onNode(card("Hotel")).assertIsFocused()
+        assertShelfWhole("more", "More", "down to More")
+        assertTrue(settles.size <= 1, "down to More should not double-scroll: $settles")
+
+        settles.clear()
+        key(Key.DirectionUp)
+        onNode(card("Dune: Part Two")).assertIsFocused()
+        assertShelfWhole(HomeStore.FRIENDS_ACTIVITY_ID, "Friends' activity", "up to Friends' activity")
+        assertTrue(settles.size <= 1, "up to Friends' activity should not double-scroll: $settles")
+
+        settles.clear()
+        key(Key.DirectionUp)
+        onNode(card("Alpha")).assertIsFocused()
+        assertShelfWhole("recent", "Recently Added", "up to Recently Added")
+        assertTrue(settles.size <= 1, "up to Recently Added should not double-scroll: $settles")
+    }
+
+    /**
+     * Fork: moving into a shelf that is already wholly visible causes no vertical jump, and horizontal StayInViewSpec
+     * keeps visible cards in place instead of pivoting them.
+     */
+    @Test
+    fun alreadyVisibleShelfDoesNotJumpAndHorizontalStayInViewKeepsVisibleCardsPut() = runComposeUiTest {
+        focusInfo = false
+        shieldSize = true
+        bringIntoViewSpec = TvPivot
+        val bounds = mutableMapOf<String, Rect>()
+        layoutProbe = LayoutProbe { name, rect -> if (rect == null) bounds.remove(name) else bounds[name] = rect }
+        val settles = mutableListOf<String>()
+        perfProbe = PerfProbe { name, detail -> if (name == "shelves.settled") settles += detail }
+        // Two WIDE shelves fit wholly inside a 540 dp TV viewport; the taller POSTER Friends' activity shelf starts below.
+        continueWatching = HubUi(
+            id = CONTINUE_WATCHING,
+            title = "Continue Watching",
+            items = listOf("W1", "W2", "W3").map { movieCard(it).copy(shape = CardShape.WIDE) },
+            shape = CardShape.WIDE,
+        )
+        recent = HubUi(
+            id = "recent",
+            title = "Recently Added",
+            items = listOf("Alpha", "Bravo", "Charlie").map { movieCard(it).copy(shape = CardShape.WIDE) },
+            shape = CardShape.WIDE,
+        )
+        extraHubs = listOf(
+            HubUi(
+                id = HomeStore.FRIENDS_ACTIVITY_ID,
+                title = "Friends' activity",
+                items = listOf(
+                    friendCard("f1", "Dune: Part Two", "Alice", "watched"),
+                    friendCard("f2", "Severance", "Bob", "rated 4.5★"),
+                ),
+                shape = CardShape.POSTER,
+            ),
+        )
+        home()
+        onNode(card("W1")).assertIsFocused()
+        waitForIdle()
+        val cwTopBefore = bounds["hub.$CONTINUE_WATCHING"]!!.top
+        val recentTopBefore = bounds["hub.recent"]!!.top
+
+        // Down to shortcuts then Down to Recently Added (already wholly visible): no vertical jump.
+        settles.clear()
+        key(Key.DirectionDown)
+        key(Key.DirectionDown)
+        onNode(card("Alpha")).assertIsFocused()
+        waitForIdle()
+        assertEquals(cwTopBefore, bounds["hub.$CONTINUE_WATCHING"]!!.top, 1f, "already-visible shelf should not scroll list")
+        assertEquals(recentTopBefore, bounds["hub.recent"]!!.top, 1f, "already-visible shelf should not move")
+        assertEquals(0, settles.size, "already-visible shelf should not trigger a scroll")
+
+        // Moving Right to a visible card must not pivot the horizontal row or move the list vertically.
+        val alphaLeftBefore = onNode(card("Alpha")).fetchSemanticsNode().boundsInRoot.left
+        key(Key.DirectionRight)
+        onNode(card("Bravo")).assertIsFocused()
+        waitForIdle()
+        assertEquals(alphaLeftBefore, onNode(card("Alpha")).fetchSemanticsNode().boundsInRoot.left, 1f, "visible horizontal card should stay put")
+        assertEquals(recentTopBefore, bounds["hub.recent"]!!.top, 1f, "horizontal move should not scroll vertically")
+
+        // Down into the taller Friends' activity shelf below the fold brings its heading and bottom attribution fully into view.
+        settles.clear()
+        key(Key.DirectionDown)
+        onNode(card("Dune: Part Two")).assertIsFocused()
+        waitForIdle()
+        val listRect = bounds["home.list"]!!
+        val friendsRect = bounds["hub.${HomeStore.FRIENDS_ACTIVITY_ID}"]!!
+        val attribution = onAllNodesWithTag("card.attribution").fetchSemanticsNodes().first()
+        assertTrue(
+            friendsRect.top >= listRect.top - 1f && friendsRect.bottom <= listRect.bottom + 1f,
+            "Friends' activity shelf clipped: shelf=$friendsRect list=$listRect",
+        )
+        assertTrue(
+            attribution.boundsInRoot.height >= attribution.size.height - 1f,
+            "Friends' activity attribution clipped: ${attribution.boundsInRoot} of ${attribution.size}",
+        )
+        assertTrue(settles.size <= 1, "down to Friends' activity should not double-scroll: $settles")
     }
 
     /** Focus a key took to the navigation stays there while Home loads again. */
@@ -493,7 +679,13 @@ class HomeFocusTest {
     private fun ComposeUiTest.home() = setContent {
       // A Shield at 4K draws 960 x 540 dp.
       androidx.compose.foundation.layout.Box(if (shieldSize) androidx.compose.ui.Modifier.requiredSize(960.dp, 540.dp) else androidx.compose.ui.Modifier) {
-        CompositionLocalProvider(LocalPlezyPlatform provides TestPlatform(FormFactor.TV)) {
+        val defaultSpec = LocalBringIntoViewSpec.current
+        CompositionLocalProvider(
+            LocalPlezyPlatform provides TestPlatform(FormFactor.TV),
+            LocalBringIntoViewSpec provides (bringIntoViewSpec ?: defaultSpec),
+            LocalLayoutProbe provides layoutProbe,
+            LocalPerfProbe provides perfProbe,
+        ) {
             TvFrame(settings = com.edde746.plezy.presentation.theme.AppearanceSettings(homeShortcuts = !focusInfo, homeFocusInfo = focusInfo, homeFocusInfoSize = panelSize, showOriginalTitles = shieldSize), onView = { onView }) {
                 val state = HomeUiState(
                     load = load,
@@ -556,5 +748,16 @@ class HomeFocusTest {
 
         fun hub(id: String, title: String, vararg cards: String) =
             HubUi(id = id, title = title, items = cards.map { movieCard(it) }, shape = CardShape.POSTER)
+
+        fun friendCard(id: String, title: String, friend: String, action: String) =
+            movieCard(id, title).copy(
+                caption = "$friend · $action",
+                attribution = CardAttribution(name = friend, action = action, avatar = null),
+            )
+
+        /** Android TV's focus pivot: places a focused item at 30 % of its container. */
+        val TvPivot = object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = offset - containerSize * 0.3f
+        }
     }
 }
