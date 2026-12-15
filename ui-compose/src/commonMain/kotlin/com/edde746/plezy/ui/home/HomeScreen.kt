@@ -1,9 +1,8 @@
 package com.edde746.plezy.ui.home
 
-import androidx.compose.runtime.withFrameNanos
-import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -310,11 +309,11 @@ internal fun HomeContent(
         val platformScroll = LocalBringIntoViewSpec.current
         // On TV a shelf counts as in view only above the overscan-safe band along the bottom edge.
         val safeBottom = with(LocalDensity.current) { (if (dimens.focusGrows) TvSafeVertical else 0.dp).toPx() }
-        // Fork: focus in the first shelf keeps the list at its top, its heading clear of the details panel above: the
-        // shelf wholly on screen doesn't creep up out of the TV's bottom margin, and coming back to it scrolls to the top.
-        val inFirstShelf = remember { booleanArrayOf(false) }
-        val topScope = rememberCoroutineScope()
-        val stayInView = remember(platformScroll, safeBottom) { StayInViewSpec(platformScroll, after = safeBottom, holdWhenOnScreen = { inFirstShelf[0] }) }
+        // Fork: vertical focus scroll brings the whole focused shelf (heading through full card labels) on screen in
+        // one smooth scroll when it fits, without jumping shelves already wholly in view.
+        val stayInView = remember(list, platformScroll, safeBottom) {
+            HomeShelfScrollSpec(list, StayInViewSpec(platformScroll, after = safeBottom), safeBottom)
+        }
         val failed = state.failedServers != null
         val keys = remember(continueWatching, loading, failed, hubs, showsShortcuts) {
             buildList {
@@ -330,11 +329,6 @@ internal fun HomeContent(
                 .rememberFocus(memory, cardKey(hub, card))
                 .onFocusChanged {
                     if (it.hasFocus) {
-                        val first = keys.firstOrNull().let { it == hub.id || it == CONTINUE_WATCHING && hub.id == continueWatching?.id }
-                        inFirstShelf[0] = first
-                        // Fork: any shelf focus enters keeps its heading in view (the first shelf: the list's top).
-                        val index = if (hub.id == continueWatching?.id) keys.indexOf(CONTINUE_WATCHING) else keys.indexOf(hub.id)
-                        if (index >= 0) topScope.launch { list.revealShelfHeading(index) }
                         focusedCard = card.id
                         preview?.focus(cardKey(hub, card), card.id)
                     } else {
@@ -535,19 +529,82 @@ private fun KeepAtTop(state: LazyListState, firstKey: Any?, focus: FocusMemory, 
 private class FirstKey(var key: Any?, var card: String?)
 
 /**
- * Fork: once focus's own scroll has settled, a shelf whose heading sits above the list's top edge scrolls down to show
- * it whole, its top at the list's start (the first shelf: the list's top), when the whole shelf fits there; otherwise
- * the list stays where focus brought it.
+ * Fork: Home's vertical focus scroll brings the whole focused shelf (heading through the bottom of its cards' labels)
+ * into view in a single smooth scroll when it fits, without moving shelves already wholly visible. Non-shelf items
+ * (shortcuts, error notice) and off-screen items not yet in [LazyListLayoutInfo.visibleItemsInfo] delegate to
+ * [fallback].
  */
-private suspend fun LazyListState.revealShelfHeading(index: Int) {
-    // Focus's own scroll to the card starts on the next frame; let it bring the shelf in, then settle.
-    withFrameNanos {}
-    withFrameNanos {}
-    snapshotFlow { isScrollInProgress }.first { !it }
-    val info = layoutInfo
-    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
-    if (item.offset >= 0) return
-    if (info.beforeContentPadding + item.size <= info.viewportSize.height) animateScrollToItem(index)
+@OptIn(ExperimentalFoundationApi::class)
+private class HomeShelfScrollSpec(
+    private val list: LazyListState,
+    private val fallback: BringIntoViewSpec,
+    private val safeBottom: Float,
+) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        if (containerSize <= 0f) return 0f
+        val info = list.layoutInfo
+        val topPad = info.beforeContentPadding.toFloat()
+        val mid = offset + size / 2f
+        val item = info.visibleItemsInfo.firstOrNull {
+            val top = it.offset + topPad
+            mid >= top && mid <= top + it.size
+        }
+        if (item == null || item.contentType != SHELF) {
+            return fallback.calculateScrollDistance(offset, size, containerSize)
+        }
+        return shelfScrollDistance(
+            shelfTop = item.offset + topPad,
+            shelfSize = item.size.toFloat(),
+            childOffset = offset,
+            childSize = size,
+            containerSize = containerSize,
+            topPad = topPad,
+            safeBottom = safeBottom,
+            fallback = fallback,
+        )
+    }
+}
+
+/**
+ * Fork: vertical scroll distance for a Home shelf spanning `[shelfTop, shelfTop + shelfSize]` inside [containerSize].
+ * When the whole shelf fits, scrolls the minimum needed to place it inside `[topMargin, containerSize - bottomMargin]`
+ * (returning `0f` when already there), shrinking margins only as needed so top and bottom never fight. When a shelf is
+ * taller than [containerSize], keeps the focused card through the shelf's bottom in view if that fits, else delegates
+ * to [fallback].
+ */
+@OptIn(ExperimentalFoundationApi::class)
+internal fun shelfScrollDistance(
+    shelfTop: Float,
+    shelfSize: Float,
+    childOffset: Float,
+    childSize: Float,
+    containerSize: Float,
+    topPad: Float,
+    safeBottom: Float,
+    fallback: BringIntoViewSpec,
+): Float {
+    val shelfBottom = shelfTop + shelfSize
+    if (shelfSize <= containerSize) {
+        val spare = containerSize - shelfSize
+        val topMargin = minOf(topPad.coerceAtLeast(0f), spare)
+        val bottomMargin = minOf(safeBottom.coerceAtLeast(0f), (spare - topMargin).coerceAtLeast(0f))
+        return when {
+            shelfTop < topMargin -> shelfTop - topMargin
+            shelfBottom > containerSize - bottomMargin -> shelfBottom - (containerSize - bottomMargin)
+            else -> 0f
+        }
+    }
+    val cardTop = childOffset.coerceAtLeast(shelfTop)
+    val cardWithLabels = (shelfBottom - cardTop).coerceAtLeast(childSize)
+    if (cardWithLabels <= containerSize) {
+        val bottomMargin = minOf(safeBottom.coerceAtLeast(0f), containerSize - cardWithLabels)
+        return when {
+            cardTop < 0f -> cardTop
+            shelfBottom > containerSize - bottomMargin -> shelfBottom - (containerSize - bottomMargin)
+            else -> 0f
+        }
+    }
+    return fallback.calculateScrollDistance(childOffset, childSize, containerSize)
 }
 
 /**

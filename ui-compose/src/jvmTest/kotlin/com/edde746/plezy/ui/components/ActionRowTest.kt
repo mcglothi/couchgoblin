@@ -335,15 +335,15 @@ class ActionRowTest {
         val PHONE_AND_TV = listOf(FormFactor.HANDHELD, FormFactor.TV)
 
         val DETAIL = listOf(
-            "detail.play", "detail.versions", "cast.button", "detail.trailer", "detail.shuffle", "detail.download",
+            "detail.play", "detail.versions", "cast.button", "detail.trailer", "detail.shuffle", "detail.smartShuffle", "detail.download",
             "detail.watched", "detail.watchlist", "detail.more",
         )
 
         /** Play and its chevron: the two segments of Play's split capsule, not circles. */
         val DETAIL_PILLS = setOf("detail.play", "detail.versions")
-        val COLLECTION = listOf("collection.play", "collection.shuffle", "collection.watched", "collection.deleteDownloads", "collection.more")
+        val COLLECTION = listOf("collection.play", "collection.shuffle", "collection.smartShuffle", "collection.watched", "collection.deleteDownloads", "collection.more")
         val MUSIC = listOf("music.play", "cast.button", "music.shuffle", "music.instantMix", "music.more")
-        val PLAYLIST_ROW = listOf("playlist.play", "cast.button", "playlist.shuffle", "playlist.edit", "playlist.delete", "playlist.more")
+        val PLAYLIST_ROW = listOf("playlist.play", "cast.button", "playlist.shuffle", "playlist.smartShuffle", "playlist.edit", "playlist.delete", "playlist.more")
         val CATALOG = listOf("catalogDetail.watchlist", "catalogDetail.request", "catalogDetail.trailer", "catalogDetail.more")
 
         /** A View all's sort chip, Libraries' sort chip and a round header action of Libraries'. */

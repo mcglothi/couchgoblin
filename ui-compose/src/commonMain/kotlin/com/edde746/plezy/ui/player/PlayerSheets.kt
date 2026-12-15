@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,7 +51,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.edde746.plezy.input.PlayerCommand
+import com.edde746.plezy.presentation.cast.CastDeviceKind
 import com.edde746.plezy.presentation.player.ChapterItem
+import com.edde746.plezy.presentation.player.ContinueOnPrompt
+import com.edde746.plezy.presentation.player.ContinueOnPromptKind
+import com.edde746.plezy.presentation.player.ContinueOnUiState
 import com.edde746.plezy.presentation.player.FileInfoState
 import com.edde746.plezy.presentation.player.OptionChoice
 import com.edde746.plezy.presentation.player.PlayerOption
@@ -61,6 +66,8 @@ import com.edde746.plezy.presentation.player.SubtitleSearchState
 import com.edde746.plezy.presentation.player.VersionsMenu
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.ui.components.ButtonStyle
+import com.edde746.plezy.ui.components.InlineError
+import com.edde746.plezy.ui.components.PasswordField
 import com.edde746.plezy.ui.components.PlezyButton
 import com.edde746.plezy.ui.components.PlezyChip
 import com.edde746.plezy.ui.components.PlezySurface
@@ -480,4 +487,141 @@ internal fun SubtitleSearchSheet(search: SubtitleSearchState?, initial: FocusReq
         }
         search.message?.let { SheetMessage(it, Modifier.layoutProbe("player.search.message")) }
     }
+}
+
+/**
+ * Fork: the "Continue on…" player menu page: lists other CouchGoblin devices discovered on the LAN, shows errors when
+ * a target refuses or lacks access to the server, and prompts inline for a Connection token or web-lock PIN/password
+ * when the target requires authentication. Fully navigable by TV D-pad.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun ContinueOnSheet(
+    state: ContinueOnUiState?,
+    initial: FocusRequester,
+    onCommand: (PlayerCommand) -> Unit,
+    modifier: Modifier,
+) {
+    state ?: return
+    val prompt = state.prompt
+    if (prompt != null) {
+        key(prompt.deviceId, prompt.kind) {
+            ContinueOnCredentialPrompt(prompt, initial, onCommand, modifier)
+        }
+        return
+    }
+    LaunchedEffect(state.devices.isNotEmpty()) {
+        if (state.devices.isNotEmpty()) initial.requestFocus()
+    }
+    MenuList(modifier) {
+        state.error?.let { error ->
+            InlineError(
+                error,
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp).layoutProbe("player.continueOn.error", reportsFocus = false),
+            )
+        }
+        if (state.devices.isEmpty()) {
+            SheetMessage(T.player.continueOn.empty, Modifier.layoutProbe("player.continueOn.empty"))
+        } else {
+            state.devices.forEachIndexed { index, device ->
+                SheetRow(
+                    label = device.name,
+                    onClick = { onCommand(PlayerCommand.ContinueOnDevice(device.id)) },
+                    modifier = Modifier.layoutProbe("player.continueOn.device.$index").menuItem(index, index == 0, initial),
+                    detail = device.detail,
+                    enabled = state.sendingDeviceId == null,
+                    contentLabel = true,
+                    leading = { Icon(device.kind.continueOnIcon(), contentDescription = null, Modifier.size(20.dp)) },
+                    trailing = if (device.sending) {
+                        { LoadingIndicator(Modifier.size(20.dp)) }
+                    } else {
+                        { Icon(PlezyIcons.ChevronRight, contentDescription = null, Modifier.size(20.dp)) }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContinueOnCredentialPrompt(
+    prompt: ContinueOnPrompt,
+    initial: FocusRequester,
+    onCommand: (PlayerCommand) -> Unit,
+    modifier: Modifier,
+) {
+    val input = rememberTextFieldState("")
+    val keyboard = rememberKeyboardOnSelect()
+    val isUnlock = prompt.kind == ContinueOnPromptKind.UNLOCK
+    val title = if (isUnlock) T.player.continueOn.unlockTitle(prompt.deviceName) else T.player.continueOn.connectTitle(prompt.deviceName)
+    val hint = if (isUnlock) T.player.continueOn.unlockHint(prompt.deviceName) else T.player.continueOn.tokenHint(prompt.deviceName)
+    val fieldLabel = if (isUnlock) T.player.continueOn.unlockLabel else T.player.continueOn.tokenLabel
+    fun submit() = onCommand(PlayerCommand.SubmitContinueOnCredential(prompt.deviceId, input.text.toString()))
+
+    LaunchedEffect(prompt.deviceId, prompt.kind) {
+        initial.requestFocus()
+    }
+
+    MenuList(modifier) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(hint, style = MaterialTheme.typography.bodyMedium, color = PlezyColors.OnVideoMuted)
+            prompt.error?.let { error ->
+                InlineError(error, Modifier.layoutProbe("player.continueOn.promptError", reportsFocus = false))
+            }
+            val fieldModifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(initial)
+                .then(keyboard.modifier)
+                .remoteLeavesField(input, keyboard)
+                .layoutProbe("player.continueOn.input")
+            if (isUnlock) {
+                PasswordField(
+                    state = input,
+                    label = fieldLabel,
+                    modifier = fieldModifier,
+                    enabled = !prompt.submitting,
+                    readOnly = keyboard.readOnly,
+                    icon = PlezyIcons.Lock,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    onKeyboardAction = { submit() },
+                )
+            } else {
+                OutlinedTextField(
+                    state = input,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    enabled = !prompt.submitting,
+                    readOnly = keyboard.readOnly,
+                    label = { Text(fieldLabel) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    onKeyboardAction = { submit() },
+                    modifier = fieldModifier,
+                )
+            }
+            Row(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PlezyButton(
+                    T.player.continueOn.connect,
+                    onClick = ::submit,
+                    modifier = Modifier.layoutProbe("player.continueOn.submit"),
+                    enabled = !prompt.submitting,
+                )
+                PlezyButton(
+                    T.common.cancel,
+                    onClick = { onCommand(PlayerCommand.CancelContinueOnPrompt) },
+                    modifier = Modifier.layoutProbe("player.continueOn.cancel"),
+                    style = ButtonStyle.SECONDARY,
+                )
+            }
+        }
+    }
+}
+
+private fun CastDeviceKind?.continueOnIcon() = when (this) {
+    CastDeviceKind.TV -> PlezyIcons.Tv
+    CastDeviceKind.DESKTOP -> PlezyIcons.Computer
+    CastDeviceKind.HANDHELD -> PlezyIcons.PhoneAndroid
+    null -> PlezyIcons.Devices
 }

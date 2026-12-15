@@ -12,9 +12,11 @@ import com.edde746.plezy.model.MediaRole
 import com.edde746.plezy.model.MediaVersion
 import com.edde746.plezy.model.ServerId
 import com.edde746.plezy.model.SpecialsOrdering
+import com.edde746.plezy.playback.queue.PlayQueueLaunch
 import com.edde746.plezy.playback.session.PlayRequest
 import com.edde746.plezy.presentation.browse.CardOptions
 import com.edde746.plezy.presentation.browse.MediaMenu
+import com.edde746.plezy.presentation.browse.QueueLaunch
 import com.edde746.plezy.presentation.detail.DetailDeps
 import com.edde746.plezy.presentation.detail.DetailDownloads
 import com.edde746.plezy.presentation.detail.DownloadedVersion
@@ -66,6 +68,9 @@ internal class DetailFixture(
     private val episodeDownload: EpisodeDownloadUi? = null,
     private val related: List<MediaHub> = emptyList(),
     opened: Route.MediaDetail? = null,
+    // Fork: optional queue launchers for UI tests exercising Smart shuffle.
+    onSmartShuffle: ((MediaItem) -> PlayQueueLaunch)? = null,
+    onLaunchQueue: ((QueueLaunch) -> PlayQueueLaunch)? = null,
 ) {
     val route = opened ?: Route.MediaDetail(ServerId(SERVER), item.id, offline = offline)
     val plays = mutableListOf<PlayRequest>()
@@ -89,6 +94,8 @@ internal class DetailFixture(
             tv = tv,
             downloads = if (downloads) Downloads() else null,
             shuffle = if (shuffle) ({ _: MediaItem -> error("shuffling is not part of these tests") }) else null,
+            // Fork: expose Smart shuffle alongside Shuffle in detail UI fixtures.
+            smartShuffle = onSmartShuffle ?: if (shuffle) ({ _: MediaItem -> error("smart shuffling is not part of these tests") }) else null,
             offline = Downloaded(),
         ),
         scope,
@@ -111,7 +118,7 @@ internal class DetailFixture(
         removals = RemovalNotifier(),
         addedToList = { _, _ -> },
         play = { plays += it },
-        launchQueue = { error("play queues are not part of these tests") },
+        launchQueue = onLaunchQueue ?: { error("play queues are not part of these tests") },
         scope = scope,
     )
 
@@ -219,6 +226,8 @@ internal class DetailFixture(
             episodes: Int = 3,
             firstEpisode: Int = 1,
             watched: List<Int> = emptyList(),
+            onSmartShuffle: ((MediaItem) -> PlayQueueLaunch)? = null,
+            onLaunchQueue: ((QueueLaunch) -> PlayQueueLaunch)? = null,
             opened: ((List<MediaItem>) -> Route.MediaDetail)? = null,
         ): DetailFixture {
             val seasons = (1..maxOf(2, watched.size)).map { n ->
@@ -240,6 +249,8 @@ internal class DetailFixture(
                 downloads = true,
                 shuffle = true,
                 opened = opened?.invoke(seasons),
+                onSmartShuffle = onSmartShuffle,
+                onLaunchQueue = onLaunchQueue,
             )
         }
 

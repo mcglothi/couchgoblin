@@ -79,6 +79,15 @@ class CatalogDetailScreenTest {
     private val probe = FocusedProbe()
     private var shown by mutableStateOf<CatalogDetailUiState?>(null)
 
+    // Fork: the provider Play pill receives first focus and works with the remote's Select key.
+    @Test fun freePlayIsFocusedAndActivatedByDpad() = runComposeUiTest {
+        val base = state()
+        detail(FormFactor.TV, base.copy(item = base.item.copy(source = CatalogSourceId.PLEX, ids = CatalogItemIds(plex = "vod:fixture")), watchlist = null, request = null, hasTrailer = false))
+        onNodeWithText(T.common.play).assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(listOf("freePlay"), calls)
+    }
+
     /**
      * On TV the D-pad walks down the detail page in its order: from the actions through the overview, each library copy
      * in the listed order (best quality first), the cast, then the links in the information at the foot; Up from the
@@ -357,6 +366,7 @@ class CatalogDetailScreenTest {
         toggleWatchlist = { calls += "watchlist" },
         request = { calls += "request" },
         playTrailer = { calls += "trailer" },
+        playFree = { calls += "freePlay" },
         openLink = { calls += "link:$it" },
         revealSpoilerTags = { calls += "spoilers" },
         messageShown = { calls += "messageShown" },

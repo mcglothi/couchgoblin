@@ -142,6 +142,8 @@ data class PlayerUiState(
     val fullscreen: Boolean,
     val watch: PlayerWatchUi? = null,
     val keepAwake: Boolean,
+    // Fork: hides video and controls while the selected video track is disabled.
+    val audioOnly: Boolean = false,
     val hdrPicture: Boolean = false,
     val sourceAudioTracks: List<TrackItem> = emptyList(),
     val sourceSubtitleTracks: List<TrackItem> = emptyList(),
@@ -153,6 +155,8 @@ data class PlayerUiState(
     val queue: List<QueueItem> = emptyList(),
     val subtitleSearch: SubtitleSearchState? = null,
     val fileInfo: FileInfoState? = null,
+    // Fork: state of the "Continue on…" player menu page; null when not available (live or URL playback).
+    val continueOn: ContinueOnUiState? = null,
     val osdIcon: OsdIcon? = null,
     val transportFlash: TransportFlash? = null,
     val skipBadge: SkipBadge? = null,
@@ -205,6 +209,8 @@ data class PlayerUiState(
         PlayerMenu.SUBTITLE_SEARCH -> T.videoControls.searchSubtitles
         PlayerMenu.VERSIONS -> T.videoControls.versionQualityButton
         PlayerMenu.FILE_INFO -> T.fileInfo.title
+        // Fork: Continue on another device page title.
+        PlayerMenu.CONTINUE_ON -> T.player.continueOn.title
         PlayerMenu.CHAPTERS -> T.videoControls.chapters
         PlayerMenu.QUEUE -> T.videoControls.queue
         // The page of both, named for the list it opens on: the queue where there are no chapters.
@@ -689,6 +695,8 @@ object InfoColumns {
 
 /** Which of the player's options a [PlayerOption] is: the views' icons and identifiers (`player.option.<id>`) go by it. */
 enum class PlayerOptionId {
+    // Fork: the picture-off action in playback options.
+    AUDIO_ONLY,
     WATCH_TOGETHER,
     VIDEO_FIT,
     ZOOM,
@@ -706,6 +714,8 @@ enum class PlayerOptionId {
     AMBIENT_LIGHTING,
     PLAYBACK_INFO,
     FILE_INFO,
+    // Fork: Continue on another device option row.
+    CONTINUE_ON,
 
     /** A development build's entries ([PlayerConfig.development]). */
     DOLBY_VISION_CONVERSION,

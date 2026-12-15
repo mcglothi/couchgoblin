@@ -319,6 +319,7 @@ class SettingsBackup internal constructor(private val db: Db) {
             showExplore = bool(AppSettings.showExploreTab.key, true),
             showDownloads = bool(AppSettings.downloadsInSidebar.key, true),
             mediaManager = bool(AppSettings.mediaManagerSidebar.key, true),
+            showYouTube = bool(AppSettings.showYouTubeTab.key, false),
         ).map { item ->
             if (item.kind == SidebarLayoutKind.LIBRARY && !bool(AppSettings.sidebarLibraries.key, true)) item.copy(visible = false) else item
         }

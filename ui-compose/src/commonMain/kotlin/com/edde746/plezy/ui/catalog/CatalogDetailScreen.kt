@@ -149,6 +149,8 @@ class CatalogDetailIntents(
     val openPerson: (Route.SeerrPerson) -> Unit,
     /** Back, where the screen shows its own back button; null on TV. */
     val back: (() -> Unit)?,
+    // Fork: D-pad accessible primary action for the free provider.
+    val playFree: () -> Unit = {},
 )
 
 /** A catalog title's detail ([route]) over [app]'s store. */
@@ -167,6 +169,7 @@ fun CatalogDetailScreen(app: AppSession, route: Route.CatalogDetail, modifier: M
                 current.request?.takeIf { it.enabled }?.let { app.navigator.navigate(Route.SeerrRequest(it.tmdbId, current.item.kind, it.title)) }
             },
             playTrailer = store::playTrailer,
+            playFree = store::playFree,
             openLink = store::openLink,
             revealSpoilerTags = store::revealSpoilerTags,
             messageShown = store::messageShown,
@@ -219,7 +222,7 @@ fun CatalogDetailContent(state: CatalogDetailUiState, intents: CatalogDetailInte
     // Focus starts on the first action that takes a press, and moves on to it again when Request turns into a state
     // (Requested, after the sheet sent one): never left on a status label. Until the actions are in, the page holds it,
     // so it never drops into the navigation meanwhile.
-    val pressable = state.hasActions && (state.watchlist != null || state.request?.enabled == true || state.hasTrailer)
+    val pressable = state.hasActions && (state.isFreePlex || state.watchlist != null || state.request?.enabled == true || state.hasTrailer)
     FocusInto(firstAction, state.request?.enabled, ready = pressable)
 }
 
@@ -424,6 +427,8 @@ private fun TitleArt(state: CatalogDetailUiState, centred: Boolean, height: Dp) 
 private fun CatalogActions(state: CatalogDetailUiState, intents: CatalogDetailIntents, first: FocusRequester, centred: Boolean) {
     class Pill(val action: RowAction, val enabled: Boolean = true, val widthOf: List<String> = emptyList(), val busy: Boolean = false)
     val pills = buildList {
+        // Fork: use the standard primary pill and first-focus requester on TV.
+        if (state.isFreePlex) add(Pill(RowAction(PlezyIcons.PlayArrow, T.common.play, "catalogDetail.freePlay", onClick = intents.playFree)))
         state.watchlist?.let { add(Pill(RowAction(if (it.onWatchlist == true) PlezyIcons.Bookmark else PlezyIcons.BookmarkBorder, it.label, "catalogDetail.watchlist", onClick = intents.toggleWatchlist), busy = it.busy)) }
         state.request?.let { add(Pill(RowAction(requestIcon(it.blocked), it.label, "catalogDetail.request", onClick = intents.request), it.enabled, it.states.map(CatalogRequestAction::label))) }
     }

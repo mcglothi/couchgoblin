@@ -433,7 +433,9 @@ private fun ChromeContent(app: AppSession) {
         val byId = mapOf(
             SidebarLayout.HOME to TopLevelDestination.HOME, SidebarLayout.LIBRARIES to TopLevelDestination.LIBRARIES,
             SidebarLayout.LIVE_TV to TopLevelDestination.LIVE_TV, SidebarLayout.DOWNLOADS to TopLevelDestination.DOWNLOADS,
-            SidebarLayout.EXPLORE to TopLevelDestination.EXPLORE, SidebarLayout.SEARCH to TopLevelDestination.SEARCH,
+            SidebarLayout.FREE_PLEX to TopLevelDestination.FREE_PLEX,
+            SidebarLayout.EXPLORE to TopLevelDestination.EXPLORE, SidebarLayout.YOUTUBE to TopLevelDestination.YOUTUBE,
+            SidebarLayout.SEARCH to TopLevelDestination.SEARCH,
             SidebarLayout.SETTINGS to TopLevelDestination.SETTINGS,
         )
         val ordered = sidebarLayout.filter { it.kind == SidebarLayoutKind.DESTINATION && it.visible }
@@ -661,7 +663,8 @@ private fun screenKey(route: Route): String = route.toString()
 private fun RouteContent(app: AppSession, route: Route) {
     val surface = when (route) {
         Route.Home -> "home"
-        Route.Explore, is Route.ExploreRow, is Route.CatalogSearch -> "explore"
+        Route.FreePlex -> "freePlex"
+        Route.Explore, is Route.ExploreRow, is Route.CatalogSearch, Route.YouTube -> "explore"
         Route.SeerrRequests, is Route.Arr, Route.Calendar, is Route.SeerrPerson -> "seerr"
         Route.Search -> "search"
         else -> "library"
@@ -680,7 +683,11 @@ private fun RouteContent(app: AppSession, route: Route) {
         Route.Services -> ServicesScreen(app)
         is Route.TrackerSettings -> TrackerSettingsScreen(app, route)
         is Route.TrackerLibraryFilter -> LibraryFilterScreen(app, route)
+        // Fork: same D-pad rows, retry and view-all UI as Discover.
+        Route.FreePlex -> ExploreScreen(app, freePlex = true)
         Route.Explore -> ExploreScreen(app)
+        // Fork: YouTube browse and search destination.
+        Route.YouTube -> com.edde746.plezy.ui.youtube.YouTubeScreen(app)
         is Route.CatalogDetail -> CatalogDetailScreen(app, route)
         is Route.CatalogSearch -> CatalogSearchScreen(app, route)
         is Route.ExploreRow -> ExploreRowScreen(app, route)

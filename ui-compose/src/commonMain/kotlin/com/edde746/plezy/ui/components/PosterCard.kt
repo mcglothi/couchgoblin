@@ -72,10 +72,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.edde746.plezy.presentation.browse.CardAttribution
 import com.edde746.plezy.presentation.browse.MediaCardUi
 import com.edde746.plezy.presentation.layout.CardShape
 import com.edde746.plezy.strings.T
@@ -190,7 +193,33 @@ fun PosterCard(
         val captionStyle = MaterialTheme.typography.bodySmall.scaledBy(cardScale).hyphenated()
         val captionText = item.caption.orEmpty()
         val links = item.titleLink != null || item.captionLink?.let { captionText.startsWith(it.prefix) } == true
-        if (links && LocalOpenRoute.current != null && !isFocusVisible()) {
+        val attribution = item.attribution
+        if (attribution != null) {
+            // Fork: Friends' activity cards show the title plus the friend's circular avatar, name, and watched/rated status.
+            CardLabel(
+                listOf(LabelLine(item.title, titleStyle, LocalContentColor.current, maxOf(lines, titleLines))),
+                shown,
+                focused = { focus.value },
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .alpha(if (shown) 1f else 0f)
+                    .clearAndSetSemantics { testTag = "card.attribution" },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                FriendAvatar(attribution, size = 16.dp)
+                Text(
+                    attribution.label,
+                    style = captionStyle,
+                    color = PlezyColors.TextMuted,
+                    maxLines = lines,
+                    minLines = lines,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else if (links && LocalOpenRoute.current != null && !isFocusVisible()) {
             // Links under a pointer or a touch; the text under the artwork is hidden from screen readers: one cleared
             // node, not one per line.
             val alpha = if (shown) Modifier else Modifier.alpha(0f)
@@ -263,6 +292,38 @@ fun CardArtwork(item: MediaCardUi, modifier: Modifier, shape: Shape = MaterialTh
             count != null -> Badge(count, Modifier.align(Alignment.TopEnd).padding(6.dp).clearAndSetSemantics {}, emphasised = true)
         }
         item.progress?.let { ArtworkProgress(it.toFloat(), Modifier.matchParentSize()) }
+    }
+}
+
+/** Fork: circular friend avatar for social activity cards and the TV focus panel, with initial fallback. */
+@Composable
+internal fun FriendAvatar(attribution: CardAttribution, size: Dp, modifier: Modifier = Modifier) {
+    val initial = attribution.name.trim().firstOrNull()?.uppercaseChar()?.toString().orEmpty()
+    val fallback: @Composable () -> Unit = {
+        Box(
+            Modifier.size(size).background(PlezyColors.SurfaceHigh, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (initial.isNotEmpty()) {
+                Text(
+                    initial,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = LocalContentColor.current,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+    Box(modifier.size(size).clip(CircleShape)) {
+        RemoteImage(
+            artwork = attribution.avatar,
+            contentDescription = null,
+            modifier = Modifier.matchParentSize(),
+            blank = PlezyColors.SurfaceHigh,
+            error = fallback,
+            fallback = fallback,
+        )
     }
 }
 

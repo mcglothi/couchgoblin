@@ -73,7 +73,9 @@ sealed interface PlayRequest {
     }
 
     /** A video at [url] (`http` or `https`), titled by its file name. */
-    data class Url(val url: String) : PlayRequest {
+    // Fork: resolved provider streams can supply a title and safe client headers.
+    data class Url(val url: String, val headers: Map<String, String> = emptyMap(), val title: String? = null) : PlayRequest {
+        override fun toString(): String = "Url(<redacted>)"
         override val globalKey: String? get() = null
     }
 }

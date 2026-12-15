@@ -423,6 +423,9 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
     /** DNS-SD for casting through the system's NsdManager. */
     override val castDiscovery = NsdCastDiscovery(this.context)
 
+    /** Fork: DNS-SD for CouchGoblin remote-control discovery and handoff (`_couchgoblin._tcp`). */
+    override val controlDiscovery = NsdCastDiscovery(this.context, com.edde746.plezy.control.ControlServer.SERVICE_TYPE)
+
     /** The subtitles' fonts: the system's, and the imported ones on phones and tablets (a TV has no file picker). */
     override val subtitleFonts = AndroidSubtitleFonts(this.context, if (isTelevision) null else File(this.context.filesDir, IMPORTED_FONTS))
 
@@ -553,6 +556,23 @@ internal class AndroidPlatform(context: Context, override val downloads: Android
         // The URL itself may carry a token: log only where it points.
         Log.w(TAG) { "No app opens ${Uri.parse(url).scheme}://${Uri.parse(url).host}" }
         return false
+    }
+
+    /** Fork: Hands off YouTube video playback to SmartTube if installed, otherwise YouTube TV / mobile. */
+    override fun openYouTubeVideo(videoId: String): Boolean {
+        val activity = activity ?: return false
+        return YouTubeLauncher.launch(videoId, isTelevision) { intent -> start(activity, intent) }
+    }
+
+    // Fork: use the Android DRM player only for Free on Plex Widevine streams.
+    override val supportsWidevineDrm: Boolean
+        get() = runCatching { android.media.MediaDrm.isCryptoSchemeSupported(java.util.UUID.fromString("edef8ba9-79d6-4ace-a3c8-27dcd51d21ed")) }.getOrDefault(false)
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    override fun playDrmStream(stream: com.edde746.plezy.plex.tv.PlexVodStream, title: String?): Boolean {
+        val activity = activity ?: return false
+        if (stream.drm == null || !supportsWidevineDrm) return false
+        return start(activity, FreePlexPlayerActivity.intent(activity, stream, title))
     }
 
     /** The web view an in-app [openUrl] shows over the activity on TV, until [closeInAppBrowser] or Back. */

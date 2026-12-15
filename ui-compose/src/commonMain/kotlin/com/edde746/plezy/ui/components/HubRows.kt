@@ -218,8 +218,13 @@ internal class ShelfNavigation(
         val shown = layout.visibleItemsInfo.firstOrNull { it.index == target }
         val whole = shown != null && shown.offset >= layout.viewportStartOffset && shown.offset + shown.size <= layout.viewportEndOffset
         if (whole || onTv && shown != null) return focusManager.moveFocus(direction)
+        // Fork: on Down when the current shelf alone fills over half the viewport (e.g. TV under the hero panel),
+        // scrolling to `from` would still leave `target` clipped and cause a second scroll once focus lands on it.
+        val current = layout.visibleItemsInfo.firstOrNull { it.index == from }
+        val available = layout.viewportSize.height - layout.beforeContentPadding
+        val scrollTarget = if (direction == FocusDirection.Down && current != null && current.size * 2 < available) from else target
         scrolling = scope.launch {
-            state.animateScrollToItem(if (direction == FocusDirection.Down) from else target)
+            state.animateScrollToItem(scrollTarget)
             focusManager.moveFocus(direction)
         }
         return true

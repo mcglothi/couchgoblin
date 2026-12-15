@@ -225,6 +225,8 @@ class CollectionStore(
     private val offline: OfflineCollectionSource? = null,
     /** The removals the user makes: an item being removed from this collection, or deleted, leaves the grid at once. */
     removals: Flow<RemovalEvent> = emptyFlow(),
+    // Fork: plays the collection smart-shuffled through the play-queue launcher.
+    private val launchSmartShuffle: ((collection: MediaItem) -> PlayQueueLaunch)? = null,
 ) {
     private val offlineSource = offline?.takeIf { route.offline }
     private var confirmingDelete = false
@@ -356,16 +358,24 @@ class CollectionStore(
     /** Plays the collection shuffled. */
     fun shuffle() = launch(shuffle = true)
 
+    // Fork: plays the collection smart-shuffled.
+    fun smartShuffle() {
+        val starter = launchSmartShuffle ?: return
+        launchWith { starter(it) }
+    }
+
     /** Cancel on the loading dialog. */
     fun cancelLaunch() {
         launching?.cancel()
     }
 
-    private fun launch(shuffle: Boolean) {
+    private fun launch(shuffle: Boolean) = launchWith { launchQueue(it, shuffle) }
+
+    private fun launchWith(start: (MediaItem) -> PlayQueueLaunch) {
         val target = collection ?: return
         if (launching != null) return
         if (pages.load == SectionLoad.EMPTY) return show(T.messages.noItemsAvailable)
-        val started = launchQueue(target, shuffle)
+        val started = start(target)
         launching = started
         render()
         scope.launch {

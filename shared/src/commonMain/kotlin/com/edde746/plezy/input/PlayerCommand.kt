@@ -44,6 +44,8 @@ enum class PlayerMenu {
     SUBTITLE_SEARCH,
     VERSIONS,
     FILE_INFO,
+    // Fork: player menu option page to continue playback on another CouchGoblin device on the LAN.
+    CONTINUE_ON,
     CHAPTERS,
     QUEUE,
     CONTENT_STRIP,
@@ -82,7 +84,7 @@ enum class PlayerMenu {
         }
 
     private companion object {
-        val OPTION_PAGES = setOf(SPEED, VIDEO_FIT, ZOOM, SHADERS, SLEEP_TIMER, VERSIONS, FILE_INFO, DOLBY_VISION_CONVERSION, HTTP_STATUS)
+        val OPTION_PAGES = setOf(SPEED, VIDEO_FIT, ZOOM, SHADERS, SLEEP_TIMER, VERSIONS, FILE_INFO, CONTINUE_ON, DOLBY_VISION_CONVERSION, HTTP_STATUS)
 
         /** The audio settings' pages, opened from [AUDIO]. */
         val AUDIO_PAGES = setOf(AUDIO_OUTPUT, AUDIO_CHANNELS)
@@ -95,6 +97,9 @@ enum class PlayerMenu {
  * [SystemPause] and [SystemResume].
  */
 sealed interface PlayerCommand {
+    // Fork: picture-off playback is scoped to the current item.
+    data object StartAudioOnly : PlayerCommand
+    data object EndAudioOnly : PlayerCommand
     data object TogglePause : PlayerCommand
     data object Play : PlayerCommand
     data object Pause : PlayerCommand
@@ -397,6 +402,17 @@ sealed interface PlayerCommand {
 
     /** Watch together: the room panel's and a guest's prompt's actions. */
     data class Watch(val command: WatchCommand) : PlayerCommand
+
+    /** Fork: select a LAN CouchGoblin device to continue playback on. */
+    data class ContinueOnDevice(val deviceId: String) : PlayerCommand
+
+    /** Fork: submit a connection token or web-lock PIN/password for a target device. */
+    data class SubmitContinueOnCredential(val deviceId: String, val value: String) : PlayerCommand {
+        override fun toString(): String = "SubmitContinueOnCredential(deviceId=$deviceId, value=<redacted>)"
+    }
+
+    /** Fork: dismiss the inline credential prompt inside Continue on… and return to the device list. */
+    data object CancelContinueOnPrompt : PlayerCommand
 }
 
 /**
@@ -483,6 +499,8 @@ private val PlayerCommand.kind: CommandKind
         PlayerCommand.ResetSpeed,
         PlayerCommand.HoldSpeed,
         -> CommandKind.SPEED
+        PlayerCommand.StartAudioOnly,
+        PlayerCommand.EndAudioOnly,
         PlayerCommand.SystemPause,
         PlayerCommand.SystemResume,
         PlayerCommand.CancelScrub,
@@ -551,5 +569,8 @@ private val PlayerCommand.kind: CommandKind
         PlayerCommand.ExtendSleepTimer,
         is PlayerCommand.AnswerChoice,
         is PlayerCommand.Watch,
+        is PlayerCommand.ContinueOnDevice,
+        is PlayerCommand.SubmitContinueOnCredential,
+        PlayerCommand.CancelContinueOnPrompt,
         -> CommandKind.FREE
     }

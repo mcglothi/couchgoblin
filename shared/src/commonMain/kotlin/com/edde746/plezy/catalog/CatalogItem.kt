@@ -141,7 +141,8 @@ data class CatalogItem(
     val cast: List<CatalogCastMember>? = null,
 ) {
     /** Kind-namespaced identity for caches and dedupe: `<kind>/<canonicalKey>`. */
-    val identityKey: String get() = ids.identityKeyFor(kind)
+    // Fork: a free-provider entry retains its VOD identity beside the same title in Discover.
+    val identityKey: String get() = if (ids.plex?.startsWith(com.edde746.plezy.plex.tv.VOD_ID_PREFIX) == true) "${kind.id}/plex:${ids.plex}" else ids.identityKeyFor(kind)
 
     /** Identity for anything season-specific: `<kind>/<entryKey>`. */
     val entryIdentityKey: String get() = "${kind.id}/${ids.entryKey}"

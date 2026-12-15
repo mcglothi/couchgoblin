@@ -195,10 +195,14 @@ class PlayerStore(
     fullscreen: Boolean = false,
     /** That fullscreen is the player's: the playback this one replaced (the next episode) owned it. */
     ownsFullscreen: Boolean = false,
+    /** Fork: optional LAN playback handoff bridge ("Continue on…"); null where unavailable (live, URL, unit tests). */
+    private val handoff: PlayerHandoff? = null,
 ) {
     private val scope = parentScope.childScope()
     private val keymap = Keymap.forProfile(config.profile)
 
+    // Fork: null means picture playback; otherwise this is the track to restore.
+    private var audioOnlyTrack: Long? = null
     private var engineState: EngineState = session.engineState.value
     private var info: SessionInfo = session.info.value
 
@@ -247,6 +251,8 @@ class PlayerStore(
     private var fileInfo: FileInfoState? = null
     /** The file info load running: reopening the page cancels it, so an earlier episode's info never lands. */
     private var fileInfoJob: Job? = null
+    /** Fork: the "Continue on…" page's current state while [handoff] is attached. */
+    private var continueOn: ContinueOnUiState? = handoff?.state?.value
     private var timelineFocused = false
     /** A control has focus (not the player itself): Select and the directions are its own ([InputEvent.ControlFocus]). */
     private var controlFocused = false
@@ -552,6 +558,10 @@ class PlayerStore(
         scope.launch { session.engineState.collect(::onEngineState) }
         scope.launch { session.info.collect(::onSessionInfo) }
         scope.launch { preferences.choices.collect(::onChoices) }
+        // Fork: observe LAN peers and handoff progress for the "Continue on…" menu page.
+        handoff?.let { bridge ->
+            scope.launch { bridge.state.collect { latest -> update { continueOn = latest } } }
+        }
         scope.launch { followPicture() }
         update { syncChrome() }
         // "Ends at" moves on with the clock while the position stands (paused).
@@ -1346,6 +1356,19 @@ class PlayerStore(
             }
         }
         when (command) {
+            // Fork: leave transport and position untouched while changing mpv's video selection.
+            PlayerCommand.StartAudioOnly -> update {
+                val selected = engineState.tracks.firstOrNull { it.kind == TrackKind.VIDEO && it.selected }?.id
+                if (selected != null && audioOnlyTrack == null) {
+                    audioOnlyTrack = selected
+                    menu = null
+                    engine.selectTrack(TrackKind.VIDEO, null)
+                }
+            }
+            PlayerCommand.EndAudioOnly -> update {
+                audioOnlyTrack?.let { engine.selectTrack(TrackKind.VIDEO, it) }
+                audioOnlyTrack = null
+            }
             PlayerCommand.TogglePause -> if (engineState.eof || paused.resolve(engineState.paused)) playOrStartOver() else setPaused(true)
             PlayerCommand.Play -> playOrStartOver()
             PlayerCommand.Pause -> setPaused(true)
@@ -1531,6 +1554,7 @@ class PlayerStore(
             is PlayerCommand.UnlockHold -> holdUnlock(command.held)
             PlayerCommand.UnlockPress -> unlockPress()
             is PlayerCommand.OpenMenu -> if (info.failure == null && lock == null) update {
+                if (menu == PlayerMenu.CONTINUE_ON && command.menu != PlayerMenu.CONTINUE_ON) handoff?.onMenuClosed()
                 watchFromOptions = command.menu == PlayerMenu.WATCH_TOGETHER && (menu == PlayerMenu.OPTIONS || (menu == PlayerMenu.WATCH_TOGETHER && watchFromOptions))
                 menu = command.menu
                 show()
@@ -1540,10 +1564,17 @@ class PlayerStore(
                     else -> Unit
                 }
             }
-            PlayerCommand.CloseMenu -> update { menu = null }
+            PlayerCommand.CloseMenu -> update {
+                if (menu == PlayerMenu.CONTINUE_ON) handoff?.onMenuClosed()
+                menu = null
+            }
             PlayerCommand.Back -> back()
             PlayerCommand.Close -> host.close()
             is PlayerCommand.Watch -> update { watch?.execute(command.command) }
+            // Fork: "Continue on…" device selection and inline credential prompts.
+            is PlayerCommand.ContinueOnDevice -> if (!info.live) handoff?.choose(command.deviceId)
+            is PlayerCommand.SubmitContinueOnCredential -> if (!info.live) handoff?.submitCredential(command.deviceId, command.value)
+            PlayerCommand.CancelContinueOnPrompt -> handoff?.cancelPrompt()
             is PlayerCommand.SelectVersion -> update {
                 if (command.index != info.versionIndex) session.selectVersion(command.index)
                 closePage(PlayerMenu.VERSIONS)
@@ -1874,8 +1905,16 @@ class PlayerStore(
             scrubber.active -> update { scrubber.cancel() }
             scan.active -> endScan(play = true)
             menu == PlayerMenu.WATCH_TOGETHER && watchFromOptions -> update { menu = PlayerMenu.OPTIONS }
-            menu?.back != null -> update { menu = menu?.back }
-            menu != null -> update { menu = null }
+            // Fork: Back inside a Continue on… credential prompt returns to the device list first.
+            menu == PlayerMenu.CONTINUE_ON && continueOn?.prompt != null -> handoff?.cancelPrompt()
+            menu?.back != null -> update {
+                if (menu == PlayerMenu.CONTINUE_ON) handoff?.onMenuClosed()
+                menu = menu?.back
+            }
+            menu != null -> update {
+                if (menu == PlayerMenu.CONTINUE_ON) handoff?.onMenuClosed()
+                menu = null
+            }
             info.choice != null -> session.answerChoice(null)
             sleep.asking != null -> update { sleep.keepWatching() }
             upNext.shown && atItemEnd() -> host.close()
@@ -2975,6 +3014,9 @@ class PlayerStore(
         // A new file: nothing about the old one carries over, not even a track choice still on its way (the new file's
         // ids are other tracks). A live rewind's reopen is the same file, its window kept.
         if (old.loaded && !new.loaded && rewindWindow() == null) {
+            // Fork: never carry picture-off into the next file.
+            audioOnlyTrack?.let { engine.selectTrack(TrackKind.VIDEO, it) }
+            audioOnlyTrack = null
             scrubber.end()
             scan.stop()
             hoverPreview = null
@@ -3008,6 +3050,11 @@ class PlayerStore(
         // Previous, autoplay, a queue's entry): the controls name it for their usual time from its first frame.
         val previous = info.item
         val another = previous != null && new.item != null && new.item.id != previous.id
+        // Fork: an item change must never inherit the previous item's picture-off mode.
+        if (another && audioOnlyTrack != null) {
+            engine.selectTrack(TrackKind.VIDEO, audioOnlyTrack)
+            audioOnlyTrack = null
+        }
         if (failed || another) chrome.show()
         info = new
         if (nextFailed) offerNextAgain()
@@ -3217,6 +3264,7 @@ class PlayerStore(
                     speeds = config.speeds,
                     versions = versions,
                     fileInfo = info.fileInfo && !info.live,
+                    continueOn = continueOn.takeIf { !info.live },
                     playbackInfo = infoShown,
                     ambientLighting = ambientLighting?.enabled,
                     hdr = (hdrRequest ?: hdr).takeIf { engine.features.hdrControl && hdrOutput != null },
@@ -3225,6 +3273,7 @@ class PlayerStore(
                         config.development && engine.features.dolbyVisionConversion && dvConversionOutput != null
                     },
                     httpStatus = config.development,
+                    audioOnlyAvailable = !info.live && engineState.loaded && engineState.tracks.any { it.kind == TrackKind.VIDEO && it.selected },
                 ),
             ),
             audioOptions = audioOptions(
@@ -3263,6 +3312,7 @@ class PlayerStore(
             fullscreen = fullscreen,
             watch = watchUi,
             keepAwake = keepAwake(status, isPaused),
+            audioOnly = audioOnlyTrack != null,
             hdrPicture = engineState.video?.dynamicRange.isHdr() && engineState.outputDynamicRange.isHdr(),
             chapters = chapterItems,
             previousChapterTitle = previousChapterIndex(chapterList, at).takeIf { it >= 0 }?.let { chapterItems.getOrNull(it)?.title },
@@ -3281,6 +3331,7 @@ class PlayerStore(
                 .orEmpty(),
             subtitleSearch = subtitleSearchState(locale),
             fileInfo = fileInfo.takeIf { info.fileInfo && !info.live },
+            continueOn = continueOn.takeIf { !info.live },
             settingsHighlighted = abs(zoom - 1.0) > ZOOM_HIGHLIGHT_EPSILON || (shaderFiles != null && shader != ShaderPreset.Off),
             sleepTimer = if (sleep.counting || sleep.atEndOfVideo) PlayerStates.sleepBanner(sleep.atEndOfVideo, sleep.secondsLeft) else null,
             playbackInfo = if (infoShown && !pictureInPicture) PlaybackInfoState(PlaybackInfoReader.visible(infoAutoHide, controlsVisible())) else null,

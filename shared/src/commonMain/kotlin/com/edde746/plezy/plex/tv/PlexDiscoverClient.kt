@@ -70,6 +70,176 @@ class PlexDiscoverClient(
     private val language: () -> String,
     private val requestTimeout: Duration = 20.seconds,
 ) {
+    // Fork: read VOD browsing entry points from its provider descriptor using the active account headers.
+    internal suspend fun getVodPivots(): List<PlexVodPivot>? {
+        val descriptor = request(HttpMethod.Get, "/", baseUrl = VOD_BASE_URL) ?: return null
+        return parseVodPivots(descriptor)
+    }
+
+    // Fork: browse the free pivots and their categories on the VOD host, preserving provider shelf names.
+    suspend fun getVodHubs(limit: Int = 25, includeDirectories: Boolean = true): List<PlexDiscoverHub> {
+        val result = mutableListOf<PlexDiscoverHub>()
+        val visited = mutableSetOf<String>()
+        // Fork: retain provider pagination hints so the TV exposes View All on full shelves.
+        fun page(items: List<JsonObject>, container: JsonObject): PlexDiscoverPage {
+            val size = limit.coerceIn(1, 100)
+            val total = container["totalSize"].flexInt()
+            return PlexDiscoverPage(items.take(size), hasMore = items.size >= size || (total != null && total > size) || container["more"].scalarString() in listOf("1", "true"), totalResults = total)
+        }
+        suspend fun load(key: String, title: String, depth: Int) {
+            if (!isVodPath(key) || !visited.add(key) || depth > 2) return
+            val container = request(HttpMethod.Get, key, mapOf("limit" to limit.coerceIn(1, 100)), baseUrl = VOD_BASE_URL)!!.container()
+            val hubs = container["Hub"].objectList()
+            val direct = container["Metadata"].objectList()
+            if (direct.isNotEmpty()) result += PlexDiscoverHub(key, key, title, page(direct, container))
+            for (hub in hubs) {
+                val hubKey = hub["key"].scalarString() ?: key
+                val name = hub["title"].scalarString() ?: title
+                val items = hub["Metadata"].objectList()
+                if (items.isNotEmpty()) result += PlexDiscoverHub(hub["hubIdentifier"].scalarString() ?: "$key:$name", hubKey, name, page(items, hub))
+                else if (hubKey != key) load(hubKey, name, depth + 1)
+            }
+            for (directory in if (includeDirectories) container["Directory"].objectList() else emptyList()) {
+                val path = directory["key"].scalarString() ?: continue
+                load(path, directory["title"].scalarString() ?: title, depth + 1)
+            }
+        }
+        var failure: Exception? = null
+        for (pivot in getVodPivots().orEmpty().filter { includeDirectories || it.type == "hub" }) {
+            try { load(pivot.key, pivot.title, 0) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { failure = e }
+        }
+        if (result.isEmpty() && failure != null) throw failure
+        return result.distinctBy { it.id }
+    }
+
+    // Fork: VOD hubs, metadata, children and search retain Media parts for playback.
+    suspend fun getVodPage(key: String, limit: Int = 100): PlexDiscoverPage {
+        require(isVodPath(key))
+        val c = request(HttpMethod.Get, key, mapOf("limit" to limit.coerceIn(1, 500)), baseUrl = VOD_BASE_URL)!!.container()
+        return PlexDiscoverPage(c["Metadata"].objectList().ifEmpty { c["Hub"].objectList().flatMap { it["Metadata"].objectList() } })
+    }
+
+    suspend fun getVodMetadata(id: String): JsonObject? =
+        getVodPage("/library/metadata/${UriComponent.encode(id)}").items.firstOrNull()
+
+    suspend fun searchVod(query: String, limit: Int = 30): List<JsonObject> {
+        // Fork: Discover indexes free VOD through PLEXAVOD; PLEXTVOD rentals are never requested.
+        val c = request(HttpMethod.Get, "/library/search", mapOf(
+            "query" to query, "limit" to limit.coerceIn(1, 100), "searchTypes" to "movies,tv",
+            "searchProviders" to "PLEXAVOD", "includeMetadata" to 1, "includeGuids" to 1,
+        ))!!.container()
+        return c["Metadata"].objectList().ifEmpty {
+            c["SearchResults"].objectList().flatMap { it["SearchResult"].objectList() }.mapNotNull { it["Metadata"].firstObject() }
+        }
+    }
+
+    // Fork: ask VOD's decision endpoint; on Android (Widevine-capable) negotiate DASH+Widevine with HLS clear fallback.
+    suspend fun resolveVodStream(id: String, supportsWidevine: Boolean = false): PlexVodStream? {
+        val path = "/library/metadata/${UriComponent.encode(id)}"
+        val drmHeaders = if (supportsWidevine) mapOf("X-Plex-Drm" to "widevine:video") else emptyMap()
+        val metadata = request(HttpMethod.Get, path, mapOf("limit" to 100), baseUrl = VOD_BASE_URL, extraHeaders = drmHeaders)
+            ?.container()?.get("Metadata")?.objectList()?.firstOrNull()
+            ?: return null
+        var playable = metadata
+        if (metadata["type"].scalarString() in listOf("show", "season")) {
+            val suffix = if (metadata["type"].scalarString() == "show") "/allLeaves" else "/children"
+            playable = request(HttpMethod.Get, path + suffix, mapOf("limit" to 100), baseUrl = VOD_BASE_URL, extraHeaders = drmHeaders)
+                ?.container()?.get("Metadata")?.objectList()?.firstOrNull()
+                ?: return null
+        }
+        val playId = playable["ratingKey"].scalarString() ?: id
+        Log.d(FREE_PLEX_TAG) { "VOD metadata keys: ${summarizeVodJsonKeys(playable)}" }
+
+        suspend fun fetchDecision(protocol: String, extraHeaders: Map<String, String>): JsonObject =
+            request(
+                HttpMethod.Get,
+                "/video/:/transcode/universal/decision",
+                mapOf(
+                    "path" to "/library/metadata/$playId", "mediaIndex" to 0, "partIndex" to 0,
+                    "protocol" to protocol, "directPlay" to 1, "directStream" to 1,
+                    "hasMDE" to 1, "location" to "wan", "session" to session.clientIdentifier,
+                ),
+                baseUrl = VOD_BASE_URL,
+                extraHeaders = extraHeaders,
+            )!!.container()
+
+        // A failed direct-play analysis is normal when the overall decision accepts a direct stream.
+        fun isRejected(decision: JsonObject): Boolean =
+            (decision["generalDecisionCode"].flexInt() ?: decision["mdeDecisionCode"].flexInt()
+                ?: decision["directPlayDecisionCode"].flexInt() ?: 0) >= 2000
+
+        fun parseDecision(decision: JsonObject, allowDrm: Boolean): PlexVodParsedPart? {
+            val decided = decision["Metadata"].firstObject()
+            return parseVodPart(
+                decided?.let { inheritVodMetadata(it, playable) } ?: playable,
+                container = decision,
+                allowDrm = allowDrm,
+            )
+        }
+
+        // Fork: the provider's metadata already lists each title's streams (clear HLS/DASH, or FairPlay HLS + Widevine
+        // DASH with a Part license path), and its transcode decision endpoint answers 404 for free titles (checked live
+        // 2026-12-15), so play from the metadata and only ask for a decision when it names nothing playable.
+        var parsed: PlexVodParsedPart? = parseVodPart(playable, allowDrm = supportsWidevine)
+        if (parsed != null) {
+            Log.d(FREE_PLEX_TAG) { "VOD stream from metadata (drm=${parsed?.drm != null})" }
+        } else if (supportsWidevine) {
+            val dashDecision = try { fetchDecision("dash", drmHeaders) }
+                catch (e: PlexDiscoverException) {
+                    // Older provider endpoints can reject DASH negotiation at HTTP level; clear HLS still works.
+                    if (e.statusCode in listOf(400, 404, 415, 422)) null else throw e
+                }
+            if (dashDecision != null) Log.d(FREE_PLEX_TAG) { "VOD decision (dash) keys: ${summarizeVodJsonKeys(dashDecision)}" }
+            if (dashDecision != null && !isRejected(dashDecision)) {
+                parsed = parseDecision(dashDecision, allowDrm = true)
+            }
+            if (parsed == null) {
+                val hlsDecision = try { fetchDecision("hls", emptyMap()) }
+                    catch (e: PlexDiscoverException) { if (e.statusCode in listOf(400, 404, 415, 422)) return null else throw e }
+                Log.d(FREE_PLEX_TAG) { "VOD decision (hls fallback) keys: ${summarizeVodJsonKeys(hlsDecision)}" }
+                if (!isRejected(hlsDecision)) {
+                    parsed = parseDecision(hlsDecision, allowDrm = false)
+                }
+            }
+        } else {
+            val decision = try { fetchDecision("hls", emptyMap()) }
+                catch (e: PlexDiscoverException) { if (e.statusCode in listOf(400, 404, 415, 422)) return null else throw e }
+            Log.d(FREE_PLEX_TAG) { "VOD decision (hls) keys: ${summarizeVodJsonKeys(decision)}" }
+            if (isRejected(decision)) return null
+            parsed = parseDecision(decision, allowDrm = false)
+        }
+        val resolved = parsed ?: return null
+
+        val plexHeaders = mapOf(
+            "X-Plex-Token" to session.accessToken,
+            "X-Plex-Client-Identifier" to session.clientIdentifier,
+            "X-Plex-Product" to PLEX_PRODUCT,
+            "X-Plex-Version" to "2",
+            "X-Plex-Language" to language(),
+        )
+        // Account credentials belong only to the provider; a signed CDN part needs no account token.
+        val manifestHost = io.ktor.http.Url(resolved.url).host
+        val isVodManifest = manifestHost == VOD_HOST
+        val streamUrl = if (!isVodManifest) resolved.url else URLBuilder(resolved.url).apply {
+            parameters["X-Plex-Token"] = session.accessToken
+        }.buildString()
+        // Query authentication avoids forwarding an account-token header to CDN segments referenced by the MPD.
+        val manifestHeaders = if (isVodManifest) plexHeaders.filterKeys { it != "X-Plex-Token" } else emptyMap()
+        val drm = resolved.drm?.let { rawDrm ->
+            val licenseHost = io.ktor.http.Url(rawDrm.licenseUrl).host
+            val isPlexLicense = licenseHost == VOD_HOST
+            val licenseHeaders = if (isPlexLicense) plexHeaders + rawDrm.headers else rawDrm.headers
+            PlexVodDrm(rawDrm.licenseUrl, licenseHeaders)
+        }
+        Log.d(FREE_PLEX_TAG) {
+            val licHost = drm?.let { runCatching { io.ktor.http.Url(it.licenseUrl).host }.getOrNull() }
+            "Resolved VOD stream: drm=${drm != null}, manifestHost=$manifestHost, licenseHost=${licHost ?: "none"}"
+        }
+        return PlexVodStream(streamUrl, manifestHeaders, drm)
+    }
+
     /**
      * Page [page] (from 1) of [limit] (1–500) watchlist items, by offset. When Discover rejects the container size
      * (it has: 500 became "Invalid value provided for x-plex-container-size!"), the same range is fetched in chunks of
@@ -271,9 +441,11 @@ class PlexDiscoverClient(
         path: String,
         query: Map<String, Any> = emptyMap(),
         allowNotFound: Boolean = false,
+        baseUrl: String = BASE_URL,
+        extraHeaders: Map<String, String> = emptyMap(),
     ): JsonObject? {
         require(path.startsWith("/") && !path.startsWith("//")) { "Plex Discover paths must stay on the provider host" }
-        val url = URLBuilder(BASE_URL + path).apply {
+        val url = URLBuilder(baseUrl + path).apply {
             for ((name, value) in query) parameters[name] = value.toString()
         }.build()
         val started = TimeSource.Monotonic.markNow()
@@ -287,6 +459,7 @@ class PlexDiscoverClient(
                     header("X-Plex-Product", PLEX_PRODUCT)
                     header("X-Plex-Version", "2")
                     header("X-Plex-Language", language())
+                    for ((name, value) in extraHeaders) header(name, value)
                 }
                 response.status.value to response.bodyAsText()
             }
@@ -306,7 +479,11 @@ class PlexDiscoverClient(
 
     private companion object {
         const val TAG = "PlexDiscover"
+        // Fork: Free on Plex VOD decision diagnostics tag (keys/hosts only, never tokens).
+        const val FREE_PLEX_TAG = "CGFreePlex"
         const val BASE_URL = "https://discover.provider.plex.tv"
+        // Fork: keep the VOD host fixed so provider paths cannot redirect account credentials.
+        const val VOD_BASE_URL = "https://vod.provider.plex.tv"
         const val WATCHLIST_CHUNK_SIZE = 25
         val UNRENDERABLE_HUB_TYPES = setOf("directory", "clip")
 

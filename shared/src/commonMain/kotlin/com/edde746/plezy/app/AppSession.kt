@@ -297,8 +297,8 @@ class AppSession(
     supporterPlatform: SupporterPlatform = platform.supporter,
     supporterCached: Boolean = false,
     serverTaskServers: ServerTaskServers? = null,
-    /** Fork: production stays unavailable until a reliable Plex friends feed is established. */
-    private val friendsFeed: com.edde746.plezy.plex.tv.PlexFriendsActivityFeed = com.edde746.plezy.plex.tv.UnavailablePlexFriendsActivityFeed,
+    /** Fork: Plex community friends-activity feed; defaults to the community.plex.tv GraphQL endpoint. */
+    private val friendsFeed: com.edde746.plezy.plex.tv.PlexFriendsActivityFeed? = null,
     private val liveTvServerStandIns: (LiveTvServers) -> LiveTvServers = { it },
     private val detailClientStandIn: (MediaBackend) -> MediaBackend = { it },
     /** The server Libraries' tabs browse, as given (development builds stand in a failing one). */
@@ -591,6 +591,10 @@ class AppSession(
             hasLiveTv = liveTv.hasLiveTv,
             // Fork: Explore follows its setting alone, sources or not (4d1818cb0).
             hasExplore = stored.showExploreTab,
+            // Fork: free content uses this profile’s authenticated Plex catalog.
+            hasFreePlex = sources.connected.any { it is PlexCatalogSource },
+            // Fork: YouTube tab follows its setting (default off).
+            hasYouTube = stored.showYouTubeTab,
             // Offline, neither shows whatever the servers answer.
             decided = offline || liveTv.decided && sourcesBound,
         )
@@ -694,6 +698,7 @@ class AppSession(
             is LibrariesScreenStore -> store.refresh()
             is LiveTvScreen -> store.screen.perform(LiveTvAction.REFRESH)
             is ExploreStore -> store.refresh()
+            is com.edde746.plezy.presentation.youtube.YouTubeStore -> store.refresh()
             is SearchStore -> store.refresh()
             else -> return false
         }
@@ -705,6 +710,9 @@ class AppSession(
         Route.Libraries -> LIBRARIES
         Route.LiveTv -> LIVE_TV
         Route.Explore -> EXPLORE
+        // Fork: provider rows take part in the normal refresh lifecycle.
+        Route.FreePlex -> "freePlex"
+        Route.YouTube -> YOUTUBE
         Route.Search -> SEARCH
         else -> null
     }
@@ -812,12 +820,36 @@ class AppSession(
         return navigator.retain(route, EXPLORE, { ExploreStore(catalog.state, catalog::setActiveSource, scope) }, ExploreStore::release)
     }
 
+    // Fork: free provider state follows active profile/account replacement; retained stores drop old source data.
+    private val freeCatalog: StateFlow<com.edde746.plezy.presentation.explore.CatalogSourcesState> by lazy {
+        catalog.state.map { state ->
+            val source = (state.connected.firstOrNull { it is PlexCatalogSource } as? PlexCatalogSource)?.vodSource()
+            com.edde746.plezy.presentation.explore.CatalogSourcesState(connected = listOfNotNull(source))
+        }.stateIn(scope, SharingStarted.Eagerly, com.edde746.plezy.presentation.explore.CatalogSourcesState())
+    }
+
+    fun freePlex(): ExploreStore = navigator.retain(Route.FreePlex, "freePlex", {
+        ExploreStore(freeCatalog, {}, scope)
+    }, ExploreStore::release)!!
+
+    private val freeHomeItems: StateFlow<List<MediaItem>> by lazy {
+        combine(freeCatalog, setting(AppSettings.homeFreePlex)) { state, enabled -> state.active.takeIf { enabled } }
+            .flatMapLatest { source -> flow {
+                emit(emptyList<MediaItem>())
+                if (source is PlexCatalogSource) {
+                    try { emit(source.fetchVodHome().map { it.toMediaItem() }) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { /* Provider failure leaves server Home intact. */ }
+                }
+            } }.stateIn(scope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
+
     /**
      * The catalog search screen's store, kept while its route is on a stack; null while the route's source is not
      * connected, or for a route on no stack.
      */
     fun catalogSearch(route: Route.CatalogSearch): CatalogSearchStore? {
-        val source = catalog.state.value.connected.firstOrNull { it.id == route.source } ?: return null
+        val source = (if (route.freePlex) freeCatalog.value.active else catalog.state.value.connected.firstOrNull { it.id == route.source }) ?: return null
         return navigator.retain(route, CATALOG_SEARCH, { CatalogSearchStore(source, scope) }, CatalogSearchStore::release)
     }
 
@@ -826,7 +858,7 @@ class AppSession(
      * stack or no longer shows the shelf (its source was switched), or for a route on no stack.
      */
     fun exploreRow(route: Route.ExploreRow): ExploreRowStore? {
-        val explore = explore(Route.Explore) ?: return null
+        val explore = (if (route.freePlex) freePlex() else explore(Route.Explore)) ?: return null
         val row = (explore.state.value.body as? ExploreBody.Rows)?.rows?.firstOrNull { it.hub.id == route.hubId } ?: return null
         return navigator.retain(route, EXPLORE_ROW, { ExploreRowStore(row, explore::loadAll, scope) }, ExploreRowStore::release)
     }
@@ -882,15 +914,16 @@ class AppSession(
      */
     private data class LegacySidebar(
         val pins: List<String>, val libraries: Boolean, val explore: Boolean, val downloads: Boolean,
-        val mediaManager: Boolean, val shortcuts: List<String>,
+        val mediaManager: Boolean, val shortcuts: List<String>, val youTube: Boolean = false,
     )
 
     private val legacySidebar: StateFlow<LegacySidebar> by lazy {
         combine(
             combine(setting(AppSettings.sidebarLibraryPins), setting(AppSettings.sidebarLibraries), setting(AppSettings.showExploreTab)) { pins, libraries, explore -> Triple(pins, libraries, explore) },
             combine(setting(AppSettings.downloadsInSidebar), setting(AppSettings.mediaManagerSidebar), setting(AppSettings.sidebarShortcuts)) { downloads, manager, shortcuts -> Triple(downloads, manager, shortcuts) },
-        ) { first, second -> LegacySidebar(first.first, first.second, first.third, second.first != false, second.second, second.third) }
-            .stateIn(scope, SharingStarted.Eagerly, LegacySidebar(emptyList(), true, true, true, true, emptyList()))
+            setting(AppSettings.showYouTubeTab),
+        ) { first, second, youTube -> LegacySidebar(first.first, first.second, first.third, second.first != false, second.second, second.third, youTube) }
+            .stateIn(scope, SharingStarted.Eagerly, LegacySidebar(emptyList(), true, true, true, true, emptyList(), false))
     }
 
     /** Full sidebar layout. An empty stored layout is the one-time legacy shape, resolved without dropping its choices. */
@@ -898,7 +931,7 @@ class AppSession(
         combine(setting(AppSettings.sidebarLayout), sidebarLibraryChoices, legacySidebar) { saved, choices, legacy ->
             val keys = (if (legacy.pins.isEmpty()) choices.map { it.globalKey } else legacy.pins + choices.map { it.globalKey }).distinct()
             val explicitlyPinned = saved.filter { it.kind == SidebarLayoutKind.LIBRARY && it.visible }.mapTo(hashSetOf()) { it.id }
-            val defaults = SidebarLayout.legacy(keys, legacy.shortcuts, legacy.explore, legacy.downloads, legacy.mediaManager)
+            val defaults = SidebarLayout.legacy(keys, legacy.shortcuts, legacy.explore, legacy.downloads, legacy.mediaManager, legacy.youTube)
                 .map { item ->
                     if (item.kind == SidebarLayoutKind.LIBRARY && (!legacy.libraries || (explicitlyPinned.isNotEmpty() && item.id !in explicitlyPinned))) {
                         item.copy(visible = false)
@@ -935,7 +968,8 @@ class AppSession(
                     }
                     SidebarLayoutKind.DESTINATION -> {
                         val destination = destinationForSidebarId(item.id)
-                        val available = destination != null && destination in shellState.destinations
+                        // Fork: YouTube is toggleable in the sidebar editor whenever online, even while currently hidden.
+                        val available = destination != null && (destination in shellState.destinations || (destination == TopLevelDestination.YOUTUBE && !shellState.offline))
                         SidebarLayoutEntry(item, destination?.label ?: "Unavailable destination", null, available,
                             if (!available) "This destination is not currently available" else null,
                             hideable = item.id != SidebarLayout.SETTINGS)
@@ -949,6 +983,12 @@ class AppSession(
         val canonical = items.distinctBy { it.id }.map { if (it.id == SidebarLayout.SETTINGS) it.copy(visible = true) else it }
         SidebarLayout.valid(canonical)?.let { return it }
         graph.data.deviceSettings.set(AppSettings.sidebarLayout, canonical)
+        // Fork: keep showYouTubeTab in sync when toggled from the sidebar editor.
+        canonical.firstOrNull { it.id == SidebarLayout.YOUTUBE }?.let { yt ->
+            if (graph.data.deviceSettings.value(AppSettings.showYouTubeTab) != yt.visible) {
+                graph.data.deviceSettings.set(AppSettings.showYouTubeTab, yt.visible)
+            }
+        }
         return null
     }
 
@@ -962,10 +1002,11 @@ class AppSession(
             graph.data.deviceSettings.value(AppSettings.downloadsInSidebar) != false,
             graph.data.deviceSettings.value(AppSettings.mediaManagerSidebar),
             graph.data.deviceSettings.value(AppSettings.sidebarShortcuts),
+            graph.data.deviceSettings.value(AppSettings.showYouTubeTab),
         )
         val keys = (if (legacy.pins.isEmpty()) sidebarLibraryChoices.value.map { it.globalKey } else legacy.pins + sidebarLibraryChoices.value.map { it.globalKey }).distinct()
         val explicitlyPinned = stored.filter { it.kind == SidebarLayoutKind.LIBRARY && it.visible }.mapTo(hashSetOf()) { it.id }
-        val defaults = SidebarLayout.legacy(keys, legacy.shortcuts, legacy.explore, legacy.downloads, legacy.mediaManager)
+        val defaults = SidebarLayout.legacy(keys, legacy.shortcuts, legacy.explore, legacy.downloads, legacy.mediaManager, legacy.youTube)
             .map { item ->
                 if (item.kind == SidebarLayoutKind.LIBRARY && (!legacy.libraries || (explicitlyPinned.isNotEmpty() && item.id !in explicitlyPinned))) {
                     item.copy(visible = false)
@@ -981,7 +1022,9 @@ class AppSession(
         SidebarLayout.LIBRARIES -> TopLevelDestination.LIBRARIES
         SidebarLayout.LIVE_TV -> TopLevelDestination.LIVE_TV
         SidebarLayout.DOWNLOADS -> TopLevelDestination.DOWNLOADS
+        SidebarLayout.FREE_PLEX -> TopLevelDestination.FREE_PLEX
         SidebarLayout.EXPLORE -> TopLevelDestination.EXPLORE
+        SidebarLayout.YOUTUBE -> TopLevelDestination.YOUTUBE
         SidebarLayout.SEARCH -> TopLevelDestination.SEARCH
         SidebarLayout.SETTINGS -> TopLevelDestination.SETTINGS
         else -> null
@@ -1042,6 +1085,17 @@ class AppSession(
             val matcher = checkNotNull(matcher) { "No profile is bound yet" }
             CatalogDetailStore(
                 opening = route.item,
+                playFreePlex = { item ->
+                    val source = catalog.state.value.connected.filterIsInstance<PlexCatalogSource>().firstOrNull()
+                    // Fork: route Widevine Free on Plex streams to the Android DRM player; clear streams stay on mpv.
+                    val stream = source?.resolveVodStream(item, supportsWidevine = platform.supportsWidevineDrm)
+                    com.edde746.plezy.plex.tv.routeVodStream(
+                        stream = stream,
+                        title = item.title,
+                        playClear = { play(it) },
+                        playDrm = { drmStream, title -> platform.playDrmStream(drmStream, title) },
+                    )
+                },
                 sources = catalog.state,
                 seerrPermissions = seerr.permissions,
                 seerrRequestBlock = { kind, tmdbId -> seerr.client.value?.let { seerrRequestBlock(it, kind, tmdbId) } },
@@ -1155,6 +1209,25 @@ class AppSession(
         return navigator.retain(route, "calendar.$profileId", {
             com.edde746.plezy.presentation.arr.CalendarStore(com.edde746.plezy.arr.ArrConnections(graph.secrets, profileId), graph.http, scope)
         }, com.edde746.plezy.presentation.arr.CalendarStore::close)
+    }
+
+    /** Fork: YouTube browse and search store, kept while Route.YouTube is mounted; hands playback off via platform intent. */
+    fun youTube(route: Route): com.edde746.plezy.presentation.youtube.YouTubeStore? {
+        if (route != Route.YouTube) return null
+        return navigator.retain(route, YOUTUBE, {
+            val client = com.edde746.plezy.youtube.YouTubeClient(
+                graph.http,
+                readLastWorking = { graph.data.deviceSettings.observe(AppSettings.youTubeLastWorkingInstance).first() },
+                saveLastWorking = { graph.data.deviceSettings.set(AppSettings.youTubeLastWorkingInstance, it) },
+            )
+            com.edde746.plezy.presentation.youtube.YouTubeStore(
+                loadTrending = { url -> client.trendingWithFailover(url).videos },
+                searchVideos = { url, query -> client.searchWithFailover(query, url).videos },
+                instanceUrlFlow = graph.data.deviceSettings.observe(AppSettings.youTubeInstanceUrl),
+                openVideo = platform::openYouTubeVideo,
+                parentScope = scope,
+            )
+        }, com.edde746.plezy.presentation.youtube.YouTubeStore::close)
     }
 
     /** Fork: a screen-owned monitor; the composition closes it and backgrounding cancels live reads. */
@@ -1314,6 +1387,26 @@ class AppSession(
         },
         car = { music.car },
         accountPreferences = accountPreferences,
+        // Fork: "Continue on…" LAN handoff for server-item playbacks.
+        createHandoff = { request, session, positionSeconds, playbackScope ->
+            (request as? PlayRequest.Item)?.let { itemRequest ->
+                ContinueOnController(
+                    peers = lanPeers,
+                    credentials = handoffCredentials,
+                    client = handoffClient,
+                    currentTarget = {
+                        val opened = (session as? com.edde746.plezy.playback.session.PlaybackSession)?.opened?.value
+                        val serverId = opened?.item?.serverId ?: itemRequest.serverId.value
+                        val ratingKey = opened?.item?.id ?: itemRequest.itemId
+                        val positionMs = (positionSeconds() * 1000.0).toLong().coerceAtLeast(0L)
+                        com.edde746.plezy.control.HandoffPayload(serverId, ratingKey, positionMs)
+                    },
+                    stopLocal = { navigator.pop(Route.Player) },
+                    notify = ::notify,
+                    scope = playbackScope,
+                )
+            }
+        },
     )
 
     init {
@@ -1393,6 +1486,32 @@ class AppSession(
             if (cast.takes(selected)) return@launch
             playbacks.play(watch.roomOwned(selected))
         }
+    }
+
+    /**
+     * Fork: starts (or seeks/resumes) playback locally for a `POST /handoff` request on this device's own server
+     * connection, without bouncing the play to a cast target or opening a copy-picker dialog.
+     */
+    internal fun acceptHandoff(serverId: ServerId, item: com.edde746.plezy.model.MediaItem, positionMs: Long?) {
+        graph.playbackCoordinator.beforePlayback()
+        copyPlayJob?.cancel()
+        val key = com.edde746.plezy.model.buildGlobalKey(serverId, item.id)
+        val active = playbacks.active.value
+        if (active != null && (playbacks.playingKey.value == key || active.request.globalKey == key)) {
+            if (positionMs != null) active.store.dispatch(com.edde746.plezy.input.PlayerCommand.SeekTo(positionMs / 1000.0))
+            active.store.dispatch(com.edde746.plezy.input.PlayerCommand.Play)
+            navigator.navigate(Route.Player)
+            return
+        }
+        playbacks.play(
+            PlayRequest.Item(
+                serverId = serverId,
+                itemId = item.id,
+                item = item,
+                startPosition = positionMs?.milliseconds,
+                preserveServer = true,
+            ),
+        )
     }
 
     /** Fork: whether Libraries shows [item]'s own library (not All Libraries), where the play came from. */
@@ -1484,6 +1603,8 @@ class AppSession(
             val serverId = checkNotNull(item.serverId) { "${item.id} has no server" }
             play(PlayRequest.Item(ServerId(serverId), item.id, item = item))
         },
+        // Fork: use session clock for Smart shuffle recency weighting.
+        nowSeconds = { graph.clock.now().epochSeconds },
     )
 
     init {
@@ -1636,9 +1757,9 @@ class AppSession(
             play = ::play,
             launchQueue = { launch ->
                 when (launch) {
-                    is QueueLaunch.Playlist -> playQueues.launchPlaylist(launch.playlist, launch.shuffle, launch.startIndex)
-                    is QueueLaunch.Collection -> playQueues.launchCollection(launch.collection, launch.shuffle)
-                    is QueueLaunch.ShuffledShow -> playQueues.launchShuffledShow(launch.item)
+                    is QueueLaunch.Playlist -> if (launch.smart) playQueues.launchSmartShuffledPlaylist(launch.playlist) else playQueues.launchPlaylist(launch.playlist, launch.shuffle, launch.startIndex)
+                    is QueueLaunch.Collection -> if (launch.smart) playQueues.launchSmartShuffledCollection(launch.collection) else playQueues.launchCollection(launch.collection, launch.shuffle)
+                    is QueueLaunch.ShuffledShow -> if (launch.smart) playQueues.launchSmartShuffledShow(launch.item) else playQueues.launchShuffledShow(launch.item)
                 }
             },
             scope = scope,
@@ -1778,6 +1899,8 @@ class AppSession(
                 back = navigator::back,
                 message = menu::show,
                 parentScope = scope,
+                // Fork: wire Smart shuffle action on video playlist detail screens.
+                smartShuffle = menu::smartShuffle,
             )
         }, PlaylistDetailStore::close)
     }
@@ -1862,13 +1985,24 @@ class AppSession(
         }
     }
 
+    private val activeFriendsFeed: com.edde746.plezy.plex.tv.PlexFriendsActivityFeed by lazy {
+        // Fork: use Plex's community GraphQL feed unless a test supplies a fake feed.
+        friendsFeed ?: com.edde746.plezy.plex.tv.CommunityPlexFriendsActivityFeed(graph.http, ::serviceLanguage)
+    }
+
     private val friendsRefresh = MutableStateFlow(0)
-    private val friendsActivity = combine(profiles.active.map { it?.id }.distinctUntilChanged(), setting(AppSettings.friendsActivity), friendsRefresh) { id, enabled, _ -> id to enabled }
+    // Fork: Friends' activity defaults on for TV and off elsewhere, honoring explicit overrides.
+    private val friendsActivityEnabled = combine(
+        setting(AppSettings.friendsActivity),
+        appearance.map { it.tv }.distinctUntilChanged(),
+        AppSettings::friendsActivityOn,
+    ).distinctUntilChanged()
+    private val friendsActivity = combine(profiles.active.map { it?.id }.distinctUntilChanged(), friendsActivityEnabled, friendsRefresh) { id, enabled, _ -> id to enabled }
         .flatMapLatest { (id, enabled) -> kotlinx.coroutines.flow.flow {
             emit(emptyList<com.edde746.plezy.plex.tv.PlexFriendActivity>())
-            if (id != null && enabled && friendsFeed.available) {
+            if (id != null && enabled && activeFriendsFeed.available) {
                 awaitAccounts(id)
-                emit(com.edde746.plezy.plex.tv.loadPlexFriendsActivity(true, friendsFeed, ::plexDiscoverSession))
+                emit(com.edde746.plezy.plex.tv.loadPlexFriendsActivity(true, activeFriendsFeed, ::plexFriendsSession))
             }
         } }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
@@ -1891,6 +2025,11 @@ class AppSession(
                 readyToWatch = readyToWatch,
                 refreshReadyToWatch = { refreshReadyToWatch(); friendsRefresh.value++ },
                 friendsActivity = friendsActivity,
+                freePlex = freeHomeItems,
+                resolveFriendLibraryItem = { item ->
+                    // Fork: open a friend's activity item from the user's library when matched by Plex guid.
+                    matcher?.let { lookup -> kotlinx.coroutines.withTimeoutOrNull(2.seconds) { lookup.match(item).items.firstOrNull() } }
+                },
             )
         }, { })
     }
@@ -2403,6 +2542,11 @@ class AppSession(
         music.close()
         downloads?.close()
         cast.close()
+        // Fork: stop remote-control server and DNS-SD advertisement on session close.
+        controlAdvertisement?.close()
+        controlAdvertisement = null
+        controlServer?.close()
+        controlServer = null
         mutableDiscover.value.close()
         settings.close()
         servers.close()
@@ -2425,6 +2569,16 @@ class AppSession(
 
     private suspend fun plexDiscoverSession(): PlexDiscoverSession? {
         val token = activePlexToken() ?: return null
+        return PlexDiscoverSession(token.token, servers.identity.getOrCreateClientIdentifier()).takeIf { it.isUsable }
+    }
+
+    /** Fork: active Plex user's own session for friends' activity; never borrows the owner's token for a restricted Home user. */
+    private suspend fun plexFriendsSession(): PlexDiscoverSession? {
+        val active = profiles.active.value
+        val bindings = active?.let { servers.bindings.listForProfile(it.id) }.orEmpty()
+        val identity = resolveActivePlexIdentity(active, bindings, servers.connections.list()) ?: return null
+        val token = resolveActivePlexToken(identity, active, bindings, allowAccountTokenForHomeUser = false)
+            ?.takeIf { it.token.isNotEmpty() } ?: return null
         return PlexDiscoverSession(token.token, servers.identity.getOrCreateClientIdentifier()).takeIf { it.isUsable }
     }
 
@@ -2484,6 +2638,8 @@ class AppSession(
         scoringTrackers = { scoringTrackerConnected.value },
         downloads = downloads?.let { ControllerDetailDownloads(it.controller, it.detail) },
         shuffle = playQueues::launchShuffledShow,
+        // Fork: wire Smart shuffle action on show detail screens.
+        smartShuffle = playQueues::launchSmartShuffledShow,
         previewTracks = { item, client, fetched -> previewDetailTracks(item, client, versionPreferences, fetched) },
         savedVersion = { item -> versionPreferences.saved(item)?.resolveIndex(item.mediaVersions.orEmpty()) },
         currentQuality = { playbacks.defaultQuality() },
@@ -2530,6 +2686,8 @@ class AppSession(
                 scope,
                 offline = downloads?.let { DownloadsOfflineCollection(it.controller, servers.watchActions, { servers.offlineMode.isOffline.value }) { servers.libraryLocks.authorize(com.edde746.plezy.servers.LockGate.DELETE_MEDIA) } },
                 removals = servers.removals.events,
+                // Fork: wire Smart shuffle action on collection detail screens.
+                launchSmartShuffle = playQueues::launchSmartShuffledCollection,
             )
         },
         CollectionStore::close,
@@ -2633,6 +2791,13 @@ class AppSession(
             edited = metadata.edited,
             fetchItem = { serverId, id -> servers.manager.client(serverId)?.fetchItem(id) },
             sessionExpired = servers.store.state.map { state -> state.authErrorServers.map { it.displayName } },
+            // Fork: independently labelled free results use the active provider credentials.
+            freeSearch = { query ->
+                val enabled = graph.data.deviceSettings.observe(AppSettings.homeFreePlex).first()
+                // Fork: read the bound source directly so Search works before the free destination is ever opened.
+                val source = catalog.state.value.connected.filterIsInstance<PlexCatalogSource>().firstOrNull()
+                if (enabled) source?.vodSource()?.search(query, 20).orEmpty() else emptyList()
+            },
             requestSearch = { query ->
                 val seerr = catalog.state.value.seerr as? com.edde746.plezy.catalog.seerr.SeerrCatalogSource
                 // The saved value itself: a fresh StateFlow would still hold the default on its first read.
@@ -2723,10 +2888,18 @@ class AppSession(
     // ---- Fork: the remote-control API ----
 
     private val remoteControlInfo = MutableStateFlow<com.edde746.plezy.presentation.settings.RemoteControlInfo?>(null)
-    private val discoveredControlPeers = MutableStateFlow<List<com.edde746.plezy.cast.CastService>>(emptyList())
+    // Fork: merged LAN CouchGoblin peers from _couchgoblin._tcp and _plezy-cast._tcp (self excluded).
+    private val discoveredControlServices = MutableStateFlow<List<com.edde746.plezy.cast.CastService>>(emptyList())
+    private val discoveredCastServices = MutableStateFlow<List<com.edde746.plezy.cast.CastService>>(emptyList())
+    private val selfInstallId = MutableStateFlow<String?>(null)
+    private val lanControlPeers = MutableStateFlow<List<com.edde746.plezy.control.ControlPeer>>(emptyList())
+    private var controlAdvertisement: AutoCloseable? = null
     private var controlServer: com.edde746.plezy.control.ControlServer? = null
     private val controlSelector by lazy { io.ktor.network.selector.SelectorManager(kotlinx.coroutines.Dispatchers.IO) }
     private val control by lazy { AppControl(this) }
+    // Fork: peer credential store and HTTP client for "Continue on another device".
+    internal val handoffCredentials by lazy { com.edde746.plezy.control.HandoffCredentialStore(graph.secrets) }
+    private val handoffClient by lazy { com.edde746.plezy.control.HandoffClient(graph.http) }
     private val webUiPassword by lazy { WebUiPassword(graph.secrets) }
     private val webUiSessions by lazy {
         com.edde746.plezy.control.WebUiSessionGate(
@@ -2737,26 +2910,52 @@ class AppSession(
         )
     }
 
+    // Fork: remote-control listener settings observed together so advertisement stays current.
+    private data class RemoteControlConfig(val enabled: Boolean, val port: Int, val webUiEnabled: Boolean, val name: String)
+
     init {
         startThreadSampler()
+        platform.controlDiscovery?.let { discovery ->
+            scope.launch { discovery.browse().collect { discoveredControlServices.value = it } }
+        }
         platform.castDiscovery?.let { discovery ->
-            scope.launch { discovery.browse().collect { discoveredControlPeers.value = it } }
+            scope.launch { discovery.browse().collect { discoveredCastServices.value = it } }
+        }
+        if (platform.controlDiscovery != null || platform.castDiscovery != null) {
+            scope.launch {
+                selfInstallId.value = try {
+                    com.edde746.plezy.cast.CastPeers.installId(graph.secrets)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("RemoteControl", e) { "Couldn't read install id for peer filtering" }
+                    null
+                }
+            }
+            scope.launch {
+                combine(discoveredControlServices, discoveredCastServices, selfInstallId) { controlServices, castServices, selfId ->
+                    val local = (platform.controlDiscovery?.localAddresses().orEmpty() + platform.castDiscovery?.localAddresses().orEmpty())
+                    com.edde746.plezy.control.mergeControlPeers(controlServices, castServices, selfId = selfId, localAddresses = local)
+                }.collect { lanControlPeers.value = it }
+            }
         }
         scope.launch {
             combine(
                 graph.data.deviceSettings.observe(AppSettings.remoteControl),
                 graph.data.deviceSettings.observe(AppSettings.remoteControlPort),
                 graph.data.deviceSettings.observe(AppSettings.webUiEnabled),
-            ) { on, port, webUi -> Triple(on, port, webUi) }.distinctUntilChanged().collect { (on, requestedPort, webUiEnabled) ->
+                graph.data.deviceSettings.observe(AppSettings.remoteControlName),
+            ) { on, port, webUi, name -> RemoteControlConfig(on, port, webUi, name.trim()) }.distinctUntilChanged().collect { (on, requestedPort, webUiEnabled, controlName) ->
                 if (!on) {
+                    controlAdvertisement?.close(); controlAdvertisement = null
                     controlServer?.close(); controlServer = null; remoteControlInfo.value = null
-                    refreshCastAdvertisement(requestedPort, false)
+                    cast.receiver.updateAdvertisementTxt(emptyMap())
                     return@collect
                 }
                 // A rejected edit is written back to the live port below; do not try to bind over that listener.
                 if (controlServer?.boundPort == requestedPort) {
                     remoteControlInfo.value = remoteControlInfo.value?.copy(error = null)
-                    refreshCastAdvertisement(requestedPort, webUiEnabled)
+                    refreshControlAdvertisement(requestedPort, webUiEnabled, controlName)
                     return@collect
                 }
                 // Bind the replacement before retiring a healthy listener. A failed port change therefore leaves the
@@ -2772,7 +2971,7 @@ class AppSession(
                     controlServer?.close()
                     controlServer = server
                     remoteControlInfo.value = com.edde746.plezy.presentation.settings.RemoteControlInfo(port, controlToken(), kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.edde746.plezy.control.controlPairingHost() } ?: "127.0.0.1")
-                    refreshCastAdvertisement(port, webUiEnabled)
+                    refreshControlAdvertisement(port, webUiEnabled, controlName)
                     Log.i("RemoteControl") { "Remote control API listening on port $port" }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -2781,7 +2980,7 @@ class AppSession(
                     val previous = controlServer?.boundPort
                     remoteControlInfo.value = remoteControlInfo.value?.copy(error = "Could not use port $requestedPort: ${e.message ?: "port is in use"}")
                     if (previous != null && previous != requestedPort) graph.data.deviceSettings.update(AppSettings.remoteControlPort) { previous }
-                    refreshCastAdvertisement(previous ?: requestedPort, webUiEnabled)
+                    if (previous != null) refreshControlAdvertisement(previous, webUiEnabled, controlName)
                     Log.w("RemoteControl", e) { "The remote control API couldn't listen on $requestedPort" }
                 }
             }
@@ -2820,8 +3019,45 @@ class AppSession(
         else stored.name.lowercase()
     }
 
-    private fun refreshCastAdvertisement(port: Int, webUiEnabled: Boolean) {
-        cast.receiver.updateAdvertisementTxt(mapOf("controlPort" to port.toString(), "webUi" to if (webUiEnabled) "1" else "0"))
+    // Fork: advertises _couchgoblin._tcp (when supported) and updates cast TXT metadata without leaking any token.
+    private suspend fun refreshControlAdvertisement(port: Int, webUiEnabled: Boolean, controlName: String) {
+        val displayName = controlName.ifBlank { platform.device.deviceName?.takeIf { it.isNotBlank() } ?: T.cast.unknownDevice }
+        val extra = buildMap {
+            put("controlPort", port.toString())
+            put("webUi", if (webUiEnabled) "1" else "0")
+            if (controlName.isNotBlank()) put("controlName", controlName)
+        }
+        cast.receiver.updateAdvertisementTxt(extra)
+        controlAdvertisement?.close()
+        controlAdvertisement = null
+        val discovery = platform.controlDiscovery ?: return
+        val id = selfInstallId.value ?: try {
+            com.edde746.plezy.cast.CastPeers.installId(graph.secrets).also { selfInstallId.value = it }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("RemoteControl", e) { "Couldn't read install id for advertisement" }
+            displayName
+        }
+        val kind = when (platform.formFactor) {
+            FormFactor.TV -> com.edde746.plezy.presentation.cast.CastDeviceKind.TV
+            FormFactor.DESKTOP -> com.edde746.plezy.presentation.cast.CastDeviceKind.DESKTOP
+            FormFactor.HANDHELD -> com.edde746.plezy.presentation.cast.CastDeviceKind.HANDHELD
+        }
+        val txt = mapOf(
+            "id" to id,
+            "name" to displayName,
+            "platform" to platform.device.platform,
+            "kind" to kind.name,
+            "controlPort" to port.toString(),
+            "webUi" to if (webUiEnabled) "1" else "0",
+        )
+        controlAdvertisement = try {
+            discovery.advertise(displayName, port, txt)
+        } catch (e: Exception) {
+            Log.w("RemoteControl", e) { "Couldn't advertise ${com.edde746.plezy.control.ControlServer.SERVICE_TYPE}" }
+            null
+        }
     }
 
     /** Physical-TV changes do not need the old password; remote changes do, whenever a verifier already exists. */
@@ -2834,8 +3070,11 @@ class AppSession(
 
     internal suspend fun revokeWebUiSessions() = webUiSessions.revokeAll()
 
-    /** LAN peers from the same DNS-SD browser used by CouchGoblin casting. The endpoint deliberately exposes no token. */
-    internal fun controlPeers(): List<com.edde746.plezy.cast.CastService> = discoveredControlPeers.value
+    /** Fork: LAN peers from _couchgoblin._tcp and CouchGoblin casting DNS-SD (self excluded, no tokens). */
+    internal val lanPeers: StateFlow<List<com.edde746.plezy.control.ControlPeer>> get() = lanControlPeers
+
+    /** LAN peers from DNS-SD. The endpoint deliberately exposes no token. */
+    internal fun controlPeers(): List<com.edde746.plezy.control.ControlPeer> = lanControlPeers.value
 
     suspend fun refreshPairingHost() {
         val host = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.edde746.plezy.control.controlPairingHost() } ?: return
@@ -2913,6 +3152,7 @@ class AppSession(
         const val SEERR_CONNECT = "seerrConnect"
         const val SEERR_SETTINGS = "seerrSettings"
         const val LIVE_TV = "liveTv"
+        const val YOUTUBE = "youtube"
         const val LIVE_TV_SCHEDULE = "liveTvSchedule"
 
         /** How long a show schedule opened without the Live TV screen's channels waits for its server's Live TV. */

@@ -12,7 +12,7 @@ object SettingsSections {
         "show_hero_section", "home_backdrop", "home_trailer_previews", "home_trailer_preview_sound", "home_preview_delay", "theme_music", "theme_music_volume", "home_focus_info",
         "home_focus_info_size", "home_focus_info_artwork", "home_focus_info_title_size", "home_shortcuts", "home_card_size",
         "full_screen_descriptions", "merge_duplicate_copies", "search_seerr", "seerr_requests", "home_ready_to_watch",
-        "home_because_you_watched", "home_top_rated", "home_more_from_person", "home_finish_collection",
+        "home_because_you_watched", "home_top_rated", "home_more_from_person", "home_finish_collection", "friends_activity",
         "show_original_titles", "library_quick_filters", "sidebar_libraries", "sidebar_library_pins", "streaming_services",
         "downloads_in_sidebar", "collections_own_section", "advanced_settings", "sidebar_position", "surface_card_sizes",
         "text_scale_titles", "text_scale_headers", "text_scale_metadata", "text_scale_settings", "text_scale_sidebar",

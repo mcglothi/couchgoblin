@@ -176,6 +176,7 @@
     "edit": "Edit",
     "doneEditing": "Done",
     "shuffle": "Shuffle",
+    "smartShuffle": "Smart shuffle",
     "addTo": "Add to…",
     "createNew": "Create new",
     "disconnect": "Disconnect",
@@ -273,8 +274,10 @@
     }
   },
   "settings": {
-    "friendsActivity": "Friends are watching",
-    "friendsActivityDescription": "Plex only. Show friends’ shared activity on Home when a supported feed is available. Currently unavailable; the row stays hidden.",
+    "friendsActivity": "Friends' activity",
+    "friendsActivityDescription": "Plex only. Show what your Plex friends recently watched and rated on Home.",
+    "friendsActivityWatched": "watched",
+    "friendsActivityRated": "rated ${rating}★",
     "mergeDuplicateCopies": "Merge duplicate copies",
     "mergeDuplicateCopiesDescription": "Show one card per movie or episode, matched by catalog ID. Choose a version and server when playing.",
     "title": "Settings",
@@ -946,6 +949,7 @@
     "showMenu": "Show menu",
     "goToSeries": "Go to Series",
     "shufflePlay": "Shuffle Play",
+    "smartShuffle": "Smart Shuffle",
     "shuffleNotAvailableOffline": "Shuffle not available offline",
     "fileInfo": "File Info",
     "deleteEpisodeFromServer": "Delete Episode from Server",
@@ -1013,6 +1017,7 @@
   },
   "tooltips": {
     "shufflePlay": "Shuffle play",
+    "smartShuffle": "Smart shuffle",
     "playTrailer": "Play Trailer",
     "markAsWatched": "Mark as watched",
     "markAsUnwatched": "Mark as unwatched"
@@ -1406,6 +1411,7 @@
     "helpVersions": "Versions: choose a server, copy or quality",
     "helpTrailer": "Trailer: watch the trailer",
     "helpShuffle": "Shuffle: play episodes in random order",
+    "helpSmartShuffle": "Smart shuffle: favor unwatched and least recently watched",
     "helpDownload": "Download: save for offline viewing",
     "helpWatched": "Watched: mark as watched",
     "helpUnwatched": "Watched: mark as unwatched",
@@ -1726,6 +1732,7 @@
     "downloadsTab": "Downloads",
     "liveTv": "Live TV",
     "explore": "Explore",
+    "youtube": "YouTube",
     "profileMenu": "${name}, profile menu"
   },
   "explore": {
@@ -2539,8 +2546,8 @@
       "ended": "Playback on ${name} ended."
     },
     "settings": {
-      "friendsActivity": "Friends are watching",
-      "friendsActivityDescription": "Plex only. Show friends’ shared activity on Home when a supported feed is available. Currently unavailable; the row stays hidden.",
+      "friendsActivity": "Friends' activity",
+      "friendsActivityDescription": "Plex only. Show what your Plex friends recently watched and rated on Home.",
       "mergeDuplicateCopies": "Merge duplicate copies",
       "mergeDuplicateCopiesDescription": "Show one card per movie or episode, matched by catalog ID. Choose a version and server when playing.",
       "group": "Casting",
@@ -3075,6 +3082,7 @@
     "options": {
       "title": "Options",
       "videoFit": "Aspect ratio",
+      "audioOnly": "Audio only (picture off)",
       "fit": {
         "contain": "Letterbox",
         "cover": "Fill screen",
@@ -3113,8 +3121,37 @@
       "systemOutput": "System default",
       "audioNormalization": "Normalize loudness",
       "audioChannels": "Audio channels",
+      "continueOn": "Continue on…",
       "on": "On",
       "off": "Off"
+    },
+    "continueOn": {
+      "title": "Continue on…",
+      "deviceCount": {
+        "one": "${n} device",
+        "other": "${n} devices"
+      },
+      "empty": "No other CouchGoblin devices found on this network. Turn on Remote Control API in Settings on another device.",
+      "sending": "Starting on ${device}…",
+      "sent": "Continuing on ${device}",
+      "paired": "Paired",
+      "connectTitle": "Connect to ${device}",
+      "tokenHint": "Enter the Connection token shown in Settings → Remote Control on ${device}.",
+      "tokenLabel": "Connection token",
+      "tokenRequired": "Enter the connection token.",
+      "tokenRejected": "${device} rejected the token. Check Settings → Remote Control and try again.",
+      "unlockTitle": "Unlock ${device}",
+      "unlockHint": "Enter the PIN or password required by ${device}.",
+      "unlockLabel": "PIN or password",
+      "unlockRequired": "Enter the PIN or password.",
+      "unlockInvalid": "Incorrect PIN or password.",
+      "unlockLocked": "Too many attempts. Try again in ${seconds} s.",
+      "connect": "Continue",
+      "deviceUnavailable": "That device is no longer available on this network.",
+      "noServerAccess": "${device} does not have access to this media server.",
+      "itemNotFound": "${device} could not find this item on its server.",
+      "refused": "${device} refused playback.",
+      "unreachable": "Could not reach ${device}."
     },
     "stillWatching": {
       "title": "Still watching?",
@@ -3580,5 +3617,34 @@
     "quickDescription": "Show Unwatched, 4K, HDR where supported, and popular genres above TV library grids. Uses the same saved filters as the filter sheet.",
     "fourK": "4K",
     "hdr": "HDR"
+  },
+  "freePlex": {
+    "title": "Free on Plex",
+    "badge": "Free",
+    "setting": "Free on Plex on Home and in Search",
+    "description": "Show Plex’s free movies and shows on Home and as a separate search section.",
+    "unavailable": "This Free on Plex stream cannot be played here. It may require DRM or be unavailable for your account or region.",
+    "signIn": "Sign in to a Plex account to browse Free on Plex."
+  },
+  "youtube": {
+    "title": "YouTube",
+    "tabSetting": "YouTube tab",
+    "tabDescription": "Show a YouTube destination in the sidebar to browse trending videos and search via public Piped or Invidious API instances. Playback hands off to SmartTube or YouTube.",
+    "instanceSetting": "YouTube API instance",
+    "instanceDescription": "Leave blank for Automatic failover across public Piped and Invidious instances, or enter a custom instance URL to try first.",
+    "instanceAutomatic": "Automatic",
+    "instanceHint": "https://api.piped.private.coffee",
+    "instanceInvalid": "Enter a valid http:// or https:// instance URL.",
+    "trending": "Trending",
+    "searchHint": "Search YouTube",
+    "searchResults": "Results for “${query}”",
+    "refresh": "Refresh",
+    "live": "LIVE",
+    "emptyTrending": "No trending videos returned by this instance.",
+    "noResults": "No videos matched “${query}”.",
+    "instanceError": "Couldn't reach ${instance}.",
+    "allInstancesError": "Couldn't reach any YouTube API instance.",
+    "instanceErrorHint": "All tried public Piped and Invidious instances failed or timed out. Try again or set a custom instance in Settings → Home & Sidebar.",
+    "noPlayerApp": "Install SmartTube or YouTube to play videos."
   }
 }

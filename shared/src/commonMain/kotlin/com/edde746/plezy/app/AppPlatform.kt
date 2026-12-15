@@ -117,6 +117,25 @@ interface AppPlatform {
     fun openUrl(url: String): Boolean
 
     /**
+     * Fork: Hands off YouTube video playback to an installed app (SmartTube preferred, then YouTube on Android) or the
+     * browser on desktop. Never embeds or downloads streams. Returns false when no handler is available.
+     */
+    fun openYouTubeVideo(videoId: String): Boolean =
+        com.edde746.plezy.youtube.YouTubeClient.watchUrl(videoId)?.let(::openUrl) ?: false
+
+    // Fork: Android can hand protected Free on Plex streams to its native DRM player.
+    /**
+     * Fork: Whether this platform has a native Widevine DRM player for Free on Plex DASH streams (Android Media3).
+     */
+    val supportsWidevineDrm: Boolean get() = false
+
+    /**
+     * Fork: Plays a Widevine-protected Free on Plex DASH stream in the platform's DRM player without reporting
+     * history to Plex. Returns false on platforms without DRM playback so the caller shows the unavailable message.
+     */
+    fun playDrmStream(stream: com.edde746.plezy.plex.tv.PlexVodStream, title: String?): Boolean = false
+
+    /**
      * Opens the `http`/`https` [url] as [mode] asks: [BrowserMode.EXTERNAL] is [openUrl]; an in-app mode shows it over
      * the app, where the platform has such a view (Android's Custom Tabs and web view, Safari's view on iPhone and
      * iPad). False where it has none (the desktop, the Mac, Apple TV) or nothing opened: the caller tries
@@ -206,6 +225,12 @@ interface AppPlatform {
      * platform builds none (tests, tools): this device then neither finds receivers nor is found.
      */
     val castDiscovery: CastDiscovery? get() = null
+
+    /**
+     * Fork: DNS-SD on the local network for CouchGoblin's remote-control API (`_couchgoblin._tcp`); null where the
+     * platform builds none (tests, tools).
+     */
+    val controlDiscovery: CastDiscovery? get() = null
 
     /** Android 13+'s notification permission, asked by downloads; nothing to ask elsewhere. */
     val notificationPermission: NotificationPermission get() = NoNotificationPermission

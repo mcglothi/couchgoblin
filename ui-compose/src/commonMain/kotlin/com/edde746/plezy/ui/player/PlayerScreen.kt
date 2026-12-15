@@ -9,6 +9,15 @@ import com.edde746.plezy.presentation.player.SkipBadge
 import com.edde746.plezy.presentation.player.TransportFlash
 import com.edde746.plezy.ui.icons.PlezyIcons
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -194,6 +203,8 @@ fun PlayerScreen(
     // The key each physical key's press gave, which its release goes as: a key-up may type nothing (AltGr let go
     // first), so it can't be read again from the event.
     val downKeys = remember { HashMap<Key, InputKey>() }
+    // Fork: keep the waking key swallowed through its release.
+    val wakeKeys = remember { HashSet<Key>() }
     val backPress = LocalBackPress.current
     var bounds by remember { mutableStateOf(Rect.Zero) }
     val videoInsets = WindowInsets.safeDrawing
@@ -202,6 +213,13 @@ fun PlayerScreen(
 
     // [bubbling]: the key's way back up from the focused element, which left it alone.
     fun onKey(event: KeyEvent, bubbling: Boolean): Boolean {
+        if (!bubbling && (current.audioOnly || event.key in wakeKeys)) {
+            if (event.type == KeyEventType.KeyDown && current.audioOnly) {
+                wakeKeys.add(event.key)
+                onCommand(PlayerCommand.EndAudioOnly)
+            } else if (event.type == KeyEventType.KeyUp) wakeKeys.remove(event.key)
+            return true
+        }
         val key = (if (event.type == KeyEventType.KeyUp) downKeys[event.key] else null) ?: event.toInputKey() ?: return false
         // In an open menu Backspace and Home are a focused text field's (the subtitle search's) to edit with: they reach
         // the store only from elsewhere in the menu, where Backspace is Back (it closes the menu, not the player). A
@@ -234,6 +252,7 @@ fun PlayerScreen(
         val now = current
         val tv = formFactor == FormFactor.TV
         return when {
+            now.audioOnly -> rootFocus.requestFocus()
             now.error != null -> focus.error.requestFocus() || rootFocus.requestFocus()
             now.menu != null && formFactor != FormFactor.DESKTOP -> false
             now.watch?.playBlocked != null && inputModes.inputMode == InputMode.Keyboard -> focus.watchPrompt.requestFocus() || rootFocus.requestFocus()
@@ -314,7 +333,9 @@ fun PlayerScreen(
         // The top bar's buttons a narrow bar moved, which the options sheet offers in their place.
         val movedBarButtons = remember { MovedBarButtons() }
         // In picture-in-picture: the video alone (the window's own actions play, pause and seek).
-        if (!pictureInPicture) {
+        if (state.audioOnly) {
+            AudioOnlyCover(state.title, timeline)
+        } else if (!pictureInPicture) {
             // Everything over the video draws in its white (OnVideoTheme), the controls named or not.
             val themeAccent = PlezyColors.Primary
             // Fork: A light scheme can have a dark accent; the video overlay needs a bright seek fill.
@@ -334,6 +355,9 @@ fun PlayerScreen(
             }
         }
     }
+
+    // Fork: the menu disappears when picture-off starts; return remote focus to the player.
+    LaunchedEffect(state.audioOnly) { if (state.audioOnly) { withFrameNanos { }; rootFocus.requestFocus() } }
 
     // A key brought the controls up for the keyboard or the remote to move through: Play/Pause takes focus.
     LaunchedEffect(state.playPauseFocus) {
@@ -413,7 +437,23 @@ fun PlayerScreen(
     // The system back: Android's back gesture, and a remote's Back from Android 13 (predictive back) before its key-up,
     // reach the app as a navigation event. It backs out of the innermost layer; with none left the store closes the
     // player.
-    SystemBackHandler(enabled = backEnabled) { onCommand(PlayerCommand.Back) }
+    SystemBackHandler(enabled = backEnabled) {
+        // Fork: predictive Back can follow the same key-down that already woke the picture.
+        if (Key.Back !in wakeKeys) onCommand(if (state.audioOnly) PlayerCommand.EndAudioOnly else PlayerCommand.Back)
+    }
+}
+
+// Fork: a dim, slowly moving line avoids a static bright image during audio-only playback.
+@Composable
+private fun AudioOnlyCover(title: String, timeline: StateFlow<TimelineState>) {
+    val position by timeline.collectAsState()
+    val motion = rememberInfiniteTransition()
+    val x by motion.animateFloat(-1f, 1f, infiniteRepeatable(tween(90000, easing = LinearEasing), RepeatMode.Reverse))
+    val y by motion.animateFloat(-1f, 1f, infiniteRepeatable(tween(117000, easing = LinearEasing), RepeatMode.Reverse))
+    Box(Modifier.fillMaxSize().background(Color(0xFF030303)).layoutProbe("player.audioOnly", reportsFocus = false), contentAlignment = Alignment.Center) {
+        Text("$title  ·  ${position.position}", modifier = Modifier.offset(x = (x * 80).dp, y = (y * 45).dp).padding(horizontal = 24.dp),
+            color = Color(0xFF555555), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 /** How long a closing menu sheet may take to slide away and give focus back: about half a second. */
@@ -988,7 +1028,8 @@ private class ControlRegions {
  */
 private val PlayerMenu.docksOnDesktop: Boolean
     get() = this == PlayerMenu.CHAPTERS || this == PlayerMenu.QUEUE || this == PlayerMenu.CONTENT_STRIP ||
-        this == PlayerMenu.SHADERS || this == PlayerMenu.FILE_INFO || this == PlayerMenu.SUBTITLE_SEARCH
+        this == PlayerMenu.SHADERS || this == PlayerMenu.FILE_INFO || this == PlayerMenu.SUBTITLE_SEARCH ||
+        this == PlayerMenu.CONTINUE_ON
 
 /** The menus a phone or tablet held on its side docks along the right edge ([PlayerMenuSheet]): all but the room's. */
 internal val PlayerMenu.docksInLandscape: Boolean

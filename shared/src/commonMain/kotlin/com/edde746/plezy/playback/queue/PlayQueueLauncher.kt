@@ -11,6 +11,7 @@ import com.edde746.plezy.model.MediaKind
 import com.edde746.plezy.model.MediaLibrary
 import com.edde746.plezy.model.MediaPlaylist
 import com.edde746.plezy.model.ServerId
+import com.edde746.plezy.model.drainPages
 import com.edde746.plezy.plex.PlexClient
 import com.edde746.plezy.plex.buildFolderUri
 import com.edde746.plezy.plex.createPlayQueue
@@ -21,6 +22,8 @@ import com.edde746.plezy.servers.PlaybackStateStore
 import com.edde746.plezy.servers.PlayQueueWindowFetcher
 import com.edde746.plezy.servers.ServerPlayQueue
 import com.edde746.plezy.strings.T
+import kotlin.random.Random
+import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 
 /**
@@ -43,6 +46,9 @@ class PlayQueueLauncher(
     private val shuffleStartsFromBeginning: suspend () -> Boolean,
     private val play: suspend (item: MediaItem, resolveWatchState: Boolean) -> Unit,
     private val mediaBrowserQueues: (MediaBackend) -> JellyfinSequentialLauncher? = { (it as? JellyfinClient)?.let(::JellyfinSequentialLauncher) },
+    // Fork: injectable time and seed sources for deterministic smart-shuffle queue construction.
+    private val nowSeconds: () -> Long = { Clock.System.now().epochSeconds },
+    private val smartShuffleSeed: () -> Long = { Random.nextLong() },
 ) {
     /**
      * Plays a collection, shuffled or in order; [startItem] starts an in-order launch at that item instead of the
@@ -125,6 +131,78 @@ class PlayQueueLauncher(
                 client, queue, showKey, shuffle = true, metadata.libraryId, metadata.libraryTitle,
                 stampServer = client.serverId.value, stampServerName = metadata.serverName,
             )
+        }
+    }
+
+    // Fork: smart shuffle gathers all episodes of the show (a season uses its show), orders them with smartShuffle
+    // (which excludes season 0 and extras), and publishes a local queue so Up Next follows that order.
+    fun launchSmartShuffledShow(metadata: MediaItem): PlayQueueLaunch {
+        val title = T.common.smartShuffle
+        if (metadata.kind != MediaKind.SHOW && metadata.kind != MediaKind.SEASON) {
+            return failed(title, IllegalArgumentException("Shuffle play only works for shows and seasons"))
+        }
+        if (metadata.backend.usesMediaBrowserApi) {
+            val seriesId = if (metadata.kind == MediaKind.SHOW) metadata.id else metadata.parentId ?: metadata.grandparentId
+            return launchLocal(title, metadata.serverId, seriesId.orEmpty()) {
+                it.buildSmartShuffledShowQueue(metadata, smartShuffleSeed(), nowSeconds())
+            }
+        }
+        return launchPlex(title, metadata.serverId) { client ->
+            val showKey = if (metadata.kind == MediaKind.SHOW) {
+                metadata.id
+            } else {
+                metadata.parentId ?: metadata.grandparentId ?: throw IllegalStateException("Season is missing parentRatingKey")
+            }
+            val episodes = client.fetchClientSideEpisodeQueue(showKey).orEmpty().map {
+                it.copy(
+                    serverId = client.serverId.value,
+                    serverName = metadata.serverName ?: it.serverName,
+                    libraryId = it.libraryId ?: metadata.libraryId,
+                    libraryTitle = it.libraryTitle ?: metadata.libraryTitle,
+                )
+            }
+            playSmartQueue(episodes, contextKey = showKey)
+        }
+    }
+
+    // Fork: smart shuffle gathers a collection's playable items (expanding shows/seasons on Plex) and plays them as a local queue.
+    fun launchSmartShuffledCollection(collection: MediaItem): PlayQueueLaunch {
+        val title = T.common.smartShuffle
+        if (collection.kind != MediaKind.COLLECTION) {
+            return failed(title, IllegalArgumentException("Item must be either a collection or playlist"))
+        }
+        if (collection.backend.usesMediaBrowserApi) {
+            return launchLocal(title, collection.serverId, collection.id) {
+                it.buildSmartShuffledCollectionQueue(collection, smartShuffleSeed(), nowSeconds())
+            }
+        }
+        return launchPlex(title, collection.serverId) { client ->
+            val entries = client.fetchCollectionPage(
+                collection.id,
+                start = 0,
+                size = null,
+                libraryId = collection.libraryId,
+                libraryTitle = collection.libraryTitle,
+            ).items
+            val playable = client.expandPlayable(entries, collection.serverName, collection.libraryId, collection.libraryTitle)
+            playSmartQueue(playable, contextKey = collection.id)
+        }
+    }
+
+    // Fork: smart shuffle gathers a playlist's items across all pages and plays them as a local queue.
+    fun launchSmartShuffledPlaylist(playlist: MediaPlaylist): PlayQueueLaunch {
+        val title = T.common.smartShuffle
+        if (playlist.backend.usesMediaBrowserApi) {
+            return launchLocal(title, playlist.serverId, playlist.id) {
+                it.buildSmartShuffledPlaylistQueue(playlist, smartShuffleSeed(), nowSeconds())
+            }
+        }
+        return launchPlex(title, playlist.serverId) { client ->
+            val entries = drainPages(JellyfinSequentialLauncher.PLAYLIST_PAGE_SIZE) { start, size ->
+                client.fetchPlaylistPage(playlist.id, start, size)
+            }
+            val playable = client.expandPlayable(entries, playlist.serverName, libraryId = null, libraryTitle = null)
+            playSmartQueue(playable, contextKey = playlist.id)
         }
     }
 
@@ -260,6 +338,40 @@ class PlayQueueLauncher(
         playbackState.setPlaybackFromLocalQueue(published, contextKey)
         play(item, false)
         return PlayQueueResult.Success
+    }
+
+    // Fork: expand show/season entries in a Plex collection or playlist into episodes and stamp server/library metadata.
+    private suspend fun PlexClient.expandPlayable(
+        entries: List<MediaItem>,
+        serverName: String?,
+        libraryId: String?,
+        libraryTitle: String?,
+    ): List<MediaItem> = buildList {
+        for (entry in entries) {
+            val expanded = when (entry.kind) {
+                MediaKind.MOVIE, MediaKind.EPISODE -> listOf(entry)
+                MediaKind.SHOW -> fetchClientSideEpisodeQueue(entry.id).orEmpty()
+                MediaKind.SEASON -> fetchChildren(entry.id)
+                else -> emptyList()
+            }
+            for (item in expanded) {
+                add(
+                    item.copy(
+                        serverId = item.serverId ?: serverId.value,
+                        serverName = item.serverName ?: serverName,
+                        libraryId = item.libraryId ?: libraryId,
+                        libraryTitle = item.libraryTitle ?: libraryTitle,
+                    ),
+                )
+            }
+        }
+    }
+
+    // Fork: order gathered items with smartShuffle and launch them as a shuffled local queue.
+    private suspend fun PlayQueueLaunch.playSmartQueue(items: List<MediaItem>, contextKey: String): PlayQueueResult {
+        val ordered = smartShuffle(items, smartShuffleSeed(), nowSeconds())
+        if (ordered.isEmpty()) return PlayQueueResult.Empty
+        return playLocalQueue(LocalPlayQueue(ordered, 0, shuffled = true), contextKey)
     }
 
     private fun failed(title: String, error: Exception) = PlayQueueLaunch(title, scope) { throw error }

@@ -474,9 +474,13 @@ object SettingsMetadataRegistry {
         AppSettings.homeBecauseYouWatched.key to (T.smartHome.becauseSetting to T.smartHome.becauseDescription),
         AppSettings.homeTopRated.key to (T.smartHome.topRated to T.smartHome.topRatedDescription),
         AppSettings.homeMoreFromPerson.key to (T.smartHome.personSetting to T.smartHome.personDescription),
+        // Fork: expose Free on Plex in settings search and metadata.
+        AppSettings.homeFreePlex.key to (T.freePlex.setting to T.freePlex.description),
         AppSettings.homeFinishCollection.key to (T.smartHome.finishCollection to T.smartHome.collectionDescription),
         AppSettings.continueWatchingAction.key to (T.settings.continueWatchingAction to null),
         AppSettings.episodeAction.key to (T.settings.episodeAction to null),
+        // Fork: expose Friends' activity in settings search and metadata.
+        AppSettings.friendsActivity.key to (T.settings.friendsActivity to T.settings.friendsActivityDescription),
         AppSettings.useGlobalHubs.key to (T.settings.useGlobalHubs to T.settings.useGlobalHubsDescription),
         AppSettings.showServerNameOnHubs.key to (T.settings.showServerNameOnHubs to T.settings.showServerNameOnHubsDescription),
         AppSettings.homeBackdrop.key to (T.settings.homeBackdrop to T.settings.homeBackdropDescription),
@@ -493,6 +497,9 @@ object SettingsMetadataRegistry {
         AppSettings.homeCardSize.key to (T.settings.homeCardSize to T.settingsSections.homeCardDescription),
         AppSettings.downloadsInSidebar.key to (T.settingsSections.downloadsInSidebar to null),
         AppSettings.showExploreTab.key to (T.settings.showExploreTab to T.settings.showExploreTabDescription),
+        // Fork: YouTube sidebar tab and public API instance URL.
+        AppSettings.showYouTubeTab.key to (T.youtube.tabSetting to T.youtube.tabDescription),
+        AppSettings.youTubeInstanceUrl.key to (T.youtube.instanceSetting to T.youtube.instanceDescription),
         AppSettings.alwaysKeepSidebarOpen.key to (T.settings.alwaysKeepSidebarOpen to T.settings.alwaysKeepSidebarOpenDescription),
         AppSettings.sidebarLibraries.key to (T.settings.sidebarLibraries to T.settings.sidebarLibrariesDescription),
         AppSettings.sidebarLibraryPins.key to (T.settings.sidebarLibraryPins to T.settings.sidebarLibraryPinsDescription),

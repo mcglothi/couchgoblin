@@ -31,10 +31,14 @@ object SidebarLayout {
     const val LIVE_TV = "dest:live_tv"
     const val DOWNLOADS = "dest:downloads"
     const val EXPLORE = "dest:explore"
+    // Fork: persisted alongside other sidebar destinations.
+    const val FREE_PLEX = "dest:free_plex"
+    /** Fork: optional YouTube sidebar destination (default off). */
+    const val YOUTUBE = "dest:youtube"
     const val SETTINGS = "dest:settings"
 
-    val destinationIds = listOf(SEARCH, HOME, LIBRARIES, LIVE_TV, DOWNLOADS, EXPLORE, SETTINGS)
-    val contentIds = setOf(SEARCH, HOME, LIBRARIES, LIVE_TV, DOWNLOADS, EXPLORE)
+    val destinationIds = listOf(SEARCH, HOME, LIBRARIES, LIVE_TV, DOWNLOADS, EXPLORE, FREE_PLEX, YOUTUBE, SETTINGS)
+    val contentIds = setOf(SEARCH, HOME, LIBRARIES, LIVE_TV, DOWNLOADS, EXPLORE, FREE_PLEX, YOUTUBE)
 
     fun libraryId(globalKey: String) = "library:$globalKey"
     fun libraryKey(id: String): String? = id.removePrefix("library:").takeIf { id.startsWith("library:") }
@@ -48,6 +52,7 @@ object SidebarLayout {
         showExplore: Boolean,
         showDownloads: Boolean,
         mediaManager: Boolean,
+        showYouTube: Boolean = false,
     ): List<SidebarLayoutItem> = buildList {
         add(SidebarLayoutItem(SEARCH, SidebarLayoutKind.DESTINATION, true))
         add(SidebarLayoutItem(HOME, SidebarLayoutKind.DESTINATION, true))
@@ -56,6 +61,9 @@ object SidebarLayout {
         add(SidebarLayoutItem(LIVE_TV, SidebarLayoutKind.DESTINATION, true))
         add(SidebarLayoutItem(DOWNLOADS, SidebarLayoutKind.DESTINATION, showDownloads))
         add(SidebarLayoutItem(EXPLORE, SidebarLayoutKind.DESTINATION, showExplore))
+        add(SidebarLayoutItem(FREE_PLEX, SidebarLayoutKind.DESTINATION, true))
+        // Fork: YouTube destination defaults to hidden until enabled.
+        add(SidebarLayoutItem(YOUTUBE, SidebarLayoutKind.DESTINATION, showYouTube))
         add(SidebarLayoutItem(SETTINGS, SidebarLayoutKind.DESTINATION, true))
         shortcutIds.distinct().mapNotNull(SidebarShortcut::fromId).forEach { shortcut ->
             add(SidebarLayoutItem(shortcutId(shortcut), SidebarLayoutKind.SHORTCUT, shortcut != SidebarShortcut.MEDIA_MANAGER || mediaManager))

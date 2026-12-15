@@ -177,7 +177,8 @@ internal fun MenuTarget.menuTitle(): String = when (this) {
  * The buttons a page header's action row can show (a detail's, an album's): its ⋯ menu leaves out the entries of those
  * it shows ([itemMenuEntries]' `onRow`), which the row offers already. [PLAY] and [INSTANT_MIX] are music's.
  */
-enum class RowAction { PLAY, VERSIONS, TRAILER, SHUFFLE, INSTANT_MIX, DOWNLOAD, WATCHED, WATCHLIST }
+// Fork: SMART_SHUFFLE tracks the action-row Smart shuffle button so the overflow menu omits duplicates.
+enum class RowAction { PLAY, VERSIONS, TRAILER, SHUFFLE, SMART_SHUFFLE, INSTANT_MIX, DOWNLOAD, WATCHED, WATCHLIST }
 
 /** The music actions' menu entries ([MenuSlot.MUSIC]) a row's [RowAction] stands for. */
 private val musicRowEntries = mapOf(RowAction.PLAY to "music_play", RowAction.INSTANT_MIX to "music_instant_mix")
@@ -238,6 +239,8 @@ internal fun itemMenuEntries(
         }
         if (place.continueWatching && video) add(MenuEntry(DETAILS, menu.viewDetails, MenuIcon.INFO))
         if ((kind == MediaKind.SHOW || kind == MediaKind.SEASON) && RowAction.SHUFFLE !in onRow) add(MenuEntry(SHUFFLE_PLAY, menu.shufflePlay, MenuIcon.SHUFFLE))
+        // Fork: offer Smart Shuffle alongside Shuffle Play on shows and seasons.
+        if ((kind == MediaKind.SHOW || kind == MediaKind.SEASON) && RowAction.SMART_SHUFFLE !in onRow) add(MenuEntry(SMART_SHUFFLE, menu.smartShuffle, MenuIcon.SMART_PLAYLIST))
         if (trailer && RowAction.TRAILER !in onRow) add(MenuEntry(PLAY_TRAILER, T.tooltips.playTrailer, MenuIcon.TRAILER))
     }
     val keep = buildList {
@@ -302,8 +305,13 @@ internal fun playVersionChoice(id: String): Pair<Int, TranscodeQualityPreset?>? 
 }
 
 /** A playlist's or collection's entries, in order and in these groups: Play, Shuffle Play; [provided] downloads; Delete. */
-internal fun listMenuEntries(provided: Map<MenuSlot, List<MenuEntry>>): List<MenuEntry> = grouped(
-    listOf(MenuEntry(PLAY, T.common.play, MenuIcon.PLAY), MenuEntry(SHUFFLE, T.mediaMenu.shufflePlay, MenuIcon.SHUFFLE)),
+// Fork: include Smart Shuffle on video playlists and collections.
+internal fun listMenuEntries(provided: Map<MenuSlot, List<MenuEntry>>, smartShuffle: Boolean = true): List<MenuEntry> = grouped(
+    buildList {
+        add(MenuEntry(PLAY, T.common.play, MenuIcon.PLAY))
+        add(MenuEntry(SHUFFLE, T.mediaMenu.shufflePlay, MenuIcon.SHUFFLE))
+        if (smartShuffle) add(MenuEntry(SMART_SHUFFLE, T.mediaMenu.smartShuffle, MenuIcon.SMART_PLAYLIST))
+    },
     provided[MenuSlot.LIST_DOWNLOADS].orEmpty(),
     listOf(MenuEntry(DELETE, T.common.delete, MenuIcon.DELETE, destructive = true)),
 )
@@ -334,6 +342,8 @@ internal const val DETAILS = "details"
 internal const val REMOVE_FROM_COLLECTION = "remove_from_collection"
 internal const val SERIES = "series"
 internal const val SHUFFLE_PLAY = "shuffle_play"
+// Fork: menu entry id for Smart Shuffle on shows, seasons, collections, and video playlists.
+internal const val SMART_SHUFFLE = "smart_shuffle"
 internal const val SHOW_LINK = "show_link"
 internal const val PLAY_VERSION = "play_version"
 internal const val FILE_INFO = "fileinfo"

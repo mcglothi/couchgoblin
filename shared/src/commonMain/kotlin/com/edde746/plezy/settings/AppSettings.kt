@@ -136,8 +136,8 @@ object AppSettings {
 
     /** Fork: one catalog card with a choice of playable copies. */
     val mergeDuplicateCopies = bool("merge_duplicate_copies", true, R_E)
-    /** Fork: Plex social Home shelf, opt-in and hidden without a verified feed implementation. */
-    val friendsActivity = bool("friends_activity", false, R_E)
+    /** Fork: Plex social Home shelf; null for the device's default ([friendsActivityOn]). */
+    val friendsActivity = AppSetting<Boolean?>("friends_activity", null, Boolean.serializer().nullable, policy = R_E)
 
     /** Opening in fullscreen (desktop). */
     val startInFullscreen = bool("start_in_fullscreen", false, E)
@@ -244,6 +244,8 @@ object AppSettings {
     val homeTopRated = bool("home_top_rated", false, R_E)
     val homeMoreFromPerson = bool("home_more_from_person", false, R_E)
     val homeFinishCollection = bool("home_finish_collection", false, R_E)
+    // Fork: free provider discovery is enabled by default, including TV.
+    val homeFreePlex = bool("home_free_plex", true, R_E)
     /** Fork: original-language subtitle in focus and detail panels. */
     val showOriginalTitles = bool("show_original_titles", true, R_E)
     /** Fork: quick server-side library filters, drawn only in the TV grid. */
@@ -331,6 +333,12 @@ object AppSettings {
     val showServerNameOnHubs = bool("show_server_name_on_hubs", false, E)
     val groupLibrariesByServer = bool("group_libraries_by_server", true, E)
     val showExploreTab = bool("show_explore_tab", true, R_E)
+    /** Fork: optional YouTube sidebar destination (default off) backed by a public Piped/Invidious API instance. */
+    val showYouTubeTab = bool("show_youtube_tab", false, R_E)
+    /** Fork: base URL of the public Piped or Invidious API instance used by the YouTube tab. */
+    val youTubeInstanceUrl = string("youtube_instance_url", com.edde746.plezy.youtube.YouTubeClient.AUTOMATIC_INSTANCE, R_E)
+    /** Fork: last API endpoint that served a YouTube request on this device. */
+    val youTubeLastWorkingInstance = string("youtube_last_working_instance", "", R)
     val alwaysKeepSidebarOpen = bool("always_keep_sidebar_open", false, R_E)
     val showUnwatchedCount = bool("show_unwatched_count", true, R_E)
 
@@ -706,6 +714,9 @@ object AppSettings {
     /** The stored choice, else on for a TV. */
     fun videoPlayerNavigationOn(stored: Boolean?, isTv: Boolean): Boolean = stored ?: isTv
 
+    /** Fork: the stored choice, else on for a TV and off elsewhere. */
+    fun friendsActivityOn(stored: Boolean?, isTv: Boolean): Boolean = stored ?: isTv
+
     /** The stored choice, else on for a TV or a desktop and off for a phone or tablet. */
     fun castingAllowed(stored: Boolean?, formFactor: FormFactor): Boolean = stored ?: (formFactor != FormFactor.HANDHELD)
 
@@ -725,9 +736,9 @@ object AppSettings {
             enableDebugLogging, crashReporting, startupSection, appLocale, requireProfileSelectionOnOpen, forceTvMode, tvKeyboard, tvKeyboardSize,
             visualEffects, autoCheckUpdatesOnStartup, mergeDuplicateCopies, friendsActivity, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
-            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homeTrailerPreviewSound, homePreviewDelay, themeMusic, themeMusicVolume, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, homeBecauseYouWatched, homeTopRated, homeMoreFromPerson, homeFinishCollection, showOriginalTitles, libraryQuickFilters, sidebarLibraries, sidebarLibraryPins, sidebarLayout, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, webUiEnabled, webUiLock, remoteControlPort, remoteControlName, sidebarPosition, textScaleSidebar,
+            gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homeTrailerPreviewSound, homePreviewDelay, themeMusic, themeMusicVolume, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, homeBecauseYouWatched, homeTopRated, homeMoreFromPerson, homeFinishCollection, homeFreePlex, showOriginalTitles, libraryQuickFilters, sidebarLibraries, sidebarLibraryPins, sidebarLayout, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, webUiEnabled, webUiLock, remoteControlPort, remoteControlName, sidebarPosition, textScaleSidebar,
             surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, downloadClientsEnabled, tautulliActivityEnabled, mediaManagerSidebar, sidebarShortcuts, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
-            showServerNameOnHubs, groupLibrariesByServer, showExploreTab, alwaysKeepSidebarOpen,
+            showServerNameOnHubs, groupLibrariesByServer, showExploreTab, showYouTubeTab, youTubeInstanceUrl, youTubeLastWorkingInstance, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,
             showSeasonPostersOnTabs, hideSpoilers, showNavBarLabels, tvCornerSpotlightBackdrop, liveTvDefaultFavorites,
             episodePosterMode, continueWatchingAction, episodeAction, videoPlayerNavigationEnabled, keyboardHotkeys,
@@ -857,6 +868,12 @@ object AppSettings {
         }
         // Fork: reject unsupported idle durations in imports as well as in the settings row.
         if (setting === ambientScreensaverMinutes) require(value in listOf(0, 5, 10, 15, 30))
+        // Fork: reject malformed YouTube API instance URLs in imports and automation.
+        if (setting === youTubeInstanceUrl) {
+            require(value is String && (value.isBlank() || com.edde746.plezy.youtube.YouTubeClient.normalizeInstanceUrl(value) != null)) {
+                "${setting.key}: expected a valid http:// or https:// URL"
+            }
+        }
         if (setting === keyboardHotkeys) Hotkeys.validate(value as JsonObject)
     }
 

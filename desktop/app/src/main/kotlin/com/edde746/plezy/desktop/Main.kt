@@ -614,6 +614,9 @@ private class DesktopApp(
         /** DNS-SD for casting over JmDNS, one responder per network interface. */
         override val castDiscovery = JmdnsCastDiscovery()
 
+        /** Fork: DNS-SD for CouchGoblin remote-control discovery and handoff (`_couchgoblin._tcp`). */
+        override val controlDiscovery = JmdnsCastDiscovery(com.edde746.plezy.control.ControlServer.SERVICE_TYPE)
+
         /**
          * External players ([DesktopPlayerApps]): VLC, mpv and this system's other known players, found and started as
          * programs or through their URL handlers. Inside the Flatpak only the system default reaches outside its sandbox.
