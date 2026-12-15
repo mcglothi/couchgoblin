@@ -58,6 +58,9 @@ class KeySeekTest {
         assertEquals(610.0, timeline.scrub?.seconds)
         advance(1.seconds)
         assertEquals(610.0, timeline.scrub?.seconds)
+        // Fork: the settled bubble keeps how far the seek moved, measured from where it started.
+        assertTrue(timeline.scrub!!.offsetShown)
+        assertTrue(timeline.scrub!!.offset.contains("0:10"), timeline.scrub!!.offset)
         advance(4.seconds + 1.milliseconds)
         assertFalse(state.seekOverlayVisible)
     }

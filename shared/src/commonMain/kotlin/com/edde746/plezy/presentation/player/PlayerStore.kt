@@ -292,6 +292,8 @@ class PlayerStore(
     private var seekOverlayVisible = false
     // Fork: keep a remote seek readout until the visible controls actually disappear.
     private var seekReadoutOnControls = false
+    // Fork: where the last remote seek started, so the retained readout keeps its "+1:30" after the seek settles.
+    private var seekReadoutOrigin: Double? = null
     private var seekOverlayJob: Job? = null
 
     private fun restartSeekOverlayTimer() {
@@ -1142,6 +1144,7 @@ class PlayerStore(
         if (!canControl()) return refuse()
         if (!keySeekable()) return
         if (repeat) holdingSeek = true
+        if (burst.target == null) seekReadoutOrigin = playedPosition()
         val moved = burst.step(forward, repeat, seekSeconds, displayPosition(), seekDuration(), live = rewindWindow() != null, accelerating = acceleratingSeek)
         update {
             registerSkipBadge(forward, abs(moved))
@@ -1157,6 +1160,7 @@ class PlayerStore(
         if (!canControl()) return refuse()
         if (!keySeekable()) return
         update {
+            if (burst.target == null) seekReadoutOrigin = playedPosition()
             burst.step(forward, repeat, seekSeconds, displayPosition(), seekDuration(), live = rewindWindow() != null, accelerating = acceleratingSeek)
             if (burst.target != null) seekReadoutOnControls = true
         }
@@ -1170,6 +1174,7 @@ class PlayerStore(
         } else {
             abs(seconds)
         }
+        if (burst.target == null) seekReadoutOrigin = playedPosition()
         val moved = burst.seekBy(if (seconds < 0) -step else step, displayPosition(), seekDuration())
         update { registerSkipBadge(seconds >= 0, abs(moved)) }
     }
@@ -3063,6 +3068,7 @@ class PlayerStore(
             seekOverlayJob?.cancel()
             seekOverlayVisible = false
             seekReadoutOnControls = false
+            seekReadoutOrigin = null
         } else {
             if (controlsVisible() && seekOverlayVisible) seekReadoutOnControls = true
             if (!controlsVisible() && !seekOverlayVisible) seekReadoutOnControls = false
@@ -3287,7 +3293,12 @@ class PlayerStore(
         motion = playheadMotion(position)
         // Fork: retain the readout at the settled playhead while the seek timeline remains visible.
         val preview = scrubber.preview ?: burst.target ?: displayPosition().takeIf { seekOverlayVisible || seekReadoutOnControls }
-        val previewOrigin = if (scrubber.preview != null) scrubber.origin else playedPosition()
+        val previewOrigin = when {
+            scrubber.preview != null -> scrubber.origin
+            // The origin is only read while a seek's readout is retained; each new seek replaces it.
+            burst.target == null && seekReadoutOrigin != null -> seekReadoutOrigin!!
+            else -> playedPosition()
+        }
         val window = rewindWindow()
         if (window != null) {
             val now = clock.now().toEpochMilliseconds()
