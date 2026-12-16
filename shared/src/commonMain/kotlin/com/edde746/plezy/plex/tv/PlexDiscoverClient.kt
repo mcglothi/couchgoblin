@@ -239,7 +239,9 @@ class PlexDiscoverClient(
         val drm = resolved.drm?.let { rawDrm ->
             val licenseHost = io.ktor.http.Url(rawDrm.licenseUrl).host
             val isPlexLicense = licenseHost == VOD_HOST
-            val licenseHeaders = if (isPlexLicense) plexHeaders + rawDrm.headers else rawDrm.headers
+            // Fork: Plex's license endpoint answers 400 "Missing DRM" without X-Plex-Drm naming the key system (checked
+            // live 2026-12-15: token alone 400, token + X-Plex-Drm: widevine 200).
+            val licenseHeaders = if (isPlexLicense) plexHeaders + ("X-Plex-Drm" to "widevine") + rawDrm.headers else rawDrm.headers
             PlexVodDrm(rawDrm.licenseUrl, licenseHeaders)
         }
         Log.d(FREE_PLEX_TAG) {
