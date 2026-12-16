@@ -244,6 +244,8 @@ object PlezyIcons {
         "M14,10H3v2h11V10zM14,6H3v2h11V6zM3,16h7v-2H3V16z" +
             "M14.41,22L17,19.41L19.59,22L21,20.59L18.41,18L21,15.41L19.59,14L17,16.59L14.41,14L13,15.41L15.59,18L13,20.59L14.41,22z",
     )
+    // Fork: the TV keyboard's space key.
+    val SpaceBar by materialIcon("M18,9v4H6V9H4v6h16V9z")
     val ClearAll by materialIcon("M5,13h14v-2L5,11v2zM3,17h14v-2L3,15v2zM7,7v2h14L21,7L7,7z")
     val KeyboardArrowDown by materialIcon("M7.41,8.59L12,13.17l4.59,-4.58L18,10l-6,6 -6,-6 1.41,-1.41z")
     val VolumeDown by materialIcon("M18.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM5,9v6h4l5,5V4L9,9H5z")
