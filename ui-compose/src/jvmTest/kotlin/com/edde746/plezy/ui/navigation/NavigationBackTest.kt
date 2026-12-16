@@ -37,6 +37,30 @@ class NavigationBackTest {
      * after the navigation was hidden and came back: the player closing over a Detail, whose next Back pops it.
      */
     @Test
+    fun onTvBackGoesHomeEvenWhenSearchLeadsTheSidebar() = runComposeUiTest {
+        val owner = object : NavigationEventDispatcherOwner {
+            override val navigationEventDispatcher = dispatcher
+        }
+        val picked = mutableListOf<TopLevelDestination>()
+        val order = listOf(TopLevelDestination.SEARCH, TopLevelDestination.HOME, TopLevelDestination.LIBRARIES)
+        setContent {
+            CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides owner) {
+                PlezyTheme {
+                    Box(Modifier.size(960.dp, 540.dp)) {
+                        AdaptiveLayout(FormFactor.TV) {
+                            NavigationScaffold(destinations = order, selected = TopLevelDestination.LIBRARIES, onSelect = { picked += it }, showNavigation = true) {
+                                Box(Modifier.fillMaxSize())
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        repeat(3) { runOnIdle { back.backCompleted() } }
+        runOnIdle { assertEquals(TopLevelDestination.HOME, picked.firstOrNull(), "Back picked $picked") }
+    }
+
+    @Test
     fun onTvAPushedScreensBackStillPopsItAfterThePlayerHidTheNavigation() = runComposeUiTest {
         val owner = object : NavigationEventDispatcherOwner {
             override val navigationEventDispatcher = dispatcher
