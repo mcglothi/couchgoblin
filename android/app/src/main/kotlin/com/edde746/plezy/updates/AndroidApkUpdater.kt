@@ -74,7 +74,9 @@ internal class AndroidApkUpdater(private val context: Context) : InstallerUpdate
             download(apkUpdate.asset, file, progress)
             if (file.length() != apkUpdate.asset.size) error("Downloaded APK size did not match the release")
             apkUpdate.sha256?.let { expected ->
-                val actual = file.inputStream().use { input -> MessageDigest.getInstance("SHA-256").digest(input.readBytes()).joinToString("") { "%02x".format(it) } }
+                val digest = MessageDigest.getInstance("SHA-256")
+                file.inputStream().use { input -> val buf = ByteArray(1 shl 16); while (true) { val n = input.read(buf); if (n < 0) break; digest.update(buf, 0, n) } }
+                val actual = digest.digest().joinToString("") { "%02x".format(it) }
                 if (!actual.equals(expected, ignoreCase = true)) error("Downloaded APK checksum did not match SHA256SUMS")
             }
             install(file)
@@ -108,11 +110,16 @@ internal class AndroidApkUpdater(private val context: Context) : InstallerUpdate
 
     private fun install(file: File) {
         val installer = context.packageManager.packageInstaller
+        // Fork: drop sessions an earlier attempt left sealed, so they don't pile up in /data/app.
+        installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val session = installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
         try {
             installer.openSession(session).use { open -> file.inputStream().use { input -> open.openWrite("update.apk", 0, file.length()).use { output -> input.copyTo(output); open.fsync(output) } }
                 val callback = Intent(context, UpdateInstallReceiver::class.java).putExtra(UpdateInstallReceiver.EXTRA_APK, file.absolutePath)
-                val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                // Fork: must be mutable. PackageInstaller adds EXTRA_STATUS and the confirm-install intent to this
+                // PendingIntent; an immutable one reaches UpdateInstallReceiver without them, so the receiver read
+                // "failure", deleted the APK and the session sat sealed forever waiting for a prompt nobody showed.
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
                 open.commit(PendingIntent.getBroadcast(context, session, callback, flags).intentSender)
             }
         } catch (e: Exception) { installer.abandonSession(session); throw e }

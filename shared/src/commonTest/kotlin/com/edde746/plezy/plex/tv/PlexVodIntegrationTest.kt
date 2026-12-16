@@ -57,10 +57,10 @@ class PlexVodIntegrationTest {
         val http = FakeHttp(this) { request ->
             if (request.url.encodedPath == "/library/search") {
                 assertEquals("discover.provider.plex.tv", request.url.host)
-                assertEquals("PLEXAVOD", request.url.parameters["searchProviders"])
+                assertEquals("discover,PLEXAVOD", request.url.parameters["searchProviders"])
             } else assertEquals("vod.provider.plex.tv", request.url.host)
             val body = when (request.url.encodedPath) {
-                "/library/search" -> """{"MediaContainer":{"SearchResults":[{"id":"plexavod","SearchResult":[{"Metadata":{"ratingKey":"s1","type":"show","title":"Free Show"}}]}]}}"""
+                "/library/search" -> """{"MediaContainer":{"SearchResults":[{"id":"plexavod","SearchResult":[{"Metadata":{"ratingKey":"d9","type":"movie","title":"Paid Movie"}},{"Metadata":{"ratingKey":"d1","type":"show","title":"Free Show","playableKey":"provider://tv.plex.provider.vod/library/metadata/s1"}}]}]}}"""
                 "/library/metadata/s1" -> """{"MediaContainer":{"Metadata":[{"ratingKey":"s1","type":"show","title":"Free Show","summary":"Provider synopsis"}]}}"""
                 "/library/metadata/s1/children" -> """{"MediaContainer":{"Metadata":[{"ratingKey":"season1","type":"season","title":"Season 1"}]}}"""
                 else -> error("Unexpected provider path")
