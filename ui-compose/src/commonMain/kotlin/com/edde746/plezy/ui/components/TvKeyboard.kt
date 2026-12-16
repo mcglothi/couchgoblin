@@ -1,5 +1,10 @@
 package com.edde746.plezy.ui.components
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
@@ -174,7 +179,7 @@ fun TvKeyboard(
 ) {
     // Fork: preserve the original layout at LARGE while reducing the six-row dock on TV.
     val size = LocalAppearance.current.tvKeyboardSize
-    val gap = when (size) { TvKeyboardSize.COMPACT -> 5.dp; TvKeyboardSize.STANDARD -> 6.dp; TvKeyboardSize.LARGE -> 8.dp }
+    val gap = when (size) { TvKeyboardSize.COMPACT -> 3.dp; TvKeyboardSize.STANDARD -> 6.dp; TvKeyboardSize.LARGE -> 8.dp }
     var page by remember { mutableStateOf(state.page) }
     var shift by remember { mutableStateOf(state.shift) }
     val shown = state.copy(page = page, shift = shift)
@@ -213,6 +218,8 @@ fun TvKeyboard(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(
             modifier
+                // Fork: the sizes differ in width too, or Compact was barely smaller than Large.
+                .widthIn(max = when (size) { TvKeyboardSize.COMPACT -> 540.dp; TvKeyboardSize.STANDARD -> 720.dp; TvKeyboardSize.LARGE -> Dp.Unspecified })
                 .fillMaxWidth()
                 .background(PlezyColors.Surface, RoundedCornerShape(24.dp))
                 .border(1.dp, PlezyColors.Hairline, RoundedCornerShape(24.dp))
@@ -314,8 +321,8 @@ private fun TvKeyboardKey(
     onLongClick: (() -> Unit)? = null,
     listening: Boolean = false,
 ) {
-    val height = when (size) { TvKeyboardSize.COMPACT -> 32.dp; TvKeyboardSize.STANDARD -> 38.dp; TvKeyboardSize.LARGE -> 44.dp }
-    val padding = when (size) { TvKeyboardSize.COMPACT -> 4.dp; TvKeyboardSize.STANDARD -> 7.dp; TvKeyboardSize.LARGE -> 9.dp }
+    val height = when (size) { TvKeyboardSize.COMPACT -> 26.dp; TvKeyboardSize.STANDARD -> 38.dp; TvKeyboardSize.LARGE -> 44.dp }
+    val padding = when (size) { TvKeyboardSize.COMPACT -> 2.dp; TvKeyboardSize.STANDARD -> 7.dp; TvKeyboardSize.LARGE -> 9.dp }
     // Fork: a focused key grows past its slot; draw it above its neighbours, which are laid out (and drawn) after it,
     // so the key to its right no longer clips its right edge.
     var focused by remember { mutableStateOf(false) }
@@ -333,19 +340,26 @@ private fun TvKeyboardKey(
     ) {
         when (label) {
             "Mic" -> MicKeyContent(listening, padding)
-            "Shift" -> Box(Modifier.padding(horizontal = 5.dp, vertical = padding)) {
-                Icon(
-                    if (shift == TvKeyboardShift.OFF) PlezyIcons.KeyboardArrowUp else PlezyIcons.ArrowUpward,
-                    contentDescription = if (shift == TvKeyboardShift.CAPS_LOCK) "Caps lock" else "Shift",
-                    tint = if (shift == TvKeyboardShift.OFF) PlezyColors.MutedContent else MaterialTheme.colorScheme.primary,
+            // Fork: "aA" like phone keyboards: muted when off, accent when shifted, underlined while caps lock holds.
+            "Shift" -> Box(Modifier.padding(horizontal = 5.dp, vertical = padding).semantics {
+                contentDescription = if (shift == TvKeyboardShift.CAPS_LOCK) "Caps lock" else "Shift"
+            }, contentAlignment = Alignment.Center) {
+                val glyph = keyLabelSize("aA", size)
+                Text(
+                    "aA",
+                    style = androidx.compose.ui.text.TextStyle(fontSize = glyph, lineHeight = glyph, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                    color = if (shift == TvKeyboardShift.OFF) PlezyColors.MutedContent else MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
                 )
                 if (shift == TvKeyboardShift.CAPS_LOCK) {
                     Box(
-                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp)
+                        Modifier.align(Alignment.BottomCenter).width(keyIconSize(size)).height(2.dp)
                             .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(1.dp)),
                     )
                 }
             }
+            "Delete" -> Icon(PlezyIcons.Backspace, contentDescription = "Delete", modifier = Modifier.padding(vertical = padding).size(keyIconSize(size)))
+            "Space" -> Icon(PlezyIcons.SpaceBar, contentDescription = "Space", modifier = Modifier.padding(vertical = padding).size(keyIconSize(size) * 2.2f, keyIconSize(size) * 1.4f))
             // Fork: a single character fills its key; word keys (Space, Done, &123…) stay smaller to fit.
             else -> {
                 val glyph = keyLabelSize(label, size)
@@ -361,11 +375,14 @@ private fun TvKeyboardKey(
     }
 }
 
+/** Fork: an icon key's glyph size (Delete, Space). */
+internal fun keyIconSize(size: TvKeyboardSize): Dp = when (size) { TvKeyboardSize.COMPACT -> 18.dp; TvKeyboardSize.STANDARD -> 22.dp; TvKeyboardSize.LARGE -> 24.dp }
+
 /** Fork: a key's text size: one character fills most of the key's height; a word label is smaller so it fits. */
 internal fun keyLabelSize(label: String, size: TvKeyboardSize): androidx.compose.ui.unit.TextUnit = if (label.length == 1) {
-    when (size) { TvKeyboardSize.COMPACT -> 20.sp; TvKeyboardSize.STANDARD -> 23.sp; TvKeyboardSize.LARGE -> 26.sp }
+    when (size) { TvKeyboardSize.COMPACT -> 16.sp; TvKeyboardSize.STANDARD -> 23.sp; TvKeyboardSize.LARGE -> 26.sp }
 } else {
-    when (size) { TvKeyboardSize.COMPACT -> 13.sp; TvKeyboardSize.STANDARD -> 15.sp; TvKeyboardSize.LARGE -> 16.sp }
+    when (size) { TvKeyboardSize.COMPACT -> 12.sp; TvKeyboardSize.STANDARD -> 15.sp; TvKeyboardSize.LARGE -> 16.sp }
 }
 
 /**
