@@ -87,6 +87,7 @@ class PlexVodDrmTest {
         val drm = assertNotNull(stream.drm)
         assertEquals("https://vod.provider.plex.tv/library/parts/1-dash/license", drm.licenseUrl)
         assertEquals("fixture-token", drm.headers["X-Plex-Token"])
+        assertEquals("widevine", drm.headers["X-Plex-Drm"], "the license server answers 400 Missing DRM without it")
         assertNull(client.resolveVodStream("m1", supportsWidevine = false))
         http.client.close()
     }

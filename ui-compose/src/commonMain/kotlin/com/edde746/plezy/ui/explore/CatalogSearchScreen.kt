@@ -1,5 +1,12 @@
 package com.edde746.plezy.ui.explore
 
+import com.edde746.plezy.ui.components.usesInAppTvKeyboard
+import com.edde746.plezy.ui.components.TvTextEntryDialog
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,6 +58,10 @@ fun CatalogSearchScreen(app: AppSession, route: Route.CatalogSearch, modifier: M
     val menu = remember { CatalogMenuState() }
     var message by remember { mutableStateOf<String?>(null) }
     val field = remember { FocusRequester() }
+    // Fork: on TV with the in-app keyboard, this search types through it (opened on arrival and by OK on the field)
+    // like the main search, instead of raising the system keyboard.
+    val inAppKeyboard = usesInAppTvKeyboard()
+    var keyboardOpen by remember { mutableStateOf(inAppKeyboard) }
     val open = { items: List<MediaItem>, id: String -> items.catalogItemOf(id)?.let(actions.open) }
     val openMenu = { items: List<MediaItem>, id: String -> items.catalogItemOf(id)?.let { menu.open(it, id) } }
     CatalogMenuHost(menu, actions, onMessage = { message = it }, modifier.fillMaxSize().layoutProbe("catalogSearch", reportsFocus = false)) {
@@ -65,7 +76,13 @@ fun CatalogSearchScreen(app: AppSession, route: Route.CatalogSearch, modifier: M
                 probe = "catalogSearch.field",
                 clearProbe = "catalogSearch.clear",
                 modifier = Modifier.padding(horizontal = LocalPlezyDimens.current.screenPadding, vertical = 8.dp),
-                fieldModifier = Modifier.focusRequester(field),
+                fieldModifier = Modifier.focusRequester(field).then(
+                    if (!inAppKeyboard) Modifier else Modifier.onPreviewKeyEvent { event ->
+                        val opens = event.key == Key.DirectionCenter || event.key == Key.ButtonA || event.key == Key.Enter || event.key == Key.NumPadEnter
+                        if (opens && event.type == KeyEventType.KeyDown) keyboardOpen = true
+                        opens
+                    },
+                ),
             )
             Box(Modifier.fillMaxSize()) {
                 when (val body = state.body) {
@@ -85,4 +102,11 @@ fun CatalogSearchScreen(app: AppSession, route: Route.CatalogSearch, modifier: M
         }
     }
     FocusInto(field, Unit)
+    TvTextEntryDialog(
+        keyboardOpen,
+        { keyboardOpen = false; store.submit() },
+        state.title,
+        state.query,
+        store::setQuery,
+    )
 }

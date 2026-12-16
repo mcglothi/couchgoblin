@@ -268,7 +268,9 @@ fun NavigationScaffold(
     // asks before exiting. Composed once and only switched: the newest back handler takes Back, and the screens' own
     // must stay newer than this one.
     val keyed = side != null && LocalWindowLayout.current.formFactor != FormFactor.HANDHELD
-    val first = destinations.firstOrNull()
+    // Fork: Back lands on Home, not on whatever the user put at the top of the sidebar (Search first sent a run of
+    // Backs to Search). The shell's own "first destination" is Home too.
+    val first = destinations.firstOrNull { it == TopLevelDestination.HOME } ?: destinations.firstOrNull()
     SystemBackHandler(enabled = keyed && atRoot && (!nav.focused || (selected != first && first != null))) {
         if (!nav.focused) {
             nav.enter()

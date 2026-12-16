@@ -120,6 +120,9 @@ private fun surfaceState(interactions: MutableInteractionSource, color: Color, c
     val rest = if (tvPrimary) colors.primaryRest else color
     val target = when {
         !enabled -> if (color.alpha == 0f) color else colors.surfaceHigh.copy(alpha = 0.6f)
+        // Fork: on TV a primary control (Play) turns the full accent when focused, brighter than its tinted rest;
+        // the shared focus fill (a neutral raise) read as the button going grey on focus.
+        focused && tvPrimary -> primary
         focused && !restsPrimary -> colors.focusFill(tv)
         pressed || hovered -> when {
             restsPrimary -> lerp(primary, colors.onAccent, 0.12f)
@@ -130,6 +133,7 @@ private fun surfaceState(interactions: MutableInteractionSource, color: Color, c
     }
     val content = when {
         !enabled -> colors.textFaint
+        focused && tvPrimary -> colors.onAccent
         focused && !restsPrimary -> colors.onFocusFill(tv)
         tvPrimary -> colors.text
         else -> contentColor
