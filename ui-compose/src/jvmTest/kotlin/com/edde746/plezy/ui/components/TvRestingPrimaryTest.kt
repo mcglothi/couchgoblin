@@ -59,7 +59,7 @@ class TvRestingPrimaryTest {
         assertFill("chip", Oled.accentRest, "a selected chip at rest")
 
         runOnIdle { primary.requestFocus() }
-        assertFill("primary", Oled.focusFill(tv = true), "a primary focused")
+        assertFill("primary", Oled.accent, "a primary focused (the full accent)")
         assertFill("secondary", Oled.surfaceHigh, "at rest")
 
         runOnIdle { chip.requestFocus() }
