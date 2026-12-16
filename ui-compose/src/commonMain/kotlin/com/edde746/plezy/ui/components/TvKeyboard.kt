@@ -1,5 +1,6 @@
 package com.edde746.plezy.ui.components
 
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.animation.core.animateFloat
@@ -315,9 +316,12 @@ private fun TvKeyboardKey(
 ) {
     val height = when (size) { TvKeyboardSize.COMPACT -> 32.dp; TvKeyboardSize.STANDARD -> 38.dp; TvKeyboardSize.LARGE -> 44.dp }
     val padding = when (size) { TvKeyboardSize.COMPACT -> 4.dp; TvKeyboardSize.STANDARD -> 7.dp; TvKeyboardSize.LARGE -> 9.dp }
+    // Fork: a focused key grows past its slot; draw it above its neighbours, which are laid out (and drawn) after it,
+    // so the key to its right no longer clips its right edge.
+    var focused by remember { mutableStateOf(false) }
     PlezySurface(
         onClick,
-        modifier.heightIn(min = height),
+        modifier.zIndex(if (focused) 1f else 0f).onFocusChanged { focused = it.hasFocus }.heightIn(min = height),
         color = when {
             primary -> MaterialTheme.colorScheme.primary
             dimmed -> PlezyColors.Surface
