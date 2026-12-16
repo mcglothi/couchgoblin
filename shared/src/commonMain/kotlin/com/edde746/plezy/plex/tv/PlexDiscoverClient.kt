@@ -17,6 +17,14 @@ import io.ktor.client.request.request
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpMethod
 import io.ktor.http.URLBuilder
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
@@ -87,31 +95,41 @@ class PlexDiscoverClient(
             val total = container["totalSize"].flexInt()
             return PlexDiscoverPage(items.take(size), hasMore = items.size >= size || (total != null && total > size) || container["more"].scalarString() in listOf("1", "true"), totalResults = total)
         }
-        suspend fun load(key: String, title: String, depth: Int) {
-            if (!isVodPath(key) || !visited.add(key) || depth > 2) return
-            val container = request(HttpMethod.Get, key, mapOf("limit" to limit.coerceIn(1, 100)), baseUrl = VOD_BASE_URL)!!.container()
-            val hubs = container["Hub"].objectList()
+        // Fork: the crawl was ~110 sequential requests (10-40 s before Free on Plex showed). Shelves and folders now
+        // load up to VOD_CRAWL_PARALLELISM at a time; each level keeps the provider's order.
+        val claimed = Mutex()
+        val gate = Semaphore(VOD_CRAWL_PARALLELISM)
+        suspend fun claim(key: String): Boolean = claimed.withLock { visited.add(key) }
+        suspend fun load(scope: CoroutineScope, key: String, title: String, depth: Int): List<PlexDiscoverHub> {
+            if (!isVodPath(key) || depth > 2 || !claim(key)) return emptyList()
+            val container = gate.withPermit { request(HttpMethod.Get, key, mapOf("limit" to limit.coerceIn(1, 100)), baseUrl = VOD_BASE_URL) }!!.container()
+            val parts = ArrayList<Deferred<List<PlexDiscoverHub>>>()
             val direct = container["Metadata"].objectList()
-            if (direct.isNotEmpty()) result += PlexDiscoverHub(key, key, title, page(direct, container))
-            for (hub in hubs) {
+            if (direct.isNotEmpty()) parts += CompletableDeferred(listOf(PlexDiscoverHub(key, key, title, page(direct, container))))
+            for (hub in container["Hub"].objectList()) {
                 val hubKey = hub["key"].scalarString() ?: key
                 val name = hub["title"].scalarString() ?: title
                 val items = hub["Metadata"].objectList()
-                if (items.isNotEmpty()) result += PlexDiscoverHub(hub["hubIdentifier"].scalarString() ?: "$key:$name", hubKey, name, page(items, hub))
-                else if (hubKey != key) load(hubKey, name, depth + 1)
+                if (items.isNotEmpty()) parts += CompletableDeferred(listOf(PlexDiscoverHub(hub["hubIdentifier"].scalarString() ?: "$key:$name", hubKey, name, page(items, hub))))
+                else if (hubKey != key) parts += scope.async { load(scope, hubKey, name, depth + 1) }
             }
             for (directory in if (includeDirectories) container["Directory"].objectList() else emptyList()) {
                 val path = directory["key"].scalarString() ?: continue
-                load(path, directory["title"].scalarString() ?: title, depth + 1)
+                parts += scope.async { load(scope, path, directory["title"].scalarString() ?: title, depth + 1) }
             }
+            return parts.awaitAll().flatten()
         }
         var failure: Exception? = null
-        for (pivot in getVodPivots().orEmpty().filter { includeDirectories || it.type == "hub" }) {
-            try { load(pivot.key, pivot.title, 0) }
-            catch (e: CancellationException) { throw e }
-            catch (e: Exception) { failure = e }
+        supervisorScope {
+            val pivots = getVodPivots().orEmpty().filter { includeDirectories || it.type == "hub" }
+                .map { pivot -> async { load(this@supervisorScope, pivot.key, pivot.title, 0) } }
+            for (pivot in pivots) {
+                try { result += pivot.await() }
+                catch (e: CancellationException) { throw e }
+                catch (e: Exception) { failure = e }
+            }
         }
-        if (result.isEmpty() && failure != null) throw failure
+        if (result.isEmpty() && failure != null) throw failure!!
         return result.distinctBy { it.id }
     }
 
@@ -489,6 +507,7 @@ class PlexDiscoverClient(
     }
 
     private companion object {
+        private const val VOD_CRAWL_PARALLELISM = 6
         private const val VOD_PLAYABLE_PREFIX = "provider://tv.plex.provider.vod/library/metadata/"
         const val TAG = "PlexDiscover"
         // Fork: Free on Plex VOD decision diagnostics tag (keys/hosts only, never tokens).
