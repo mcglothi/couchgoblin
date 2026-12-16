@@ -27,6 +27,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -125,13 +126,21 @@ class PlexDiscoverClient(
         getVodPage("/library/metadata/${UriComponent.encode(id)}").items.firstOrNull()
 
     suspend fun searchVod(query: String, limit: Int = 30): List<JsonObject> {
-        // Fork: Discover indexes free VOD through PLEXAVOD; PLEXTVOD rentals are never requested.
+        // Fork: Discover rejects searchProviders=PLEXAVOD on its own (400 "Invalid value provided for searchTypes or
+        // searchProviders", seen 2026-12-15). Search Discover and keep the titles that are free to watch: those carry a
+        // playableKey on the VOD provider, whose id is the one VOD metadata and playback use.
         val c = request(HttpMethod.Get, "/library/search", mapOf(
             "query" to query, "limit" to limit.coerceIn(1, 100), "searchTypes" to "movies,tv",
-            "searchProviders" to "PLEXAVOD", "includeMetadata" to 1, "includeGuids" to 1,
+            "searchProviders" to "discover,PLEXAVOD", "includeMetadata" to 1, "includeGuids" to 1,
         ))!!.container()
-        return c["Metadata"].objectList().ifEmpty {
+        val found = c["Metadata"].objectList().ifEmpty {
             c["SearchResults"].objectList().flatMap { it["SearchResult"].objectList() }.mapNotNull { it["Metadata"].firstObject() }
+        }
+        return found.mapNotNull { item ->
+            val playable = item["playableKey"].scalarString() ?: return@mapNotNull null
+            if (!playable.startsWith(VOD_PLAYABLE_PREFIX)) return@mapNotNull null
+            val id = playable.removePrefix(VOD_PLAYABLE_PREFIX).substringBefore('/').ifEmpty { return@mapNotNull null }
+            JsonObject(item + mapOf("ratingKey" to JsonPrimitive(id), "key" to JsonPrimitive("/library/metadata/$id")))
         }
     }
 
@@ -478,6 +487,7 @@ class PlexDiscoverClient(
     }
 
     private companion object {
+        private const val VOD_PLAYABLE_PREFIX = "provider://tv.plex.provider.vod/library/metadata/"
         const val TAG = "PlexDiscover"
         // Fork: Free on Plex VOD decision diagnostics tag (keys/hosts only, never tokens).
         const val FREE_PLEX_TAG = "CGFreePlex"
