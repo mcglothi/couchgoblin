@@ -583,8 +583,9 @@ internal fun PlayerBottomBar(
                     verticalArrangement = Arrangement.spacedBy(metrics.gap),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Fork: with the season rows in Down's place the chapters keep their button; the rows replace the queue.
-                    MenuRow(state, focus.menuButtons, onCommand, hideStripItems = strip, hideQueue = strip || seasonRows != null)
+                    // Fork: with the season rows in Down's place the chapters keep their button, and so does a queue of more
+                    // than the episode playing (a playlist, a shuffle), which the show's rows don't show.
+                    MenuRow(state, focus.menuButtons, onCommand, hideStripItems = strip, hideQueue = strip || (seasonRows != null && state.queue.size <= 1))
                 }
             },
         )

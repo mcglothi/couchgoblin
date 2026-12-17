@@ -48,7 +48,12 @@ class SeasonRowsTest {
      * The player as the store runs it for these tests: an open menu ([PlayerCommand.OpenMenu]) shows, CloseMenu and
      * Back close it, and every command is recorded.
      */
-    private fun ComposeUiTest.episodePlayer(probe: PlayerProbe, start: SeasonRows? = rows, base: PlayerUiState = testPlayerState()): (SeasonRows?) -> Unit {
+    private fun ComposeUiTest.episodePlayer(
+        probe: PlayerProbe,
+        start: SeasonRows? = rows,
+        base: PlayerUiState = testPlayerState(),
+        queueOverride: List<QueueItem> = queue,
+    ): (SeasonRows?) -> Unit {
         var menu by mutableStateOf<PlayerMenu?>(null)
         var shown by mutableStateOf(start)
         player(FormFactor.TV, probe = probe, onCommand = { command ->
@@ -59,7 +64,7 @@ class SeasonRowsTest {
                 is PlayerCommand.PlayRowEpisode -> menu = null
                 else -> Unit
             }
-        }) { base.copy(menu = menu, seasonRows = shown, chapters = chapters, queue = queue) }
+        }) { base.copy(menu = menu, seasonRows = shown, chapters = chapters, queue = queueOverride) }
         settle()
         return { shown = it }
     }
@@ -184,6 +189,15 @@ class SeasonRowsTest {
         step(Key.DirectionDown)
         assertFalse(PlayerCommand.OpenMenu(PlayerMenu.CONTENT_STRIP) in commands)
         assertFalse("player.menu" in probe.bounds, "no sheet opens for the rows")
+    }
+
+    /** An episode played from a longer queue (a playlist, a shuffle) keeps the Queue button: the rows show the show, not the queue. */
+    @Test
+    fun aLongerQueueKeepsItsButton() = runComposeUiTest {
+        val probe = PlayerProbe()
+        val playlist = List(3) { QueueItem("q$it", "Item $it", null, null, current = it == 0) }
+        episodePlayer(probe, base = testPlayerState().copy(queue = playlist), queueOverride = playlist)
+        assertTrue("player.queue" in probe.bounds, "the Queue button")
     }
 
     /** Without season rows (a movie) Down opens the chapters and queue page as before. */
