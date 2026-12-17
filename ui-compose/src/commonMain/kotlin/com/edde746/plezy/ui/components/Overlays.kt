@@ -471,12 +471,13 @@ private fun OverlayCard(
                     isTraversalGroup = true
                 }
                 // Clicks on the card stay on it; directional and Tab moves never leave it, nor does focus asked for
-                // elsewhere until the dialog has closed.
+                // elsewhere until the dialog has closed. Fork: only while it is the top overlay, as a sheet does: an
+                // overlay opened over it (the in-app TV keyboard over a text dialog) takes focus from it.
                 .pointerInput(Unit) { detectTapGestures { } }
                 .onFocusChanged { focus.held = it.hasFocus }
                 .focusHomeGroup { initialFocus?.requestFocus() == true || cardFocus.requestFocus() }
                 .focusRequester(cardFocus)
-                .focusProperties { onExit = { if (!focus.closed) cancelFocusChange() } }
+                .focusProperties { onExit = { if (!focus.closed && isTop()) cancelFocusChange() } }
                 .focusGroup()
                 .background(PlezyColors.Surface, MaterialTheme.shapes.extraLarge)
                 .border(1.dp, PlezyColors.Hairline, MaterialTheme.shapes.extraLarge)
