@@ -772,7 +772,8 @@ private fun BoxScope.PlayerOverlays(
     // The last menu stays in its sheet while the sheet slides away. Composed before a desktop menu's panel: a docked
     // page that goes back to the menu it opened from at its button gives focus back as it closes (to the entry that
     // opened it, now gone), and the panel's entry takes it after that.
-    val sheetMenu = panelMenu?.takeIf { !desktop || it.docksOnDesktop }
+    // Fork: the season rows are drawn inline under the TV controls ([SeasonRowsPanel]), never as a sheet.
+    val sheetMenu = panelMenu?.takeIf { (!desktop || it.docksOnDesktop) && it != PlayerMenu.SEASON_ROWS }
     val lastMenu = remember { arrayOfNulls<PlayerMenu>(1) }
     sheetMenu?.let { lastMenu[0] = it }
     (sheetMenu ?: lastMenu[0])?.let { menu -> PlayerMenuSheet(menu, visible = sheetMenu != null, state, onCommand, onSheetKey) { input(InputEvent.FocusMove) } }
@@ -785,7 +786,7 @@ private fun BoxScope.PlayerOverlays(
         // entry that opened it.
         val pages = remember { PageMemory() }
         if (panelMenu != null) pages.show(panelMenu, state) else pages.forget()
-        panelMenu?.takeIf { !it.docksOnDesktop }?.let { menu ->
+        panelMenu?.takeIf { !it.docksOnDesktop && it != PlayerMenu.SEASON_ROWS }?.let { menu ->
             // The session sheet opens over the room pill, or over the settings it was opened from outside a room.
             val anchor = focus.menuButtons.rect(menu) ?: focus.menuButtons.rect(PlayerMenu.OPTIONS)
             // Above the corner's cards or skip button too, as the info panel is: they stay usable. Decided as the menu

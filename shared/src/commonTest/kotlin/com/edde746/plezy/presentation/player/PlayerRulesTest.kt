@@ -59,6 +59,7 @@ class PlayerRulesTest {
                 PlayerMenu.CHAPTERS to PlayerMenu.CHAPTERS,
                 PlayerMenu.QUEUE to PlayerMenu.QUEUE,
                 PlayerMenu.CONTENT_STRIP to PlayerMenu.CONTENT_STRIP,
+                PlayerMenu.SEASON_ROWS to PlayerMenu.SEASON_ROWS,
                 PlayerMenu.DOLBY_VISION_CONVERSION to PlayerMenu.OPTIONS,
                 PlayerMenu.HTTP_STATUS to PlayerMenu.OPTIONS,
             ),

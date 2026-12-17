@@ -218,6 +218,9 @@ class PlayerStore(
         update {
             if (hid) skip.controlsHid(automatic = chrome.hidByTimer)
             if (!chrome.visible && menu == PlayerMenu.CONTENT_STRIP) menu = null
+            // Fork: the season rows go with the controls; on TV they load as the controls first show, ready for Down.
+            if (!chrome.visible && menu == PlayerMenu.SEASON_ROWS) menu = null
+            if (chrome.visible && config.profile == InputProfile.TV) session.loadSeasonRows()
         }
     })
     private var chromeWasVisible = config.profile != InputProfile.TV
@@ -1553,12 +1556,13 @@ class PlayerStore(
             PlayerCommand.LockScreen -> lockScreen()
             is PlayerCommand.UnlockHold -> holdUnlock(command.held)
             PlayerCommand.UnlockPress -> unlockPress()
-            is PlayerCommand.OpenMenu -> if (info.failure == null && lock == null) update {
+            is PlayerCommand.OpenMenu -> if (info.failure == null && lock == null && (command.menu != PlayerMenu.SEASON_ROWS || info.seasonRows != null)) update {
                 if (menu == PlayerMenu.CONTINUE_ON && command.menu != PlayerMenu.CONTINUE_ON) handoff?.onMenuClosed()
                 watchFromOptions = command.menu == PlayerMenu.WATCH_TOGETHER && (menu == PlayerMenu.OPTIONS || (menu == PlayerMenu.WATCH_TOGETHER && watchFromOptions))
                 menu = command.menu
                 show()
                 when (command.menu) {
+                    PlayerMenu.SEASON_ROWS -> session.loadSeasonRows()
                     PlayerMenu.SUBTITLE_SEARCH -> if (info.subtitleSearch) openSubtitleSearch()
                     PlayerMenu.FILE_INFO -> if (info.fileInfo && !info.live) loadFileInfo()
                     else -> Unit
@@ -1590,6 +1594,14 @@ class PlayerStore(
             PlayerCommand.ForceTranscode -> if (info.failure?.transcodeOffered == true) {
                 update { session.forceTranscode() }
             }
+            // Fork: the season rows under the TV controls.
+            is PlayerCommand.PlayRowEpisode -> update {
+                abandonBurst()
+                session.playRowEpisode(command.id)
+                menu = null
+            }
+            is PlayerCommand.SelectRowSeason -> session.selectRowSeason(command.id)
+            is PlayerCommand.OpenRowTitle -> session.rowTitleRoute(command.id)?.let(host::openDetail)
             is PlayerCommand.PlayQueueItem -> update {
                 abandonBurst()
                 session.playQueueItem(command.key)
@@ -3320,6 +3332,7 @@ class PlayerStore(
             // Hidden by the subtitle shortcut, and not shown again since (the shortcut, a pick in the menu).
             subtitlesHidden = hiddenSubtitle != null && selectedTrack(TrackKind.SUBTITLE) == null,
             queue = info.queue.map { QueueItem(it.key, it.title, it.subtitle, it.imageUrl, it.current, it.spoiler) },
+            seasonRows = info.seasonRows,
             sourceAudioTracks = info.sourceAudio.takeIf { it.size > 1 }
                 ?.map { TrackItem(it.id.toLong(), it.label, it.detail, it.selected) }
                 .orEmpty(),

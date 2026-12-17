@@ -88,6 +88,13 @@ import com.edde746.plezy.settings.AppSettings
 import com.edde746.plezy.settings.ScopedPlayerPrefs
 import com.edde746.plezy.settings.json.MediaVersionPreferences
 import com.edde746.plezy.strings.T
+import com.edde746.plezy.model.EpisodePosterMode
+import com.edde746.plezy.presentation.browse.CardOptions
+import com.edde746.plezy.presentation.browse.detailRouteOf
+import com.edde746.plezy.presentation.browse.toCardUi
+import com.edde746.plezy.presentation.navigation.Route
+import com.edde746.plezy.presentation.player.RowSeason
+import com.edde746.plezy.presentation.player.SeasonRows
 import com.edde746.plezy.trackers.TrackedPosition
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -241,6 +248,13 @@ class PlaybackSession(
 
     /** The queue's next and previous items loading for the item playing. */
     private var adjacentLoad: Job? = null
+
+    /** Fork: the season rows' episodes and related titles by their card ids ([playRowEpisode], [rowTitleRoute]). */
+    private var rowItems: Map<String, MediaItem> = emptyMap()
+
+    /** Fork: the season rows loading: the first load for the item playing, or a season picked. */
+    private var rowsLoad: Job? = null
+    private var seasonLoad: Job? = null
 
     /** Why the last in-place reload failed before its file opened. */
     private var reloadFailure: PlaybackFailureReason? = null
@@ -539,9 +553,13 @@ class PlaybackSession(
                 nextEpisode = if (sameItem) it.nextEpisode else null,
                 hasPreviousEpisode = sameItem && it.hasPreviousEpisode,
                 queue = if (sameItem) it.queue else it.queue.map { e -> e.copy(current = queueItems[e.key]?.globalKey == context.item.globalKey) },
+                seasonRows = if (sameItem) it.seasonRows else seasonRowsFor(playing),
             )
         }
         if (!sameItem) {
+            rowsLoad?.cancel()
+            seasonLoad?.cancel()
+            rowItems = emptyMap()
             scope.launch { loadExtras(playing) }
             adjacentLoad = scope.launch { loadAdjacent(playing) }
         }
@@ -948,6 +966,109 @@ class PlaybackSession(
             if (outcome != ReloadOutcome.OPENED) Log.w(TAG) { "queue pick $key: $outcome" }
         }
     }
+
+    // Fork: the season rows (TV's D-pad Down from the controls during an episode).
+
+    /** Empty, unloaded rows for an episode of a show playing from a server; null for anything else (a movie, offline). */
+    private fun seasonRowsFor(playing: Playing): SeasonRows? {
+        val item = playing.item
+        if (item.kind != MediaKind.EPISODE || item.grandparentId == null || playing.backend == null || request?.offline == true) return null
+        return SeasonRows()
+    }
+
+    override fun loadSeasonRows() {
+        val playing = current ?: return
+        val rows = mutableInfo.value.seasonRows ?: return
+        if (rows.loaded || closed) return
+        updateInfo { it.copy(seasonRows = rows.copy(loaded = true)) }
+        rowsLoad?.cancel()
+        rowsLoad = scope.launch { loadRows(playing) }
+    }
+
+    private suspend fun loadRows(playing: Playing) {
+        val backend = playing.backend ?: return
+        val item = playing.item
+        val show = item.grandparentId ?: return
+        val seasons = scope.async { loading("the show's seasons") { backend.fetchChildren(show) }.orEmpty().filter { it.kind == MediaKind.SEASON } }
+        val related = scope.async { loading("the show's related titles") { backend.fetchRelatedHubs(show) }.orEmpty() }
+        val seasonId = item.parentId ?: seasons.await().firstOrNull()?.id
+        val episodes = seasonId?.let { id -> loading("the season's episodes") { backend.fetchChildren(id) } }.orEmpty()
+        val shownSeasons = seasons.await()
+        if (current !== playing) return
+        val options = rowCardOptions()
+        val episodeCards = episodes.map { it to it.toCardUi(backend, options) }
+        rowItems = episodeCards.associate { (episode, card) -> card.id to episode }
+        updateInfo {
+            it.copy(
+                seasonRows = it.seasonRows?.copy(
+                    seasons = shownSeasons.map { season -> RowSeason(season.id, seasonTitle(season), season.id == seasonId) },
+                    episodes = episodeCards.map { (_, card) -> card },
+                    playing = item.globalKey.takeIf { key -> episodes.any { e -> e.globalKey == key } },
+                    loading = false,
+                ),
+            )
+        }
+        val titles = related.await()
+            .flatMap { hub -> hub.items }
+            .filter { title -> (title.kind == MediaKind.SHOW || title.kind == MediaKind.MOVIE) && title.id != show }
+            .distinctBy { title -> title.globalKey }
+            .take(MAX_RELATED)
+        if (current !== playing || titles.isEmpty()) return
+        val relatedCards = titles.map { it to it.toCardUi(backend, options.copy(showTitleImplied = false)) }
+        rowItems = rowItems + relatedCards.associate { (title, card) -> card.id to title }
+        updateInfo { it.copy(seasonRows = it.seasonRows?.copy(related = relatedCards.map { (_, card) -> card })) }
+    }
+
+    override fun selectRowSeason(id: String) {
+        val playing = current ?: return
+        val backend = playing.backend ?: return
+        val rows = mutableInfo.value.seasonRows ?: return
+        if (rows.selectedSeason?.id == id || rows.seasons.none { it.id == id }) return
+        updateInfo {
+            it.copy(seasonRows = rows.copy(seasons = rows.seasons.map { s -> s.copy(selected = s.id == id) }, episodes = emptyList(), playing = null, loading = true))
+        }
+        seasonLoad?.cancel()
+        seasonLoad = scope.launch {
+            val episodes = loading("season $id's episodes") { backend.fetchChildren(id) }.orEmpty()
+            if (current !== playing || mutableInfo.value.seasonRows?.selectedSeason?.id != id) return@launch
+            val options = rowCardOptions()
+            val cards = episodes.map { it to it.toCardUi(backend, options) }
+            rowItems = rowItems + cards.associate { (episode, card) -> card.id to episode }
+            val key = playing.item.globalKey
+            updateInfo {
+                it.copy(
+                    seasonRows = it.seasonRows?.copy(
+                        episodes = cards.map { (_, card) -> card },
+                        playing = key.takeIf { episodes.any { e -> e.globalKey == key } },
+                        loading = false,
+                    ),
+                )
+            }
+        }
+    }
+
+    override fun playRowEpisode(id: String) {
+        val item = rowItems[id] ?: return Log.w(TAG) { "season rows pick $id: not in the rows shown" }
+        if (closed || item.globalKey == current?.item?.globalKey) return
+        scope.launch {
+            val outcome = playItem(item)
+            if (outcome != ReloadOutcome.OPENED) Log.w(TAG) { "season rows pick $id: $outcome" }
+        }
+    }
+
+    override fun rowTitleRoute(id: String): Route? = rowItems[id]?.takeIf { it.kind != MediaKind.EPISODE }?.let(::detailRouteOf)
+
+    /** The rows' cards as the app's settings draw cards inside a show (an episode titled by its own title). */
+    private suspend fun rowCardOptions() = CardOptions(
+        episodePosterMode = EpisodePosterMode.EPISODE_THUMBNAIL,
+        showEpisodeNumber = env.settings.value(AppSettings.showEpisodeNumberOnCards),
+        hideSpoilers = env.settings.value(AppSettings.hideSpoilers),
+        showWatchedIndicators = env.settings.value(AppSettings.showWatchedIndicators),
+        showTitleImplied = true,
+    )
+
+    private fun seasonTitle(season: MediaItem): String =
+        season.title?.trim()?.takeIf { it.isNotEmpty() } ?: T.session.season((season.index ?: 0).toString())
 
     /** Another item in place, with the version, quality and tracks carried ([EpisodeCarry]). */
     private suspend fun playItem(item: MediaItem): ReloadOutcome {
@@ -2185,6 +2306,9 @@ class PlaybackSession(
 
     internal companion object {
         private const val TAG = "session"
+
+        /** Fork: the related titles the season rows show at most. */
+        private const val MAX_RELATED = 20
 
         /** Trackers hear the position once it moved this much. */
         const val TRACKED_POSITION_STEP_MILLIS = 1000L

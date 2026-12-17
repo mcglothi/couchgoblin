@@ -301,6 +301,12 @@ internal class PlaybackController(
         override val levels: DeviceLevels? get() = platform.deviceLevels
 
         override val playbackAllowed: Boolean get() = this@PlaybackController.playbackAllowed()
+
+        // Fork: the player closes (saving its progress) before the detail page opens over what it came from.
+        override fun openDetail(route: Route) {
+            closePlayer()
+            navigator.navigate(route)
+        }
     }
 
     /**

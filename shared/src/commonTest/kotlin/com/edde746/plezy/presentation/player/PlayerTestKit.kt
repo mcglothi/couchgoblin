@@ -285,6 +285,18 @@ class FakeSession(title: String = "Big Buck Bunny") : PlayerSession {
         actions += "queue $key"
     }
 
+    override fun loadSeasonRows() {
+        actions += "load rows"
+    }
+
+    override fun selectRowSeason(id: String) {
+        actions += "season $id"
+    }
+
+    override fun playRowEpisode(id: String) {
+        actions += "row episode $id"
+    }
+
     /** While on, each search and file info load waits in [heldSearches] or [heldFileInfo] for its answer. */
     var hold = false
     val heldSearches = mutableListOf<CompletableDeferred<List<SubtitleSearchHit>>>()
