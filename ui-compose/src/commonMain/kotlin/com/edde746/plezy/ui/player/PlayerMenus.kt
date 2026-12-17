@@ -460,6 +460,8 @@ private fun PlayerMenuContent(
         PlayerMenu.CONTINUE_ON -> ContinueOnSheet(state.continueOn, initial, onCommand, modifier)
         PlayerMenu.CHAPTERS -> ChapterList(state.chapters, playing = !state.paused, initial, onCommand, modifier)
         PlayerMenu.QUEUE -> QueueList(state.queue, playing = !state.paused, initial, onCommand, modifier)
+        // Fork: drawn inline under the TV controls ([SeasonRowsPanel]), never in a sheet or panel.
+        PlayerMenu.SEASON_ROWS -> Unit
         PlayerMenu.CONTENT_STRIP -> {
             // Only the tab showing takes the entry focus starts on.
             val elsewhere = remember { FocusRequester() }

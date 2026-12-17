@@ -50,6 +50,12 @@ enum class PlayerMenu {
     QUEUE,
     CONTENT_STRIP,
 
+    /**
+     * Fork: on TV, an episode's rows under the controls (D-pad Down from them): the season's episodes, the show's
+     * seasons and related titles ([com.edde746.plezy.presentation.player.SeasonRows]). Drawn inline, not as a sheet.
+     */
+    SEASON_ROWS,
+
     /** A development build's option pages: Dolby Vision Profile 7's conversion, and the HTTP status to simulate. */
     DOLBY_VISION_CONVERSION,
     HTTP_STATUS,
@@ -375,6 +381,15 @@ sealed interface PlayerCommand {
     /** Play the queue's entry [key] (`QueueItem.key`). */
     data class PlayQueueItem(val key: String) : PlayerCommand
 
+    /** Fork: play the season rows' episode [id] (`SeasonRows.episodes`' card id) in place of what plays. */
+    data class PlayRowEpisode(val id: String) : PlayerCommand
+
+    /** Fork: show season [id]'s episodes (`SeasonRows.seasons`) in the season rows' episode row. */
+    data class SelectRowSeason(val id: String) : PlayerCommand
+
+    /** Fork: leave the player for the detail page of the season rows' related title [id] (`SeasonRows.related`). */
+    data class OpenRowTitle(val id: String) : PlayerCommand
+
     /** Seek to chapter [index] of `PlayerUiState.chapters`. */
     data class SeekToChapter(val index: Int) : PlayerCommand
 
@@ -487,6 +502,7 @@ private val PlayerCommand.kind: CommandKind
         PlayerCommand.NextEpisode,
         PlayerCommand.PreviousEpisode,
         is PlayerCommand.PlayQueueItem,
+        is PlayerCommand.PlayRowEpisode,
         -> CommandKind.EPISODE
         PlayerCommand.TogglePause,
         PlayerCommand.Play,
@@ -572,5 +588,7 @@ private val PlayerCommand.kind: CommandKind
         is PlayerCommand.ContinueOnDevice,
         is PlayerCommand.SubmitContinueOnCredential,
         PlayerCommand.CancelContinueOnPrompt,
+        is PlayerCommand.SelectRowSeason,
+        is PlayerCommand.OpenRowTitle,
         -> CommandKind.FREE
     }

@@ -487,7 +487,9 @@ internal fun PlayerBottomBar(
     val formFactor = LocalWindowLayout.current.formFactor
     val desktop = formFactor == FormFactor.DESKTOP
     val handheld = formFactor == FormFactor.HANDHELD
-    val strip = metrics.tv && state.hasStripContent
+    // Fork: on TV an episode's Down goes to its season rows; the chapters and queue page stays for everything else.
+    val seasonRows = state.seasonRows.takeIf { metrics.tv }
+    val strip = metrics.tv && state.hasStripContent && seasonRows == null
     val parts = remember { BarParts() }
     fun report() {
         val topRow = parts.bounds(TOP_ROW) ?: return
@@ -553,12 +555,18 @@ internal fun PlayerBottomBar(
                 .fillMaxWidth()
                 .then(if (state.showsTimeline) Modifier else parts.part(TOP_ROW, ::report))
                 .onKeyEvent {
-                    // Down from the row: the chapters and the queue, where there are any.
-                    if (strip && it.type == KeyEventType.KeyDown && it.key == Key.DirectionDown) {
-                        onCommand(PlayerCommand.OpenMenu(PlayerMenu.CONTENT_STRIP))
-                        true
-                    } else {
-                        false
+                    // Down from the row: an episode's season rows, else the chapters and the queue, where there are any.
+                    val down = it.type == KeyEventType.KeyDown && it.key == Key.DirectionDown
+                    when {
+                        down && seasonRows != null -> {
+                            onCommand(PlayerCommand.OpenMenu(PlayerMenu.SEASON_ROWS))
+                            true
+                        }
+                        down && strip -> {
+                            onCommand(PlayerCommand.OpenMenu(PlayerMenu.CONTENT_STRIP))
+                            true
+                        }
+                        else -> false
                     }
                 },
             transport = {
@@ -575,10 +583,13 @@ internal fun PlayerBottomBar(
                     verticalArrangement = Arrangement.spacedBy(metrics.gap),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    MenuRow(state, focus.menuButtons, onCommand, hideStripItems = strip)
+                    // Fork: with the season rows in Down's place the chapters keep their button, and so does a queue of more
+                    // than the episode playing (a playlist, a shuffle), which the show's rows don't show.
+                    MenuRow(state, focus.menuButtons, onCommand, hideStripItems = strip, hideQueue = strip || (seasonRows != null && state.queue.size <= 1))
                 }
             },
         )
+        if (seasonRows != null && state.menu == PlayerMenu.SEASON_ROWS) SeasonRowsPanel(seasonRows, focus.playPause, onCommand)
     }
 }
 
@@ -847,6 +858,7 @@ private fun MenuRow(
     buttons: MenuButtons,
     onCommand: (PlayerCommand) -> Unit,
     hideStripItems: Boolean,
+    hideQueue: Boolean = hideStripItems,
     moved: Set<MovableBarButton> = emptySet(),
     onMovableWidth: ((Int) -> Unit)? = null,
 ) {
@@ -870,7 +882,7 @@ private fun MenuRow(
     if (state.chapters.isNotEmpty() && !hideStripItems) {
         MenuButton(PlezyIcons.MenuBook, T.videoControls.chaptersButton, PlayerMenu.CHAPTERS, state.menu, buttons, onCommand, "player.chapters")
     }
-    if (state.queue.isNotEmpty() && !hideStripItems) {
+    if (state.queue.isNotEmpty() && !hideQueue) {
         MenuButton(PlezyIcons.Subscriptions, T.videoControls.queue, PlayerMenu.QUEUE, state.menu, buttons, onCommand, "player.queue")
     }
     val movables: @Composable () -> Unit = {

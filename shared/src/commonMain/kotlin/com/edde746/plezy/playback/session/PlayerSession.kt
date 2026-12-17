@@ -104,6 +104,21 @@ interface PlayerSession {
     /** Play [SessionInfo.queue]'s entry [key]. */
     fun playQueueItem(key: String) {}
 
+    /**
+     * Fork: loads [SessionInfo.seasonRows] for the episode playing (its season's episodes, the show's seasons, related
+     * titles), once per item. Nothing where it has none.
+     */
+    fun loadSeasonRows() {}
+
+    /** Fork: fills [SessionInfo.seasonRows]' episodes with season [id]'s. */
+    fun selectRowSeason(id: String) {}
+
+    /** Fork: plays [SessionInfo.seasonRows]' episode [id] (its card id) in place of what plays. */
+    fun playRowEpisode(id: String) {}
+
+    /** Fork: the detail page of [SessionInfo.seasonRows]' related title [id] (its card id); null for none. */
+    fun rowTitleRoute(id: String): com.edde746.plezy.presentation.navigation.Route? = null
+
     /** The server's subtitle providers' subtitles in [language] (ISO 639-1) for [title] (null: the video's). */
     suspend fun searchSubtitles(language: String, title: String?): List<SubtitleSearchHit>
 
@@ -296,6 +311,8 @@ data class SessionInfo(
     val chapterMarks: Boolean = true,
     val segments: List<SkipSegment>? = null,
     val queue: List<QueueEntry> = emptyList(),
+    /** Fork: an episode's season rows ([com.edde746.plezy.presentation.player.SeasonRows]); null for anything else. */
+    val seasonRows: com.edde746.plezy.presentation.player.SeasonRows? = null,
     val shuffled: Boolean = false,
     val scrubPreview: ScrubPreviewSource? = null,
     val subtitleSearch: Boolean = false,

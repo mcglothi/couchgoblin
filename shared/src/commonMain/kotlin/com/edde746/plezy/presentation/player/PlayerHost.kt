@@ -31,4 +31,7 @@ interface PlayerHost {
      * when a play is refused and Play/Pause pauses.
      */
     val playbackAllowed: Boolean get() = true
+
+    /** Fork: leave the player for [route] (a related title's detail page, from the season rows). */
+    fun openDetail(route: com.edde746.plezy.presentation.navigation.Route) = Unit
 }

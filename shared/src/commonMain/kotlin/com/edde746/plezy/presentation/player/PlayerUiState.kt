@@ -153,6 +153,8 @@ data class PlayerUiState(
     val nextChapterTitle: String? = null,
     val subtitlesHidden: Boolean = false,
     val queue: List<QueueItem> = emptyList(),
+    // Fork: an episode's rows under the TV controls ([PlayerMenu.SEASON_ROWS]); null for anything else.
+    val seasonRows: SeasonRows? = null,
     val subtitleSearch: SubtitleSearchState? = null,
     val fileInfo: FileInfoState? = null,
     // Fork: state of the "Continue on…" player menu page; null when not available (live or URL playback).
@@ -214,6 +216,7 @@ data class PlayerUiState(
         PlayerMenu.CHAPTERS -> T.videoControls.chapters
         PlayerMenu.QUEUE -> T.videoControls.queue
         // The page of both, named for the list it opens on: the queue where there are no chapters.
+        PlayerMenu.SEASON_ROWS -> T.libraries.groupings.episodes
         PlayerMenu.CONTENT_STRIP -> if (chapters.isEmpty() && queue.isNotEmpty()) T.videoControls.queue else T.videoControls.chapters
         PlayerMenu.DOLBY_VISION_CONVERSION -> T.settings.dvConversionMode
         PlayerMenu.HTTP_STATUS -> PlayerOptions.HTTP_STATUS_LABEL
