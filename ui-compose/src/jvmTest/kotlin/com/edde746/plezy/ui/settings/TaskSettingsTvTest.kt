@@ -52,6 +52,27 @@ class TaskSettingsTvTest {
     private val back = DirectNavigationEventInput().also(dispatcher::addInput)
 
     @Test
+    fun suggestedSearchOpensHomeResultsWithoutTyping(): Unit = television { app, _ ->
+        open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/search"))
+        val home = hasText(T.common.home) and hasClickAction()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(home).fetchSemanticsNodes().isNotEmpty() }
+        onNode(home).requestFocus()
+        waitForIdle()
+        System.getenv("SCREENSHOT_DIR")?.let {
+            ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(it, "settings-search.png"))
+        }
+        select()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("home")).fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+        System.getenv("SCREENSHOT_DIR")?.let {
+            ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(it, "settings-results.png"))
+        }
+        onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(T.settings.homeFocusInfo, substring = true))
+        onNode(hasText(T.homeEditor.title) and hasClickAction()).performClick()
+        onNode(hasText(T.homeEditor.preset) and hasClickAction()).assertIsFocused()
+    }
+
+    @Test
     fun homeEditorDiscardsWithoutWriting(): Unit = television { app, _ ->
         open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/home"))
         waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText(T.homeEditor.title) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }

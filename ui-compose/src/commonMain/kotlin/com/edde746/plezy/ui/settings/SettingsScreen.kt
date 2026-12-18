@@ -10,6 +10,7 @@ import com.edde746.plezy.ui.theme.scaledBy
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.edde746.plezy.ui.focus.rememberKeyboardOnSelect
 import dev.edde746.focus.remoteLeavesField
 import androidx.compose.foundation.verticalScroll
@@ -43,6 +44,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -121,6 +123,7 @@ import com.edde746.plezy.ui.components.PlezyButton
 import com.edde746.plezy.ui.components.IconButtonStyle
 import com.edde746.plezy.ui.components.PlezyIconButton
 import com.edde746.plezy.ui.components.ScreenHeader
+import com.edde746.plezy.ui.components.ScrollRow
 import com.edde746.plezy.ui.components.TimedToast
 import com.edde746.plezy.ui.navigation.statusBarOverlap
 import dev.edde746.focus.FocusMemory
@@ -468,13 +471,21 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
 
     val homeSection = tv && (route as? Route.SettingsPage)?.arg?.substringBefore("#") == "section/home"
     var editingHome by remember(route) { mutableStateOf(false) }
-    if (homeSection && editingHome) com.edde746.plezy.ui.home.HomeEditor(app) { editingHome = false }
     val searchPage = (route as? Route.SettingsPage)?.arg?.substringBefore("#") == "section/search"
     val query = remember { TextFieldState() }
     var changedOnly by remember { mutableStateOf(false) }
     val changedFocus = remember { FocusRequester() }
     val keyboard = rememberKeyboardOnSelect()
-    LaunchedEffect(store, query.text.toString(), changedOnly) { store.search(query.text.toString(), changedOnly) }
+    val showHomeEditor = homeSection || (tv && searchPage && !changedOnly &&
+        query.text.toString().trim().lowercase() in setOf("home", "edit home", T.common.home.lowercase(), T.homeEditor.title.lowercase()))
+    if (showHomeEditor && editingHome) com.edde746.plezy.ui.home.HomeEditor(app) { editingHome = false }
+    val searchIdle = searchPage && query.text.isBlank() && !changedOnly
+    LaunchedEffect(store, query.text.toString(), changedOnly) { store.search(query.text.toString(), changedOnly || searchIdle) }
+    val searchFocus = remember { FocusRequester() }
+    val pickSuggestion: (String) -> Unit = { term ->
+        searchFocus.requestFocus()
+        query.setTextAndPlaceCursorAtEnd(term)
+    }
     val toasts = remember { SettingsToasts() }
     val dialogs = remember { SettingsDialogs() }
     val memory = rememberFocusMemory()
@@ -544,7 +555,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
     SettingsPageFrame(state.title, app, hub = id == SettingsPageId.HUB, toasts, scrolled = { list.canScrollBackward }) {
         if (showLevel || state.inspector.isNotEmpty() && id != SettingsPageId.HUB) {
             Row(Modifier.fillMaxWidth().padding(start = LocalPlezyDimens.current.screenPadding, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (homeSection) PlezyChip(T.homeEditor.title, false, { editingHome = true }, Modifier.layoutProbe("settings.editHome"))
+                if (showHomeEditor) PlezyChip(T.homeEditor.title, false, { editingHome = true }, Modifier.layoutProbe("settings.editHome"))
                 if (showLevel) PlezyChip(if (advanced) T.settingsSections.advanced else T.settingsSections.basic, selected = advanced,
                     onClick = { coroutine.launch { deviceSettings.set(AppSettings.advancedSettings, !advanced) } })
                 if (id != SettingsPageId.HUB) PlezyChip(T.settingsSections.changed, selected = changedOnly, onClick = { changedOnly = !changedOnly }, modifier = Modifier.focusRequester(changedFocus))
@@ -552,7 +563,8 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
         }
         if (searchPage) {
             OutlinedTextField(state = query, readOnly = keyboard.readOnly, lineLimits = TextFieldLineLimits.SingleLine,
-                label = { Text(T.settingsSections.search) }, modifier = Modifier.fillMaxWidth().padding(start = LocalPlezyDimens.current.screenPadding, end = 16.dp).then(keyboard.modifier).remoteLeavesField(query, keyboard))
+                label = { Text(T.settingsSections.search) }, modifier = Modifier.fillMaxWidth().padding(start = LocalPlezyDimens.current.screenPadding, end = 16.dp).focusRequester(searchFocus).then(keyboard.modifier).remoteLeavesField(query, keyboard))
+            if (searchIdle) SearchSuggestions(memory, pickSuggestion)
         }
         // Fork: Left from the section beside the hub lands on the hub row that opened it, not the row level with focus.
         val selectedKey = selection?.let { if (stack.size > 1) selectedSection ?: it.id else HubGeneral }
@@ -582,6 +594,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
                 val empty = state.empty
                 when {
                     state.loading -> LoadingState()
+                    empty != null && searchIdle -> SettingsNote(T.settingsSections.searchHint, Modifier.padding(start = LocalPlezyDimens.current.screenPadding))
                     empty != null -> EmptyState(empty.body ?: "", title = empty.title, icon = empty.icon.vector) {
                         empty.retryLabel?.let { PlezyButton(it, { store.activate(SettingsEmptyState.RETRY_ID) }, Modifier.layoutProbe("settings.retry"), style = ButtonStyle.PRIMARY) }
                     }
@@ -599,6 +612,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
                         }
                         if (id == SettingsPageId.SUBTITLE_STYLING && !tv) item(key = "subtitle.preview") { SubtitlePreviewHeader(Modifier.padding(bottom = 4.dp)) }
                         state.header?.let { header -> item(key = "header") { if (id == SettingsPageId.ABOUT) AboutHeader(header) else SettingsNote(header) } }
+                        if (searchIdle) item(key = "search.idle.changed") { SettingsNote(T.settingsSections.changed) }
                         for ((group, rows) in shown) {
                             settingsGroup(
                                 group.id,
@@ -666,6 +680,37 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
     }
     if (restore) RestoreFocus(memory, ready = !state.loading && targetReady && (id == SettingsPageId.HUB || infoId == null), fallback = target ?: if (id == SettingsPageId.HUB && beside) HubGeneral else firstFocusRow(shown.map { (_, rows) -> rows }))
     SettingsDialogsContent(dialogs, app, store, inlineRows = tv)
+}
+
+/**
+ * Settings Search before anything is typed: a few terms worth trying, each a one-press shortcut into a real search
+ * ([onPick] sets the query text so the result list below is the normal search, not a special idle view).
+ */
+@Composable
+private fun SearchSuggestions(memory: FocusMemory, onPick: (String) -> Unit) {
+    val suggestions = listOf(
+        T.settings.subtitles to "subtitles",
+        T.common.home to "home",
+        T.settings.sidebar to "sidebar",
+        T.settings.homeTrailerPreviews to "trailer",
+        T.settings.audio to "audio",
+    )
+    ScrollRow(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp).layoutProbe("settings.search.suggestions", reportsFocus = false),
+        contentPadding = PaddingValues(horizontal = LocalPlezyDimens.current.screenPadding),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for ((label, term) in suggestions) {
+            item(key = "suggestion/$term") {
+                PlezyChip(
+                    label,
+                    selected = false,
+                    onClick = { onPick(term) },
+                    modifier = Modifier.rememberFocus(memory, "search.suggestion.$term").layoutProbe("settings.search.suggestion.$term"),
+                )
+            }
+        }
+    }
 }
 
 /** Fork: the inspector owns a clipped viewport below Back, outside the button's focus bounds. */

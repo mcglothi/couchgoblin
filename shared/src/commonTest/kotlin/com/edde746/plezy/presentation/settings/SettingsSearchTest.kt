@@ -111,6 +111,7 @@ class SettingsSearchTest {
         }
 
         val homeIds = runSearch("home")
+        assertTrue(homeIds.first().startsWith("home_"), "Direct Home controls should lead, got ${homeIds.first()}")
         assertTrue("size/home.poster" in homeIds)
         assertTrue("home_trailer_previews" in homeIds)
         assertFalse("audio_passthrough" in homeIds)

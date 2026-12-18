@@ -83,11 +83,23 @@ internal class TaskSettingsPage(
                     SettingsGroup(id, states.flatMap { it.groups }.firstOrNull { it.id == id }?.header, entries.map { it.first }.filter { row ->
                         (advanced || !advancedSetting(row.id) || searching || row.id == target) &&
                             (!filter.second || info[row.id]?.modified == true) &&
-                            // Fork: Search lists matches only; before anything is typed it lists nothing.
                             (!searching || ((filter.first.isNotBlank() || filter.second) && settingsMatches(row, terms)))
                     }, footer = states.flatMap { it.groups }.firstOrNull { it.id == id }?.footer)
                 }.filter { it.rows.isNotEmpty() }
-                SettingsPageUiState(if (searching) T.settingsSections.search else taskSections().firstOrNull { it.first == section }?.second ?: T.settings.title, groups,
+                // Keep settings grouped, but don't lead with a passing mention in a description.
+                val results = if (!searching || terms.isNullOrEmpty()) groups else {
+                    fun rank(row: SettingRow): Int {
+                        val title = row.title.lowercase()
+                        return when {
+                            title == filter.first.trim().lowercase() -> 0
+                            terms.all { it in title } || row.id.startsWith(terms.joinToString("_") + "_") -> 1
+                            terms.all { it in row.id } -> 2
+                            else -> 3
+                        }
+                    }
+                    groups.map { it.copy(rows = it.rows.sortedBy(::rank)) }.sortedBy { rank(it.rows.first()) }
+                }
+                SettingsPageUiState(if (searching) T.settingsSections.search else taskSections().firstOrNull { it.first == section }?.second ?: T.settings.title, results,
                     loading = states.any { it.loading }, inspector = info,
                     empty = if (section != null && groups.isEmpty() && !states.any { it.loading }) {
                         if (searching && filter.first.isBlank() && !filter.second) SettingsEmptyState(T.settingsSections.searchHint, null, SettingIcon.EXPLORE)
