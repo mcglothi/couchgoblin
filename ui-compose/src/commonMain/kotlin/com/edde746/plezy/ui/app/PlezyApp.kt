@@ -305,11 +305,14 @@ internal fun scaledDensity(density: Density, scale: Double): Density =
  * start's remaining work runs ([afterFirstFrame]). Casting's overlays lie over all of it ([CastOverlays]), and its
  * sender is the cast buttons' ([LocalCastSender]); a TV casts nowhere (it is what others cast to), so it has none.
  */
+internal val LocalViews = androidx.compose.runtime.compositionLocalOf { com.edde746.plezy.data.settings.ViewPreferences() }
+
 @Composable
 internal fun AppContent(app: AppSession) {
+    val views by app.views.collectAsState()
     val profileSession by app.profileSession.collectAsState()
     val tv = LocalWindowLayout.current.formFactor == FormFactor.TV
-    CompositionLocalProvider(LocalCastSender provides app.castSender.takeIf { !tv }) {
+    CompositionLocalProvider(LocalViews provides views, LocalCastSender provides app.castSender.takeIf { !tv }) {
         key(profileSession) { ProfileContent(app) }
         CastOverlays(app)
     }

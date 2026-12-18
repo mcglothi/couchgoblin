@@ -248,6 +248,55 @@ class DeviceSettingsRepository internal constructor(private val db: Db) {
         db.write { writeSetting(setting, value) }
     }
 
+    internal suspend fun homeSnapshot() = db.write { readStudio() }
+
+    /** Commit a Home preview atomically. Merge only edited keys into the latest device state. */
+    suspend fun applyHomeLayout(
+        before: HomeLayout,
+        after: HomeLayout,
+        designs: List<HomeDesign>? = null,
+        expectedDesigns: List<HomeDesign>? = null,
+        expectedRevision: String? = null,
+        verifyLayout: Boolean = false,
+    ) {
+        db.write {
+            if (verifyLayout && readStudio().layout != before) throw StudioConflict()
+            if (expectedRevision != null && readStudio().revision() != expectedRevision) throw StudioConflict()
+            if (after.theme != null && before.theme != after.theme) {
+                writeSetting(AppSettings.themeMode, com.edde746.plezy.settings.ThemeMode.BASE16)
+                writeSetting(AppSettings.base16Scheme, after.theme)
+            }
+            if (before.rows != after.rows || designs != null) {
+                updateSetting(AppSettings.homeStudio) { current ->
+                    if (designs != null) {
+                        check(expectedDesigns == null || current.designs == expectedDesigns)
+                        require(designs.size <= 12 && designs.all { it.name.isNotBlank() && it.name.length <= 32 })
+                        require(designs.distinctBy { it.name.trim().lowercase() }.size == designs.size)
+                    }
+                    current.copy(
+                        rows = if (before.rows == after.rows) current.rows else after.rows,
+                        designs = designs ?: current.designs,
+                    )
+                }
+            }
+            if (before.details != after.details) writeSetting(AppSettings.homeFocusInfo, after.details)
+            if (before.height != after.height) writeSetting(AppSettings.homeFocusInfoSize, after.height)
+            if (before.shortcuts != after.shortcuts) writeSetting(AppSettings.homeShortcuts, after.shortcuts)
+            if (before.posters != after.posters || before.landscape != after.landscape) {
+                updateSetting(AppSettings.surfaceCardSizes) { current ->
+                    val sizes = current.toMutableMap()
+                    fun change(key: String, old: Int, new: Int) {
+                        if (old == new) return
+                        if (new == 100) sizes.remove(key) else sizes[key] = new.coerceIn(75, 150)
+                    }
+                    change("home.poster", before.posters, after.posters)
+                    change("home.landscape", before.landscape, after.landscape)
+                    sizes
+                }
+            }
+        }
+    }
+
     /** Stores two settings in one transaction: a reader sees both new values or neither. */
     suspend fun <A, B> set(first: DeviceSetting<A>, firstValue: A, second: DeviceSetting<B>, secondValue: B) {
         db.write {

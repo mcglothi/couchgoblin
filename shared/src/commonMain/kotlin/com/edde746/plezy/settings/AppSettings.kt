@@ -3,6 +3,8 @@ package com.edde746.plezy.settings
 import com.edde746.plezy.backend.AudioQualityPreset
 import com.edde746.plezy.backend.TranscodeQualityPreset
 import com.edde746.plezy.data.settings.DeviceSetting
+import com.edde746.plezy.data.settings.HomeStudio
+import com.edde746.plezy.data.settings.ViewPreferences
 import com.edde746.plezy.data.settings.DeviceSettingsRepository
 import com.edde746.plezy.data.settings.DolbyVisionConversion
 import com.edde746.plezy.data.settings.SettingRange
@@ -81,11 +83,24 @@ object AppSettings {
     /** Fork: the text sizes' range, in percent ([textScaleSidebar] and the others). */
     val TEXT_SCALE_RANGE: IntRange = 70..200
 
+    val views = AppSetting("view_preferences", ViewPreferences(), ViewPreferences.serializer(),
+        { it.takeIf(ViewPreferences::valid) ?: ViewPreferences() }, R)
+    val quickPins = AppSetting("quick_pins", emptyList<String>(), ListSerializer(String.serializer()), { it.distinct() }, R)
+    val homeStudio = AppSetting("home_studio", HomeStudio(), HomeStudio.serializer(), policy = R)
+
     val CARD_SIZE_KEYS = listOf("home", "library", "explore", "seerr", "search").flatMap { listOf("$it.poster", "$it.landscape") }
 
     /** Fork: independent poster and landscape sizes per surface, relative to the current TV defaults. */
     val surfaceCardSizes = AppSetting("surface_card_sizes", emptyMap<String, Int>(), MapSerializer(String.serializer(), Int.serializer()),
-        { values -> values.filterKeys { it in CARD_SIZE_KEYS }.mapValues { it.value.coerceIn(75, 150) } }, R_E)
+        { values ->
+            values.filterKeys { it in CARD_SIZE_KEYS || it == "grid.gap" || it == "library.density" }.mapValues { (key, value) ->
+                when (key) {
+                    "grid.gap" -> value.coerceIn(0, 32)
+                    "library.density" -> value.coerceIn(50, 200)
+                    else -> value.coerceIn(75, 150)
+                }
+            }
+        }, R_E)
 
     /** Fork: independent text roles; existing card, description and sidebar choices remain in effect. */
     val textScaleTitles = int("text_scale_titles", 100, R_E, TEXT_SCALE_RANGE)
@@ -737,7 +752,7 @@ object AppSettings {
             visualEffects, autoCheckUpdatesOnStartup, mergeDuplicateCopies, friendsActivity, startInFullscreen, enableDiscordRpc, allowCasting,
             watchPartyRelayUrl, themeMode, customThemePalette, base16Scheme, base16Accent, base16Installed, backgroundTexture, cornerGlow, viewMode, libraryDensity,
             gridSpacing, automotiveUiScale, showHeroSection, homeBackdrop, homeTrailerPreviews, homeTrailerPreviewSound, homePreviewDelay, themeMusic, themeMusicVolume, homeFocusInfo, homeFocusInfoSize, homeFocusInfoArtwork, homeFocusInfoTitleSize, homeShortcuts, homeCardSize, fullScreenDescriptions, searchSeerr, seerrRequests, homeReadyToWatch, homeBecauseYouWatched, homeTopRated, homeMoreFromPerson, homeFinishCollection, homeFreePlex, showOriginalTitles, libraryQuickFilters, sidebarLibraries, sidebarLibraryPins, sidebarLayout, streamingServices, downloadsInSidebar, collectionsOwnSection, advancedSettings, voicePlay, remoteControl, webUiEnabled, webUiLock, remoteControlPort, remoteControlName, sidebarPosition, textScaleSidebar,
-            surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, downloadClientsEnabled, tautulliActivityEnabled, mediaManagerSidebar, sidebarShortcuts, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
+            views, quickPins, homeStudio, surfaceCardSizes, textScaleTitles, textScaleHeaders, textScaleMetadata, textScaleSettings, downloadClientsEnabled, tautulliActivityEnabled, mediaManagerSidebar, sidebarShortcuts, textScaleDescriptions, textScaleCards, tvFullCardLayout, focusGlow, useGlobalHubs,
             showServerNameOnHubs, groupLibrariesByServer, showExploreTab, showYouTubeTab, youTubeInstanceUrl, youTubeLastWorkingInstance, alwaysKeepSidebarOpen,
             showUnwatchedCount, showWatchedIndicators, showEpisodeNumberOnCards,
             showSeasonPostersOnTabs, hideSpoilers, showNavBarLabels, tvCornerSpotlightBackdrop, liveTvDefaultFavorites,

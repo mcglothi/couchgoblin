@@ -41,6 +41,19 @@ internal class SettingsControl(private val control: AppControl) {
     private val backup: SettingsBackup get() = app.graph.data.settingsBackup
 
     fun routes(): List<ControlRoute> = listOf(
+        ControlRoute("GET", "/settings/pins", "Quick settings keys", gate = ControlGate.Settings(null)) { pins() },
+        ControlRoute("POST", "/settings/pins", "Pin or unpin one setting", "{key,pinned}", settingGate) { body ->
+            val key = body?.string("key")
+            val pinned = body?.bool("pinned")
+            if (key == null || key !in controllableByKey || pinned == null || key == "surface_card_sizes") {
+                ControlResponse.error(400, "Expected a portable setting key and pinned flag")
+            } else if (control.lockState().blocksSettings(SettingsSections.gate(key))) {
+                forbidden(ControlGate.Settings(SettingsSections.gate(key)))
+            } else {
+                app.graph.data.deviceSettings.update(AppSettings.quickPins) { if (pinned) (it + key).distinct() else it - key }
+                pins()
+            }
+        },
         ControlRoute("GET", "/settings", "Every portable device setting and its current value", gate = ControlGate.Settings(null)) { ok(settings()) },
         ControlRoute("POST", "/settings/get", "Gets selected portable settings", "{keys:[...]}", ControlGate.Settings(null)) { get(it) },
         ControlRoute("POST", "/settings", "Sets one setting or an atomic group", "{key,value} | {values:{key:value,...}}", settingGate) { set(it) },
@@ -98,6 +111,8 @@ internal class SettingsControl(private val control: AppControl) {
         }
         return readSettingsJson(controllable)
     }
+
+    private suspend fun pins() = ok(obj("keys" to app.graph.data.deviceSettings.value(AppSettings.quickPins)))
 
     private fun isControllable(key: String): Boolean =
         !key.startsWith("library_lock") && !key.startsWith("settings_sync") && key !in HIDDEN_KEYS

@@ -10,6 +10,7 @@ import com.edde746.plezy.ui.theme.scaledBy
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import com.edde746.plezy.ui.focus.rememberKeyboardOnSelect
 import dev.edde746.focus.remoteLeavesField
 import androidx.compose.foundation.verticalScroll
@@ -43,6 +44,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -103,6 +105,10 @@ import com.edde746.plezy.presentation.settings.SettingsEvent
 import com.edde746.plezy.presentation.settings.SettingsPageId
 import com.edde746.plezy.presentation.settings.SettingsPageStore
 import com.edde746.plezy.presentation.settings.SettingsEmptyState
+import com.edde746.plezy.presentation.settings.settingKey
+import com.edde746.plezy.presentation.settings.taskSection
+import com.edde746.plezy.servers.LockGate
+import com.edde746.plezy.settings.SettingsSections
 import com.edde746.plezy.strings.T
 import com.edde746.plezy.ui.adaptive.LocalWindowSize
 import com.edde746.plezy.ui.adaptive.LocalWindowLayout
@@ -121,6 +127,7 @@ import com.edde746.plezy.ui.components.PlezyButton
 import com.edde746.plezy.ui.components.IconButtonStyle
 import com.edde746.plezy.ui.components.PlezyIconButton
 import com.edde746.plezy.ui.components.ScreenHeader
+import com.edde746.plezy.ui.components.ScrollRow
 import com.edde746.plezy.ui.components.TimedToast
 import com.edde746.plezy.ui.navigation.statusBarOverlap
 import dev.edde746.focus.FocusMemory
@@ -466,12 +473,30 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
     val infoRow = state.groups.flatMap { it.rows }.firstOrNull { it.id == infoId }
     val detail = state.inspector[infoRow?.id]
 
+    val homeSection = tv && (route as? Route.SettingsPage)?.arg?.substringBefore("#") == "section/home"
+    var editingHome by remember(route) { mutableStateOf(false) }
+    val locks by app.libraryLocks.state.collectAsState()
+    val viewsSection = tv && (route as? Route.SettingsPage)?.arg?.substringBefore("#") in
+        setOf("section/appearance", "section/libraries", "section/playback") &&
+        !locks.blocksSettings(LockGate.SETTINGS_APPEARANCE) && !locks.blocksSettings(LockGate.SETTINGS_PLAYBACK)
+    var showViews by remember(route) { mutableStateOf(false) }
+    if (viewsSection && showViews) ViewsEditor(app) { showViews = false }
+    var showQuickSettings by remember(route) { mutableStateOf(false) }
     val searchPage = (route as? Route.SettingsPage)?.arg?.substringBefore("#") == "section/search"
     val query = remember { TextFieldState() }
     var changedOnly by remember { mutableStateOf(false) }
     val changedFocus = remember { FocusRequester() }
     val keyboard = rememberKeyboardOnSelect()
-    LaunchedEffect(store, query.text.toString(), changedOnly) { store.search(query.text.toString(), changedOnly) }
+    val showHomeEditor = homeSection || (tv && searchPage && !changedOnly &&
+        query.text.toString().trim().lowercase() in setOf("home", "edit home", T.common.home.lowercase(), T.homeEditor.title.lowercase()))
+    if (editingHome) com.edde746.plezy.ui.home.HomeEditor(app) { editingHome = false }
+    val searchIdle = searchPage && query.text.isBlank() && !changedOnly
+    LaunchedEffect(store, query.text.toString(), changedOnly) { store.search(query.text.toString(), changedOnly || searchIdle) }
+    val searchFocus = remember { FocusRequester() }
+    val pickSuggestion: (String) -> Unit = { term ->
+        searchFocus.requestFocus()
+        query.setTextAndPlaceCursorAtEnd(term)
+    }
     val toasts = remember { SettingsToasts() }
     val dialogs = remember { SettingsDialogs() }
     val memory = rememberFocusMemory()
@@ -507,10 +532,24 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
     } else {
         { show -> show() }
     }
+    if (showQuickSettings && !locks.blocksSettings(null)) {
+        QuickSettingsOverlay(app, onClose = { showQuickSettings = false }) { task, rowId ->
+            showQuickSettings = false
+            place { app.navigator.navigate(Route.SettingsPage(SettingsPageId.GENERAL, "section/$task#$rowId")) }
+        }
+    }
     val prepared = preparedPages(app)
     SettingsEvents(app, store.events, toasts, dialogs, store, place, prepare = if (beside) { page -> prepared.prepare(app, page) } else null)
     ResumeOnReturn(app, route, store::resumed)
-    val shown = state.groups.map { group -> group to group.rows.filter { it !is SettingSlotRow || slotShown(it.slot, app) } }
+    val appearanceEditor = tv && !changedOnly &&
+        (route as? Route.SettingsPage)?.arg?.substringBefore("#") == "section/appearance" &&
+        !locks.blocksSettings(LockGate.SETTINGS_APPEARANCE)
+    val shown = state.groups.map { group ->
+        val rows = group.rows.filter { it !is SettingSlotRow || slotShown(it.slot, app) }
+        group to if (appearanceEditor && group.id == "sizes") {
+            listOf(SettingLinkRow("edit_home", T.homeEditor.title, null)) + rows
+        } else rows
+    }
     val list = if (selection != null) remember { LazyListState(selection.firstItem, selection.firstItemOffset) } else rememberLazyListState()
     if (selection != null) {
         LaunchedEffect(list) {
@@ -541,14 +580,18 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
     SettingsPageFrame(state.title, app, hub = id == SettingsPageId.HUB, toasts, scrolled = { list.canScrollBackward }) {
         if (showLevel || state.inspector.isNotEmpty() && id != SettingsPageId.HUB) {
             Row(Modifier.fillMaxWidth().padding(start = LocalPlezyDimens.current.screenPadding, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (viewsSection) PlezyChip(T.homeEditor.views, false, { showViews = true }, Modifier.layoutProbe("settings.views"))
+                if (showHomeEditor) PlezyChip(T.homeEditor.title, false, { editingHome = true }, Modifier.layoutProbe("settings.editHome"))
                 if (showLevel) PlezyChip(if (advanced) T.settingsSections.advanced else T.settingsSections.basic, selected = advanced,
                     onClick = { coroutine.launch { deviceSettings.set(AppSettings.advancedSettings, !advanced) } })
                 if (id != SettingsPageId.HUB) PlezyChip(T.settingsSections.changed, selected = changedOnly, onClick = { changedOnly = !changedOnly }, modifier = Modifier.focusRequester(changedFocus))
+                if (tv && id == SettingsPageId.HUB) PlezyChip(T.homeEditor.pins, selected = false, onClick = { showQuickSettings = true }, modifier = Modifier.layoutProbe("settings.quickPins.open"))
             }
         }
         if (searchPage) {
             OutlinedTextField(state = query, readOnly = keyboard.readOnly, lineLimits = TextFieldLineLimits.SingleLine,
-                label = { Text(T.settingsSections.search) }, modifier = Modifier.fillMaxWidth().padding(start = LocalPlezyDimens.current.screenPadding, end = 16.dp).then(keyboard.modifier).remoteLeavesField(query, keyboard))
+                label = { Text(T.settingsSections.search) }, modifier = Modifier.fillMaxWidth().padding(start = LocalPlezyDimens.current.screenPadding, end = 16.dp).focusRequester(searchFocus).then(keyboard.modifier).remoteLeavesField(query, keyboard))
+            if (searchIdle) SearchSuggestions(memory, pickSuggestion)
         }
         // Fork: Left from the section beside the hub lands on the hub row that opened it, not the row level with focus.
         val selectedKey = selection?.let { if (stack.size > 1) selectedSection ?: it.id else HubGeneral }
@@ -578,6 +621,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
                 val empty = state.empty
                 when {
                     state.loading -> LoadingState()
+                    empty != null && searchIdle -> SettingsNote(T.settingsSections.searchHint, Modifier.padding(start = LocalPlezyDimens.current.screenPadding))
                     empty != null -> EmptyState(empty.body ?: "", title = empty.title, icon = empty.icon.vector) {
                         empty.retryLabel?.let { PlezyButton(it, { store.activate(SettingsEmptyState.RETRY_ID) }, Modifier.layoutProbe("settings.retry"), style = ButtonStyle.PRIMARY) }
                     }
@@ -595,6 +639,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
                         }
                         if (id == SettingsPageId.SUBTITLE_STYLING && !tv) item(key = "subtitle.preview") { SubtitlePreviewHeader(Modifier.padding(bottom = 4.dp)) }
                         state.header?.let { header -> item(key = "header") { if (id == SettingsPageId.ABOUT) AboutHeader(header) else SettingsNote(header) } }
+                        if (searchIdle) item(key = "search.idle.changed") { SettingsNote(T.settingsSections.changed) }
                         for ((group, rows) in shown) {
                             settingsGroup(
                                 group.id,
@@ -606,7 +651,11 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
                                             var rowFocused by remember { mutableStateOf(false) }
                                             Row(Modifier.onFocusChanged { rowFocused = it.hasFocus }, verticalAlignment = Alignment.CenterVertically) {
                                             Box(Modifier.weight(1f)) {
-                                            SettingRowItem(
+                                            if (row is SettingLinkRow && row.id == "edit_home") {
+                                                LinkItem(row, { editingHome = true }, shape,
+                                                    Modifier.rememberFocus(memory, row.id).layoutProbe("settings.row.edit_home"),
+                                                    false, false)
+                                            } else SettingRowItem(
                                                 if (tv) tvFlagged(row, state.inspector[row.id]) else inspectorRow(row, state.inspector[row.id]), store, shape, memory, onOpen = { dialogs.row = it; if (tv) windowInfo?.value = row.id },
                                                 selected = selection != null && row.id == (if (stack.size > 1) selectedSection ?: selection.id else HubGeneral),
                                                 beside = selection != null,
@@ -662,6 +711,86 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
     }
     if (restore) RestoreFocus(memory, ready = !state.loading && targetReady && (id == SettingsPageId.HUB || infoId == null), fallback = target ?: if (id == SettingsPageId.HUB && beside) HubGeneral else firstFocusRow(shown.map { (_, rows) -> rows }))
     SettingsDialogsContent(dialogs, app, store, inlineRows = tv)
+}
+
+/**
+ * Settings Search before anything is typed: a few terms worth trying, each a one-press shortcut into a real search
+ * ([onPick] sets the query text so the result list below is the normal search, not a special idle view).
+ */
+@Composable
+private fun SearchSuggestions(memory: FocusMemory, onPick: (String) -> Unit) {
+    val suggestions = listOf(
+        T.settings.subtitles to "subtitles",
+        T.common.home to "home",
+        T.settings.sidebar to "sidebar",
+        T.settings.homeTrailerPreviews to "trailer",
+        T.settings.audio to "audio",
+    )
+    ScrollRow(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp).layoutProbe("settings.search.suggestions", reportsFocus = false),
+        contentPadding = PaddingValues(horizontal = LocalPlezyDimens.current.screenPadding),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for ((label, term) in suggestions) {
+            item(key = "suggestion/$term") {
+                PlezyChip(
+                    label,
+                    selected = false,
+                    onClick = { onPick(term) },
+                    modifier = Modifier.rememberFocus(memory, "search.suggestion.$term").layoutProbe("settings.search.suggestion.$term"),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The pinned controls ([AppSettings.quickPins]), each row's current title and value probed from its owning task
+ * section ([taskSection]); empty hints at pinning one from its info panel ([FocusInspector]). Selecting one jumps to
+ * it there, closing this overlay first.
+ */
+@Composable
+private fun QuickSettingsOverlay(app: AppSession, onClose: () -> Unit, onSelect: (task: String, rowId: String) -> Unit) {
+    val deviceSettings = app.graph.data.deviceSettings
+    val pins by remember(deviceSettings) { deviceSettings.observe(AppSettings.quickPins) }.collectAsState(AppSettings.quickPins.default)
+    var resolved by remember { mutableStateOf<Map<String, Pair<String, SettingRow>>?>(null) }
+    val locks by app.libraryLocks.state.collectAsState()
+    LaunchedEffect(pins, locks) {
+        if (pins.isEmpty()) {
+            resolved = emptyMap()
+        } else {
+            resolved = null
+            val page = app.settings.page(SettingsPageId.GENERAL, "section/quick")
+            try {
+                val found = mutableMapOf<String, Pair<String, SettingRow>>()
+                for (group in page.state.first { !it.loading }.groups) {
+                    for (row in group.rows) {
+                        val key = settingKey(row.id)
+                        if (key in pins && key !in found && !locks.blocksSettings(SettingsSections.gate(key))) {
+                            found[key] = taskSection(row.id, group.id) to row
+                        }
+                    }
+                }
+                resolved = found
+            } finally {
+                page.release()
+            }
+        }
+    }
+    ModalOverlay(T.homeEditor.quick, onClose) {
+        val current = resolved
+        when {
+            pins.isEmpty() || current?.isEmpty() == true -> SettingsNote(T.homeEditor.emptyPins)
+            current == null -> LoadingState()
+            else -> Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (key in pins) {
+                    val (task, row) = current[key] ?: continue
+                    GroupRow(row.title, onClick = { onSelect(task, row.id) }, value = rowValueLabel(row), valueBeside = true, trailing = { Chevron() })
+                }
+            }
+        }
+        PlezyButton(T.common.close, onClose, style = ButtonStyle.TEXT)
+    }
 }
 
 /** Fork: the inspector owns a clipped viewport below Back, outside the button's focus bounds. */
@@ -1202,6 +1331,16 @@ private fun FocusInspector(row: SettingRow, detail: SettingInspector, store: Set
             Text("● " + T.settingsSections.modified, color = PlezyColors.PrimaryText, style = MaterialTheme.typography.labelMedium)
             PlezyButton(T.settings.resetToDefault, { beforeSetup(); store.activate("reset/${row.id}") }, style = ButtonStyle.TEXT)
         }
+        val pinKey = settingKey(row.id)
+        if (!row.id.startsWith("size/") && AppSettings.all.any { it.key == pinKey && it.policy.export }) {
+            val deviceSettings = app.graph.data.deviceSettings
+            val pins by remember(deviceSettings) { deviceSettings.observe(AppSettings.quickPins) }.collectAsState(AppSettings.quickPins.default)
+            val pinned = pinKey in pins
+            val coroutine = rememberCoroutineScope()
+            PlezyButton(if (pinned) T.homeEditor.unpin else T.homeEditor.pin, {
+                coroutine.launch { deviceSettings.update(AppSettings.quickPins) { if (pinned) it - pinKey else it + pinKey } }
+            }, style = ButtonStyle.TEXT)
+        }
     }
 }
 
@@ -1249,20 +1388,23 @@ private fun openSettingDependency(detail: SettingInspector, app: AppSession) {
     }
 }
 
+/** A row's current value, read for display without opening it: [CompactTvRow] and [QuickSettingsOverlay] share this. */
+private fun rowValueLabel(row: SettingRow): String? = when (row) {
+    is SettingToggleRow -> if (row.checked) T.player.options.on else T.common.off
+    is SettingChoiceRow -> row.valueLabel
+    is SettingNumberRow -> row.valueLabel
+    is SettingSliderRow -> row.valueLabel
+    is SettingChecklistRow -> row.valueLabel
+    is SettingTextRow -> if (row.secret) null else row.value
+    is SettingColorRow -> row.hex
+    is SettingLinkRow -> row.valueLabel
+    else -> null
+}
+
 /** Fork: TV settings expose a single title and current value; explanations live behind More info. */
 @Composable
 private fun CompactTvRow(row: SettingRow, store: SettingsPageStore, shape: Shape, modifier: Modifier, onOpen: (SettingRow) -> Unit, onActivated: () -> Unit) {
-    val value = when (row) {
-        is SettingToggleRow -> if (row.checked) T.player.options.on else T.common.off
-        is SettingChoiceRow -> row.valueLabel
-        is SettingNumberRow -> row.valueLabel
-        is SettingSliderRow -> row.valueLabel
-        is SettingChecklistRow -> row.valueLabel
-        is SettingTextRow -> row.value
-        is SettingColorRow -> row.hex
-        is SettingLinkRow -> row.valueLabel
-        else -> null
-    }
+    val value = rowValueLabel(row)
     val enabled = when (row) {
         is SettingToggleRow -> row.enabled
         is SettingChoiceRow -> row.enabled

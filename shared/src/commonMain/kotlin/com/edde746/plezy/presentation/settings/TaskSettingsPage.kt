@@ -75,18 +75,31 @@ internal class TaskSettingsPage(
                         dependency = blocked?.second, dependencyTitle = blocked?.third)
                 } }.toMap()
                 val searching = section == "search"
-                val entries = if (searching) grouped.values.flatten() else grouped[section].orEmpty()
+                val terms = if (searching) searchTerms(filter.first) else emptyList()
+                val entries = if (searching || section == "quick") grouped.values.flatten() else grouped[section].orEmpty()
                 val groups = if (section == null) listOf(SettingsGroup("sections", null, (listOf("search" to T.settingsSections.search) + taskSections()).map { (id, title) ->
                     SettingLinkRow("section/$id", title, grouped[id].orEmpty().count { (row, _) -> (advanced || !advancedSetting(row.id)) && info[row.id]?.reason != null && info[row.id]?.dependency in setOf("seerr", "tracker", "server") && (row !is SettingToggleRow || (row.checked && info[row.id]?.modified == true)) }.takeIf { it > 0 }?.let { if (it == 1) T.settingsSections.needsSetupOne else T.settingsSections.needSetup(it.toString()) }, null)
                 })) else entries.groupBy { it.second }.map { (id, entries) ->
                     SettingsGroup(id, states.flatMap { it.groups }.firstOrNull { it.id == id }?.header, entries.map { it.first }.filter { row ->
-                        (advanced || !advancedSetting(row.id) || searching || row.id == target) &&
+                        (advanced || !advancedSetting(row.id) || searching || section == "quick" || row.id == target) &&
                             (!filter.second || info[row.id]?.modified == true) &&
-                            // Fork: Search lists matches only; before anything is typed it lists nothing.
-                            (!searching || ((filter.first.isNotBlank() || filter.second) && settingsMatches(row, filter.first)))
+                            (!searching || ((filter.first.isNotBlank() || filter.second) && settingsMatches(row, terms)))
                     }, footer = states.flatMap { it.groups }.firstOrNull { it.id == id }?.footer)
                 }.filter { it.rows.isNotEmpty() }
-                SettingsPageUiState(if (searching) T.settingsSections.search else taskSections().firstOrNull { it.first == section }?.second ?: T.settings.title, groups,
+                // Keep settings grouped, but don't lead with a passing mention in a description.
+                val results = if (!searching || terms.isNullOrEmpty()) groups else {
+                    fun rank(row: SettingRow): Int {
+                        val title = row.title.lowercase()
+                        return when {
+                            title == filter.first.trim().lowercase() -> 0
+                            terms.all { it in title } || row.id.startsWith(terms.joinToString("_") + "_") -> 1
+                            terms.all { it in row.id } -> 2
+                            else -> 3
+                        }
+                    }
+                    groups.map { it.copy(rows = it.rows.sortedBy(::rank)) }.sortedBy { rank(it.rows.first()) }
+                }
+                SettingsPageUiState(if (searching) T.settingsSections.search else taskSections().firstOrNull { it.first == section }?.second ?: T.settings.title, results,
                     loading = states.any { it.loading }, inspector = info,
                     empty = if (section != null && groups.isEmpty() && !states.any { it.loading }) {
                         if (searching && filter.first.isBlank() && !filter.second) SettingsEmptyState(T.settingsSections.searchHint, null, SettingIcon.EXPLORE)
@@ -115,8 +128,7 @@ internal class TaskSettingsPage(
             write {
                 if (row == "theme") listOf(AppSettings.themeMode, AppSettings.base16Scheme, AppSettings.base16Accent).forEach { settings.reset(it) }
                 else if (row.startsWith("size/")) {
-                    val current = settings.value(AppSettings.surfaceCardSizes)
-                    settings.set(AppSettings.surfaceCardSizes, current - row.removePrefix("size/"))
+                    settings.update(AppSettings.surfaceCardSizes) { it - row.removePrefix("size/") }
                 } else {
                     val scoped = listOf(AppSettings.playbackSpeedScope, AppSettings.shaderPresetScope, AppSettings.boxFitScope, AppSettings.videoZoomScope, AppSettings.syncOffsetScope).firstOrNull { it.key == row }
                     if (scoped != null) com.edde746.plezy.settings.ScopedPlayerPrefs.setScope(settings, scoped, scoped.default)
@@ -160,7 +172,7 @@ fun taskSections(): List<Pair<String, String>> = listOf(
 )
 
 /** Fork: Classifies every legacy row; new unclassified rows remain available in System. */
-internal fun taskSection(id: String, group: String): String = when {
+fun taskSection(id: String, group: String): String = when {
     id == "friends_activity" -> "home"
     // Fork: new display controls are found by task, independent of their legacy group.
     id == "library_quick_filters" -> "libraries"
@@ -234,28 +246,87 @@ internal fun settingBlocker(id: String, values: Map<String, Any?>, seerr: Boolea
     }
 }
 
-/** Fork: Plain-language aliases make common TV symptoms searchable alongside translated labels. */
-internal fun settingsMatches(row: SettingRow, query: String): Boolean {
-    val aliases = when {
-        "match" in row.id || row.id == "display_switch_delay" -> "judder stutter refresh fps black screen delay"
-        "audio" in row.id || "downmix" in row.id -> "sound surround stereo receiver volume dialogue normalize"
-        "subtitle" in row.id -> "captions subtitles text"
-        "seerr" in row.id || row.id == "home_ready_to_watch" || row.id == "services" -> "request radarr sonarr overseerr jellyseerr downloads"
-        "theme" in row.id || "glow" in row.id || "texture" in row.id -> "appearance colour color theme pattern halo"
-        "sidebar" in row.id -> "navigation shortcuts pins libraries menu"
+private val searchFillers = setOf(
+    "a", "an", "the", "to", "of", "in", "on", "at", "for", "with", "from", "by",
+    "my", "me", "i", "it", "is", "are", "be", "this", "that", "and", "or",
+    "too", "very", "really", "so", "just",
+    "make", "stop", "turn", "off", "disable", "enable", "hide", "show",
+    "change", "set", "adjust", "fix", "remove", "want", "need",
+    "can", "do", "does", "how", "why", "please", "no", "not", "dont", "don", "t",
+)
+
+// Parse once per keystroke, not once per setting. Null denotes punctuation alone.
+private fun searchTerms(query: String): List<String>? {
+    if (query.isBlank()) return emptyList()
+    val raw = query.lowercase().map { if (it.isLetterOrDigit()) it else ' ' }.joinToString("")
+        .split(' ').filter(String::isNotEmpty)
+    if (raw.isEmpty()) return null
+    return raw.filterNot { it in searchFillers }.ifEmpty { raw }
+}
+
+internal fun settingsMatches(row: SettingRow, query: String): Boolean = settingsMatches(row, searchTerms(query))
+
+private fun settingsMatches(row: SettingRow, tokens: List<String>?): Boolean {
+    if (tokens == null) return false
+    if (tokens.isEmpty()) return true
+    val id = row.id
+    val aliases = buildList {
+        if ("match" in id || id == "display_switch_delay") add("judder stutter refresh fps black screen delay")
+        if ("audio" in id || "downmix" in id || id == "night_mode" || id == "max_volume") {
+            add("audio sound surround stereo receiver volume dialogue normalize")
+        }
+        if (id in setOf("night_mode", "downmix_style", "downmix_center_boost", "audio_normalization")) {
+            add("voice voices speech quiet soft low loud boost late night")
+        }
+        if ("subtitle" in id || id == "sub_ass_override") add("captions subtitle subtitles cc text font style styling")
+        if ("seerr" in id || id == "home_ready_to_watch" || id == "services") {
+            add("request radarr sonarr overseerr jellyseerr downloads")
+        }
+        if ("theme_music" in id) {
+            add("theme music song soundtrack background audio sound volume mute")
+        } else if ("theme" in id || "glow" in id || "texture" in id || id == "base16_accent") {
+            add("appearance colour color theme pattern halo accent")
+        }
+        if ("sidebar" in id) add("navigation shortcuts pins libraries menu rail")
+        if ("trailer" in id || id == "home_preview_delay") {
+            add("trailer trailers preview previews autoplay video home")
+        }
+        if (id == "home_trailer_preview_sound") add("audio sound volume mute")
+        if (id.startsWith("size/") && id.endsWith(".poster")) {
+            add("card cards poster posters artwork size scale bigger larger smaller")
+        }
+        if (id.startsWith("size/") && id.endsWith(".landscape")) {
+            add("card cards landscape thumbnail artwork size scale bigger larger smaller")
+        }
+        if (id == "size/library.density" || id == "library_density") {
+            add("card cards poster posters grid density size scale bigger larger smaller")
+        }
+        if (id == "size/grid.gap" || id == "grid_spacing") {
+            add("card cards grid gap spacing space tighter roomier")
+        }
+        if (id == "home_card_size") {
+            add("home card cards poster posters size scale bigger larger smaller")
+        }
+        if (id.startsWith("text_scale_") || id == "home_focus_info_title_size") {
+            add("text font size scale bigger larger smaller")
+        }
+        if (id == "home_focus_info_size") add("panel size scale bigger larger smaller")
         // Fork: make YouTube tab and Piped/Invidious instance settings easy to find via Settings search.
-        "youtube" in row.id -> "youtube piped invidious smarttube video trending"
-        else -> ""
-    }
+        if ("youtube" in id) add("youtube piped invidious smarttube video trending")
+    }.joinToString(" ")
     val description = when (row) {
         is SettingToggleRow -> row.subtitle
+        is SettingLinkRow -> listOfNotNull(row.subtitle, row.caption).joinToString(" ")
+        is SettingChoiceRow -> listOfNotNull(row.subtitle, row.caption).joinToString(" ")
+        is SettingChecklistRow -> listOfNotNull(row.subtitle, row.caption).joinToString(" ")
+        is SettingTextRow -> row.caption
         is SettingValueRow -> row.subtitle
-        is SettingLinkRow -> row.caption
-        is SettingChoiceRow -> row.caption
+        is SettingOptionRow -> row.subtitle
         else -> null
     }
-    val haystack = "${row.title} ${row.id.replace('_', ' ')} ${description.orEmpty()} ${settingDescription(row.id).orEmpty()} $aliases".lowercase()
-    return query.lowercase().split(' ').filter { it.isNotBlank() }.all { it in haystack }
+    val idWords = id.replace('_', ' ').replace('/', ' ').replace('.', ' ')
+    val haystack = "${row.title} $idWords ${description.orEmpty()} ${settingDescription(id).orEmpty()} $aliases".lowercase()
+    return tokens.all { it in haystack }
 }
 
 /** Fork: The inspector names the affected surface independently of the section containing the control. */

@@ -12,6 +12,7 @@ import com.edde746.plezy.model.ServerId
 import com.edde746.plezy.presentation.browse.CardAttribution
 import com.edde746.plezy.presentation.browse.CardOptions
 import com.edde746.plezy.presentation.browse.HubUi
+import com.edde746.plezy.data.settings.HomeRows
 import com.edde746.plezy.presentation.browse.MenuPlace
 import com.edde746.plezy.presentation.browse.LoadState
 import com.edde746.plezy.presentation.browse.MediaActions
@@ -80,6 +81,27 @@ data class HomeUiState(
     val shortcutsShown: Boolean = true,
     val loadingHubs: List<CardShape> = emptyList(),
 ) {
+    /** Keep all source hubs for subsequent edits. Continue Watching always stays at the front. */
+    fun arranged(layout: HomeRows): HomeUiState {
+        val visible = layout.visible(hubs) { it.id }
+        if (layout.rules.isEmpty()) return if (visible === hubs) this else copy(hubs = visible)
+        return copy(hubs = visible.mapNotNull { hub ->
+            val rule = layout.rules[hub.id] ?: return@mapNotNull hub
+            val filtered = when (rule.filter) {
+                "unwatched" -> hub.items.filterNot { it.watched }
+                "inProgress" -> hub.items.filter { (it.progress ?: 0.0) > 0.0 && !it.watched }
+                else -> hub.items
+            }
+            val sorted = when (rule.sort) {
+                "title" -> filtered.sortedBy { it.title.lowercase() }
+                "reverse" -> filtered.reversed()
+                else -> filtered
+            }
+            val items = if (rule.limit > 0) sorted.take(rule.limit) else sorted
+            if (items.isEmpty()) null else hub.copy(items = items, more = hub.more || items.size < hub.items.size)
+        })
+    }
+
     /** Every row in order: Continue Watching, then the hubs. */
     val rows: List<HubUi> get() = listOfNotNull(continueWatching) + hubs
 }

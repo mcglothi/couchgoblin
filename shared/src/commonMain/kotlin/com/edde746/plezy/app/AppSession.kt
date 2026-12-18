@@ -2006,6 +2006,15 @@ class AppSession(
             }
         } }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
+    val views = setting(AppSettings.views)
+    val homeStudio = setting(AppSettings.homeStudio)
+    val homeDesignTheme: String? get() = storedAppearance.value.let {
+        if (it.themeMode == com.edde746.plezy.settings.ThemeMode.BASE16) it.base16Scheme else null
+    }
+
+    /** Reuse the active session's shelves in Settings without launching another Home or fetching media. */
+    fun retainedHome(): HomeStore? = navigator.retained(Route.Home, HOME) as? HomeStore
+
     /** Home's store, kept while its route is on a stack; null for another route. */
     fun home(route: Route): HomeStore? {
         if (route != Route.Home) return null
