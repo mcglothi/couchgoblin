@@ -249,8 +249,26 @@ class DeviceSettingsRepository internal constructor(private val db: Db) {
     }
 
     /** Commit a Home preview atomically. Merge only edited keys into the latest device state. */
-    suspend fun applyHomeLayout(before: HomeLayout, after: HomeLayout) {
+    suspend fun applyHomeLayout(
+        before: HomeLayout,
+        after: HomeLayout,
+        designs: List<HomeDesign>? = null,
+        expectedDesigns: List<HomeDesign>? = null,
+    ) {
         db.write {
+            if (before.rows != after.rows || designs != null) {
+                updateSetting(AppSettings.homeStudio) { current ->
+                    if (designs != null) {
+                        check(expectedDesigns == null || current.designs == expectedDesigns)
+                        require(designs.size <= 12 && designs.all { it.name.isNotBlank() && it.name.length <= 32 })
+                        require(designs.distinctBy { it.name.trim().lowercase() }.size == designs.size)
+                    }
+                    current.copy(
+                        rows = if (before.rows == after.rows) current.rows else after.rows,
+                        designs = designs ?: current.designs,
+                    )
+                }
+            }
             if (before.details != after.details) writeSetting(AppSettings.homeFocusInfo, after.details)
             if (before.height != after.height) writeSetting(AppSettings.homeFocusInfoSize, after.height)
             if (before.shortcuts != after.shortcuts) writeSetting(AppSettings.homeShortcuts, after.shortcuts)

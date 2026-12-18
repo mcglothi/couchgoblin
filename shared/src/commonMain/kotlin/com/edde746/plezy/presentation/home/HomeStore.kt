@@ -12,6 +12,7 @@ import com.edde746.plezy.model.ServerId
 import com.edde746.plezy.presentation.browse.CardAttribution
 import com.edde746.plezy.presentation.browse.CardOptions
 import com.edde746.plezy.presentation.browse.HubUi
+import com.edde746.plezy.data.settings.HomeRows
 import com.edde746.plezy.presentation.browse.MenuPlace
 import com.edde746.plezy.presentation.browse.LoadState
 import com.edde746.plezy.presentation.browse.MediaActions
@@ -80,6 +81,12 @@ data class HomeUiState(
     val shortcutsShown: Boolean = true,
     val loadingHubs: List<CardShape> = emptyList(),
 ) {
+    /** Keep all source hubs for subsequent edits. Continue Watching always stays at the front. */
+    fun arranged(layout: HomeRows): HomeUiState {
+        val visible = layout.visible(hubs) { it.id }
+        return if (visible === hubs) this else copy(hubs = visible)
+    }
+
     /** Every row in order: Continue Watching, then the hubs. */
     val rows: List<HubUi> get() = listOfNotNull(continueWatching) + hubs
 }
