@@ -1,0 +1,26 @@
+# Expected stored origin or - for rejection, then the raw input (synthetic credentials).
+http://10.0.2.2:18731	http://10.0.2.2:18731/#t=demo-cinema
+http://10.0.2.2:18732	http://10.0.2.2:18732/#t=demo-den
+http://172.16.0.1:1	http://172.16.0.1:1/
+http://172.31.255.254:65535	http://172.31.255.254:65535/#t=test-1234
+http://192.168.20.7:8080	http://192.168.20.7:8080
+-	http://172.15.254.1:8080/
+-	http://172.32.0.1:8080/
+-	http://192.169.1.1:8080/
+-	http://127.0.0.1:8080/
+-	http://169.254.1.1:8080/
+-	http://10.0.0.500:8080/
+-	http://10.0.0.01:8080/
+-	http://10.0.0.1:0/
+-	http://10.0.0.1:65536/
+-	http://10.0.0.1/
+-	http://10.0.0.1:1234@10.0.0.2:1234/
+-	http://user@10.0.0.1:1234/
+-	http://10.0.0.1.example.org:8000/
+-	http://10.0.0.1:1234/other
+-	http://10.0.0.1:1234/?t=fake
+-	http://10.0.0.1:1234/#t=
+-	http://10.0.0.1:1234/#t=one&t=two
+-	http://10.0.0.1:1234/#t=one%0Atwo
+-	file:///tmp/test
+-	https://example.org

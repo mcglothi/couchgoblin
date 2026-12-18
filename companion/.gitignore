@@ -1,0 +1,9 @@
+**/.gradle/
+**/.kotlin/
+**/local.properties
+**/build/
+**/DerivedData/
+**/*.xcodeproj/
+**/*.xcuserstate
+**/excalidraw.log
+**/__pycache__/
