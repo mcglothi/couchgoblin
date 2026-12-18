@@ -7,6 +7,19 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class HomeLayoutTest {
+    @Test fun eachSurfaceUsesItsOwnRange() = runTest {
+        val fixture = settingsFixture(SettingsPlatform(os = "Android", isTv = true))
+        val device = fixture.data.deviceSettings
+        device.set(AppSettings.surfaceCardSizes, mapOf(
+            "home.poster" to 500, "library.density" to 1, "grid.gap" to 120, "unknown" to 82,
+        ))
+        assertEquals(
+            mapOf("home.poster" to 150, "library.density" to 50, "grid.gap" to 32),
+            device.value(AppSettings.surfaceCardSizes),
+        )
+        fixture.checkFailures()
+    }
+
     @Test fun applyPreservesConcurrentChangesAndRestoresImplicitSizes() = runTest {
         val fixture = settingsFixture(SettingsPlatform(os = "Android", isTv = true))
         val device = fixture.data.deviceSettings
