@@ -24,6 +24,8 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.edde746.plezy.app.AppSession
+import com.edde746.plezy.settings.AppSettings
+import com.edde746.plezy.presentation.theme.base16.Base16Bundled
 import com.edde746.plezy.data.settings.HomeLayout
 import com.edde746.plezy.presentation.browse.MediaCardUi
 import com.edde746.plezy.presentation.home.HomeUiState
@@ -44,11 +46,18 @@ import kotlin.math.roundToInt
 /** Same device settings as Appearance. The preview never starts a second Home store or a trailer. */
 @Composable
 internal fun HomeEditor(app: AppSession, home: HomeUiState? = null, close: () -> Unit) {
+    val locks by app.libraryLocks.state.collectAsState()
+    if (locks.blocksSettings(com.edde746.plezy.servers.LockGate.SETTINGS_APPEARANCE)) {
+        LaunchedEffect(Unit) { close() }
+        return
+    }
     val appearance = LocalAppearance.current
     val studio = remember(app) { app.homeStudio.value }
     val source = home ?: remember(app) { app.retainedHome() }?.state?.collectAsState()?.value
     var designs by remember(app) { mutableStateOf(studio.designs) }
     var arranging by remember { mutableStateOf(false) }
+    val installed by remember(app) { app.graph.data.deviceSettings.observe(AppSettings.base16Installed) }.collectAsState(emptyList())
+    val schemes = remember(installed) { (Base16Bundled.schemes + installed).distinctBy { it.id } }
     var managing by remember { mutableStateOf(false) }
     val initial = remember(app) {
         HomeLayout(
@@ -58,12 +67,13 @@ internal fun HomeEditor(app: AppSession, home: HomeUiState? = null, close: () ->
             (appearance.homeFocusInfoSize * 100).roundToInt(),
             appearance.homeShortcuts,
             studio.rows,
+            app.homeDesignTheme,
         )
     }
     var draft by remember(initial) { mutableStateOf(initial) }
     var discard by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
     val rowsFocus = remember { FocusRequester() }
@@ -79,17 +89,19 @@ internal fun HomeEditor(app: AppSession, home: HomeUiState? = null, close: () ->
         if (saving) return
         if (!dirty) return close()
         saving = true
-        failed = false
+        failed = null
         scope.launch {
             try {
                 app.graph.data.deviceSettings.applyHomeLayout(
-                    initial, draft, designs.takeIf { it != studio.designs }, studio.designs,
+                    initial, draft, designs.takeIf { it != studio.designs }, studio.designs, verifyLayout = true,
                 )
                 close()
             } catch (cancel: CancellationException) {
                 throw cancel
+            } catch (_: com.edde746.plezy.data.settings.StudioConflict) {
+                failed = T.homeEditor.stale
             } catch (_: Exception) {
-                failed = true
+                failed = T.settings.saveFailed
             } finally {
                 saving = false
             }
@@ -101,7 +113,7 @@ internal fun HomeEditor(app: AppSession, home: HomeUiState? = null, close: () ->
     ModalOverlay(labels.title, ::leave, initialFocus = first, tvBottomDocked = true) {
         Row(Modifier.fillMaxWidth().weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Column(Modifier.weight(0.42f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                val presets = listOf(HomeLayout(), HomeLayout.cinema, HomeLayout.compact).map { it.copy(rows = draft.rows) }
+                val presets = listOf(HomeLayout(), HomeLayout.cinema, HomeLayout.compact).map { it.copy(rows = draft.rows, theme = draft.theme) }
                 val index = presets.indexOf(draft)
                 val name = designs.firstOrNull { it.layout == draft }?.name ?: listOf(labels.standard, labels.cinema, labels.compact).getOrNull(index) ?: labels.custom
                 Adjust("preset", labels.preset, name, Modifier.focusRequester(first).focusProperties { up = rowsFocus }) { step ->
@@ -128,7 +140,12 @@ internal fun HomeEditor(app: AppSession, home: HomeUiState? = null, close: () ->
                 }
             }
             Column(Modifier.weight(0.58f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (failed) T.settings.saveFailed else labels.hint, style = MaterialTheme.typography.bodyMedium)
+                Text(failed ?: labels.hint, style = MaterialTheme.typography.bodyMedium)
+                val selected = schemes.indexOfFirst { it.id == draft.theme }
+                Adjust("theme", labels.scheme, schemes.getOrNull(selected)?.name ?: labels.keepTheme) { step ->
+                    val next = (selected + 1 + step + schemes.size + 1) % (schemes.size + 1) - 1
+                    if (!saving) draft = draft.copy(theme = schemes.getOrNull(next)?.id)
+                }
                 LayoutPreview(draft, preview, postersFirst, Modifier.weight(1f, fill = false))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PlezyButton(labels.rows, { arranging = true }, Modifier.focusRequester(rowsFocus).focusProperties { left = if (dirty) revertFocus else saveFocus; down = first }.layoutProbe("home.editor.rows"), enabled = !saving, grows = false)

@@ -852,26 +852,33 @@ private fun MenuRow(
 ) {
     val formFactor = LocalWindowLayout.current.formFactor
     if (formFactor == FormFactor.DESKTOP) VolumeControl(state.volume, onCommand)
-    MenuButton(PlezyIcons.Tune, T.videoControls.settingsButton, PlayerMenu.OPTIONS, state.menu, buttons, onCommand, "player.options", adjusted = state.settingsHighlighted)
-    if (state.showsAudioMenu) {
-        MenuButton(PlezyIcons.Audiotrack, T.player.menu.audio, PlayerMenu.AUDIO, state.menu, buttons, onCommand, "player.audio")
-    }
-    if (state.showsSubtitleMenu) {
-        MenuButton(
-            if (state.subtitlesHidden) PlezyIcons.SubtitlesOff else PlezyIcons.Subtitles,
-            T.player.menu.subtitles,
-            PlayerMenu.SUBTITLES,
-            state.menu,
-            buttons,
-            onCommand,
-            "player.subtitles",
-        )
-    }
-    if (state.chapters.isNotEmpty() && !hideStripItems) {
-        MenuButton(PlezyIcons.MenuBook, T.videoControls.chaptersButton, PlayerMenu.CHAPTERS, state.menu, buttons, onCommand, "player.chapters")
-    }
-    if (state.queue.isNotEmpty() && !hideStripItems) {
-        MenuButton(PlezyIcons.Subscriptions, T.videoControls.queue, PlayerMenu.QUEUE, state.menu, buttons, onCommand, "player.queue")
+    val order = com.edde746.plezy.ui.app.LocalViews.current.buttons
+    for (id in order) androidx.compose.runtime.key(id) {
+        when (id) {
+            "options" -> MenuButton(PlezyIcons.Tune, T.videoControls.settingsButton, PlayerMenu.OPTIONS, state.menu, buttons, onCommand, "player.options", adjusted = state.settingsHighlighted)
+            "audio" -> if (state.showsAudioMenu) {
+                MenuButton(PlezyIcons.Audiotrack, T.player.menu.audio, PlayerMenu.AUDIO, state.menu, buttons, onCommand, "player.audio")
+            }
+            "subtitles" -> if (state.showsSubtitleMenu) {
+                MenuButton(
+                    if (state.subtitlesHidden) PlezyIcons.SubtitlesOff else PlezyIcons.Subtitles,
+                    T.player.menu.subtitles,
+                    PlayerMenu.SUBTITLES,
+                    state.menu,
+                    buttons,
+                    onCommand,
+                    "player.subtitles",
+                )
+            }
+            "chapters" -> if (state.chapters.isNotEmpty() && !hideStripItems) {
+                MenuButton(PlezyIcons.MenuBook, T.videoControls.chaptersButton, PlayerMenu.CHAPTERS, state.menu, buttons, onCommand, "player.chapters")
+            }
+            "queue" -> if (state.queue.isNotEmpty() && !hideStripItems) {
+                MenuButton(PlezyIcons.Subscriptions, T.videoControls.queue, PlayerMenu.QUEUE, state.menu, buttons, onCommand, "player.queue")
+            }
+            else -> Unit
+        }
+        Unit
     }
     val movables: @Composable () -> Unit = {
         LocalPictureInPictureHost.current?.takeIf { MovableBarButton.PICTURE_IN_PICTURE !in moved }?.let { pip ->

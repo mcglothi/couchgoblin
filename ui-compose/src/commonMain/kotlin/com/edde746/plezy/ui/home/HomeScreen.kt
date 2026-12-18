@@ -191,7 +191,7 @@ fun HomeScreen(app: AppSession, modifier: Modifier = Modifier) {
             EmptyState(T.homeEditor.allHidden, Modifier.fillMaxSize()) {
                 PlezyChip(T.homeEditor.title, false, { editing = true }, Modifier.layoutProbe("home.restoreRows"), leadingIcon = PlezyIcons.Tune)
             }
-        } else HomeContent(state, actions, refreshing = refreshing, preview = preview) { memory, below, shortcutsModifier ->
+        } else HomeContent(state, actions, refreshing = refreshing, preview = preview, rowRules = studio.rows.rules) { memory, below, shortcutsModifier ->
             HomeShortcuts(app, state.libraries, state.shortcutsShown, actions, memory, below, shortcutsModifier) { editing = true }
         }
 
@@ -228,6 +228,7 @@ internal fun HomeContent(
     modifier: Modifier = Modifier,
     refreshing: Boolean = false,
     preview: HomeTrailerPreview? = null,
+    rowRules: Map<String, com.edde746.plezy.data.settings.HomeRowRule> = emptyMap(),
     shortcuts: @Composable (memory: FocusMemory, below: String?, modifier: Modifier) -> Unit = { _, _, _ -> },
 ) {
     val appearance = LocalAppearance.current
@@ -350,7 +351,9 @@ internal fun HomeContent(
         // Fork: a visible card stays put instead of jumping to the TV focus pivot.
         val rowScroll = remember(platformScroll) { StayInViewSpec(platformScroll) }
         val shelf = @Composable { hub: HubUi, index: Int ->
-            CompositionLocalProvider(LocalBringIntoViewSpec provides rowScroll, LocalCardFocusRevealsLabels provides false) {
+            val scale = rowRules[hub.id]?.scale ?: 100
+            CompositionLocalProvider(LocalBringIntoViewSpec provides rowScroll, LocalCardFocusRevealsLabels provides false,
+                com.edde746.plezy.ui.theme.LocalHomeRowScale provides scale) {
                 HubRow(
                     hub,
                     LocalAppearance.current,

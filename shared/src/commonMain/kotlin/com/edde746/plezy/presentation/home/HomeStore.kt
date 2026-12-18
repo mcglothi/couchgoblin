@@ -84,7 +84,22 @@ data class HomeUiState(
     /** Keep all source hubs for subsequent edits. Continue Watching always stays at the front. */
     fun arranged(layout: HomeRows): HomeUiState {
         val visible = layout.visible(hubs) { it.id }
-        return if (visible === hubs) this else copy(hubs = visible)
+        if (layout.rules.isEmpty()) return if (visible === hubs) this else copy(hubs = visible)
+        return copy(hubs = visible.mapNotNull { hub ->
+            val rule = layout.rules[hub.id] ?: return@mapNotNull hub
+            val filtered = when (rule.filter) {
+                "unwatched" -> hub.items.filterNot { it.watched }
+                "inProgress" -> hub.items.filter { (it.progress ?: 0.0) > 0.0 && !it.watched }
+                else -> hub.items
+            }
+            val sorted = when (rule.sort) {
+                "title" -> filtered.sortedBy { it.title.lowercase() }
+                "reverse" -> filtered.reversed()
+                else -> filtered
+            }
+            val items = if (rule.limit > 0) sorted.take(rule.limit) else sorted
+            if (items.isEmpty()) null else hub.copy(items = items, more = hub.more || items.size < hub.items.size)
+        })
     }
 
     /** Every row in order: Continue Watching, then the hubs. */

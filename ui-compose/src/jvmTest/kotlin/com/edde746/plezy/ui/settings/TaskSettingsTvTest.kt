@@ -62,6 +62,34 @@ class TaskSettingsTvTest {
     private val back = DirectNavigationEventInput().also(dispatcher::addInput)
 
     @Test
+    fun quickSettingsOpensPinnedControl(): Unit = television { app, _ ->
+        val device = app.graph.data.deviceSettings
+        runBlocking(TestMain.dispatcher) { device.set(AppSettings.quickPins, listOf("hide_spoilers")) }
+        onNode(hasText(T.homeEditor.pins) and hasClickAction()).performClick()
+        val item = hasText(T.settings.hideSpoilers) and hasClickAction()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(item).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(item).onLast().performClick()
+        waitUntil(timeoutMillis = 10_000) {
+            (app.navigator.backStack.value.lastOrNull() as? Route.SettingsPage)?.arg?.endsWith("#hide_spoilers") == true
+        }
+    }
+
+    @Test
+    fun viewsStagesAndSavesDetailPreference(): Unit = television { app, _ ->
+        open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/appearance"))
+        val views = hasText(T.homeEditor.views) and hasClickAction()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(views).fetchSemanticsNodes().isNotEmpty() }
+        onNode(views).performClick()
+        onNode(hasText(T.homeEditor.cast) and hasClickAction()).performClick()
+        assertTrue(app.views.value.cast)
+        System.getenv("SCREENSHOT_DIR")?.let {
+            ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(it, "views-tv.png"))
+        }
+        onNode(hasText(T.common.save) and hasClickAction()).performClick()
+        waitUntil(timeoutMillis = 10_000) { !app.views.value.cast }
+    }
+
+    @Test
     fun saveAsTrimsNameAndWaitsForHomeSave(): Unit = television { app, _ ->
         val labels = T.homeEditor
         fun click(label: String) = onAllNodes(hasText(label) and hasClickAction()).onLast().performClick()

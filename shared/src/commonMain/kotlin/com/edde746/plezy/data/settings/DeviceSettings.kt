@@ -248,14 +248,24 @@ class DeviceSettingsRepository internal constructor(private val db: Db) {
         db.write { writeSetting(setting, value) }
     }
 
+    internal suspend fun homeSnapshot() = db.write { readStudio() }
+
     /** Commit a Home preview atomically. Merge only edited keys into the latest device state. */
     suspend fun applyHomeLayout(
         before: HomeLayout,
         after: HomeLayout,
         designs: List<HomeDesign>? = null,
         expectedDesigns: List<HomeDesign>? = null,
+        expectedRevision: String? = null,
+        verifyLayout: Boolean = false,
     ) {
         db.write {
+            if (verifyLayout && readStudio().layout != before) throw StudioConflict()
+            if (expectedRevision != null && readStudio().revision() != expectedRevision) throw StudioConflict()
+            if (after.theme != null && before.theme != after.theme) {
+                writeSetting(AppSettings.themeMode, com.edde746.plezy.settings.ThemeMode.BASE16)
+                writeSetting(AppSettings.base16Scheme, after.theme)
+            }
             if (before.rows != after.rows || designs != null) {
                 updateSetting(AppSettings.homeStudio) { current ->
                     if (designs != null) {

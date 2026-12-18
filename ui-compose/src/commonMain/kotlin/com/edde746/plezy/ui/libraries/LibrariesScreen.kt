@@ -252,7 +252,11 @@ internal fun itemKey(id: String) = "item/$id"
 fun LibrariesScreen(app: AppSession, modifier: Modifier = Modifier) {
     val store = remember(app) { app.libraries() } ?: return
     val state by store.state.collectAsState()
-    val appearance = LocalAppearance.current
+    val base = LocalAppearance.current
+    val custom = com.edde746.plezy.ui.app.LocalViews.current.libraries[state.selected?.globalKey]
+    val appearance = remember(base, custom) {
+        if (custom == null) base else base.copy(surfaceCardSizes = custom.overrides(base.surfaceCardSizes))
+    }
     val chrome = librariesChrome(appearance)
     var sheet by remember { mutableStateOf<LibrarySheet?>(null) }
     val manage = { app.navigator.navigate(Route.SettingsPage(SettingsPageId.MANAGE_LIBRARIES)) }
@@ -306,12 +310,14 @@ fun LibrariesScreen(app: AppSession, modifier: Modifier = Modifier) {
             LibrariesLoad.ALL_HIDDEN -> EmptyState(T.libraries.allLibrariesHidden, icon = PlezyIcons.VisibilityOff) {
                 PlezyButton(T.libraries.manageLibraries, onClick = manage, icon = PlezyIcons.Edit)
             }
-            LibrariesLoad.CONTENT -> if (chrome.mobile) {
-                key(state.selected?.globalKey) {
-                    SwipedTabs(state, store) { tab -> TabContent(state, tab, store, focus, appearance, tabStates) }
+            LibrariesLoad.CONTENT -> CompositionLocalProvider(LocalAppearance provides appearance) {
+                if (chrome.mobile) {
+                    key(state.selected?.globalKey) {
+                        SwipedTabs(state, store) { tab -> TabContent(state, tab, store, focus, appearance, tabStates) }
+                    }
+                } else {
+                    TabContent(state, state.tab, store, focus, appearance, tabStates)
                 }
-            } else {
-                TabContent(state, state.tab, store, focus, appearance, tabStates)
             }
         }
     }

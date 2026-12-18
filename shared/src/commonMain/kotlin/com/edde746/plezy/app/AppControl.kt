@@ -65,7 +65,7 @@ internal class AppControl(internal val app: AppSession) {
 
     /** Every endpoint, in the order `/schema` lists them. */
     internal val routes: List<ControlRoute> by lazy {
-        coreRoutes() + handoff.routes() + schema.routes() + theme.routes() + settings.routes() + webUiSecurity.routes() + lock.routes() + sync.routes() + backup.routes() +
+        coreRoutes() + handoff.routes() + schema.routes() + theme.routes() + HomeStudioControl(this).routes() + ViewsControl(this).routes() + settings.routes() + webUiSecurity.routes() + lock.routes() + sync.routes() + backup.routes() +
             connections.routes() + mediaManager.routes() + content.routes() + navigation.routes() + diagnostics.routes() + updates.routes()
     }
 

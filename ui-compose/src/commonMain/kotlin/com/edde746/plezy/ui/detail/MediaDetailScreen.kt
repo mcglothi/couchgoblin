@@ -145,7 +145,14 @@ internal fun DetailContent(state: MediaDetailUiState, intents: DetailIntents, mo
                 LoadingState()
                 if (!tv) BackButton(intents.back, Modifier.padding(LocalPlezyDimens.current.screenPadding / 2))
             }
-            tv -> TvDetailPage(state, hero, memory, intents)
+            tv -> {
+                val views = com.edde746.plezy.ui.app.LocalViews.current
+                TvDetailPage(state.copy(
+                    cast = if (views.cast) state.cast else emptyList(),
+                    extras = if (views.extras) state.extras else emptyList(),
+                    related = if (views.related) state.related else emptyList(),
+                ), hero, memory, intents)
+            }
             else -> BoxWithConstraints(Modifier.fillMaxSize()) {
                 if (maxWidth >= WideLayoutWidth) {
                     WidePage(state, hero, memory, intents, maxWidth, maxHeight)

@@ -7,6 +7,7 @@ import com.edde746.plezy.presentation.layout.CardShape
 import com.edde746.plezy.presentation.theme.Appearance
 
 /** Fork: the surface whose independently sized cards are being composed; nested detail grids use library sizes. */
+internal val LocalHomeRowScale = staticCompositionLocalOf { 100 }
 internal val LocalCardSurface = staticCompositionLocalOf { "library" }
 
 /** Fork: relative to existing density and form factor defaults; no saved override means exactly the current size. */
@@ -17,7 +18,7 @@ internal fun cardSizeFactor(shape: CardShape, appearance: Appearance = LocalAppe
     val size = (appearance.surfaceCardSizes["$surface.$shapeKey"] ?: 100).coerceIn(75, 150) / 100f
     // Fork: library density, higher = more and smaller cards per row.
     val density = if (surface == "library") (appearance.surfaceCardSizes["library.density"] ?: 100).coerceIn(50, 200) / 100f else 1f
-    return size / density
+    return size / density * (LocalHomeRowScale.current / 100f)
 }
 
 /** Fork: the gap between grid cards: the Sizes slider's dp, else the device's gutter (rows use the same). */

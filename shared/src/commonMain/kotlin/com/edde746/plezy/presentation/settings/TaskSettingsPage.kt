@@ -76,12 +76,12 @@ internal class TaskSettingsPage(
                 } }.toMap()
                 val searching = section == "search"
                 val terms = if (searching) searchTerms(filter.first) else emptyList()
-                val entries = if (searching) grouped.values.flatten() else grouped[section].orEmpty()
+                val entries = if (searching || section == "quick") grouped.values.flatten() else grouped[section].orEmpty()
                 val groups = if (section == null) listOf(SettingsGroup("sections", null, (listOf("search" to T.settingsSections.search) + taskSections()).map { (id, title) ->
                     SettingLinkRow("section/$id", title, grouped[id].orEmpty().count { (row, _) -> (advanced || !advancedSetting(row.id)) && info[row.id]?.reason != null && info[row.id]?.dependency in setOf("seerr", "tracker", "server") && (row !is SettingToggleRow || (row.checked && info[row.id]?.modified == true)) }.takeIf { it > 0 }?.let { if (it == 1) T.settingsSections.needsSetupOne else T.settingsSections.needSetup(it.toString()) }, null)
                 })) else entries.groupBy { it.second }.map { (id, entries) ->
                     SettingsGroup(id, states.flatMap { it.groups }.firstOrNull { it.id == id }?.header, entries.map { it.first }.filter { row ->
-                        (advanced || !advancedSetting(row.id) || searching || row.id == target) &&
+                        (advanced || !advancedSetting(row.id) || searching || section == "quick" || row.id == target) &&
                             (!filter.second || info[row.id]?.modified == true) &&
                             (!searching || ((filter.first.isNotBlank() || filter.second) && settingsMatches(row, terms)))
                     }, footer = states.flatMap { it.groups }.firstOrNull { it.id == id }?.footer)
@@ -172,7 +172,7 @@ fun taskSections(): List<Pair<String, String>> = listOf(
 )
 
 /** Fork: Classifies every legacy row; new unclassified rows remain available in System. */
-internal fun taskSection(id: String, group: String): String = when {
+fun taskSection(id: String, group: String): String = when {
     id == "friends_activity" -> "home"
     // Fork: new display controls are found by task, independent of their legacy group.
     id == "library_quick_filters" -> "libraries"

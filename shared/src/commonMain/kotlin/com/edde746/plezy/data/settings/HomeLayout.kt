@@ -4,7 +4,11 @@ import kotlinx.serialization.Serializable
 
 /** Persist IDs only. Temporarily unavailable shelves retain their place, new ones follow server order. */
 @Serializable
-data class HomeRows(val order: List<String> = emptyList(), val hidden: List<String> = emptyList()) {
+data class HomeRows(
+    val order: List<String> = emptyList(),
+    val hidden: List<String> = emptyList(),
+    val rules: Map<String, HomeRowRule> = emptyMap(),
+) {
     fun ordered(ids: List<String>): List<String> {
         val available = ids.toMutableSet()
         return order.filter { available.remove(it) } + available
@@ -27,6 +31,14 @@ data class HomeRows(val order: List<String> = emptyList(), val hidden: List<Stri
 }
 
 @Serializable
+data class HomeRowRule(
+    val scale: Int = 100,
+    val limit: Int = 0,
+    val filter: String = "all",
+    val sort: String = "server",
+)
+
+@Serializable
 data class HomeDesign(val name: String, val layout: HomeLayout)
 
 /** Device-local, excluded from portable exports because shelf IDs can be server specific. */
@@ -42,6 +54,7 @@ data class HomeLayout(
     val height: Int = 100,
     val shortcuts: Boolean = false,
     val rows: HomeRows = HomeRows(),
+    val theme: String? = null,
 ) {
     companion object {
         val cinema = HomeLayout(120, 115, true, 130)
