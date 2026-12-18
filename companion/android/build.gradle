@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' version '9.4.1' }
+
+android {
+    namespace 'net.timmcg.couchgoblin.companion'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'net.timmcg.couchgoblin.companion'
+        minSdk 28
+        targetSdk 36
+        versionCode 1
+        versionName '0.1'
+    }
+}
+
+dependencies { testImplementation 'junit:junit:4.13.2' }
+
+tasks.withType(Test).configureEach {
+    inputs.file('../tests/links.tsv')
+}

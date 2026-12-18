@@ -1,0 +1,27 @@
+name: Companion
+options:
+  deploymentTarget:
+    iOS: '17.0'
+settings:
+  SWIFT_VERSION: '5.0'
+  GENERATE_INFOPLIST_FILE: YES
+targets:
+  Companion:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: net.timmcg.couchgoblin.companion
+      TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: CouchGoblin
+        UILaunchScreen: {}
+        NSCameraUsageDescription: Scan the pairing QR code shown on your TV.
+        NSLocalNetworkUsageDescription: Open the CouchGoblin settings on TVs you pair.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortraitUpsideDown]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false

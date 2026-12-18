@@ -34,3 +34,34 @@ The initial link format is `http://<private IPv4>:<port>/#t=<token>`. The token 
 Run `python3 companion/tests/two_tvs.py` from the repository root. This binds only to loopback and serves the real editor with synthetic status, settings and pin endpoints. Android Emulator can use the two printed links. No TV or real credentials are needed.
 
 With Playwright and Chromium available, run `node companion/tests/switch.cjs` in another terminal. The test opens a fresh phone-sized browser context, pairs two origins, changes a pin in Cinema, reopens both without fragments and checks storage isolation. Set `PW` to the local playwright-core module and `CH` to a Chromium executable if needed. This checks browser behavior separately from native WebView integration. Stop the mock server with Ctrl-C.
+
+## Build from source
+
+These standalone prototypes do not change the TV build. Run the commands from the repository root. The Android project requires SDK 36 and the repository Gradle wrapper. The iOS project requires Xcode, XcodeGen and an iOS 17 or newer target.
+
+### Android
+
+```sh
+./gradlew -p companion/android testDebugUnitTest assembleDebug
+```
+
+Open the project in Android Studio or use the debug APK from `companion/android/build/outputs/apk/debug/`. Android currently accepts pasted pairing links. Use a QR reader that lets you copy the link without navigating to it. If you open the link in an external browser, the editor immediately removes the pairing fragment from its address bar.
+
+### iPhone and iPad
+
+```sh
+cd companion/ios
+swiftc Sources/Pairing.swift Tests/main.swift -o /tmp/cg-pair-check
+/tmp/cg-pair-check
+xcodegen generate
+open Companion.xcodeproj
+```
+
+Choose the Companion scheme and a simulator or development team. Paste the link or scan with a supported camera. The simulator has no camera. The iOS browser uses one persistent website data store per saved room.
+
+### Before shipping
+
+- Verify scan, pairing, unlock, save, close, reopen and forget on physical phones with two TV servers.
+- Check that a powered-off TV can be forgotten. Confirm the second room still works.
+- Test rotation, larger text, screen readers and interrupted Wi-Fi. Check dark and light TV themes.
+- Review the local transport and the browser storage model before distributing. Avoid entering credentials if the device shown in the editor differs from the intended TV.
