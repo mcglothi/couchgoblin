@@ -216,6 +216,35 @@ class TaskSettingsTvTest {
     }
 
     @Test
+    fun deviceNameKeyboardOwnsRemoteFocus(): Unit = television { app, _ ->
+        // Supply pairing state without opening a network listener in the test.
+        @Suppress("UNCHECKED_CAST")
+        val remote = AppSession::class.java.getDeclaredField("remoteControlInfo").apply { isAccessible = true }
+            .get(app) as kotlinx.coroutines.flow.MutableStateFlow<com.edde746.plezy.presentation.settings.RemoteControlInfo?>
+        runBlocking(TestMain.dispatcher) {
+            app.graph.data.deviceSettings.set(AppSettings.tvKeyboard, com.edde746.plezy.settings.TvKeyboardMode.IN_APP)
+            app.graph.data.deviceSettings.set(AppSettings.remoteControlName, "Tube")
+        }
+        open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/remote#remote_control_name"))
+        val name = hasText(T.settings.remoteControlName) and hasClickAction()
+        remote.value = com.edde746.plezy.presentation.settings.RemoteControlInfo(1234, "test", "127.0.0.1")
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(name).fetchSemanticsNodes().isNotEmpty() }
+        onNode(name).requestFocus()
+        fun press(key: Key) {
+            onRoot().performKeyInput { pressKey(key) }
+            waitForIdle()
+        }
+        press(Key.DirectionCenter)
+        press(Key.DirectionCenter)
+        press(Key.DirectionCenter)
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        onNodeWithText("Tube12").assertExists()
+        press(Key.Back)
+        onNode(hasSetTextAction() and hasText("Tube12")).assertIsFocused()
+    }
+
+    @Test
     fun appearanceOpensHomeEditor(): Unit = television { app, _ ->
         open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/appearance"))
         val edit = hasText(T.homeEditor.title) and hasClickAction()

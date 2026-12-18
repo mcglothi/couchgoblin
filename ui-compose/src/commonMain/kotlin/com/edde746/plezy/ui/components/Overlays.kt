@@ -1109,19 +1109,27 @@ internal fun WindowLayout.sheetSides(bottom: Boolean = false): Pair<Dp, Dp> = wh
 private fun InlineOverlay(title: String?, onDismiss: () -> Unit, modifier: Modifier, initialFocus: FocusRequester?, content: @Composable ColumnScope.() -> Unit) {
     val focus = remember { FocusRequester() }
     val host = LocalOverlayHost.current
+    var held by remember { mutableStateOf(false) }
+    val covered = host != null && (host.entries.isNotEmpty() || host.topHasFocus)
     DisposableEffect(host) {
         host?.let { it.inlineDialogs++ }
         onDispose { host?.let { it.inlineDialogs-- } }
     }
     SystemBackHandler(onBack = onDismiss)
     Column(modifier.fillMaxSize().background(PlezyColors.Surface, MaterialTheme.shapes.large)
-        .focusRequester(focus).focusProperties { onExit = { cancelFocusChange() } }.focusGroup().padding(16.dp),
+        .focusRequester(focus).onFocusChanged { held = it.hasFocus }.focusProperties {
+            // Keep arrows in the editor, but let a keyboard or dialog above it take focus.
+            onExit = {
+                if (host == null || (host.entries.isEmpty() && !host.topHasFocus)) cancelFocusChange()
+            }
+        }.focusGroup().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (title != null) Text(title, style = MaterialTheme.typography.titleLarge)
         content()
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(covered) {
+        if (covered) return@LaunchedEffect
         withFrameNanos { }
-        if (initialFocus?.requestFocus() != true) focus.requestFocus()
+        if (!held && initialFocus?.requestFocus() != true) focus.requestFocus()
     }
 }
