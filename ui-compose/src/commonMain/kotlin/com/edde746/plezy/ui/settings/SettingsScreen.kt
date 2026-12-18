@@ -489,7 +489,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
     val keyboard = rememberKeyboardOnSelect()
     val showHomeEditor = homeSection || (tv && searchPage && !changedOnly &&
         query.text.toString().trim().lowercase() in setOf("home", "edit home", T.common.home.lowercase(), T.homeEditor.title.lowercase()))
-    if (showHomeEditor && editingHome) com.edde746.plezy.ui.home.HomeEditor(app) { editingHome = false }
+    if (editingHome) com.edde746.plezy.ui.home.HomeEditor(app) { editingHome = false }
     val searchIdle = searchPage && query.text.isBlank() && !changedOnly
     LaunchedEffect(store, query.text.toString(), changedOnly) { store.search(query.text.toString(), changedOnly || searchIdle) }
     val searchFocus = remember { FocusRequester() }
@@ -541,7 +541,15 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
     val prepared = preparedPages(app)
     SettingsEvents(app, store.events, toasts, dialogs, store, place, prepare = if (beside) { page -> prepared.prepare(app, page) } else null)
     ResumeOnReturn(app, route, store::resumed)
-    val shown = state.groups.map { group -> group to group.rows.filter { it !is SettingSlotRow || slotShown(it.slot, app) } }
+    val appearanceEditor = tv && !changedOnly &&
+        (route as? Route.SettingsPage)?.arg?.substringBefore("#") == "section/appearance" &&
+        !locks.blocksSettings(LockGate.SETTINGS_APPEARANCE)
+    val shown = state.groups.map { group ->
+        val rows = group.rows.filter { it !is SettingSlotRow || slotShown(it.slot, app) }
+        group to if (appearanceEditor && group.id == "sizes") {
+            listOf(SettingLinkRow("edit_home", T.homeEditor.title, null)) + rows
+        } else rows
+    }
     val list = if (selection != null) remember { LazyListState(selection.firstItem, selection.firstItemOffset) } else rememberLazyListState()
     if (selection != null) {
         LaunchedEffect(list) {
@@ -643,7 +651,11 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
                                             var rowFocused by remember { mutableStateOf(false) }
                                             Row(Modifier.onFocusChanged { rowFocused = it.hasFocus }, verticalAlignment = Alignment.CenterVertically) {
                                             Box(Modifier.weight(1f)) {
-                                            SettingRowItem(
+                                            if (row is SettingLinkRow && row.id == "edit_home") {
+                                                LinkItem(row, { editingHome = true }, shape,
+                                                    Modifier.rememberFocus(memory, row.id).layoutProbe("settings.row.edit_home"),
+                                                    false, false)
+                                            } else SettingRowItem(
                                                 if (tv) tvFlagged(row, state.inspector[row.id]) else inspectorRow(row, state.inspector[row.id]), store, shape, memory, onOpen = { dialogs.row = it; if (tv) windowInfo?.value = row.id },
                                                 selected = selection != null && row.id == (if (stack.size > 1) selectedSection ?: selection.id else HubGeneral),
                                                 beside = selection != null,

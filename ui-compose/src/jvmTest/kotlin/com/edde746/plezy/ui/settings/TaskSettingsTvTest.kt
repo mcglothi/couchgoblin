@@ -216,6 +216,17 @@ class TaskSettingsTvTest {
     }
 
     @Test
+    fun appearanceOpensHomeEditor(): Unit = television { app, _ ->
+        open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/appearance"))
+        val edit = hasText(T.homeEditor.title) and hasClickAction()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText(T.settings.theme)).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onLast().performScrollToNode(edit)
+        onNode(edit).requestFocus()
+        select()
+        onNode(hasText(T.homeEditor.preset) and hasClickAction()).assertIsFocused()
+    }
+
+    @Test
     fun homeEditorStagesThenSavesFromRemote(): Unit = television { app, _ ->
         open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/home"))
         waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText(T.homeEditor.title) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
