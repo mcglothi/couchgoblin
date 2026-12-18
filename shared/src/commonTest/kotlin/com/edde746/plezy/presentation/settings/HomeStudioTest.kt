@@ -15,6 +15,7 @@ class HomeStudioTest {
         val rows = HomeRows(listOf("b", "offline", "a", "b"), listOf("b"))
         assertEquals(listOf("b", "a", "new"), rows.ordered(listOf("a", "b", "new")))
         assertEquals(listOf("offline", "a", "new"), rows.visible(listOf("new", "a", "offline", "b")) { it })
+        assertEquals(listOf("a", "offline", "b", "new"), rows.move(listOf("b", "a", "new"), 0, 1).order)
         assertEquals(emptyList(), rows.visible(listOf("b")) { it })
     }
 

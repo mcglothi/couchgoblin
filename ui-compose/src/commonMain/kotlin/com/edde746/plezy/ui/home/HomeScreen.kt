@@ -159,11 +159,13 @@ import com.edde746.plezy.ui.components.TouchPullToRefresh
 @Composable
 fun HomeScreen(app: AppSession, modifier: Modifier = Modifier) {
     val store = remember(app) { app.home(Route.Home) } ?: return
-    val state by store.state.collectAsState()
+    val source by store.state.collectAsState()
+    val studio by app.homeStudio.collectAsState()
+    val state = remember(source, studio.rows) { source.arranged(studio.rows) }
     val refreshing by store.refreshing.collectAsState()
     // Fork: keep preview lifetime separate from full playback and from the sticky hero artwork.
     var editing by remember(app) { mutableStateOf(false) }
-    if (editing) HomeEditor(app, state) { editing = false }
+    if (editing) HomeEditor(app, source) { editing = false }
     val preview = rememberHomeTrailerPreview(app)
     val actions = remember(app, store) {
         HomeActions(
@@ -183,7 +185,13 @@ fun HomeScreen(app: AppSession, modifier: Modifier = Modifier) {
             refresh
         },
     ) {
-        HomeContent(state, actions, refreshing = refreshing, preview = preview) { memory, below, shortcutsModifier ->
+        if (source.hubs.isNotEmpty() && state.hubs.isEmpty() && state.continueWatching == null &&
+            !LocalAppearance.current.homeShortcuts && state.load == LoadState.CONTENT
+        ) {
+            EmptyState(T.homeEditor.allHidden, Modifier.fillMaxSize()) {
+                PlezyChip(T.homeEditor.title, false, { editing = true }, Modifier.layoutProbe("home.restoreRows"), leadingIcon = PlezyIcons.Tune)
+            }
+        } else HomeContent(state, actions, refreshing = refreshing, preview = preview) { memory, below, shortcutsModifier ->
             HomeShortcuts(app, state.libraries, state.shortcutsShown, actions, memory, below, shortcutsModifier) { editing = true }
         }
 

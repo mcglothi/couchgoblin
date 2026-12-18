@@ -45,6 +45,11 @@ import kotlin.math.roundToInt
 @Composable
 internal fun HomeEditor(app: AppSession, home: HomeUiState? = null, close: () -> Unit) {
     val appearance = LocalAppearance.current
+    val studio = remember(app) { app.homeStudio.value }
+    val source = home ?: remember(app) { app.retainedHome() }?.state?.collectAsState()?.value
+    var designs by remember(app) { mutableStateOf(studio.designs) }
+    var arranging by remember { mutableStateOf(false) }
+    var managing by remember { mutableStateOf(false) }
     val initial = remember(app) {
         HomeLayout(
             appearance.surfaceCardSizes["home.poster"] ?: 100,
@@ -52,6 +57,7 @@ internal fun HomeEditor(app: AppSession, home: HomeUiState? = null, close: () ->
             appearance.homeFocusInfo,
             (appearance.homeFocusInfoSize * 100).roundToInt(),
             appearance.homeShortcuts,
+            studio.rows,
         )
     }
     var draft by remember(initial) { mutableStateOf(initial) }
@@ -60,8 +66,10 @@ internal fun HomeEditor(app: AppSession, home: HomeUiState? = null, close: () ->
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
+    val rowsFocus = remember { FocusRequester() }
+    val revertFocus = remember { FocusRequester() }
     val saveFocus = remember { FocusRequester() }
-    val dirty = draft != initial
+    val dirty = draft != initial || designs != studio.designs
     fun leave() {
         if (!saving) {
             if (dirty) discard = true else close()
@@ -74,7 +82,9 @@ internal fun HomeEditor(app: AppSession, home: HomeUiState? = null, close: () ->
         failed = false
         scope.launch {
             try {
-                app.graph.data.deviceSettings.applyHomeLayout(initial, draft)
+                app.graph.data.deviceSettings.applyHomeLayout(
+                    initial, draft, designs.takeIf { it != studio.designs }, studio.designs,
+                )
                 close()
             } catch (cancel: CancellationException) {
                 throw cancel
@@ -87,13 +97,14 @@ internal fun HomeEditor(app: AppSession, home: HomeUiState? = null, close: () ->
     }
     var postersFirst by remember { mutableStateOf(false) }
     val labels = T.homeEditor
+    val preview = remember(source, draft.rows) { source?.arranged(draft.rows) }
     ModalOverlay(labels.title, ::leave, initialFocus = first, tvBottomDocked = true) {
         Row(Modifier.fillMaxWidth().weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Column(Modifier.weight(0.42f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                val presets = listOf(HomeLayout(), HomeLayout.cinema, HomeLayout.compact)
+                val presets = listOf(HomeLayout(), HomeLayout.cinema, HomeLayout.compact).map { it.copy(rows = draft.rows) }
                 val index = presets.indexOf(draft)
-                val name = listOf(labels.standard, labels.cinema, labels.compact).getOrNull(index) ?: labels.custom
-                Adjust("preset", labels.preset, name, Modifier.focusRequester(first)) { step ->
+                val name = designs.firstOrNull { it.layout == draft }?.name ?: listOf(labels.standard, labels.cinema, labels.compact).getOrNull(index) ?: labels.custom
+                Adjust("preset", labels.preset, name, Modifier.focusRequester(first).focusProperties { up = rowsFocus }) { step ->
                     if (!saving) draft = presets[if (index < 0 && step < 0) presets.lastIndex else (index + step + presets.size) % presets.size]
                 }
                 Adjust("posters", T.sizes.posters, "${draft.posters}%", Modifier.onFocusChanged { postersFirst = it.isFocused }) {
@@ -112,16 +123,29 @@ internal fun HomeEditor(app: AppSession, home: HomeUiState? = null, close: () ->
                     if (!saving) draft = draft.copy(shortcuts = !draft.shortcuts)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PlezyButton(T.common.save, ::save, Modifier.focusRequester(saveFocus).layoutProbe("home.editor.save"), style = ButtonStyle.PRIMARY, busy = saving, grows = false)
-                    PlezyButton(labels.original, { if (!saving) draft = initial }, enabled = dirty && !saving, grows = false)
+                    PlezyButton(T.common.save, ::save, Modifier.focusRequester(saveFocus).focusProperties { right = if (dirty) revertFocus else rowsFocus }.layoutProbe("home.editor.save"), style = ButtonStyle.PRIMARY, busy = saving, grows = false)
+                    PlezyButton(labels.original, { if (!saving) { draft = initial; designs = studio.designs } }, Modifier.focusRequester(revertFocus).focusProperties { right = rowsFocus }, enabled = dirty && !saving, grows = false)
                 }
             }
             Column(Modifier.weight(0.58f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (failed) T.settings.saveFailed else labels.hint, style = MaterialTheme.typography.bodyMedium)
-                LayoutPreview(draft, home, postersFirst, Modifier.weight(1f, fill = false))
+                LayoutPreview(draft, preview, postersFirst, Modifier.weight(1f, fill = false))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlezyButton(labels.rows, { arranging = true }, Modifier.focusRequester(rowsFocus).focusProperties { left = if (dirty) revertFocus else saveFocus; down = first }.layoutProbe("home.editor.rows"), enabled = !saving, grows = false)
+                    PlezyButton(labels.designs, { managing = true }, Modifier.layoutProbe("home.editor.designs"), enabled = !saving, grows = false)
+                }
+                val summary = when {
+                    source?.hubs?.isNotEmpty() == true && preview?.hubs?.isEmpty() == true -> labels.allHidden
+                    else -> preview?.hubs?.joinToString("  ·  ") { it.title }.orEmpty()
+                }
+                Text(listOfNotNull(labels.unsaved.takeIf { dirty }, summary.takeIf { it.isNotBlank() }).joinToString("   /   "),
+                    style = MaterialTheme.typography.labelMedium, color = if (dirty) PlezyColors.PrimaryText else PlezyColors.TextMuted,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
+    if (arranging) HomeRowsEditor(source?.hubs.orEmpty(), draft.rows, { draft = draft.copy(rows = it) }, { arranging = false })
+    if (managing) HomeDesignsEditor(designs, draft, { designs = it }, { draft = it.layout; managing = false }, { managing = false })
     if (discard) ConfirmDialog(labels.discard, null, T.themeEditor.discard, close, { discard = false }, "home.editor.discard")
 }
 
@@ -146,7 +170,7 @@ private fun Adjust(key: String, label: String, value: String, modifier: Modifier
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, Modifier.weight(1f), color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text("‹  $value  ›", color = ink, style = MaterialTheme.typography.titleMedium)
+        Text("‹  $value  ›", Modifier.widthIn(max = 180.dp), color = ink, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

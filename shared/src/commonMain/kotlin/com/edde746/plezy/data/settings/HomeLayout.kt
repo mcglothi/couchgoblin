@@ -10,6 +10,14 @@ data class HomeRows(val order: List<String> = emptyList(), val hidden: List<Stri
         return order.filter { available.remove(it) } + available
     }
 
+    /** A swap only touches available slots. Disconnected servers keep their place. */
+    fun move(ids: List<String>, from: Int, to: Int): HomeRows {
+        val available = ids.toSet()
+        val reordered = ids.toMutableList().apply { add(to, removeAt(from)) }.iterator()
+        val slots = (order + ids).distinct()
+        return copy(order = slots.map { if (it in available) reordered.next() else it })
+    }
+
     fun <T> visible(items: List<T>, key: (T) -> String): List<T> {
         if (order.isEmpty() && hidden.isEmpty()) return items
         val byId = items.associateBy(key)
