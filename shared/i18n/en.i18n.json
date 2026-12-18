@@ -3494,6 +3494,23 @@
     "needsSetupOne": "1 needs setup",
     "searchHint": "Type to find a setting by name or what it does."
   },
+  "homeEditor": {
+    "title": "Edit Home",
+    "cinema": "Cinema",
+    "compact": "Compact",
+    "standard": "Default",
+    "custom": "Custom",
+    "preset": "Layout",
+    "details": "Details",
+    "height": "Panel height",
+    "shortcuts": "Shortcuts",
+    "visible": "Shown",
+    "hidden": "Hidden",
+    "discard": "Discard changes?",
+    "hint": "Use ← → to adjust. Save applies to this device.",
+    "sample": "Sample layout",
+    "original": "Revert"
+  },
   "sizes": {
     "title": "Sizes",
     "posters": "Posters",

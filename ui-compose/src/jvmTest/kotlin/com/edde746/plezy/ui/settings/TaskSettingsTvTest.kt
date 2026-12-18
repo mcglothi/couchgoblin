@@ -16,6 +16,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.edde746.plezy.app.*
 import com.edde746.plezy.data.DatabaseFactory
 import com.edde746.plezy.model.FormFactor
@@ -42,6 +46,52 @@ class TaskSettingsTvTest {
     fun prepare() {
         TestMain.install()
         SystemInputs.report(listOf("en"), region = null, captions = false, audioDescriptions = false)
+    }
+
+    private val dispatcher = NavigationEventDispatcher()
+    private val back = DirectNavigationEventInput().also(dispatcher::addInput)
+
+    @Test
+    fun homeEditorDiscardsWithoutWriting(): Unit = television { app, _ ->
+        open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/home"))
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText(T.homeEditor.title) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        onNode(hasText(T.homeEditor.title) and hasClickAction()).performClick()
+        onRoot().performKeyInput { pressKey(Key.DirectionLeft) }
+        onNodeWithText(T.homeEditor.compact, substring = true).assertExists()
+        runOnIdle { back.backCompleted() }
+        onNode(hasText(T.common.cancel) and hasClickAction()).assertIsFocused()
+        onNode(hasText(T.themeEditor.discard) and hasClickAction()).performClick()
+        waitForIdle()
+        onNodeWithText(T.homeEditor.preset).assertDoesNotExist()
+        runBlocking(TestMain.dispatcher) {
+            val settings = app.graph.data.deviceSettings
+            assertEquals(true, settings.value(AppSettings.homeFocusInfo))
+            assertEquals(false, settings.value(AppSettings.homeShortcuts))
+            assertTrue(settings.value(AppSettings.surfaceCardSizes).isEmpty())
+        }
+    }
+
+    @Test
+    fun homeEditorStagesThenSavesFromRemote(): Unit = television { app, _ ->
+        open(app, Route.SettingsPage(SettingsPageId.GENERAL, "section/home"))
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText(T.homeEditor.title) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        val edit = onNode(hasText(T.homeEditor.title) and hasClickAction())
+        edit.requestFocus()
+        select()
+        onNode(hasText(T.homeEditor.preset) and hasClickAction()).assertIsFocused()
+        onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        waitForIdle()
+        onNodeWithText(T.homeEditor.cinema, substring = true).assertExists()
+        fun sizes() = runBlocking(TestMain.dispatcher) { app.graph.data.deviceSettings.value(AppSettings.surfaceCardSizes) }
+        assertTrue(sizes().isEmpty())
+        System.getenv("SCREENSHOT_DIR")?.let {
+            ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(it, "home-editor.png"))
+        }
+        repeat(6) { onRoot().performKeyInput { pressKey(Key.DirectionDown) } }
+        onNode(hasText(T.common.save) and hasClickAction()).assertIsFocused()
+        select()
+        waitUntil(timeoutMillis = 10_000) { sizes()["home.poster"] == 120 }
+        assertEquals(115, sizes()["home.landscape"])
     }
 
     @Test
@@ -140,16 +190,21 @@ class TaskSettingsTvTest {
             }
             val app = runBlocking(TestMain.dispatcher) { AppSession(boot.graph, platform, TopLevelDestination.SETTINGS) }
             lateinit var preview: ThemePreviewState
+            val owner = object : NavigationEventDispatcherOwner {
+                override val navigationEventDispatcher = dispatcher
+            }
             setContent {
-                val appearance by app.appearance.collectAsState()
-                PlezyFrame(boot.graph, platform, appearance, Modifier.size(960.dp, 540.dp)) {
-                    preview = LocalThemePreview.current
-                    val stack by app.navigator.backStack.collectAsState()
-                    val route = stack.last()
-                    val holder = rememberSaveableStateHolder()
-                    NavigationScaffold(TopLevelDestination.entries, TopLevelDestination.SETTINGS, {}, showNavigation = false) {
-                        holder.SaveableStateProvider(route.toString()) {
-                            if (route == Route.Settings || route is Route.SettingsPage) SettingsScreen(app, route) else Box(Modifier.size(960.dp, 540.dp))
+                CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides owner) {
+                    val appearance by app.appearance.collectAsState()
+                    PlezyFrame(boot.graph, platform, appearance, Modifier.size(960.dp, 540.dp)) {
+                        preview = LocalThemePreview.current
+                        val stack by app.navigator.backStack.collectAsState()
+                        val route = stack.last()
+                        val holder = rememberSaveableStateHolder()
+                        NavigationScaffold(TopLevelDestination.entries, TopLevelDestination.SETTINGS, {}, showNavigation = false) {
+                            holder.SaveableStateProvider(route.toString()) {
+                                if (route == Route.Settings || route is Route.SettingsPage) SettingsScreen(app, route) else Box(Modifier.size(960.dp, 540.dp))
+                            }
                         }
                     }
                 }

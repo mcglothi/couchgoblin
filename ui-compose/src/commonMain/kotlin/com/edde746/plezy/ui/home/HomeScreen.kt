@@ -162,6 +162,8 @@ fun HomeScreen(app: AppSession, modifier: Modifier = Modifier) {
     val state by store.state.collectAsState()
     val refreshing by store.refreshing.collectAsState()
     // Fork: keep preview lifetime separate from full playback and from the sticky hero artwork.
+    var editing by remember(app) { mutableStateOf(false) }
+    if (editing) HomeEditor(app, state) { editing = false }
     val preview = rememberHomeTrailerPreview(app)
     val actions = remember(app, store) {
         HomeActions(
@@ -182,7 +184,7 @@ fun HomeScreen(app: AppSession, modifier: Modifier = Modifier) {
         },
     ) {
         HomeContent(state, actions, refreshing = refreshing, preview = preview) { memory, below, shortcutsModifier ->
-            HomeShortcuts(app, state.libraries, state.shortcutsShown, actions, memory, below, shortcutsModifier)
+            HomeShortcuts(app, state.libraries, state.shortcutsShown, actions, memory, below, shortcutsModifier) { editing = true }
         }
 
     }
@@ -729,6 +731,7 @@ internal fun HomeShortcuts(
     memory: FocusMemory,
     below: String?,
     modifier: Modifier,
+    editHome: () -> Unit,
 ) {
     val layout = LocalWindowLayout.current
     if (!shown) {
@@ -740,6 +743,9 @@ internal fun HomeShortcuts(
         libraryChips(libraries, memory, actions.openLibrary)
         item(key = "serverTasks") { ServerTasksAction(app, Modifier.rememberFocus(memory, shortcutKey("serverTasks"))) }
         if (layout.formFactor == FormFactor.TV) {
+            item(key = "editHome") {
+                PlezyChip(T.homeEditor.title, false, editHome, Modifier.rememberFocus(memory, shortcutKey("editHome")).layoutProbe("home.edit"), leadingIcon = PlezyIcons.Tune)
+            }
             item(key = "refresh") {
                 PlezyChip(T.common.refresh, false, actions.refresh, Modifier.rememberFocus(memory, shortcutKey("refresh")).layoutProbe("home.refresh"), leadingIcon = PlezyIcons.Refresh)
             }

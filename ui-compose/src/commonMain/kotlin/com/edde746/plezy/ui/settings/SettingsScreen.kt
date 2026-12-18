@@ -466,6 +466,9 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
     val infoRow = state.groups.flatMap { it.rows }.firstOrNull { it.id == infoId }
     val detail = state.inspector[infoRow?.id]
 
+    val homeSection = tv && (route as? Route.SettingsPage)?.arg?.substringBefore("#") == "section/home"
+    var editingHome by remember(route) { mutableStateOf(false) }
+    if (homeSection && editingHome) com.edde746.plezy.ui.home.HomeEditor(app) { editingHome = false }
     val searchPage = (route as? Route.SettingsPage)?.arg?.substringBefore("#") == "section/search"
     val query = remember { TextFieldState() }
     var changedOnly by remember { mutableStateOf(false) }
@@ -541,6 +544,7 @@ private fun RowsPageContent(app: AppSession, route: Route, id: SettingsPageId, s
     SettingsPageFrame(state.title, app, hub = id == SettingsPageId.HUB, toasts, scrolled = { list.canScrollBackward }) {
         if (showLevel || state.inspector.isNotEmpty() && id != SettingsPageId.HUB) {
             Row(Modifier.fillMaxWidth().padding(start = LocalPlezyDimens.current.screenPadding, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (homeSection) PlezyChip(T.homeEditor.title, false, { editingHome = true }, Modifier.layoutProbe("settings.editHome"))
                 if (showLevel) PlezyChip(if (advanced) T.settingsSections.advanced else T.settingsSections.basic, selected = advanced,
                     onClick = { coroutine.launch { deviceSettings.set(AppSettings.advancedSettings, !advanced) } })
                 if (id != SettingsPageId.HUB) PlezyChip(T.settingsSections.changed, selected = changedOnly, onClick = { changedOnly = !changedOnly }, modifier = Modifier.focusRequester(changedFocus))
