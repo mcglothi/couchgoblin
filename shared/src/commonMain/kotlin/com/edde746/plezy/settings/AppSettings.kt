@@ -85,7 +85,15 @@ object AppSettings {
 
     /** Fork: independent poster and landscape sizes per surface, relative to the current TV defaults. */
     val surfaceCardSizes = AppSetting("surface_card_sizes", emptyMap<String, Int>(), MapSerializer(String.serializer(), Int.serializer()),
-        { values -> values.filterKeys { it in CARD_SIZE_KEYS }.mapValues { it.value.coerceIn(75, 150) } }, R_E)
+        { values ->
+            values.filterKeys { it in CARD_SIZE_KEYS || it == "grid.gap" || it == "library.density" }.mapValues { (key, value) ->
+                when (key) {
+                    "grid.gap" -> value.coerceIn(0, 32)
+                    "library.density" -> value.coerceIn(50, 200)
+                    else -> value.coerceIn(75, 150)
+                }
+            }
+        }, R_E)
 
     /** Fork: independent text roles; existing card, description and sidebar choices remain in effect. */
     val textScaleTitles = int("text_scale_titles", 100, R_E, TEXT_SCALE_RANGE)
